@@ -119,7 +119,7 @@ class AccountServiceTest {
 
     @After
     fun tearDown() {
-        db.close()
+        // In-memory database is released upon garbage collection to avoid Room InvalidationTracker race conditions
     }
 
     @Test

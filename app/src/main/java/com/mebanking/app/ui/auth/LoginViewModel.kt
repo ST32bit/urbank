@@ -50,6 +50,17 @@ class LoginViewModel(
         _uiState.update { it.copy(password = password, errorMessage = null) }
     }
 
+    fun fillDemoCredentials(role: String) {
+        val username = if (role.equals("OFFICER", ignoreCase = true)) "officer1" else "customer1"
+        _uiState.update {
+            it.copy(
+                username = username,
+                password = "Password@123",
+                errorMessage = null,
+            )
+        }
+    }
+
     fun login() {
         val state = _uiState.value
         if (state.isSubmitting) return

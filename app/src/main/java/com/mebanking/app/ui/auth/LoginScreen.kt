@@ -2,6 +2,7 @@ package com.mebanking.app.ui.auth
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,6 +17,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -55,6 +57,7 @@ fun LoginScreen(
         uiState = uiState,
         onUsernameChanged = viewModel::onUsernameChanged,
         onPasswordChanged = viewModel::onPasswordChanged,
+        onFillDemoCredentials = viewModel::fillDemoCredentials,
         onLogin = viewModel::login,
         modifier = modifier,
     )
@@ -65,6 +68,7 @@ fun LoginContent(
     uiState: LoginUiState,
     onUsernameChanged: (String) -> Unit,
     onPasswordChanged: (String) -> Unit,
+    onFillDemoCredentials: (String) -> Unit,
     onLogin: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -166,14 +170,16 @@ fun LoginContent(
                 }
 
                 Spacer(Modifier.height(28.dp))
-                DemoCredentialsCard()
+                DemoCredentialsCard(onFillDemoCredentials = onFillDemoCredentials)
             }
         }
     }
 }
 
 @Composable
-private fun DemoCredentialsCard() {
+private fun DemoCredentialsCard(
+    onFillDemoCredentials: (String) -> Unit,
+) {
     Card(
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -182,19 +188,28 @@ private fun DemoCredentialsCard() {
     ) {
         Column(Modifier.padding(16.dp)) {
             Text(
-                text = "Tài khoản demo",
+                text = "Tài khoản demo (Bấm để điền nhanh)",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
             )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = "Khách hàng: customer1 / Password@123",
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Text(
-                text = "Cán bộ: officer1 / Password@123",
-                style = MaterialTheme.typography.bodyMedium,
-            )
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedButton(
+                    onClick = { onFillDemoCredentials("CUSTOMER") },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text("👤 Khách hàng")
+                }
+                OutlinedButton(
+                    onClick = { onFillDemoCredentials("OFFICER") },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text("🛡️ Cán bộ")
+                }
+            }
         }
     }
 }
@@ -207,6 +222,7 @@ private fun LoginPreview() {
             uiState = LoginUiState(username = "customer1", password = "Password@123"),
             onUsernameChanged = {},
             onPasswordChanged = {},
+            onFillDemoCredentials = {},
             onLogin = {},
         )
     }
