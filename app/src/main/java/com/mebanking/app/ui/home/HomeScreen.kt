@@ -56,6 +56,10 @@ fun HomeScreen(
     onNavigateToHistory: () -> Unit = {},
     onNavigateToBills: () -> Unit = {},
     onNavigateToChatbot: () -> Unit = {},
+    onNavigateToFlights: () -> Unit = {},
+    onNavigateToHotels: () -> Unit = {},
+    onNavigateToCinema: () -> Unit = {},
+    onNavigateToShop: () -> Unit = {},
     onNavigateToAccountDetail: (Long) -> Unit = {},
     onLogout: () -> Unit = {},
     isCustomer: Boolean = true,
@@ -92,6 +96,10 @@ fun HomeScreen(
     onNavigateToHistory: () -> Unit = {},
     onNavigateToBills: () -> Unit = {},
     onNavigateToChatbot: () -> Unit = {},
+    onNavigateToFlights: () -> Unit = {},
+    onNavigateToHotels: () -> Unit = {},
+    onNavigateToCinema: () -> Unit = {},
+    onNavigateToShop: () -> Unit = {},
     onNavigateToAccountDetail: (Long) -> Unit = {},
     onLogout: () -> Unit = {},
     isCustomer: Boolean = true,
@@ -126,6 +134,10 @@ fun HomeScreen(
                 onNavigateToHistory = onNavigateToHistory,
                 onNavigateToBills = onNavigateToBills,
                 onNavigateToChatbot = onNavigateToChatbot,
+                onNavigateToFlights = onNavigateToFlights,
+                onNavigateToHotels = onNavigateToHotels,
+                onNavigateToCinema = onNavigateToCinema,
+                onNavigateToShop = onNavigateToShop,
                 onNavigateToAccountDetail = onNavigateToAccountDetail,
                 isCustomer = isCustomer,
                 modifier = Modifier.padding(innerPadding),
@@ -184,6 +196,10 @@ private fun AccountsContent(
     onNavigateToHistory: () -> Unit,
     onNavigateToBills: () -> Unit,
     onNavigateToChatbot: () -> Unit,
+    onNavigateToFlights: () -> Unit,
+    onNavigateToHotels: () -> Unit,
+    onNavigateToCinema: () -> Unit,
+    onNavigateToShop: () -> Unit,
     onNavigateToAccountDetail: (Long) -> Unit,
     isCustomer: Boolean,
     modifier: Modifier = Modifier,
@@ -204,6 +220,10 @@ private fun AccountsContent(
                 onNavigateToHistory = onNavigateToHistory,
                 onNavigateToBills = onNavigateToBills,
                 onNavigateToChatbot = onNavigateToChatbot,
+                onNavigateToFlights = onNavigateToFlights,
+                onNavigateToHotels = onNavigateToHotels,
+                onNavigateToCinema = onNavigateToCinema,
+                onNavigateToShop = onNavigateToShop,
                 onNavigateToBranchLocator = onNavigateToBranchLocator,
                 isCustomer = isCustomer,
             )
@@ -244,6 +264,10 @@ private fun QuickActions(
     onNavigateToHistory: () -> Unit,
     onNavigateToBills: () -> Unit,
     onNavigateToChatbot: () -> Unit,
+    onNavigateToFlights: () -> Unit,
+    onNavigateToHotels: () -> Unit,
+    onNavigateToCinema: () -> Unit,
+    onNavigateToShop: () -> Unit,
     onNavigateToBranchLocator: () -> Unit,
     isCustomer: Boolean,
 ) {
@@ -278,6 +302,38 @@ private fun QuickActions(
                     title = "Lịch sử GD",
                     subtitle = "Sao kê giao dịch",
                     onClick = onNavigateToHistory,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                QuickActionCard(
+                    emoji = "✈️",
+                    title = "Vé máy bay",
+                    subtitle = "Đặt vé nội địa",
+                    onClick = onNavigateToFlights,
+                    modifier = Modifier.weight(1f),
+                )
+                QuickActionCard(
+                    emoji = "🏨",
+                    title = "Khách sạn",
+                    subtitle = "Đặt phòng resort",
+                    onClick = onNavigateToHotels,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                QuickActionCard(
+                    emoji = "🎬",
+                    title = "Vé xem phim",
+                    subtitle = "Sơ đồ ghế trực tiếp",
+                    onClick = onNavigateToCinema,
+                    modifier = Modifier.weight(1f),
+                )
+                QuickActionCard(
+                    emoji = "🛍️",
+                    title = "ME-Shop",
+                    subtitle = "Đồ công nghệ 1-chạm",
+                    onClick = onNavigateToShop,
                     modifier = Modifier.weight(1f),
                 )
             }

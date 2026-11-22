@@ -9,6 +9,10 @@ import com.mebanking.app.ui.chatbot.ChatbotViewModel
 import com.mebanking.app.ui.deposit.DepositViewModel
 import com.mebanking.app.ui.history.TransactionHistoryViewModel
 import com.mebanking.app.ui.home.HomeViewModel
+import com.mebanking.app.ui.lifestyle.cinema.CinemaBookingViewModel
+import com.mebanking.app.ui.lifestyle.flights.FlightBookingViewModel
+import com.mebanking.app.ui.lifestyle.hotels.HotelBookingViewModel
+import com.mebanking.app.ui.lifestyle.shop.ShopViewModel
 import com.mebanking.app.ui.navigation.BranchLocatorViewModel
 import com.mebanking.app.ui.officer.OfficerViewModel
 import com.mebanking.app.ui.transfer.TransferViewModel
@@ -93,6 +97,34 @@ class ViewModelFactory(
                     userDao = container.userDao,
                     sessionManager = container.sessionManager,
                     faceRecognitionService = container.faceRecognitionService,
+                ) as T
+            }
+            modelClass.isAssignableFrom(FlightBookingViewModel::class.java) -> {
+                FlightBookingViewModel(
+                    lifestyleRepository = container.lifestyleRepository,
+                    accountRepository = container.accountRepository,
+                    sessionManager = container.sessionManager,
+                ) as T
+            }
+            modelClass.isAssignableFrom(HotelBookingViewModel::class.java) -> {
+                HotelBookingViewModel(
+                    lifestyleRepository = container.lifestyleRepository,
+                    accountRepository = container.accountRepository,
+                    sessionManager = container.sessionManager,
+                ) as T
+            }
+            modelClass.isAssignableFrom(CinemaBookingViewModel::class.java) -> {
+                CinemaBookingViewModel(
+                    lifestyleRepository = container.lifestyleRepository,
+                    accountRepository = container.accountRepository,
+                    sessionManager = container.sessionManager,
+                ) as T
+            }
+            modelClass.isAssignableFrom(ShopViewModel::class.java) -> {
+                ShopViewModel(
+                    lifestyleRepository = container.lifestyleRepository,
+                    accountRepository = container.accountRepository,
+                    sessionManager = container.sessionManager,
                 ) as T
             }
             else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")

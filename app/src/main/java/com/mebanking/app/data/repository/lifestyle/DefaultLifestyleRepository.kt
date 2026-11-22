@@ -1,0 +1,322 @@
+package com.mebanking.app.data.repository.lifestyle
+
+import com.mebanking.app.data.local.dao.AccountDao
+import com.mebanking.app.data.local.dao.TransactionDao
+import com.mebanking.app.data.local.dao.lifestyle.CinemaDao
+import com.mebanking.app.data.local.dao.lifestyle.FlightDao
+import com.mebanking.app.data.local.dao.lifestyle.HotelDao
+import com.mebanking.app.data.local.dao.lifestyle.ShopDao
+import com.mebanking.app.data.local.entity.TransactionEntity
+import com.mebanking.app.data.local.entity.lifestyle.CinemaBookingEntity
+import com.mebanking.app.data.local.entity.lifestyle.CinemaEntity
+import com.mebanking.app.data.local.entity.lifestyle.FlightBookingEntity
+import com.mebanking.app.data.local.entity.lifestyle.FlightEntity
+import com.mebanking.app.data.local.entity.lifestyle.HotelBookingEntity
+import com.mebanking.app.data.local.entity.lifestyle.HotelEntity
+import com.mebanking.app.data.local.entity.lifestyle.MovieEntity
+import com.mebanking.app.data.local.entity.lifestyle.OrderEntity
+import com.mebanking.app.data.local.entity.lifestyle.OrderItemEntity
+import com.mebanking.app.data.local.entity.lifestyle.ProductEntity
+import com.mebanking.app.domain.model.DomainError
+import com.mebanking.app.domain.model.TransactionStatus
+import com.mebanking.app.domain.model.TransactionType
+import com.mebanking.app.domain.util.SafeMoneyMath
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withContext
+import java.security.SecureRandom
+import java.util.UUID
+
+class DefaultLifestyleRepository(
+    private val flightDao: FlightDao,
+    private val hotelDao: HotelDao,
+    private val cinemaDao: CinemaDao,
+    private val shopDao: ShopDao,
+    private val accountDao: AccountDao,
+    private val transactionDao: TransactionDao,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+) : LifestyleRepository {
+
+    private val random = SecureRandom()
+
+    private fun generateCode(prefix: String): String {
+        val num = 10000 + random.nextInt(90000)
+        return "$prefix-$num"
+    }
+
+    // Flights
+    override fun getAllFlights(): Flow<List<FlightEntity>> = flightDao.getAllFlights()
+
+    override fun searchFlights(origin: String, destination: String): Flow<List<FlightEntity>> =
+        flightDao.searchFlights(origin, destination)
+
+    override suspend fun getFlightById(id: Long): FlightEntity? = withContext(ioDispatcher) {
+        flightDao.getFlightById(id)
+    }
+
+    override suspend fun bookFlight(
+        userId: Long,
+        fromAccountId: Long,
+        flightId: Long,
+        passengerName: String,
+        seatNumber: String,
+    ): Result<FlightBookingEntity> = withContext(ioDispatcher) {
+        val flight = flightDao.getFlightById(flightId)
+            ?: return@withContext Result.failure(DomainError.NotFound("Không tìm thấy chuyến bay"))
+
+        val debitCount = accountDao.conditionalDebit(fromAccountId, flight.price)
+        if (debitCount != 1) {
+            return@withContext Result.failure(DomainError.InsufficientFunds())
+        }
+
+        val idempotencyKey = "flight_${flightId}_${UUID.randomUUID()}"
+        val tx = TransactionEntity(
+            fromAccountId = fromAccountId,
+            toAccountId = null,
+            amount = flight.price,
+            type = TransactionType.WITHDRAWAL,
+            status = TransactionStatus.SUCCESS,
+            note = "Thanh toán vé máy bay ${flight.flightNumber} ($seatNumber)",
+            idempotencyKey = idempotencyKey,
+            timestamp = System.currentTimeMillis(),
+        )
+        transactionDao.insert(tx)
+
+        val booking = FlightBookingEntity(
+            userId = userId,
+            flightId = flightId,
+            passengerName = passengerName,
+            seatNumber = seatNumber,
+            totalAmount = flight.price,
+            bookingCode = generateCode("FL"),
+            status = "CONFIRMED",
+            timestamp = System.currentTimeMillis(),
+        )
+        val bookingId = flightDao.insertBooking(booking)
+        Result.success(booking.copy(id = bookingId))
+    }
+
+    override fun getFlightBookings(userId: Long): Flow<List<FlightBookingEntity>> =
+        flightDao.getBookingsForUser(userId)
+
+    // Hotels
+    override fun getAllHotels(): Flow<List<HotelEntity>> = hotelDao.getAllHotels()
+
+    override fun searchHotelsByCity(city: String): Flow<List<HotelEntity>> =
+        hotelDao.searchHotelsByCity(city)
+
+    override suspend fun getHotelById(id: Long): HotelEntity? = withContext(ioDispatcher) {
+        hotelDao.getHotelById(id)
+    }
+
+    override suspend fun bookHotel(
+        userId: Long,
+        fromAccountId: Long,
+        hotelId: Long,
+        guestName: String,
+        roomType: String,
+        checkIn: String,
+        checkOut: String,
+        nights: Int,
+    ): Result<HotelBookingEntity> = withContext(ioDispatcher) {
+        val hotel = hotelDao.getHotelById(hotelId)
+            ?: return@withContext Result.failure(DomainError.NotFound("Không tìm thấy khách sạn"))
+
+        val totalAmount = SafeMoneyMath.safeMultiply(hotel.pricePerNight, nights.toLong())
+        val debitCount = accountDao.conditionalDebit(fromAccountId, totalAmount)
+        if (debitCount != 1) {
+            return@withContext Result.failure(DomainError.InsufficientFunds())
+        }
+
+        val idempotencyKey = "hotel_${hotelId}_${UUID.randomUUID()}"
+        val tx = TransactionEntity(
+            fromAccountId = fromAccountId,
+            toAccountId = null,
+            amount = totalAmount,
+            type = TransactionType.WITHDRAWAL,
+            status = TransactionStatus.SUCCESS,
+            note = "Đặt phòng khách sạn ${hotel.name} ($nights đêm)",
+            idempotencyKey = idempotencyKey,
+            timestamp = System.currentTimeMillis(),
+        )
+        transactionDao.insert(tx)
+
+        val booking = HotelBookingEntity(
+            userId = userId,
+            hotelId = hotelId,
+            guestName = guestName,
+            roomType = roomType,
+            checkInDate = checkIn,
+            checkOutDate = checkOut,
+            nights = nights,
+            totalAmount = totalAmount,
+            bookingCode = generateCode("HT"),
+            status = "CONFIRMED",
+            timestamp = System.currentTimeMillis(),
+        )
+        val bookingId = hotelDao.insertBooking(booking)
+        Result.success(booking.copy(id = bookingId))
+    }
+
+    override fun getHotelBookings(userId: Long): Flow<List<HotelBookingEntity>> =
+        hotelDao.getBookingsForUser(userId)
+
+    // Cinema
+    override fun getMovies(status: String?): Flow<List<MovieEntity>> =
+        if (status != null) cinemaDao.getMoviesByStatus(status) else cinemaDao.getAllMovies()
+
+    override fun getCinemas(): Flow<List<CinemaEntity>> = cinemaDao.getAllCinemas()
+
+    override suspend fun getBookedSeats(
+        movieId: Long,
+        cinemaId: Long,
+        showtime: String,
+    ): List<String> = withContext(ioDispatcher) {
+        val seatStrings = cinemaDao.getBookedSeats(movieId, cinemaId, showtime)
+        seatStrings.flatMap { it.split(",").map { s -> s.trim() } }
+    }
+
+    override suspend fun bookCinema(
+        userId: Long,
+        fromAccountId: Long,
+        movieId: Long,
+        cinemaId: Long,
+        showtime: String,
+        seats: List<String>,
+    ): Result<CinemaBookingEntity> = withContext(ioDispatcher) {
+        if (seats.isEmpty()) {
+            return@withContext Result.failure(DomainError.InvalidData())
+        }
+
+        val movie = cinemaDao.getMovieById(movieId)
+            ?: return@withContext Result.failure(DomainError.NotFound("Không tìm thấy phim"))
+        val cinema = cinemaDao.getCinemaById(cinemaId)
+            ?: return@withContext Result.failure(DomainError.NotFound("Không tìm thấy rạp"))
+
+        // Collision check for seats
+        val alreadyBooked = getBookedSeats(movieId, cinemaId, showtime)
+        val collision = seats.firstOrNull { it in alreadyBooked }
+        if (collision != null) {
+            return@withContext Result.failure(DomainError.DuplicateTransaction("Ghế $collision đã được người khác đặt"))
+        }
+
+        val totalAmount = SafeMoneyMath.safeMultiply(cinema.pricePerSeat, seats.size.toLong())
+        val debitCount = accountDao.conditionalDebit(fromAccountId, totalAmount)
+        if (debitCount != 1) {
+            return@withContext Result.failure(DomainError.InsufficientFunds())
+        }
+
+        val idempotencyKey = "cinema_${movieId}_${cinemaId}_${UUID.randomUUID()}"
+        val tx = TransactionEntity(
+            fromAccountId = fromAccountId,
+            toAccountId = null,
+            amount = totalAmount,
+            type = TransactionType.WITHDRAWAL,
+            status = TransactionStatus.SUCCESS,
+            note = "Mua vé phim ${movie.title} tại ${cinema.name} (${seats.joinToString(", ")})",
+            idempotencyKey = idempotencyKey,
+            timestamp = System.currentTimeMillis(),
+        )
+        transactionDao.insert(tx)
+
+        val booking = CinemaBookingEntity(
+            userId = userId,
+            movieId = movieId,
+            cinemaId = cinemaId,
+            movieTitle = movie.title,
+            cinemaName = cinema.name,
+            showtime = showtime,
+            seats = seats.joinToString(", "),
+            totalAmount = totalAmount,
+            bookingCode = generateCode("CN"),
+            status = "CONFIRMED",
+            timestamp = System.currentTimeMillis(),
+        )
+        val bookingId = cinemaDao.insertBooking(booking)
+        Result.success(booking.copy(id = bookingId))
+    }
+
+    override fun getCinemaBookings(userId: Long): Flow<List<CinemaBookingEntity>> =
+        cinemaDao.getBookingsForUser(userId)
+
+    // Shop
+    override fun getProducts(category: String?): Flow<List<ProductEntity>> =
+        if (category != null) shopDao.getProductsByCategory(category) else shopDao.getAllProducts()
+
+    override suspend fun getProductById(id: Long): ProductEntity? = withContext(ioDispatcher) {
+        shopDao.getProductById(id)
+    }
+
+    override suspend fun checkoutOrder(
+        userId: Long,
+        fromAccountId: Long,
+        items: List<Pair<ProductEntity, Int>>,
+        shippingAddress: String,
+        contactPhone: String,
+    ): Result<OrderEntity> = withContext(ioDispatcher) {
+        if (items.isEmpty()) {
+            return@withContext Result.failure(DomainError.InvalidData())
+        }
+
+        var totalAmount = 0L
+        for ((prod, qty) in items) {
+            val lineTotal = SafeMoneyMath.safeMultiply(prod.price, qty.toLong())
+            totalAmount = SafeMoneyMath.safeAdd(totalAmount, lineTotal)
+        }
+
+        val debitCount = accountDao.conditionalDebit(fromAccountId, totalAmount)
+        if (debitCount != 1) {
+            return@withContext Result.failure(DomainError.InsufficientFunds())
+        }
+
+        val orderCode = generateCode("ORD")
+        val idempotencyKey = "shop_${orderCode}_${UUID.randomUUID()}"
+        val tx = TransactionEntity(
+            fromAccountId = fromAccountId,
+            toAccountId = null,
+            amount = totalAmount,
+            type = TransactionType.WITHDRAWAL,
+            status = TransactionStatus.SUCCESS,
+            note = "Thanh toán đơn hàng ME-Shop $orderCode",
+            idempotencyKey = idempotencyKey,
+            timestamp = System.currentTimeMillis(),
+        )
+        transactionDao.insert(tx)
+
+        val totalItemCount = items.sumOf { it.second }
+        val order = OrderEntity(
+            userId = userId,
+            totalAmount = totalAmount,
+            shippingAddress = shippingAddress,
+            contactPhone = contactPhone,
+            itemCount = totalItemCount,
+            orderCode = orderCode,
+            status = "PROCESSING",
+            timestamp = System.currentTimeMillis(),
+        )
+        val orderId = shopDao.insertOrder(order)
+
+        val orderItems = items.map { (prod, qty) ->
+            OrderItemEntity(
+                orderId = orderId,
+                productId = prod.id,
+                productName = prod.name,
+                unitPrice = prod.price,
+                quantity = qty,
+                totalPrice = SafeMoneyMath.safeMultiply(prod.price, qty.toLong()),
+            )
+        }
+        shopDao.insertOrderItems(orderItems)
+
+        Result.success(order.copy(id = orderId))
+    }
+
+    override fun getOrders(userId: Long): Flow<List<OrderEntity>> =
+        shopDao.getOrdersForUser(userId)
+
+    override suspend fun getOrderItems(orderId: Long): List<OrderItemEntity> =
+        withContext(ioDispatcher) {
+            shopDao.getItemsForOrder(orderId)
+        }
+}

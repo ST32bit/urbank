@@ -38,6 +38,7 @@ class AppContainerTest {
         assertNotNull(container.simulatorRepository)
         assertNotNull(container.branchNavigationRepository)
         assertNotNull(container.chatbotRepository)
+        assertNotNull(container.lifestyleRepository)
         assertNotNull(container.sessionManager)
         assertNotNull(container.authService)
         assertNotNull(container.officerCustomerService)
@@ -62,6 +63,7 @@ class AppContainerTest {
         assertSame(container.transactionRepository, container.transactionRepository)
         assertSame(container.authenticationPolicy, container.authenticationPolicy)
         assertSame(container.otpService, container.otpService)
+        assertSame(container.lifestyleRepository, container.lifestyleRepository)
         assertSame(container.transactionService, container.transactionService)
     }
 }

@@ -7,6 +7,11 @@ import com.mebanking.app.data.local.entity.BranchEntity
 import com.mebanking.app.data.local.entity.ChatIntentEntity
 import com.mebanking.app.data.local.entity.ExternalBankEntity
 import com.mebanking.app.data.local.entity.UserEntity
+import com.mebanking.app.data.local.entity.lifestyle.CinemaEntity
+import com.mebanking.app.data.local.entity.lifestyle.FlightEntity
+import com.mebanking.app.data.local.entity.lifestyle.HotelEntity
+import com.mebanking.app.data.local.entity.lifestyle.MovieEntity
+import com.mebanking.app.data.local.entity.lifestyle.ProductEntity
 import com.mebanking.app.data.local.security.PasswordHasher
 import com.mebanking.app.domain.model.AccountType
 import com.mebanking.app.domain.model.BillStatus
@@ -245,6 +250,297 @@ object DatabaseSeeder {
                 targetScreen = "branches",
                 priority = 7,
             ),
+            ChatIntentEntity(
+                id = 5L,
+                intentCode = "book_flight",
+                patterns = listOf("đặt vé máy bay", "mua vé máy bay", "flight", "vé bay", "bay hà nội", "bay đà nẵng", "chuyến bay"),
+                responseTemplate = "MEbanking hỗ trợ tìm kiếm và đặt vé máy bay nội địa Vietnam Airlines, Vietjet, Bamboo với thanh toán tự động.",
+                targetScreen = "flights",
+                priority = 8,
+            ),
+            ChatIntentEntity(
+                id = 6L,
+                intentCode = "book_hotel",
+                patterns = listOf("đặt khách sạn", "tìm khách sạn", "hotel", "thuê phòng", "nghỉ dưỡng", "đặt phòng", "khach san"),
+                responseTemplate = "Tìm kiếm và đặt phòng khách sạn tại TP.HCM, Đà Lạt, Nha Trang, Phú Quốc, Hà Nội trực tiếp trên MEbanking.",
+                targetScreen = "hotels",
+                priority = 8,
+            ),
+            ChatIntentEntity(
+                id = 7L,
+                intentCode = "book_cinema",
+                patterns = listOf("vé xem phim", "mua vé xem phim", "cinema", "chiếu phim", "rạp phim", "phim rạp", "xem phim", "mua vé phim"),
+                responseTemplate = "Chọn phim, cụm rạp CGV/Galaxy/BHD và sơ đồ ghế tương tác trực quan ngay tại tính năng Đặt vé xem phim.",
+                targetScreen = "cinema",
+                priority = 8,
+            ),
+            ChatIntentEntity(
+                id = 8L,
+                intentCode = "shop_ecommerce",
+                patterns = listOf("mua sắm", "shopping", "cửa hàng", "shop", "mua điện thoại", "mua laptop", "tai nghe", "đồ công nghệ"),
+                responseTemplate = "Khám phá gian hàng thiết bị công nghệ chính hãng và thanh toán 1-chạm bằng tài khoản MEbanking.",
+                targetScreen = "shop",
+                priority = 8,
+            ),
+        )
+
+        fun initialFlights(): List<FlightEntity> = listOf(
+            FlightEntity(
+                id = 1L,
+                flightNumber = "VN128",
+                airline = "Vietnam Airlines",
+                departureCity = "TP. Hồ Chí Minh (SGN)",
+                arrivalCity = "Hà Nội (HAN)",
+                departureTime = "07:30",
+                arrivalTime = "09:40",
+                price = 1_850_000L,
+                totalSeats = 60,
+                availableSeats = 42,
+            ),
+            FlightEntity(
+                id = 2L,
+                flightNumber = "VJ152",
+                airline = "Vietjet Air",
+                departureCity = "TP. Hồ Chí Minh (SGN)",
+                arrivalCity = "Hà Nội (HAN)",
+                departureTime = "11:15",
+                arrivalTime = "13:25",
+                price = 1_250_000L,
+                totalSeats = 60,
+                availableSeats = 28,
+            ),
+            FlightEntity(
+                id = 3L,
+                flightNumber = "QH204",
+                airline = "Bamboo Airways",
+                departureCity = "TP. Hồ Chí Minh (SGN)",
+                arrivalCity = "Đà Nẵng (DAD)",
+                departureTime = "08:45",
+                arrivalTime = "10:05",
+                price = 1_120_000L,
+                totalSeats = 60,
+                availableSeats = 51,
+            ),
+            FlightEntity(
+                id = 4L,
+                flightNumber = "VN1360",
+                airline = "Vietnam Airlines",
+                departureCity = "TP. Hồ Chí Minh (SGN)",
+                arrivalCity = "Nha Trang (CXR)",
+                departureTime = "14:00",
+                arrivalTime = "15:05",
+                price = 980_000L,
+                totalSeats = 60,
+                availableSeats = 35,
+            ),
+            FlightEntity(
+                id = 5L,
+                flightNumber = "VJ326",
+                airline = "Vietjet Air",
+                departureCity = "TP. Hồ Chí Minh (SGN)",
+                arrivalCity = "Phú Quốc (PQC)",
+                departureTime = "09:20",
+                arrivalTime = "10:20",
+                price = 850_000L,
+                totalSeats = 60,
+                availableSeats = 19,
+            ),
+        )
+
+        fun initialHotels(): List<HotelEntity> = listOf(
+            HotelEntity(
+                id = 1L,
+                name = "Saigon Grand Luxury Hotel",
+                city = "TP. Hồ Chí Minh",
+                address = "Số 8 Đồng Khởi, Quận 1, TP. Hồ Chí Minh",
+                starRating = 5.0,
+                pricePerNight = 2_800_000L,
+                amenities = "Bể bơi vô cực, Buffet sáng 5 sao, Spa & Gym, Wifi tốc độ cao",
+                description = "Khách sạn sang trọng tọa lạc tại trung tâm Quận 1 với tầm nhìn sông Sài Gòn.",
+            ),
+            HotelEntity(
+                id = 2L,
+                name = "Dalat Palace Heritage Hotel",
+                city = "Đà Lạt",
+                address = "Số 2 Trần Phú, Phường 3, Đà Lạt, Lâm Đồng",
+                starRating = 4.8,
+                pricePerNight = 1_950_000L,
+                amenities = "Khu vườn kiểu Pháp, Bữa sáng phong phú, Sân tennis, Trà chiều",
+                description = "Biệt thự cổ phong cách Pháp cổ kính hướng trọn view Hồ Xuân Hương mộng mơ.",
+            ),
+            HotelEntity(
+                id = 3L,
+                name = "Nha Trang Horizon Beach Resort",
+                city = "Nha Trang",
+                address = "102 Trần Phú, Phường Lộc Thọ, TP. Nha Trang",
+                starRating = 4.7,
+                pricePerNight = 1_650_000L,
+                amenities = "Bãi biển riêng, Hồ bơi tầng thượng, Nhà hàng hải sản, Quầy Bar",
+                description = "Khu nghỉ dưỡng mặt biển cao cấp với toàn bộ phòng hướng biển tuyệt đẹp.",
+            ),
+            HotelEntity(
+                id = 4L,
+                name = "Sunset Sanato Resort & Villas",
+                city = "Phú Quốc",
+                address = "Bắc Bãi Trường, Dương Tơ, TP. Phú Quốc",
+                starRating = 4.6,
+                pricePerNight = 2_200_000L,
+                amenities = "View hoàng hôn nổi tiếng, Bể bơi gia đình, Xe đưa đón sân bay",
+                description = "Điểm ngắm hoàng hôn đẹp nhất đảo ngọc Phú Quốc với kiến trúc villa hiện đại.",
+            ),
+            HotelEntity(
+                id = 5L,
+                name = "Hanoi Opera Metropole Suites",
+                city = "Hà Nội",
+                address = "15 Ngô Quyền, Quận Hoàn Kiếm, Hà Nội",
+                starRating = 5.0,
+                pricePerNight = 3_500_000L,
+                amenities = "Phục vụ 24/7, Nhà hàng Pháp ẩm thực Michelin, Bể bơi bốn mùa",
+                description = "Biểu tượng khách sạn di sản lâu đời ngay cạnh Nhà hát Lớn Hà Nội.",
+            ),
+        )
+
+        fun initialMovies(): List<MovieEntity> = listOf(
+            MovieEntity(
+                id = 1L,
+                title = "Avengers: Secret Wars",
+                genre = "Hành động / Viễn tưởng",
+                durationMinutes = 155,
+                posterEmoji = "🦸‍♂️",
+                rating = 9.2,
+                releaseStatus = "NOW_SHOWING",
+                description = "Trận chiến đỉnh cao đa vũ trụ của các siêu anh hùng Marvel.",
+            ),
+            MovieEntity(
+                id = 2L,
+                title = "Interstellar 2: Beyond",
+                genre = "Khoa học viễn tưởng",
+                durationMinutes = 168,
+                posterEmoji = "🚀",
+                rating = 9.4,
+                releaseStatus = "NOW_SHOWING",
+                description = "Hành trình thám hiểm không gian vượt qua các hố đen và chiều không gian mới.",
+            ),
+            MovieEntity(
+                id = 3L,
+                title = "Mai: Ký Ức Thành Phố",
+                genre = "Tâm lý / Tình cảm",
+                durationMinutes = 130,
+                posterEmoji = "🌆",
+                rating = 8.6,
+                releaseStatus = "NOW_SHOWING",
+                description = "Bộ phim tình cảm sâu sắc về số phận con người và tình yêu nơi đô thị phồn hoa.",
+            ),
+            MovieEntity(
+                id = 4L,
+                title = "Dune: Messiah Part III",
+                genre = "Sử thi / Viễn tưởng",
+                durationMinutes = 160,
+                posterEmoji = "🏜️",
+                rating = 9.0,
+                releaseStatus = "NOW_SHOWING",
+                description = "Hồi kết hùng tráng của Paul Atreides trên hành tinh cát Arrakis.",
+            ),
+            MovieEntity(
+                id = 5L,
+                title = "Kung Fu Panda 5: Long Thần Giới",
+                genre = "Hoạt hình / Hài hước",
+                durationMinutes = 100,
+                posterEmoji = "🐼",
+                rating = 8.4,
+                releaseStatus = "COMING_SOON",
+                description = "Gấu Po trở lại với hành trình bảo vệ sự yên bình của thế giới linh hồn.",
+            ),
+        )
+
+        fun initialCinemas(): List<CinemaEntity> = listOf(
+            CinemaEntity(
+                id = 1L,
+                name = "CGV Landmark 81 IMAX",
+                address = "Tầng B1, TTTM Vincom Landmark 81, Bình Thạnh, TP.HCM",
+                showtimes = "09:30, 12:45, 15:30, 18:45, 21:30",
+                pricePerSeat = 140_000L,
+            ),
+            CinemaEntity(
+                id = 2L,
+                name = "Galaxy Cinema Nguyễn Du",
+                address = "116 Nguyễn Du, Quận 1, TP.HCM",
+                showtimes = "10:00, 13:15, 16:30, 19:45, 22:15",
+                pricePerSeat = 95_000L,
+            ),
+            CinemaEntity(
+                id = 3L,
+                name = "BHD Star Cineplex Bitexco",
+                address = "Tầng 3 & 4 Tòa nhà Bitexco, Quận 1, TP.HCM",
+                showtimes = "11:00, 14:00, 17:15, 20:30",
+                pricePerSeat = 110_000L,
+            ),
+        )
+
+        fun initialProducts(): List<ProductEntity> = listOf(
+            ProductEntity(
+                id = 1L,
+                name = "iPhone 16 Pro Max 256GB Titanium",
+                category = "Smartphone",
+                price = 34_990_000L,
+                emoji = "📱",
+                description = "Chip A18 Pro 3nm, khung viền Titanium siêu bền, nút Camera Control thế hệ mới.",
+                stock = 50,
+            ),
+            ProductEntity(
+                id = 2L,
+                name = "Samsung Galaxy S24 Ultra 512GB",
+                category = "Smartphone",
+                price = 31_490_000L,
+                emoji = "📱",
+                description = "Galaxy AI thông minh, bút S-Pen tích hợp, màn hình phẳng chống chói Dynamic AMOLED 2X.",
+                stock = 45,
+            ),
+            ProductEntity(
+                id = 3L,
+                name = "MacBook Pro 14 M3 Pro (18GB/512GB)",
+                category = "Laptop",
+                price = 49_990_000L,
+                emoji = "💻",
+                description = "Hiệu năng đồ họa đỉnh cao với chip M3 Pro, màn hình Liquid Retina XDR 120Hz.",
+                stock = 25,
+            ),
+            ProductEntity(
+                id = 4L,
+                name = "Dell XPS 13 Plus 9320 Core i7",
+                category = "Laptop",
+                price = 38_500_000L,
+                emoji = "💻",
+                description = "Thiết kế tương lai viền vô cực siêu mỏng nhẹ, bàn phím liền mạch và touchpad tàng hình.",
+                stock = 30,
+            ),
+            ProductEntity(
+                id = 5L,
+                name = "AirPods Pro 2 MagSafe USB-C",
+                category = "Audio",
+                price = 5_990_000L,
+                emoji = "🎧",
+                description = "Chống ồn chủ động gấp 2 lần, Adaptive Audio tự động thích ứng môi trường.",
+                stock = 80,
+            ),
+            ProductEntity(
+                id = 6L,
+                name = "Sony WH-1000XM5 Noise Canceling",
+                category = "Audio",
+                price = 7_490_000L,
+                emoji = "🎧",
+                description = "Tai nghe chụp tai chống ồn hàng đầu thế giới với bộ xử lý V1 + QN1 cao cấp.",
+                stock = 40,
+            ),
+            ProductEntity(
+                id = 7L,
+                name = "iPad Air 11 M2 128GB Wifi",
+                category = "Tablet",
+                price = 16_490_000L,
+                emoji = "📋",
+                description = "Sức mạnh từ chip Apple M2, hỗ trợ Apple Pencil Pro thế hệ mới nhất.",
+                stock = 60,
+            ),
         )
     }
 
@@ -260,5 +556,12 @@ object DatabaseSeeder {
         db.branchDao().insertAll(TestFixtures.initialBranches())
         db.billDao().insertAll(TestFixtures.initialBills())
         db.chatIntentDao().insertAll(TestFixtures.initialChatIntents())
+
+        // Lifestyle ecosystem fixtures
+        db.flightDao().insertFlights(TestFixtures.initialFlights())
+        db.hotelDao().insertHotels(TestFixtures.initialHotels())
+        db.cinemaDao().insertMovies(TestFixtures.initialMovies())
+        db.cinemaDao().insertCinemas(TestFixtures.initialCinemas())
+        db.shopDao().insertProducts(TestFixtures.initialProducts())
     }
 }

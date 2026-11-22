@@ -93,4 +93,22 @@ class AppDatabaseMigrationTest {
         cursor.close()
         helper.closeWhenFinished(migrated)
     }
+
+    @Test
+    fun migration2To3_addsLifestyleTables() {
+        val db = helper.createDatabase(testDbName, 2)
+        db.close()
+
+        val migrated = helper.runMigrationsAndValidate(
+            testDbName,
+            3,
+            true,
+            AppDatabase.MIGRATION_2_3,
+        )
+        val cursor = migrated.query("SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('flights', 'hotels', 'movies', 'cinemas', 'products', 'orders')")
+        assertTrue(cursor.moveToFirst())
+        assertEquals(6, cursor.getInt(0))
+        cursor.close()
+        helper.closeWhenFinished(migrated)
+    }
 }

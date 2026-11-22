@@ -40,7 +40,11 @@ class DatabaseSeederTest {
         assertEquals(5, database.externalBankDao().count())
         assertEquals(3, database.branchDao().count())
         assertEquals(3, database.billDao().count())
-        assertEquals(4, database.chatIntentDao().count())
+        assertEquals(8, database.chatIntentDao().count())
+        assertEquals(5, database.flightDao().count())
+        assertEquals(5, database.hotelDao().count())
+        assertEquals(5, database.cinemaDao().countMovies())
+        assertEquals(7, database.shopDao().countProducts())
 
         val customer = database.userDao().getById(DatabaseSeeder.TestFixtures.CUSTOMER_ID)
         assertNotNull(customer)

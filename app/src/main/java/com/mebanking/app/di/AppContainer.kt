@@ -18,6 +18,7 @@ import com.mebanking.app.data.repository.BranchNavigationRepository
 import com.mebanking.app.data.repository.ChatbotRepository
 import com.mebanking.app.data.repository.SimulatorRepository
 import com.mebanking.app.data.repository.TransactionRepository
+import com.mebanking.app.data.repository.lifestyle.LifestyleRepository
 import com.mebanking.app.domain.service.AccountService
 import com.mebanking.app.domain.service.AuthService
 import com.mebanking.app.domain.service.ChatbotService
@@ -48,6 +49,7 @@ interface AppContainer {
     val simulatorRepository: SimulatorRepository
     val branchNavigationRepository: BranchNavigationRepository
     val chatbotRepository: ChatbotRepository
+    val lifestyleRepository: LifestyleRepository
 
     val sessionManager: SessionManager
     val authService: AuthService

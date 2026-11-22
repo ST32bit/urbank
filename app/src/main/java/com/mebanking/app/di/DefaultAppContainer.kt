@@ -25,6 +25,8 @@ import com.mebanking.app.data.repository.DefaultSimulatorRepository
 import com.mebanking.app.data.repository.DefaultTransactionRepository
 import com.mebanking.app.data.repository.SimulatorRepository
 import com.mebanking.app.data.repository.TransactionRepository
+import com.mebanking.app.data.repository.lifestyle.DefaultLifestyleRepository
+import com.mebanking.app.data.repository.lifestyle.LifestyleRepository
 import com.mebanking.app.domain.service.AccountService
 import com.mebanking.app.domain.service.AuthService
 import com.mebanking.app.domain.service.ChatbotService
@@ -149,6 +151,17 @@ class DefaultAppContainer(
     override val chatbotRepository: ChatbotRepository by lazy {
         DefaultChatbotRepository(
             chatIntentDao = chatIntentDao,
+        )
+    }
+
+    override val lifestyleRepository: LifestyleRepository by lazy {
+        DefaultLifestyleRepository(
+            flightDao = database.flightDao(),
+            hotelDao = database.hotelDao(),
+            cinemaDao = database.cinemaDao(),
+            shopDao = database.shopDao(),
+            accountDao = accountDao,
+            transactionDao = transactionDao,
         )
     }
 

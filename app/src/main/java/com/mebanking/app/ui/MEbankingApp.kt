@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -21,6 +22,10 @@ import com.mebanking.app.ui.chatbot.ChatbotScreen
 import com.mebanking.app.ui.deposit.DepositScreen
 import com.mebanking.app.ui.history.TransactionHistoryScreen
 import com.mebanking.app.ui.home.HomeScreen
+import com.mebanking.app.ui.lifestyle.cinema.CinemaBookingScreen
+import com.mebanking.app.ui.lifestyle.flights.FlightBookingScreen
+import com.mebanking.app.ui.lifestyle.hotels.HotelBookingScreen
+import com.mebanking.app.ui.lifestyle.shop.ShopScreen
 import com.mebanking.app.ui.navigation.BranchLocatorScreen
 import com.mebanking.app.ui.officer.OfficerDashboardScreen
 import com.mebanking.app.ui.transfer.TransferScreen
@@ -102,6 +107,26 @@ private fun AuthenticatedApp(
                         navController.navigate("bills") { launchSingleTop = true }
                     }
                 },
+                onNavigateToFlights = {
+                    if (isCustomer) {
+                        navController.navigate("flights") { launchSingleTop = true }
+                    }
+                },
+                onNavigateToHotels = {
+                    if (isCustomer) {
+                        navController.navigate("hotels") { launchSingleTop = true }
+                    }
+                },
+                onNavigateToCinema = {
+                    if (isCustomer) {
+                        navController.navigate("cinema") { launchSingleTop = true }
+                    }
+                },
+                onNavigateToShop = {
+                    if (isCustomer) {
+                        navController.navigate("shop") { launchSingleTop = true }
+                    }
+                },
                 onNavigateToChatbot = {
                     navController.navigate("chatbot") { launchSingleTop = true }
                 },
@@ -150,10 +175,50 @@ private fun AuthenticatedApp(
                         "bills" -> if (isCustomer) {
                             navController.navigate("bills") { launchSingleTop = true }
                         }
+                        "flights" -> if (isCustomer) {
+                            navController.navigate("flights") { launchSingleTop = true }
+                        }
+                        "hotels" -> if (isCustomer) {
+                            navController.navigate("hotels") { launchSingleTop = true }
+                        }
+                        "cinema" -> if (isCustomer) {
+                            navController.navigate("cinema") { launchSingleTop = true }
+                        }
+                        "shop" -> if (isCustomer) {
+                            navController.navigate("shop") { launchSingleTop = true }
+                        }
                         "branches" -> navController.navigate("branch_locator") { launchSingleTop = true }
                         "home" -> navController.popBackStack("home", inclusive = false)
                     }
                 },
+            )
+        }
+        composable("flights") {
+            val container = (LocalContext.current.applicationContext as MEbankingApplication).container
+            FlightBookingScreen(
+                viewModel = viewModel(factory = container.viewModelFactory),
+                onNavigateBack = { navController.popBackStack() },
+            )
+        }
+        composable("hotels") {
+            val container = (LocalContext.current.applicationContext as MEbankingApplication).container
+            HotelBookingScreen(
+                viewModel = viewModel(factory = container.viewModelFactory),
+                onNavigateBack = { navController.popBackStack() },
+            )
+        }
+        composable("cinema") {
+            val container = (LocalContext.current.applicationContext as MEbankingApplication).container
+            CinemaBookingScreen(
+                viewModel = viewModel(factory = container.viewModelFactory),
+                onNavigateBack = { navController.popBackStack() },
+            )
+        }
+        composable("shop") {
+            val container = (LocalContext.current.applicationContext as MEbankingApplication).container
+            ShopScreen(
+                viewModel = viewModel(factory = container.viewModelFactory),
+                onNavigateBack = { navController.popBackStack() },
             )
         }
         composable("account_detail/{accountId}") { backStackEntry ->
