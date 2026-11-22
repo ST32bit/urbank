@@ -51,6 +51,9 @@ fun HomeScreen(
     ),
     onNavigateToBranchLocator: () -> Unit = {},
     onNavigateToTransfer: () -> Unit = {},
+    onNavigateToDeposit: () -> Unit = {},
+    onNavigateToWithdraw: () -> Unit = {},
+    onNavigateToHistory: () -> Unit = {},
     onNavigateToBills: () -> Unit = {},
     onNavigateToChatbot: () -> Unit = {},
     onNavigateToAccountDetail: (Long) -> Unit = {},
@@ -64,6 +67,9 @@ fun HomeScreen(
         onRetry = viewModel::refresh,
         onNavigateToBranchLocator = onNavigateToBranchLocator,
         onNavigateToTransfer = onNavigateToTransfer,
+        onNavigateToDeposit = onNavigateToDeposit,
+        onNavigateToWithdraw = onNavigateToWithdraw,
+        onNavigateToHistory = onNavigateToHistory,
         onNavigateToBills = onNavigateToBills,
         onNavigateToChatbot = onNavigateToChatbot,
         onNavigateToAccountDetail = onNavigateToAccountDetail,
@@ -81,6 +87,9 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
     onNavigateToBranchLocator: () -> Unit = {},
     onNavigateToTransfer: () -> Unit = {},
+    onNavigateToDeposit: () -> Unit = {},
+    onNavigateToWithdraw: () -> Unit = {},
+    onNavigateToHistory: () -> Unit = {},
     onNavigateToBills: () -> Unit = {},
     onNavigateToChatbot: () -> Unit = {},
     onNavigateToAccountDetail: (Long) -> Unit = {},
@@ -112,6 +121,9 @@ fun HomeScreen(
                 uiState = uiState,
                 onNavigateToBranchLocator = onNavigateToBranchLocator,
                 onNavigateToTransfer = onNavigateToTransfer,
+                onNavigateToDeposit = onNavigateToDeposit,
+                onNavigateToWithdraw = onNavigateToWithdraw,
+                onNavigateToHistory = onNavigateToHistory,
                 onNavigateToBills = onNavigateToBills,
                 onNavigateToChatbot = onNavigateToChatbot,
                 onNavigateToAccountDetail = onNavigateToAccountDetail,
@@ -167,6 +179,9 @@ private fun AccountsContent(
     uiState: HomeUiState,
     onNavigateToBranchLocator: () -> Unit,
     onNavigateToTransfer: () -> Unit,
+    onNavigateToDeposit: () -> Unit,
+    onNavigateToWithdraw: () -> Unit,
+    onNavigateToHistory: () -> Unit,
     onNavigateToBills: () -> Unit,
     onNavigateToChatbot: () -> Unit,
     onNavigateToAccountDetail: (Long) -> Unit,
@@ -184,6 +199,9 @@ private fun AccountsContent(
         item {
             QuickActions(
                 onNavigateToTransfer = onNavigateToTransfer,
+                onNavigateToDeposit = onNavigateToDeposit,
+                onNavigateToWithdraw = onNavigateToWithdraw,
+                onNavigateToHistory = onNavigateToHistory,
                 onNavigateToBills = onNavigateToBills,
                 onNavigateToChatbot = onNavigateToChatbot,
                 onNavigateToBranchLocator = onNavigateToBranchLocator,
@@ -221,6 +239,9 @@ private fun AccountsContent(
 @Composable
 private fun QuickActions(
     onNavigateToTransfer: () -> Unit,
+    onNavigateToDeposit: () -> Unit,
+    onNavigateToWithdraw: () -> Unit,
+    onNavigateToHistory: () -> Unit,
     onNavigateToBills: () -> Unit,
     onNavigateToChatbot: () -> Unit,
     onNavigateToBranchLocator: () -> Unit,
@@ -237,29 +258,71 @@ private fun QuickActions(
                     modifier = Modifier.weight(1f),
                 )
                 QuickActionCard(
+                    emoji = "📥",
+                    title = "Nạp tiền",
+                    subtitle = "Nạp tiền tài khoản",
+                    onClick = onNavigateToDeposit,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                QuickActionCard(
+                    emoji = "🏧",
+                    title = "Rút tiền",
+                    subtitle = "Rút tiền mặt ATM",
+                    onClick = onNavigateToWithdraw,
+                    modifier = Modifier.weight(1f),
+                )
+                QuickActionCard(
+                    emoji = "📋",
+                    title = "Lịch sử GD",
+                    subtitle = "Sao kê giao dịch",
+                    onClick = onNavigateToHistory,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                QuickActionCard(
                     emoji = "🧾",
                     title = "Hóa đơn",
                     subtitle = "Điện, nước, internet",
                     onClick = onNavigateToBills,
                     modifier = Modifier.weight(1f),
                 )
+                QuickActionCard(
+                    emoji = "💬",
+                    title = "Trợ lý ảo",
+                    subtitle = "Hỏi đáp ngoại tuyến",
+                    onClick = onNavigateToChatbot,
+                    modifier = Modifier.weight(1f),
+                )
             }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            QuickActionCard(
-                emoji = "💬",
-                title = "Trợ lý ảo",
-                subtitle = "Hỏi đáp ngoại tuyến",
-                onClick = onNavigateToChatbot,
-                modifier = Modifier.weight(1f),
-            )
-            QuickActionCard(
-                emoji = "📍",
-                title = "Chi nhánh & ATM",
-                subtitle = "Chỉ đường đi bộ",
-                onClick = onNavigateToBranchLocator,
-                modifier = Modifier.weight(1f),
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                QuickActionCard(
+                    emoji = "📍",
+                    title = "Chi nhánh & ATM",
+                    subtitle = "Chỉ đường đi bộ",
+                    onClick = onNavigateToBranchLocator,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                QuickActionCard(
+                    emoji = "💬",
+                    title = "Trợ lý ảo",
+                    subtitle = "Hỏi đáp ngoại tuyến",
+                    onClick = onNavigateToChatbot,
+                    modifier = Modifier.weight(1f),
+                )
+                QuickActionCard(
+                    emoji = "📍",
+                    title = "Chi nhánh & ATM",
+                    subtitle = "Chỉ đường đi bộ",
+                    onClick = onNavigateToBranchLocator,
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
     }
 }

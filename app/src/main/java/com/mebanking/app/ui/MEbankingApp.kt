@@ -18,9 +18,13 @@ import com.mebanking.app.ui.account.AccountDetailScreen
 import com.mebanking.app.ui.auth.LoginScreen
 import com.mebanking.app.ui.bills.BillPaymentScreen
 import com.mebanking.app.ui.chatbot.ChatbotScreen
+import com.mebanking.app.ui.deposit.DepositScreen
+import com.mebanking.app.ui.history.TransactionHistoryScreen
 import com.mebanking.app.ui.home.HomeScreen
 import com.mebanking.app.ui.navigation.BranchLocatorScreen
+import com.mebanking.app.ui.officer.OfficerDashboardScreen
 import com.mebanking.app.ui.transfer.TransferScreen
+import com.mebanking.app.ui.withdraw.WithdrawScreen
 
 /**
  * Root composable hosting authentication gating and top-level Compose
@@ -40,10 +44,18 @@ fun MEbankingApp() {
         color = MaterialTheme.colorScheme.background,
     ) {
         when (val state = sessionState) {
-            is SessionState.Authenticated -> AuthenticatedApp(
-                isCustomer = state.user.role == Role.CUSTOMER,
-                onLogout = { container.sessionManager.logout() },
-            )
+            is SessionState.Authenticated -> {
+                if (state.user.role == Role.OFFICER) {
+                    OfficerDashboardScreen(
+                        onLogout = { container.sessionManager.logout() },
+                    )
+                } else {
+                    AuthenticatedApp(
+                        isCustomer = true,
+                        onLogout = { container.sessionManager.logout() },
+                    )
+                }
+            }
             else -> LoginScreen()
         }
     }
@@ -70,6 +82,21 @@ private fun AuthenticatedApp(
                         navController.navigate("transfer") { launchSingleTop = true }
                     }
                 },
+                onNavigateToDeposit = {
+                    if (isCustomer) {
+                        navController.navigate("deposit") { launchSingleTop = true }
+                    }
+                },
+                onNavigateToWithdraw = {
+                    if (isCustomer) {
+                        navController.navigate("withdraw") { launchSingleTop = true }
+                    }
+                },
+                onNavigateToHistory = {
+                    if (isCustomer) {
+                        navController.navigate("history") { launchSingleTop = true }
+                    }
+                },
                 onNavigateToBills = {
                     if (isCustomer) {
                         navController.navigate("bills") { launchSingleTop = true }
@@ -91,6 +118,15 @@ private fun AuthenticatedApp(
         composable("transfer") {
             TransferScreen(onBack = { navController.popBackStack() })
         }
+        composable("deposit") {
+            DepositScreen(onBack = { navController.popBackStack() })
+        }
+        composable("withdraw") {
+            WithdrawScreen(onBack = { navController.popBackStack() })
+        }
+        composable("history") {
+            TransactionHistoryScreen(onBack = { navController.popBackStack() })
+        }
         composable("bills") {
             BillPaymentScreen(onBack = { navController.popBackStack() })
         }
@@ -101,6 +137,15 @@ private fun AuthenticatedApp(
                     when (target) {
                         "transfer" -> if (isCustomer) {
                             navController.navigate("transfer") { launchSingleTop = true }
+                        }
+                        "deposit" -> if (isCustomer) {
+                            navController.navigate("deposit") { launchSingleTop = true }
+                        }
+                        "withdraw" -> if (isCustomer) {
+                            navController.navigate("withdraw") { launchSingleTop = true }
+                        }
+                        "history" -> if (isCustomer) {
+                            navController.navigate("history") { launchSingleTop = true }
                         }
                         "bills" -> if (isCustomer) {
                             navController.navigate("bills") { launchSingleTop = true }

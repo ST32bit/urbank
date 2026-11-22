@@ -6,9 +6,13 @@ import com.mebanking.app.ui.account.AccountDetailViewModel
 import com.mebanking.app.ui.auth.LoginViewModel
 import com.mebanking.app.ui.bills.BillPaymentViewModel
 import com.mebanking.app.ui.chatbot.ChatbotViewModel
+import com.mebanking.app.ui.deposit.DepositViewModel
+import com.mebanking.app.ui.history.TransactionHistoryViewModel
 import com.mebanking.app.ui.home.HomeViewModel
 import com.mebanking.app.ui.navigation.BranchLocatorViewModel
+import com.mebanking.app.ui.officer.OfficerViewModel
 import com.mebanking.app.ui.transfer.TransferViewModel
+import com.mebanking.app.ui.withdraw.WithdrawViewModel
 
 class ViewModelFactory(
     private val container: AppContainer,
@@ -39,6 +43,7 @@ class ViewModelFactory(
                     transactionService = container.transactionService,
                     accountRepository = container.accountRepository,
                     sessionManager = container.sessionManager,
+                    otpService = container.otpService,
                 ) as T
             }
             modelClass.isAssignableFrom(BillPaymentViewModel::class.java) -> {
@@ -57,6 +62,37 @@ class ViewModelFactory(
                 AccountDetailViewModel(
                     accountService = container.accountService,
                     sessionManager = container.sessionManager,
+                ) as T
+            }
+            modelClass.isAssignableFrom(DepositViewModel::class.java) -> {
+                DepositViewModel(
+                    transactionService = container.transactionService,
+                    accountRepository = container.accountRepository,
+                    sessionManager = container.sessionManager,
+                ) as T
+            }
+            modelClass.isAssignableFrom(WithdrawViewModel::class.java) -> {
+                WithdrawViewModel(
+                    transactionService = container.transactionService,
+                    accountRepository = container.accountRepository,
+                    sessionManager = container.sessionManager,
+                ) as T
+            }
+            modelClass.isAssignableFrom(TransactionHistoryViewModel::class.java) -> {
+                TransactionHistoryViewModel(
+                    transactionRepository = container.transactionRepository,
+                    accountRepository = container.accountRepository,
+                    sessionManager = container.sessionManager,
+                ) as T
+            }
+            modelClass.isAssignableFrom(OfficerViewModel::class.java) -> {
+                OfficerViewModel(
+                    officerCustomerService = container.officerCustomerService,
+                    accountService = container.accountService,
+                    accountRepository = container.accountRepository,
+                    userDao = container.userDao,
+                    sessionManager = container.sessionManager,
+                    faceRecognitionService = container.faceRecognitionService,
                 ) as T
             }
             else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")

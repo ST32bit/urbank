@@ -5,6 +5,7 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mebanking.app.data.local.AppDatabase
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -18,7 +19,8 @@ import java.io.File
 @Config(sdk = [34])
 class AppDatabaseMigrationTest {
 
-    private val testDbName = "migration-test.db"
+    private val testDbName: String
+        get() = InstrumentationRegistry.getInstrumentation().targetContext.getDatabasePath("migration-test.db").absolutePath
 
     @get:Rule
     val helper: MigrationTestHelper = MigrationTestHelper(

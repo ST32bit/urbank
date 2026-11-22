@@ -1,0 +1,589 @@
+package com.mebanking.app.ui.officer
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.mebanking.app.MEbankingApplication
+import com.mebanking.app.data.local.entity.UserEntity
+import com.mebanking.app.domain.model.Account
+import com.mebanking.app.domain.model.AccountType
+import com.mebanking.app.domain.util.CurrencyFormatter
+import com.mebanking.app.ui.common.label
+
+@Composable
+fun OfficerDashboardScreen(
+    onLogout: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: OfficerViewModel = viewModel(
+        factory = (LocalContext.current.applicationContext as MEbankingApplication).container.viewModelFactory,
+    ),
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    OfficerDashboardContent(
+        uiState = uiState,
+        onLogout = onLogout,
+        onSearchQueryChanged = viewModel::onSearchQueryChanged,
+        onCustomerSelected = viewModel::onCustomerSelected,
+        onNewUsernameChanged = viewModel::onNewUsernameChanged,
+        onNewPasswordChanged = viewModel::onNewPasswordChanged,
+        onNewFullNameChanged = viewModel::onNewFullNameChanged,
+        onNewEmailChanged = viewModel::onNewEmailChanged,
+        onNewPhoneChanged = viewModel::onNewPhoneChanged,
+        onNewKycChanged = viewModel::onNewKycChanged,
+        onCreateCustomer = viewModel::createCustomer,
+        onOpenEditCustomerDialog = viewModel::openEditCustomerDialog,
+        onCloseEditCustomerDialog = viewModel::closeEditCustomerDialog,
+        onEditFullNameChanged = viewModel::onEditFullNameChanged,
+        onEditEmailChanged = viewModel::onEditEmailChanged,
+        onEditPhoneChanged = viewModel::onEditPhoneChanged,
+        onEditKycChanged = viewModel::onEditKycChanged,
+        onSaveCustomerProfile = viewModel::saveCustomerProfile,
+        onOpenModifyInterestDialog = viewModel::openModifyInterestDialog,
+        onCloseModifyInterestDialog = viewModel::closeModifyInterestDialog,
+        onInterestRateInputChanged = viewModel::onInterestRateInputChanged,
+        onSaveInterestRate = viewModel::saveInterestRate,
+        modifier = modifier,
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun OfficerDashboardContent(
+    uiState: OfficerUiState,
+    onLogout: () -> Unit,
+    onSearchQueryChanged: (String) -> Unit,
+    onCustomerSelected: (UserEntity) -> Unit,
+    onNewUsernameChanged: (String) -> Unit,
+    onNewPasswordChanged: (String) -> Unit,
+    onNewFullNameChanged: (String) -> Unit,
+    onNewEmailChanged: (String) -> Unit,
+    onNewPhoneChanged: (String) -> Unit,
+    onNewKycChanged: (Boolean) -> Unit,
+    onCreateCustomer: () -> Unit,
+    onOpenEditCustomerDialog: () -> Unit,
+    onCloseEditCustomerDialog: () -> Unit,
+    onEditFullNameChanged: (String) -> Unit,
+    onEditEmailChanged: (String) -> Unit,
+    onEditPhoneChanged: (String) -> Unit,
+    onEditKycChanged: (Boolean) -> Unit,
+    onSaveCustomerProfile: () -> Unit,
+    onOpenModifyInterestDialog: (Account) -> Unit,
+    onCloseModifyInterestDialog: () -> Unit,
+    onInterestRateInputChanged: (String) -> Unit,
+    onSaveInterestRate: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var selectedTab by remember { mutableIntStateOf(0) }
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        topBar = {
+            TopAppBar(
+                title = { Text("Quản trị Cán bộ (Officer)") },
+                actions = {
+                    TextButton(onClick = onLogout) {
+                        Text("Đăng xuất")
+                    }
+                },
+            )
+        },
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+        ) {
+            TabRow(selectedTabIndex = selectedTab) {
+                Tab(
+                    selected = selectedTab == 0,
+                    onClick = { selectedTab = 0 },
+                    text = { Text("Khách hàng") },
+                )
+                Tab(
+                    selected = selectedTab == 1,
+                    onClick = { selectedTab = 1 },
+                    text = { Text("Mở tài khoản") },
+                )
+            }
+
+            if (uiState.errorMessage != null) {
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                ) {
+                    Text(
+                        text = uiState.errorMessage,
+                        modifier = Modifier.padding(12.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+
+            if (uiState.successMessage != null) {
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                ) {
+                    Text(
+                        text = uiState.successMessage,
+                        modifier = Modifier.padding(12.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+
+            when (selectedTab) {
+                0 -> CustomerListTab(
+                    uiState = uiState,
+                    onSearchQueryChanged = onSearchQueryChanged,
+                    onCustomerSelected = onCustomerSelected,
+                    onOpenEditDialog = onOpenEditCustomerDialog,
+                    onOpenInterestDialog = onOpenModifyInterestDialog,
+                )
+                1 -> CreateCustomerTab(
+                    uiState = uiState,
+                    onUsernameChanged = onNewUsernameChanged,
+                    onPasswordChanged = onNewPasswordChanged,
+                    onFullNameChanged = onNewFullNameChanged,
+                    onEmailChanged = onNewEmailChanged,
+                    onPhoneChanged = onNewPhoneChanged,
+                    onKycChanged = onNewKycChanged,
+                    onSubmit = onCreateCustomer,
+                )
+            }
+        }
+    }
+
+    if (uiState.showEditCustomerDialog) {
+        EditCustomerDialog(
+            uiState = uiState,
+            onFullNameChanged = onEditFullNameChanged,
+            onEmailChanged = onEditEmailChanged,
+            onPhoneChanged = onEditPhoneChanged,
+            onKycChanged = onEditKycChanged,
+            onConfirm = onSaveCustomerProfile,
+            onDismiss = onCloseEditCustomerDialog,
+        )
+    }
+
+    if (uiState.showInterestDialog) {
+        ModifyInterestDialog(
+            account = uiState.selectedSavingAccount,
+            rateInput = uiState.interestRateInput,
+            isSubmitting = uiState.isSubmitting,
+            onRateChanged = onInterestRateInputChanged,
+            onConfirm = onSaveInterestRate,
+            onDismiss = onCloseModifyInterestDialog,
+        )
+    }
+}
+
+@Composable
+private fun CustomerListTab(
+    uiState: OfficerUiState,
+    onSearchQueryChanged: (String) -> Unit,
+    onCustomerSelected: (UserEntity) -> Unit,
+    onOpenEditDialog: () -> Unit,
+    onOpenInterestDialog: (Account) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp),
+    ) {
+        OutlinedTextField(
+            value = uiState.searchQuery,
+            onValueChange = onSearchQueryChanged,
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Tìm kiếm khách hàng (Tên, SĐT, Email)") },
+            singleLine = true,
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        if (uiState.isLoading) {
+            CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
+        } else {
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                items(uiState.filteredCustomers, key = { it.id }) { customer ->
+                    val isSelected = uiState.selectedCustomer?.id == customer.id
+                    Card(
+                        onClick = { onCustomerSelected(customer) },
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = customer.fullName,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    text = if (customer.kycVerified) "✓ eKYC Đạt" else "⚠ Chưa eKYC",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (customer.kycVerified) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                            Text(
+                                text = "Username: ${customer.username} • SĐT: ${customer.phone}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = "Email: ${customer.email}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+
+                            if (isSelected) {
+                                Spacer(modifier = Modifier.height(10.dp))
+                                HorizontalDivider()
+                                Spacer(modifier = Modifier.height(8.dp))
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = "Danh sách tài khoản:",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    OutlinedButton(onClick = onOpenEditDialog) {
+                                        Text("Sửa hồ sơ")
+                                    }
+                                }
+
+                                if (uiState.customerAccounts.isEmpty()) {
+                                    Text("Khách hàng chưa có tài khoản", style = MaterialTheme.typography.bodySmall)
+                                } else {
+                                    uiState.customerAccounts.forEach { acc ->
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 4.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Column {
+                                                Text(
+                                                    "${acc.accountType.label()} • ${acc.accountNumber}",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                )
+                                                Text(
+                                                    CurrencyFormatter.formatVnd(acc.balance),
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                )
+                                                if (acc.accountType == AccountType.SAVING) {
+                                                    Text(
+                                                        "Lãi suất: ${acc.interestRate}%/năm",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.primary,
+                                                    )
+                                                }
+                                            }
+                                            if (acc.accountType == AccountType.SAVING) {
+                                                TextButton(onClick = { onOpenInterestDialog(acc) }) {
+                                                    Text("Đổi lãi suất")
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CreateCustomerTab(
+    uiState: OfficerUiState,
+    onUsernameChanged: (String) -> Unit,
+    onPasswordChanged: (String) -> Unit,
+    onFullNameChanged: (String) -> Unit,
+    onEmailChanged: (String) -> Unit,
+    onPhoneChanged: (String) -> Unit,
+    onKycChanged: (Boolean) -> Unit,
+    onSubmit: () -> Unit,
+) {
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            Text(
+                text = "Tạo tài khoản khách hàng mới",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = "Hệ thống sẽ tự động khởi tạo 1 tài khoản thanh toán (Checking Account) số dư 0 VND.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        item {
+            OutlinedTextField(
+                value = uiState.newFullName,
+                onValueChange = onFullNameChanged,
+                label = { Text("Họ và tên khách hàng") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+            )
+        }
+
+        item {
+            OutlinedTextField(
+                value = uiState.newUsername,
+                onValueChange = onUsernameChanged,
+                label = { Text("Tên đăng nhập (4-32 ký tự)") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+            )
+        }
+
+        item {
+            OutlinedTextField(
+                value = uiState.newPassword,
+                onValueChange = onPasswordChanged,
+                label = { Text("Mật khẩu (tối thiểu 8 ký tự)") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+            )
+        }
+
+        item {
+            OutlinedTextField(
+                value = uiState.newEmail,
+                onValueChange = onEmailChanged,
+                label = { Text("Địa chỉ Email") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+            )
+        }
+
+        item {
+            OutlinedTextField(
+                value = uiState.newPhone,
+                onValueChange = onPhoneChanged,
+                label = { Text("Số điện thoại (10 số, bắt đầu bằng 0)") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+            )
+        }
+
+        item {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.clickable { onKycChanged(!uiState.isNewCustomerKycVerified) },
+            ) {
+                Checkbox(
+                    checked = uiState.isNewCustomerKycVerified,
+                    onCheckedChange = onKycChanged,
+                )
+                Text(
+                    text = "Đã xác thực định danh eKYC tại quầy giao dịch",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+
+        item {
+            Button(
+                onClick = onSubmit,
+                enabled = !uiState.isSubmitting &&
+                    uiState.newUsername.isNotBlank() &&
+                    uiState.newPassword.length >= 8 &&
+                    uiState.newFullName.length >= 2,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                if (uiState.isSubmitting) {
+                    CircularProgressIndicator(strokeWidth = 2.dp)
+                } else {
+                    Text("Tạo khách hàng & Mở tài khoản")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditCustomerDialog(
+    uiState: OfficerUiState,
+    onFullNameChanged: (String) -> Unit,
+    onEmailChanged: (String) -> Unit,
+    onPhoneChanged: (String) -> Unit,
+    onKycChanged: (Boolean) -> Unit,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Cập nhật thông tin khách hàng") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = uiState.editFullName,
+                    onValueChange = onFullNameChanged,
+                    label = { Text("Họ và tên") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                )
+                OutlinedTextField(
+                    value = uiState.editEmail,
+                    onValueChange = onEmailChanged,
+                    label = { Text("Email") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                )
+                OutlinedTextField(
+                    value = uiState.editPhone,
+                    onValueChange = onPhoneChanged,
+                    label = { Text("Số điện thoại") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(
+                        checked = uiState.editKycVerified,
+                        onCheckedChange = onKycChanged,
+                    )
+                    Text("Đã xác thực eKYC", style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = onConfirm, enabled = !uiState.isSubmitting) {
+                Text("Lưu thay đổi")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Hủy")
+            }
+        },
+    )
+}
+
+@Composable
+private fun ModifyInterestDialog(
+    account: Account?,
+    rateInput: String,
+    isSubmitting: Boolean,
+    onRateChanged: (String) -> Unit,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Điều chỉnh lãi suất tiết kiệm") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Tài khoản: ${account?.accountNumber ?: ""}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = "Lãi suất hiện tại: ${account?.interestRate ?: 0.0}%/năm",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                OutlinedTextField(
+                    value = rateInput,
+                    onValueChange = onRateChanged,
+                    label = { Text("Lãi suất mới (%/năm)") },
+                    placeholder = { Text("Ví dụ: 6.5") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            Button(onClick = onConfirm, enabled = !isSubmitting) {
+                Text("Cập nhật")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Hủy")
+            }
+        },
+    )
+}

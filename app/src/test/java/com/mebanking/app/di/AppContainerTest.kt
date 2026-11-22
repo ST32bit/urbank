@@ -45,6 +45,7 @@ class AppContainerTest {
         assertNotNull(container.faceRecognitionService)
         assertNotNull(container.transactionService)
         assertNotNull(container.authenticationPolicy)
+        assertNotNull(container.otpService)
         assertNotNull(container.viewModelFactory)
     }
 
@@ -60,6 +61,7 @@ class AppContainerTest {
         assertSame(container.faceRecognitionService, container.faceRecognitionService)
         assertSame(container.transactionRepository, container.transactionRepository)
         assertSame(container.authenticationPolicy, container.authenticationPolicy)
+        assertSame(container.otpService, container.otpService)
         assertSame(container.transactionService, container.transactionService)
     }
 }

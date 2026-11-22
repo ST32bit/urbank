@@ -39,6 +39,8 @@ import com.mebanking.app.MEbankingApplication
 import com.mebanking.app.domain.model.Account
 import com.mebanking.app.domain.model.AccountType
 import com.mebanking.app.domain.util.CurrencyFormatter
+import com.mebanking.app.ui.common.FaceVerificationDialog
+import com.mebanking.app.ui.common.OtpVerificationDialog
 import com.mebanking.app.ui.common.label
 import com.mebanking.app.ui.theme.MEbankingTheme
 
@@ -59,7 +61,12 @@ fun TransferScreen(
         onToAccountNumberChanged = viewModel::onToAccountNumberChanged,
         onAmountChanged = viewModel::onAmountChanged,
         onNoteChanged = viewModel::onNoteChanged,
-        onSubmit = viewModel::submit,
+        onSubmit = viewModel::initiateTransfer,
+        onVerifyOtp = viewModel::onVerifyOtp,
+        onResendOtp = viewModel::onResendOtp,
+        onDismissOtpDialog = viewModel::onDismissOtpDialog,
+        onVerifyFace = viewModel::onVerifyFace,
+        onDismissFaceDialog = viewModel::onDismissFaceDialog,
         modifier = modifier,
     )
 }
@@ -74,6 +81,11 @@ fun TransferContent(
     onAmountChanged: (String) -> Unit,
     onNoteChanged: (String) -> Unit,
     onSubmit: () -> Unit,
+    onVerifyOtp: (String) -> Unit = {},
+    onResendOtp: () -> Unit = {},
+    onDismissOtpDialog: () -> Unit = {},
+    onVerifyFace: () -> Unit = {},
+    onDismissFaceDialog: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -227,6 +239,27 @@ fun TransferContent(
                 }
             }
         }
+    }
+
+    if (uiState.showOtpDialog) {
+        OtpVerificationDialog(
+            simulatedOtpCode = uiState.simulatedOtpCode,
+            isVerifying = uiState.isVerifyingOtp,
+            errorMessage = uiState.otpErrorMessage,
+            onConfirm = onVerifyOtp,
+            onResend = onResendOtp,
+            onDismiss = onDismissOtpDialog,
+        )
+    }
+
+    if (uiState.showFaceDialog) {
+        FaceVerificationDialog(
+            amountText = uiState.parsedAmount?.let { CurrencyFormatter.formatVnd(it) } ?: "",
+            isVerifying = uiState.isVerifyingFace,
+            errorMessage = uiState.faceErrorMessage,
+            onConfirmScan = onVerifyFace,
+            onDismiss = onDismissFaceDialog,
+        )
     }
 }
 

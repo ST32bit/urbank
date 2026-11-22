@@ -33,12 +33,14 @@ import com.mebanking.app.domain.service.DefaultAuthService
 import com.mebanking.app.domain.service.DefaultChatbotService
 import com.mebanking.app.domain.service.DefaultFaceRecognitionService
 import com.mebanking.app.domain.service.DefaultOfficerCustomerService
+import com.mebanking.app.domain.service.DefaultOtpService
 import com.mebanking.app.domain.service.DefaultSessionManager
 import com.mebanking.app.domain.service.DefaultSimulatorService
 import com.mebanking.app.domain.service.DefaultTransactionAuthenticationPolicy
 import com.mebanking.app.domain.service.DefaultTransactionService
 import com.mebanking.app.domain.service.FaceRecognitionService
 import com.mebanking.app.domain.service.OfficerCustomerService
+import com.mebanking.app.domain.service.OtpService
 import com.mebanking.app.domain.service.SessionManager
 import com.mebanking.app.domain.service.SimulatorService
 import com.mebanking.app.domain.service.TransactionAuthenticationPolicy
@@ -173,6 +175,13 @@ class DefaultAppContainer(
             accountRepository = accountRepository,
             authenticationPolicy = authenticationPolicy,
             sessionManager = sessionManager,
+        )
+    }
+
+    override val otpService: OtpService by lazy {
+        DefaultOtpService(
+            otpCodeDao = otpCodeDao,
+            passwordHasher = passwordHasher,
         )
     }
 

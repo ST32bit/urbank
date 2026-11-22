@@ -26,6 +26,14 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE from_account_id = :accountId OR to_account_id = :accountId ORDER BY timestamp DESC")
     fun getTransactionsForAccount(accountId: Long): Flow<List<TransactionEntity>>
 
+    @Query("""
+        SELECT * FROM transactions 
+        WHERE from_account_id IN (SELECT id FROM accounts WHERE user_id = :userId) 
+           OR to_account_id IN (SELECT id FROM accounts WHERE user_id = :userId) 
+        ORDER BY timestamp DESC
+    """)
+    fun getTransactionsForUser(userId: Long): Flow<List<TransactionEntity>>
+
     @Query("SELECT * FROM transactions ORDER BY timestamp DESC")
     fun getAll(): Flow<List<TransactionEntity>>
 

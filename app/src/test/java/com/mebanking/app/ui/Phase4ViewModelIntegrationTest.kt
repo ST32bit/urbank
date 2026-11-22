@@ -17,7 +17,10 @@ import com.mebanking.app.domain.service.DefaultTransactionAuthenticationPolicy
 import com.mebanking.app.domain.service.DefaultTransactionService
 import com.mebanking.app.ui.auth.LoginViewModel
 import com.mebanking.app.ui.bills.BillPaymentViewModel
+import com.mebanking.app.ui.deposit.DepositViewModel
+import com.mebanking.app.ui.history.TransactionHistoryViewModel
 import com.mebanking.app.ui.transfer.TransferViewModel
+import com.mebanking.app.ui.withdraw.WithdrawViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -54,6 +57,7 @@ class Phase4ViewModelIntegrationTest {
     private lateinit var db: AppDatabase
     private lateinit var sessionManager: DefaultSessionManager
     private lateinit var accountRepository: DefaultAccountRepository
+    private lateinit var transactionRepository: DefaultTransactionRepository
     private lateinit var authService: DefaultAuthService
     private lateinit var transactionService: DefaultTransactionService
     private lateinit var simulatorService: DefaultSimulatorService
@@ -66,7 +70,7 @@ class Phase4ViewModelIntegrationTest {
 
         accountRepository = DefaultAccountRepository(db.accountDao())
         val authRepository = DefaultAuthRepository(db.userDao())
-        val transactionRepository = DefaultTransactionRepository(
+        transactionRepository = DefaultTransactionRepository(
             transactionDao = db.transactionDao(),
             accountDao = db.accountDao(),
             database = db,
@@ -262,5 +266,68 @@ class Phase4ViewModelIntegrationTest {
 
         assertEquals(50_000_000L, db.accountDao().getById(1L)?.balance)
         assertEquals(BillStatus.UNPAID, db.billDao().getById(1L)?.status)
+    }
+
+    // ------------------------------------------------------------------
+    // Deposit
+    // ------------------------------------------------------------------
+
+    @Test
+    fun deposit_success_creditsAccountAndPersistsTransaction() = runBlocking {
+        authenticate()
+        val viewModel = DepositViewModel(transactionService, accountRepository, sessionManager)
+        awaitCondition("accounts loaded") { !viewModel.uiState.value.isLoading && viewModel.uiState.value.accounts.isNotEmpty() }
+
+        viewModel.onAmountChanged("5000000")
+        viewModel.onNoteChanged("Nạp thêm tiền")
+        viewModel.submit()
+        awaitCondition("deposit finished") {
+            viewModel.uiState.value.successMessage != null || viewModel.uiState.value.errorMessage != null
+        }
+
+        val state = viewModel.uiState.value
+        assertNull(state.errorMessage)
+        assertNotNull(state.successMessage)
+        assertTrue(state.successMessage!!.contains("Nạp tiền thành công"))
+        assertEquals(55_000_000L, db.accountDao().getById(1L)?.balance)
+    }
+
+    // ------------------------------------------------------------------
+    // Withdrawal
+    // ------------------------------------------------------------------
+
+    @Test
+    fun withdraw_success_debitsAccountAndPersistsTransaction() = runBlocking {
+        authenticate()
+        val viewModel = WithdrawViewModel(transactionService, accountRepository, sessionManager)
+        awaitCondition("accounts loaded") { !viewModel.uiState.value.isLoading && viewModel.uiState.value.accounts.isNotEmpty() }
+
+        viewModel.onAmountChanged("2000000")
+        viewModel.onNoteChanged("Rút tiền ATM")
+        viewModel.submit()
+        awaitCondition("withdraw finished") {
+            viewModel.uiState.value.successMessage != null || viewModel.uiState.value.errorMessage != null
+        }
+
+        val state = viewModel.uiState.value
+        assertNull(state.errorMessage)
+        assertNotNull(state.successMessage)
+        assertTrue(state.successMessage!!.contains("Rút tiền thành công"))
+        assertEquals(48_000_000L, db.accountDao().getById(1L)?.balance)
+    }
+
+    // ------------------------------------------------------------------
+    // Transaction History
+    // ------------------------------------------------------------------
+
+    @Test
+    fun transactionHistory_loadsCorrectly() = runBlocking {
+        authenticate()
+        val viewModel = TransactionHistoryViewModel(transactionRepository, accountRepository, sessionManager)
+        awaitCondition("history loaded") { !viewModel.uiState.value.isLoading }
+
+        val state = viewModel.uiState.value
+        assertNull(state.errorMessage)
+        assertTrue(state.accounts.isNotEmpty())
     }
 }

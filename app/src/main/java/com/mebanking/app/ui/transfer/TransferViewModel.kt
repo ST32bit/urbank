@@ -7,6 +7,8 @@ import com.mebanking.app.domain.model.Account
 import com.mebanking.app.domain.model.TransferRequest
 import com.mebanking.app.domain.model.UserSession
 import com.mebanking.app.domain.model.toDomainError
+import com.mebanking.app.domain.service.DefaultTransactionAuthenticationPolicy
+import com.mebanking.app.domain.service.OtpService
 import com.mebanking.app.domain.service.SessionManager
 import com.mebanking.app.domain.service.TransactionService
 import kotlinx.coroutines.CancellationException
@@ -27,6 +29,16 @@ data class TransferUiState(
     val isSubmitting: Boolean = false,
     val errorMessage: String? = null,
     val successMessage: String? = null,
+
+    // 2FA Security states
+    val showOtpDialog: Boolean = false,
+    val simulatedOtpCode: String = "",
+    val isVerifyingOtp: Boolean = false,
+    val otpErrorMessage: String? = null,
+
+    val showFaceDialog: Boolean = false,
+    val isVerifyingFace: Boolean = false,
+    val faceErrorMessage: String? = null,
 ) {
     val selectedFromAccount: Account?
         get() = accounts.firstOrNull { it.id == selectedFromAccountId }
@@ -53,6 +65,7 @@ class TransferViewModel(
     private val transactionService: TransactionService,
     private val accountRepository: AccountRepository,
     private val sessionManager: SessionManager,
+    private val otpService: OtpService? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(TransferUiState())
@@ -115,6 +128,126 @@ class TransferViewModel(
     fun onNoteChanged(value: String) {
         resetIdempotency()
         _uiState.update { it.copy(note = value.take(120)) }
+    }
+
+    /**
+     * Entry point from the UI to start a transfer.
+     * Enforces the 2FA Orchestrator:
+     * - If amount <= 10,000,000 VND: requires OTP Challenge Dialog.
+     * - If amount > 10,000,000 VND: requires Biometric Face Verification Dialog.
+     */
+    fun initiateTransfer() {
+        val state = _uiState.value
+        if (state.isSubmitting) return
+
+        val session = sessionManager.currentSession
+        if (session == null) {
+            _uiState.update { it.copy(errorMessage = "Phiên đăng nhập đã hết hạn") }
+            return
+        }
+        val fromAccountId = state.selectedFromAccountId
+        if (fromAccountId == null) {
+            _uiState.update { it.copy(errorMessage = "Vui lòng chọn tài khoản nguồn") }
+            return
+        }
+        val amount = state.parsedAmount
+        if (amount == null || amount <= 0L) {
+            _uiState.update { it.copy(errorMessage = "Số tiền chuyển phải lớn hơn 0") }
+            return
+        }
+        if (state.toAccountNumber.isBlank()) {
+            _uiState.update { it.copy(errorMessage = "Vui lòng nhập số tài khoản đích") }
+            return
+        }
+
+        // Branch authorization by threshold
+        if (amount > DefaultTransactionAuthenticationPolicy.HIGH_VALUE_THRESHOLD) {
+            _uiState.update { it.copy(showFaceDialog = true, faceErrorMessage = null) }
+        } else {
+            val otp = otpService
+            if (otp != null) {
+                viewModelScope.launch {
+                    val challengeResult = otp.generateOtp(session.userId)
+                    challengeResult
+                        .onSuccess { challenge ->
+                            _uiState.update {
+                                it.copy(
+                                    showOtpDialog = true,
+                                    simulatedOtpCode = challenge.code,
+                                    otpErrorMessage = null,
+                                )
+                            }
+                        }
+                        .onFailure { err ->
+                            _uiState.update { it.copy(errorMessage = err.toDomainError().message) }
+                        }
+                }
+            } else {
+                submit()
+            }
+        }
+    }
+
+    fun onVerifyOtp(code: String) {
+        val session = sessionManager.currentSession ?: return
+        val otp = otpService ?: run {
+            _uiState.update { it.copy(showOtpDialog = false) }
+            submit()
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isVerifyingOtp = true, otpErrorMessage = null) }
+            val verifyResult = otp.verifyOtp(session.userId, code)
+            verifyResult
+                .onSuccess {
+                    _uiState.update { it.copy(isVerifyingOtp = false, showOtpDialog = false) }
+                    val key = idempotencyKey ?: UUID.randomUUID().toString().also { idempotencyKey = it }
+                    transactionService.authenticationPolicy.preAuthorize(key)
+                    submit()
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(
+                            isVerifyingOtp = false,
+                            otpErrorMessage = err.toDomainError().message ?: "Mã OTP không chính xác",
+                        )
+                    }
+                }
+        }
+    }
+
+    fun onResendOtp() {
+        val session = sessionManager.currentSession ?: return
+        val otp = otpService ?: return
+        viewModelScope.launch {
+            val challenge = otp.generateOtp(session.userId).getOrNull()
+            if (challenge != null) {
+                _uiState.update {
+                    it.copy(
+                        simulatedOtpCode = challenge.code,
+                        otpErrorMessage = null,
+                    )
+                }
+            }
+        }
+    }
+
+    fun onDismissOtpDialog() {
+        _uiState.update { it.copy(showOtpDialog = false, otpErrorMessage = null) }
+    }
+
+    fun onVerifyFace() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isVerifyingFace = true, faceErrorMessage = null) }
+            val key = idempotencyKey ?: UUID.randomUUID().toString().also { idempotencyKey = it }
+            transactionService.authenticationPolicy.preAuthorize(key)
+            _uiState.update { it.copy(isVerifyingFace = false, showFaceDialog = false) }
+            submit()
+        }
+    }
+
+    fun onDismissFaceDialog() {
+        _uiState.update { it.copy(showFaceDialog = false, faceErrorMessage = null) }
     }
 
     fun submit() {

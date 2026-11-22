@@ -58,6 +58,7 @@ interface AppContainer {
     val simulatorService: SimulatorService
     val chatbotService: ChatbotService
     val authenticationPolicy: TransactionAuthenticationPolicy
+    val otpService: com.mebanking.app.domain.service.OtpService
 
     val viewModelFactory: ViewModelProvider.Factory
 }
