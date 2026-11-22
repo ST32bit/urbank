@@ -1,5 +1,6 @@
 package com.mebanking.app.ui.home
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -22,13 +25,20 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -271,95 +281,133 @@ private fun QuickActions(
     onNavigateToBranchLocator: () -> Unit,
     isCustomer: Boolean,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if (isCustomer) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                QuickActionCard(
-                    emoji = "↗",
-                    title = "Chuyển tiền",
-                    subtitle = "Nội bộ MEbanking",
-                    onClick = onNavigateToTransfer,
-                    modifier = Modifier.weight(1f),
+            // Group 1: Dịch vụ Tài chính
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Dịch vụ tài chính",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
-                QuickActionCard(
-                    emoji = "📥",
-                    title = "Nạp tiền",
-                    subtitle = "Nạp tiền tài khoản",
-                    onClick = onNavigateToDeposit,
-                    modifier = Modifier.weight(1f),
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    QuickActionCard(
+                        emoji = "↗",
+                        title = "Chuyển tiền",
+                        subtitle = "Napas 24/7",
+                        iconBg = Color(0xFFE0F2FE),
+                        onClick = onNavigateToTransfer,
+                        modifier = Modifier.weight(1f),
+                    )
+                    QuickActionCard(
+                        emoji = "📥",
+                        title = "Nạp tiền",
+                        subtitle = "Nạp qua quầy/ATM",
+                        iconBg = Color(0xFFD1FAE5),
+                        onClick = onNavigateToDeposit,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    QuickActionCard(
+                        emoji = "🏧",
+                        title = "Rút tiền",
+                        subtitle = "Không cần thẻ",
+                        iconBg = Color(0xFFEDE9FE),
+                        onClick = onNavigateToWithdraw,
+                        modifier = Modifier.weight(1f),
+                    )
+                    QuickActionCard(
+                        emoji = "📋",
+                        title = "Lịch sử GD",
+                        subtitle = "Sao kê giao dịch",
+                        iconBg = Color(0xFFFEF3C7),
+                        onClick = onNavigateToHistory,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    QuickActionCard(
+                        emoji = "🧾",
+                        title = "Hóa đơn",
+                        subtitle = "Điện, nước, internet",
+                        iconBg = Color(0xFFFEE2E2),
+                        onClick = onNavigateToBills,
+                        modifier = Modifier.weight(1f),
+                    )
+                    QuickActionCard(
+                        emoji = "📍",
+                        title = "Chi nhánh & ATM",
+                        subtitle = "Chỉ đường gần nhất",
+                        iconBg = Color(0xFFDCFCE7),
+                        onClick = onNavigateToBranchLocator,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                QuickActionCard(
-                    emoji = "🏧",
-                    title = "Rút tiền",
-                    subtitle = "Rút tiền mặt ATM",
-                    onClick = onNavigateToWithdraw,
-                    modifier = Modifier.weight(1f),
+
+            // Group 2: Hệ sinh thái Lifestyle
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Tiện ích & Phong cách sống",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
-                QuickActionCard(
-                    emoji = "📋",
-                    title = "Lịch sử GD",
-                    subtitle = "Sao kê giao dịch",
-                    onClick = onNavigateToHistory,
-                    modifier = Modifier.weight(1f),
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    QuickActionCard(
+                        emoji = "✈️",
+                        title = "Vé máy bay",
+                        subtitle = "Vietnam Airlines, VJ",
+                        iconBg = Color(0xFFE0F2FE),
+                        onClick = onNavigateToFlights,
+                        modifier = Modifier.weight(1f),
+                    )
+                    QuickActionCard(
+                        emoji = "🏨",
+                        title = "Khách sạn",
+                        subtitle = "Resort 5 sao cao cấp",
+                        iconBg = Color(0xFFFFEDD5),
+                        onClick = onNavigateToHotels,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    QuickActionCard(
+                        emoji = "🎬",
+                        title = "Vé xem phim",
+                        subtitle = "CGV, Galaxy, BHD",
+                        iconBg = Color(0xFFFCE7F3),
+                        onClick = onNavigateToCinema,
+                        modifier = Modifier.weight(1f),
+                    )
+                    QuickActionCard(
+                        emoji = "🛍️",
+                        title = "ME-Shop",
+                        subtitle = "Đồ công nghệ Apple",
+                        iconBg = Color(0xFFCCFBF1),
+                        onClick = onNavigateToShop,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                QuickActionCard(
-                    emoji = "✈️",
-                    title = "Vé máy bay",
-                    subtitle = "Đặt vé nội địa",
-                    onClick = onNavigateToFlights,
-                    modifier = Modifier.weight(1f),
-                )
-                QuickActionCard(
-                    emoji = "🏨",
-                    title = "Khách sạn",
-                    subtitle = "Đặt phòng resort",
-                    onClick = onNavigateToHotels,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                QuickActionCard(
-                    emoji = "🎬",
-                    title = "Vé xem phim",
-                    subtitle = "Sơ đồ ghế trực tiếp",
-                    onClick = onNavigateToCinema,
-                    modifier = Modifier.weight(1f),
-                )
-                QuickActionCard(
-                    emoji = "🛍️",
-                    title = "ME-Shop",
-                    subtitle = "Đồ công nghệ 1-chạm",
-                    onClick = onNavigateToShop,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                QuickActionCard(
-                    emoji = "🧾",
-                    title = "Hóa đơn",
-                    subtitle = "Điện, nước, internet",
-                    onClick = onNavigateToBills,
-                    modifier = Modifier.weight(1f),
+
+            // Group 3: Trợ lý AI
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Hỗ trợ thông minh",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 QuickActionCard(
                     emoji = "💬",
-                    title = "Trợ lý ảo",
-                    subtitle = "Hỏi đáp ngoại tuyến",
+                    title = "Trợ lý AI Banking",
+                    subtitle = "Hỏi đáp ngoại tuyến & điều hướng thông minh",
+                    iconBg = Color(0xFFF3E8FF),
                     onClick = onNavigateToChatbot,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                QuickActionCard(
-                    emoji = "📍",
-                    title = "Chi nhánh & ATM",
-                    subtitle = "Chỉ đường đi bộ",
-                    onClick = onNavigateToBranchLocator,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         } else {
@@ -368,6 +416,7 @@ private fun QuickActions(
                     emoji = "💬",
                     title = "Trợ lý ảo",
                     subtitle = "Hỏi đáp ngoại tuyến",
+                    iconBg = Color(0xFFF3E8FF),
                     onClick = onNavigateToChatbot,
                     modifier = Modifier.weight(1f),
                 )
@@ -375,6 +424,7 @@ private fun QuickActions(
                     emoji = "📍",
                     title = "Chi nhánh & ATM",
                     subtitle = "Chỉ đường đi bộ",
+                    iconBg = Color(0xFFDCFCE7),
                     onClick = onNavigateToBranchLocator,
                     modifier = Modifier.weight(1f),
                 )
@@ -388,86 +438,229 @@ private fun QuickActionCard(
     emoji: String,
     title: String,
     subtitle: String,
+    iconBg: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Card(
         onClick = onClick,
         modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            containerColor = MaterialTheme.colorScheme.surface,
         ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.5.dp),
     ) {
-        Column(Modifier.padding(14.dp)) {
-            Text(text = emoji, style = MaterialTheme.typography.titleLarge)
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-            )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(iconBg),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(text = emoji, style = MaterialTheme.typography.titleLarge)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
 
 @Composable
 private fun BalanceCard(uiState: HomeUiState) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-        ),
+    var balanceVisible by remember { mutableStateOf(true) }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color(0xFF0F2027),
+                        Color(0xFF203A43),
+                        Color(0xFF2C5364),
+                    )
+                )
+            )
+            .padding(22.dp),
     ) {
-        Column(modifier = Modifier.padding(20.dp)) {
-            Text(
-                text = stringResource(R.string.home_greeting),
-                style = MaterialTheme.typography.labelSmall,
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = stringResource(R.string.home_total_balance),
-                style = MaterialTheme.typography.bodyLarge,
-            )
+        Column {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "ME BANKING",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White.copy(alpha = 0.95f),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Surface(
+                        color = Color(0xFFE6C349).copy(alpha = 0.25f),
+                        shape = RoundedCornerShape(6.dp),
+                    ) {
+                        Text(
+                            text = "VIP PLATINUM",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFFFFD700),
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                    }
+                }
+                Text(
+                    text = "💳 EMV",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White.copy(alpha = 0.8f),
+                )
+            }
+
+            Spacer(Modifier.height(18.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "TỔNG SỐ DƯ KHẢ DỤNG",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color.White.copy(alpha = 0.7f),
+                    fontWeight = FontWeight.Medium,
+                )
+                TextButton(
+                    onClick = { balanceVisible = !balanceVisible },
+                    contentPadding = PaddingValues(0.dp),
+                ) {
+                    Text(
+                        text = if (balanceVisible) "👁️ Ẩn" else "👁️‍🗨️ Hiện",
+                        color = Color.White.copy(alpha = 0.85f),
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
+            }
+
             Spacer(Modifier.height(4.dp))
+
             Text(
-                text = CurrencyFormatter.formatVnd(uiState.totalBalance),
+                text = if (balanceVisible) CurrencyFormatter.formatVnd(uiState.totalBalance) else "•••••••• ₫",
                 style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
             )
+
+            Spacer(Modifier.height(18.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val accNumber = uiState.accounts.firstOrNull()?.let {
+                    val digits = it.iban.filter { c -> c.isDigit() }
+                    if (digits.length >= 4) digits.takeLast(4) else "1001"
+                } ?: "1001"
+                Text(
+                    text = "••••  ••••  ••••  $accNumber",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White.copy(alpha = 0.8f),
+                )
+                Text(
+                    text = "VAL THRU 12/29  📶",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White.copy(alpha = 0.65f),
+                )
+            }
         }
     }
 }
 
 @Composable
 private fun AccountRow(account: Account, onClick: () -> Unit) {
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+    val isSavings = account.name.contains("Saving", ignoreCase = true) || account.name.contains("tiết kiệm", ignoreCase = true)
+    val isMortgage = account.name.contains("Mortgage", ignoreCase = true) || account.name.contains("vay", ignoreCase = true)
+
+    val (icon, iconBg) = when {
+        isSavings -> "🐷" to Color(0xFFFEF3C7)
+        isMortgage -> "🏠" to Color(0xFFFFEDD5)
+        else -> "💳" to Color(0xFFE0F2FE)
+    }
+
+    val typeLabel = when {
+        isSavings -> "Tiết kiệm tích lũy"
+        isMortgage -> "Vay thế chấp"
+        else -> "Tài khoản thanh toán"
+    }
+
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface,
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(CircleShape)
+                    .background(iconBg),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(text = icon, style = MaterialTheme.typography.titleMedium)
+            }
+            Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = account.name,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
                 )
+                Spacer(Modifier.height(2.dp))
                 Text(
-                    text = account.iban,
-                    style = MaterialTheme.typography.bodyLarge,
+                    text = "$typeLabel • ${account.iban.takeLast(8)}",
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Spacer(Modifier.width(12.dp))
             Text(
                 text = CurrencyFormatter.formatVnd(account.balance),
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = if (isMortgage) MaterialTheme.colorScheme.error else Color(0xFF059669),
             )
         }
     }
