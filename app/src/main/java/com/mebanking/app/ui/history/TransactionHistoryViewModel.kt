@@ -50,6 +50,29 @@ data class TransactionHistoryUiState(
                 TransactionFilter.BILLS -> list.filter { it.type == TransactionType.BILL_PAYMENT }
             }
         }
+
+    val totalIncome: Long
+        get() {
+            val userAccountIds = accounts.map { it.id }.toSet()
+            return filteredTransactions
+                .filter { tx ->
+                    tx.type == TransactionType.DEPOSIT ||
+                        (tx.toAccountId != null && tx.toAccountId in userAccountIds && tx.fromAccountId !in userAccountIds)
+                }
+                .sumOf { it.amount }
+        }
+
+    val totalExpense: Long
+        get() {
+            val userAccountIds = accounts.map { it.id }.toSet()
+            return filteredTransactions
+                .filter { tx ->
+                    tx.type == TransactionType.WITHDRAWAL ||
+                        tx.type == TransactionType.BILL_PAYMENT ||
+                        (tx.fromAccountId in userAccountIds && (tx.toAccountId == null || tx.toAccountId !in userAccountIds))
+                }
+                .sumOf { it.amount }
+        }
 }
 
 class TransactionHistoryViewModel(

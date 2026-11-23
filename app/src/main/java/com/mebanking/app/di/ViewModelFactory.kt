@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import com.mebanking.app.ui.account.AccountDetailViewModel
 import com.mebanking.app.ui.auth.LoginViewModel
 import com.mebanking.app.ui.bills.BillPaymentViewModel
+import com.mebanking.app.ui.cards.CardViewModel
 import com.mebanking.app.ui.chatbot.ChatbotViewModel
 import com.mebanking.app.ui.deposit.DepositViewModel
 import com.mebanking.app.ui.history.TransactionHistoryViewModel
@@ -14,6 +15,7 @@ import com.mebanking.app.ui.lifestyle.flights.FlightBookingViewModel
 import com.mebanking.app.ui.lifestyle.hotels.HotelBookingViewModel
 import com.mebanking.app.ui.lifestyle.shop.ShopViewModel
 import com.mebanking.app.ui.navigation.BranchLocatorViewModel
+import com.mebanking.app.ui.notifications.NotificationViewModel
 import com.mebanking.app.ui.officer.OfficerViewModel
 import com.mebanking.app.ui.qr.MyQrViewModel
 import com.mebanking.app.ui.transfer.TransferViewModel
@@ -131,6 +133,19 @@ class ViewModelFactory(
             modelClass.isAssignableFrom(MyQrViewModel::class.java) -> {
                 MyQrViewModel(
                     accountRepository = container.accountRepository,
+                    sessionManager = container.sessionManager,
+                ) as T
+            }
+            modelClass.isAssignableFrom(CardViewModel::class.java) -> {
+                CardViewModel(
+                    cardRepository = container.cardRepository,
+                    accountRepository = container.accountRepository,
+                    sessionManager = container.sessionManager,
+                ) as T
+            }
+            modelClass.isAssignableFrom(NotificationViewModel::class.java) -> {
+                NotificationViewModel(
+                    notificationRepository = container.notificationRepository,
                     sessionManager = container.sessionManager,
                 ) as T
             }

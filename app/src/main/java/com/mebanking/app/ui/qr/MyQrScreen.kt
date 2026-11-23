@@ -4,7 +4,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import androidx.compose.foundation.Canvas
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -48,9 +49,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -59,11 +60,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.QRCodeWriter
+import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import com.mebanking.app.MEbankingApplication
 import com.mebanking.app.domain.model.Account
 import com.mebanking.app.domain.util.CurrencyFormatter
 import com.mebanking.app.ui.common.label
-import kotlin.math.abs
 
 @Composable
 fun MyQrScreen(
@@ -185,7 +189,7 @@ fun MyQrContent(
 
                         Spacer(Modifier.height(16.dp))
 
-                        // QR Canvas Container
+                        // VietQR container (real, scannable EMVCo QR)
                         Box(
                             modifier = Modifier
                                 .size(240.dp)
@@ -195,22 +199,10 @@ fun MyQrContent(
                                 .padding(12.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            VietQrCanvas(
+                            VietQrImage(
                                 payload = uiState.qrPayload,
                                 modifier = Modifier.fillMaxSize(),
                             )
-
-                            // Center bank badge
-                            Surface(
-                                shape = CircleShape,
-                                color = Color(0xFF064E3B),
-                                modifier = Modifier.size(36.dp),
-                                shadowElevation = 2.dp,
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text("ME", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                }
-                            }
                         }
 
                         Spacer(Modifier.height(16.dp))
@@ -332,75 +324,57 @@ fun MyQrContent(
     }
 }
 
+private const val QR_BITMAP_SIZE = 1024
+
+/**
+ * Renders a real, standards-compliant QR bitmap from an EMVCo/VietQR payload.
+ * Encoding is local (ZXing core) and does not require any network access.
+ */
 @Composable
-fun VietQrCanvas(
+fun VietQrImage(
     payload: String,
     modifier: Modifier = Modifier,
 ) {
-    Canvas(modifier = modifier.aspectRatio(1f)) {
-        val gridSize = 25
-        val cellSize = size.width / gridSize
-        val darkColor = Color(0xFF0F172A)
-        val lightColor = Color.White
+    val bitmap = remember(payload) {
+        payload.takeIf { it.isNotBlank() }
+            ?.let { runCatching { createQrBitmap(it, QR_BITMAP_SIZE) }.getOrNull() }
+    }
 
-        // Clear background
-        drawRect(color = lightColor)
-
-        // Helper to draw a module
-        fun drawModule(r: Int, c: Int, isDark: Boolean) {
-            if (isDark) {
-                drawRect(
-                    color = darkColor,
-                    topLeft = Offset(c * cellSize, r * cellSize),
-                    size = Size(cellSize, cellSize),
-                )
-            }
+    if (bitmap == null) {
+        Box(modifier = modifier, contentAlignment = Alignment.Center) {
+            Text(
+                text = "Chưa có mã QR",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
+    } else {
+        Image(
+            bitmap = bitmap.asImageBitmap(),
+            contentDescription = "Mã VietQR nhận tiền",
+            modifier = modifier,
+            contentScale = ContentScale.Fit,
+        )
+    }
+}
 
-        // Draw Finder Patterns (7x7 at (0,0), (0, 18), (18, 0))
-        fun drawFinderPattern(startR: Int, startC: Int) {
-            for (r in 0 until 7) {
-                for (c in 0 until 7) {
-                    val isBorder = r == 0 || r == 6 || c == 0 || c == 6
-                    val isCenter = r in 2..4 && c in 2..4
-                    drawModule(startR + r, startC + c, isBorder || isCenter)
-                }
-            }
-        }
-
-        drawFinderPattern(0, 0)
-        drawFinderPattern(0, gridSize - 7)
-        drawFinderPattern(gridSize - 7, 0)
-
-        // Timing patterns (row 6 and col 6)
-        for (i in 7 until gridSize - 7) {
-            drawModule(6, i, i % 2 == 0)
-            drawModule(i, 6, i % 2 == 0)
-        }
-
-        // Deterministic modules for payload
-        val hash = abs(payload.hashCode())
-        var seed = hash
-        for (r in 0 until gridSize) {
-            for (c in 0 until gridSize) {
-                // Skip finder patterns
-                val inTopLeftFinder = r < 8 && c < 8
-                val inTopRightFinder = r < 8 && c >= gridSize - 8
-                val inBottomLeftFinder = r >= gridSize - 8 && c < 8
-                val inCenterLogo = r in 10..14 && c in 10..14
-                val inTiming = (r == 6 && c in 7 until gridSize - 7) || (c == 6 && r in 7 until gridSize - 7)
-
-                if (inTopLeftFinder || inTopRightFinder || inBottomLeftFinder || inCenterLogo || inTiming) {
-                    continue
-                }
-
-                // Deterministic pseudorandom bit
-                seed = (seed * 1103515245 + 12345) and 0x7fffffff
-                val isDark = ((seed xor (r * 31 + c * 17)) % 2) == 0
-                drawModule(r, c, isDark)
-            }
+private fun createQrBitmap(payload: String, size: Int): Bitmap {
+    val hints = mapOf(
+        EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.H,
+        EncodeHintType.MARGIN to 1,
+        EncodeHintType.CHARACTER_SET to "UTF-8",
+    )
+    val matrix = QRCodeWriter().encode(payload, BarcodeFormat.QR_CODE, size, size, hints)
+    val pixels = IntArray(size * size)
+    val dark = 0xFF000000.toInt()
+    val light = 0xFFFFFFFF.toInt()
+    for (y in 0 until size) {
+        val rowOffset = y * size
+        for (x in 0 until size) {
+            pixels[rowOffset + x] = if (matrix.get(x, y)) dark else light
         }
     }
+    return Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888)
 }
 
 private fun copyToClipboard(context: Context, text: String) {

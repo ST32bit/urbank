@@ -17,12 +17,16 @@ import com.mebanking.app.data.navigation.RoadGraphLoader
 import com.mebanking.app.data.repository.AccountRepository
 import com.mebanking.app.data.repository.AuthRepository
 import com.mebanking.app.data.repository.BranchNavigationRepository
+import com.mebanking.app.data.repository.CardRepository
 import com.mebanking.app.data.repository.ChatbotRepository
 import com.mebanking.app.data.repository.DefaultAccountRepository
 import com.mebanking.app.data.repository.DefaultAuthRepository
+import com.mebanking.app.data.repository.DefaultCardRepository
 import com.mebanking.app.data.repository.DefaultChatbotRepository
+import com.mebanking.app.data.repository.DefaultNotificationRepository
 import com.mebanking.app.data.repository.DefaultSimulatorRepository
 import com.mebanking.app.data.repository.DefaultTransactionRepository
+import com.mebanking.app.data.repository.NotificationRepository
 import com.mebanking.app.data.repository.SimulatorRepository
 import com.mebanking.app.data.repository.TransactionRepository
 import com.mebanking.app.data.repository.lifestyle.DefaultLifestyleRepository
@@ -163,6 +167,14 @@ class DefaultAppContainer(
             accountDao = accountDao,
             transactionDao = transactionDao,
         )
+    }
+
+    override val cardRepository: CardRepository by lazy {
+        DefaultCardRepository()
+    }
+
+    override val notificationRepository: NotificationRepository by lazy {
+        DefaultNotificationRepository()
     }
 
     override val authenticationPolicy: TransactionAuthenticationPolicy by lazy {

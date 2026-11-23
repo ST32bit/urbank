@@ -39,6 +39,8 @@ class AppContainerTest {
         assertNotNull(container.branchNavigationRepository)
         assertNotNull(container.chatbotRepository)
         assertNotNull(container.lifestyleRepository)
+        assertNotNull(container.cardRepository)
+        assertNotNull(container.notificationRepository)
         assertNotNull(container.sessionManager)
         assertNotNull(container.authService)
         assertNotNull(container.officerCustomerService)

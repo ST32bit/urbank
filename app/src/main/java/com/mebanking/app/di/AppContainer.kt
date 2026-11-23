@@ -15,7 +15,9 @@ import com.mebanking.app.data.local.security.PasswordHasher
 import com.mebanking.app.data.repository.AccountRepository
 import com.mebanking.app.data.repository.AuthRepository
 import com.mebanking.app.data.repository.BranchNavigationRepository
+import com.mebanking.app.data.repository.CardRepository
 import com.mebanking.app.data.repository.ChatbotRepository
+import com.mebanking.app.data.repository.NotificationRepository
 import com.mebanking.app.data.repository.SimulatorRepository
 import com.mebanking.app.data.repository.TransactionRepository
 import com.mebanking.app.data.repository.lifestyle.LifestyleRepository
@@ -50,6 +52,8 @@ interface AppContainer {
     val branchNavigationRepository: BranchNavigationRepository
     val chatbotRepository: ChatbotRepository
     val lifestyleRepository: LifestyleRepository
+    val cardRepository: CardRepository
+    val notificationRepository: NotificationRepository
 
     val sessionManager: SessionManager
     val authService: AuthService

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.mebanking.app.data.repository.AccountRepository
 import com.mebanking.app.domain.model.Account
 import com.mebanking.app.domain.service.SessionManager
+import com.mebanking.app.domain.util.VietQrPayload
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,12 +23,14 @@ data class MyQrUiState(
     val selectedAccount: Account?
         get() = accounts.firstOrNull { it.id == selectedAccountId }
 
+    /** Standard NAPAS/VietQR EMVCo payload for the selected account. */
     val qrPayload: String
         get() {
-            val acc = selectedAccount?.accountNumber ?: ""
-            val amt = requestedAmountInput.toLongOrNull()
-            val amtParam = if (amt != null && amt > 0) "&amount=$amt" else ""
-            return "vietqr://transfer?bank=MEBANK&account=$acc$amtParam&name=${fullName.replace(" ", "%20")}"
+            val acc = selectedAccount?.accountNumber ?: return ""
+            val amount = requestedAmountInput.toLongOrNull()?.takeIf { it > 0L }
+            return runCatching {
+                VietQrPayload.build(accountNumber = acc, amount = amount)
+            }.getOrDefault("")
         }
 }
 

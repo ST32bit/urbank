@@ -24,6 +24,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -46,6 +47,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mebanking.app.MEbankingApplication
@@ -73,6 +75,8 @@ fun HomeScreen(
     onNavigateToCinema: () -> Unit = {},
     onNavigateToShop: () -> Unit = {},
     onNavigateToMyQr: () -> Unit = {},
+    onNavigateToCards: () -> Unit = {},
+    onNavigateToNotifications: () -> Unit = {},
     onNavigateToAccountDetail: (Long) -> Unit = {},
     onLogout: () -> Unit = {},
     isCustomer: Boolean = true,
@@ -94,6 +98,8 @@ fun HomeScreen(
         onNavigateToCinema = onNavigateToCinema,
         onNavigateToShop = onNavigateToShop,
         onNavigateToMyQr = onNavigateToMyQr,
+        onNavigateToCards = onNavigateToCards,
+        onNavigateToNotifications = onNavigateToNotifications,
         onNavigateToAccountDetail = onNavigateToAccountDetail,
         onLogout = onLogout,
         isCustomer = isCustomer,
@@ -119,6 +125,8 @@ fun HomeScreen(
     onNavigateToCinema: () -> Unit = {},
     onNavigateToShop: () -> Unit = {},
     onNavigateToMyQr: () -> Unit = {},
+    onNavigateToCards: () -> Unit = {},
+    onNavigateToNotifications: () -> Unit = {},
     onNavigateToAccountDetail: (Long) -> Unit = {},
     onLogout: () -> Unit = {},
     isCustomer: Boolean = true,
@@ -129,6 +137,11 @@ fun HomeScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.home_title)) },
                 actions = {
+                    if (isCustomer) {
+                        IconButton(onClick = onNavigateToNotifications) {
+                            Text("🔔", fontSize = 18.sp)
+                        }
+                    }
                     TextButton(onClick = onLogout) {
                         Text("Đăng xuất")
                     }
@@ -158,6 +171,7 @@ fun HomeScreen(
                 onNavigateToCinema = onNavigateToCinema,
                 onNavigateToShop = onNavigateToShop,
                 onNavigateToMyQr = onNavigateToMyQr,
+                onNavigateToCards = onNavigateToCards,
                 onNavigateToAccountDetail = onNavigateToAccountDetail,
                 isCustomer = isCustomer,
                 modifier = Modifier.padding(innerPadding),
@@ -221,6 +235,7 @@ private fun AccountsContent(
     onNavigateToCinema: () -> Unit,
     onNavigateToShop: () -> Unit,
     onNavigateToMyQr: () -> Unit,
+    onNavigateToCards: () -> Unit,
     onNavigateToAccountDetail: (Long) -> Unit,
     isCustomer: Boolean,
     modifier: Modifier = Modifier,
@@ -249,6 +264,7 @@ private fun AccountsContent(
                 onNavigateToCinema = onNavigateToCinema,
                 onNavigateToShop = onNavigateToShop,
                 onNavigateToMyQr = onNavigateToMyQr,
+                onNavigateToCards = onNavigateToCards,
                 onNavigateToBranchLocator = onNavigateToBranchLocator,
                 isCustomer = isCustomer,
             )
@@ -294,6 +310,7 @@ private fun QuickActions(
     onNavigateToCinema: () -> Unit,
     onNavigateToShop: () -> Unit,
     onNavigateToMyQr: () -> Unit,
+    onNavigateToCards: () -> Unit,
     onNavigateToBranchLocator: () -> Unit,
     isCustomer: Boolean,
 ) {
@@ -362,6 +379,14 @@ private fun QuickActions(
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    QuickActionCard(
+                        emoji = "💳",
+                        title = "Quản lý thẻ",
+                        subtitle = "Thẻ ATM & Visa",
+                        iconBg = Color(0xFFF3E8FF),
+                        onClick = onNavigateToCards,
+                        modifier = Modifier.weight(1f),
+                    )
                     QuickActionCard(
                         emoji = "📍",
                         title = "Chi nhánh & ATM",

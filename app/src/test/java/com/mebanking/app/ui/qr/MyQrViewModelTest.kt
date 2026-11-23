@@ -8,6 +8,7 @@ import com.mebanking.app.domain.model.Role
 import com.mebanking.app.domain.model.SessionState
 import com.mebanking.app.domain.model.UserSession
 import com.mebanking.app.domain.service.SessionManager
+import com.mebanking.app.domain.util.VietQrPayload
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -114,8 +115,10 @@ class MyQrViewModelTest {
         assertEquals(2, state.accounts.size)
         assertEquals(10L, state.selectedAccountId)
         assertEquals("Nguyễn Văn Khách", state.fullName)
-        assertTrue(state.qrPayload.contains("vietqr://transfer?bank=MEBANK&account=100123456789"))
-        assertFalse(state.qrPayload.contains("&amount="))
+        val payload = VietQrPayload.parse(state.qrPayload) ?: error("QR payload must be valid EMVCo")
+        assertEquals(VietQrPayload.MEBANK_BIN, payload.bankBin)
+        assertEquals("100123456789", payload.accountNumber)
+        assertNull(payload.amount)
     }
 
     @Test
@@ -129,7 +132,9 @@ class MyQrViewModelTest {
         viewModel.onAmountInputChanged("500000")
         val state = viewModel.uiState.value
         assertEquals("500000", state.requestedAmountInput)
-        assertTrue(state.qrPayload.contains("&amount=500000"))
+        val payload = VietQrPayload.parse(state.qrPayload) ?: error("QR payload must be valid EMVCo")
+        assertEquals(500_000L, payload.amount)
+        assertTrue(payload.isDynamic)
     }
 
     @Test
@@ -143,7 +148,8 @@ class MyQrViewModelTest {
         viewModel.onSelectAccount(20L)
         val state = viewModel.uiState.value
         assertEquals(20L, state.selectedAccountId)
-        assertTrue(state.qrPayload.contains("account=100987654321"))
+        val payload = VietQrPayload.parse(state.qrPayload) ?: error("QR payload must be valid EMVCo")
+        assertEquals("100987654321", payload.accountNumber)
     }
 
     @Test

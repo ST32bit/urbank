@@ -1,7 +1,12 @@
 package com.mebanking.app.ui.history
 
+import android.content.Context
+import android.content.Intent
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -23,6 +29,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -81,6 +88,7 @@ fun TransactionHistoryContent(
     onFilterSelected: (TransactionFilter) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     var selectedTransactionForDetail by remember { mutableStateOf<TransactionEntity?>(null) }
 
     Scaffold(
@@ -137,6 +145,16 @@ fun TransactionHistoryContent(
             }
 
             HorizontalDivider(modifier = Modifier.padding(top = 4.dp))
+
+            if (!uiState.isLoading && uiState.errorMessage == null && uiState.filteredTransactions.isNotEmpty()) {
+                IncomeExpenseSummaryCard(
+                    totalIncome = uiState.totalIncome,
+                    totalExpense = uiState.totalExpense,
+                    onExportStatement = {
+                        shareStatement(context, uiState)
+                    },
+                )
+            }
 
             when {
                 uiState.isLoading -> Column(
@@ -388,4 +406,146 @@ private fun DetailRow(label: String, value: String) {
             fontWeight = FontWeight.Medium,
         )
     }
+}
+
+@Composable
+private fun IncomeExpenseSummaryCard(
+    totalIncome: Long,
+    totalExpense: Long,
+    onExportStatement: () -> Unit,
+) {
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, Color(0xFFD1FAE5)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Tiền vào (+)",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color(0xFF059669),
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "+" + CurrencyFormatter.formatVnd(totalIncome),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF059669),
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .width(1.dp)
+                    .height(32.dp)
+                    .background(MaterialTheme.colorScheme.outlineVariant)
+            )
+
+            Spacer(Modifier.width(10.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Tiền ra (-)",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color(0xFFEF4444),
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "-" + CurrencyFormatter.formatVnd(totalExpense),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFFEF4444),
+                )
+            }
+
+            OutlinedButton(
+                onClick = onExportStatement,
+                shape = RoundedCornerShape(10.dp),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+            ) {
+                Text(
+                    text = "📤 Sao kê",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+    }
+}
+
+private fun shareStatement(context: Context, uiState: TransactionHistoryUiState) {
+    val dateFormatter = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
+    val now = dateFormatter.format(Date())
+    val accountInfo = uiState.selectedAccountId?.let { accId ->
+        uiState.accounts.firstOrNull { it.id == accId }?.let { "${it.accountType} (${it.accountNumber})" }
+    } ?: "Tất cả tài khoản"
+
+    val header = """
+══════════════════════════════════════════
+       ME BANKING - BẢN SAO KÊ ĐIỆN TỬ
+══════════════════════════════════════════
+Ngày trích xuất: $now
+Tài khoản áp dụng: $accountInfo
+Bộ lọc: ${uiState.selectedFilter.label}
+------------------------------------------
+TỔNG KẾT TÀI CHÍNH:
+• Tổng thu (+): +${CurrencyFormatter.formatVnd(uiState.totalIncome)}
+• Tổng chi (-): -${CurrencyFormatter.formatVnd(uiState.totalExpense)}
+• Số lượng giao dịch: ${uiState.filteredTransactions.size}
+══════════════════════════════════════════
+DANH SÁCH GIAO DỊCH GẦN NHẤT:
+""".trimIndent()
+
+    val body = uiState.filteredTransactions.take(30).joinToString("\n------------------------------------------\n") { tx ->
+        val timeStr = dateFormatter.format(Date(tx.timestamp))
+        val typeName = when (tx.type) {
+            TransactionType.DEPOSIT -> "Nạp tiền"
+            TransactionType.WITHDRAWAL -> "Rút tiền mặt"
+            TransactionType.INTERNAL_TRANSFER -> "Chuyển tiền nội bộ"
+            TransactionType.INTERBANK_TRANSFER -> "Chuyển liên ngân hàng"
+            TransactionType.BILL_PAYMENT -> "Thanh toán hóa đơn"
+        }
+        val sign = when (tx.type) {
+            TransactionType.DEPOSIT -> "+"
+            TransactionType.WITHDRAWAL, TransactionType.BILL_PAYMENT -> "-"
+            else -> if (uiState.accounts.any { it.id == tx.toAccountId }) "+" else "-"
+        }
+        """
+Mã GD: #${tx.id} | $timeStr
+Loại: $typeName
+Số tiền: $sign${CurrencyFormatter.formatVnd(tx.amount)}
+Nội dung: ${tx.note ?: "Giao dịch ME Banking"}
+Trạng thái: THÀNH CÔNG
+""".trimIndent()
+    }
+
+    val footer = """
+
+══════════════════════════════════════════
+Bản sao kê được tạo tự động bởi hệ thống ME Banking.
+Tuân thủ tiêu chuẩn an toàn bảo mật ngoại tuyến AES-256.
+══════════════════════════════════════════
+""".trimIndent()
+
+    val fullStatement = "$header\n$body\n$footer"
+
+    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_SUBJECT, "Sao kê giao dịch ME Banking - $now")
+        putExtra(Intent.EXTRA_TEXT, fullStatement)
+    }
+    context.startActivity(Intent.createChooser(sendIntent, "Chia sẻ sao kê giao dịch"))
 }

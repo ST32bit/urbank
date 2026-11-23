@@ -45,6 +45,7 @@ android {
             isIncludeAndroidResources = true
             isReturnDefaultValues = true
             all {
+                it.maxHeapSize = "2048m"
                 it.systemProperty("robolectric.sqliteMode", "NATIVE")
             }
         }
@@ -89,6 +90,14 @@ dependencies {
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
+
+    // Offline QR: CameraX + bundled ML Kit barcode model + ZXing encoder
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
+    implementation(libs.androidx.camera.mlkit.vision)
+    implementation(libs.google.mlkit.barcode)
+    implementation(libs.zxing.core)
 
     // Unit & Room Testing
     testImplementation(libs.junit)

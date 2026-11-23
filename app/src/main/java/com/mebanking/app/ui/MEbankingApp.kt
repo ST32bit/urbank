@@ -18,6 +18,7 @@ import com.mebanking.app.domain.model.SessionState
 import com.mebanking.app.ui.account.AccountDetailScreen
 import com.mebanking.app.ui.auth.LoginScreen
 import com.mebanking.app.ui.bills.BillPaymentScreen
+import com.mebanking.app.ui.cards.CardManagementScreen
 import com.mebanking.app.ui.chatbot.ChatbotScreen
 import com.mebanking.app.ui.deposit.DepositScreen
 import com.mebanking.app.ui.history.TransactionHistoryScreen
@@ -27,6 +28,7 @@ import com.mebanking.app.ui.lifestyle.flights.FlightBookingScreen
 import com.mebanking.app.ui.lifestyle.hotels.HotelBookingScreen
 import com.mebanking.app.ui.lifestyle.shop.ShopScreen
 import com.mebanking.app.ui.navigation.BranchLocatorScreen
+import com.mebanking.app.ui.notifications.NotificationCenterScreen
 import com.mebanking.app.ui.officer.OfficerDashboardScreen
 import com.mebanking.app.ui.qr.MyQrScreen
 import com.mebanking.app.ui.transfer.TransferScreen
@@ -133,6 +135,14 @@ private fun AuthenticatedApp(
                         navController.navigate("my_qr") { launchSingleTop = true }
                     }
                 },
+                onNavigateToCards = {
+                    if (isCustomer) {
+                        navController.navigate("cards") { launchSingleTop = true }
+                    }
+                },
+                onNavigateToNotifications = {
+                    navController.navigate("notifications") { launchSingleTop = true }
+                },
                 onNavigateToChatbot = {
                     navController.navigate("chatbot") { launchSingleTop = true }
                 },
@@ -151,6 +161,12 @@ private fun AuthenticatedApp(
         }
         composable("my_qr") {
             MyQrScreen(onBack = { navController.popBackStack() })
+        }
+        composable("cards") {
+            CardManagementScreen(onBack = { navController.popBackStack() })
+        }
+        composable("notifications") {
+            NotificationCenterScreen(onBack = { navController.popBackStack() })
         }
         composable("deposit") {
             DepositScreen(onBack = { navController.popBackStack() })
