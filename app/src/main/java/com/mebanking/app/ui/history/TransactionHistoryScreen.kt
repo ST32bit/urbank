@@ -46,6 +46,8 @@ import com.mebanking.app.data.local.entity.TransactionEntity
 import com.mebanking.app.domain.model.TransactionStatus
 import com.mebanking.app.domain.model.TransactionType
 import com.mebanking.app.domain.util.CurrencyFormatter
+import com.mebanking.app.ui.common.ReceiptDialog
+import com.mebanking.app.ui.common.TransactionReceipt
 import com.mebanking.app.ui.common.label
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -195,8 +197,25 @@ fun TransactionHistoryContent(
     }
 
     selectedTransactionForDetail?.let { tx ->
-        TransactionDetailDialog(
-            transaction = tx,
+        val typeLabel = when (tx.type) {
+            TransactionType.DEPOSIT -> "Nạp tiền"
+            TransactionType.WITHDRAWAL -> "Rút tiền mặt"
+            TransactionType.INTERNAL_TRANSFER -> "Chuyển tiền nội bộ"
+            TransactionType.INTERBANK_TRANSFER -> "Chuyển liên ngân hàng"
+            TransactionType.BILL_PAYMENT -> "Thanh toán hóa đơn"
+        }
+        ReceiptDialog(
+            receipt = TransactionReceipt(
+                transactionId = tx.id,
+                referenceCode = tx.idempotencyKey ?: ("FT" + (tx.timestamp % 1000000000L).toString()),
+                amount = tx.amount,
+                transactionType = typeLabel,
+                fromAccountNumber = tx.fromAccountId?.let { "TK #$it" } ?: "",
+                toAccountNumber = tx.toAccountNo ?: tx.toAccountId?.let { "TK #$it" } ?: "",
+                bankName = "ME Banking",
+                timestamp = tx.timestamp,
+                note = tx.note ?: typeLabel,
+            ),
             onDismiss = { selectedTransactionForDetail = null },
         )
     }

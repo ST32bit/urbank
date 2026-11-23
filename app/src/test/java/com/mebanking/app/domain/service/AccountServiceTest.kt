@@ -1,35 +1,26 @@
 package com.mebanking.app.domain.service
 
-import androidx.test.core.app.ApplicationProvider
-import com.mebanking.app.data.local.AppDatabase
-import com.mebanking.app.data.local.entity.AccountEntity
-import com.mebanking.app.data.local.entity.UserEntity
-import com.mebanking.app.data.local.security.PasswordHasher
-import com.mebanking.app.data.repository.DefaultAccountRepository
+import com.mebanking.app.data.repository.AccountRepository
+import com.mebanking.app.domain.model.Account
 import com.mebanking.app.domain.model.AccountType
 import com.mebanking.app.domain.model.DomainError
 import com.mebanking.app.domain.model.Role
 import com.mebanking.app.domain.model.TypedAccount
 import com.mebanking.app.domain.model.UserSession
 import com.mebanking.app.domain.model.toTypedAccount
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
 class AccountServiceTest {
 
-    private lateinit var db: AppDatabase
-    private lateinit var accountRepository: DefaultAccountRepository
+    private lateinit var accountRepository: FakeAccountRepository
     private lateinit var accountService: AccountService
 
     private val customer1Session = UserSession(
@@ -53,73 +44,91 @@ class AccountServiceTest {
         fullName = "Le Officer",
     )
 
-    @Before
-    fun setUp() = runTest {
-        db = AppDatabase.buildInMemoryDatabase(ApplicationProvider.getApplicationContext())
-        accountRepository = DefaultAccountRepository(db.accountDao())
-        accountService = DefaultAccountService(accountRepository)
+    private val initialAccounts = listOf(
+        Account(
+            id = 1L,
+            userId = 100L,
+            accountNumber = "1001-CHK",
+            accountType = AccountType.CHECKING,
+            balance = 50_000_000L,
+            currency = "VND",
+            interestRate = 0.0,
+        ),
+        Account(
+            id = 2L,
+            userId = 100L,
+            accountNumber = "1002-SAV",
+            accountType = AccountType.SAVING,
+            balance = 100_000_000L,
+            currency = "VND",
+            interestRate = 5.8,
+        ),
+        Account(
+            id = 3L,
+            userId = 100L,
+            accountNumber = "1003-MTG",
+            accountType = AccountType.MORTGAGE,
+            balance = 0L,
+            currency = "VND",
+            interestRate = 8.5,
+            loanAmount = 500_000_000L,
+            monthlyPayment = 15_000_000L,
+            payCycle = "MONTHLY",
+        ),
+        Account(
+            id = 4L,
+            userId = 200L,
+            accountNumber = "2001-CHK",
+            accountType = AccountType.CHECKING,
+            balance = 20_000_000L,
+            currency = "VND",
+        ),
+    )
 
-        // Seed users
-        db.userDao().insert(UserEntity(100L, "customer1", PasswordHasher.hashPasswordV1("P@ss1"), "Nguyen Van A", "a@bank.vn", "0901", Role.CUSTOMER))
-        db.userDao().insert(UserEntity(200L, "customer2", PasswordHasher.hashPasswordV1("P@ss2"), "Tran Van B", "b@bank.vn", "0902", Role.CUSTOMER))
-        db.userDao().insert(UserEntity(999L, "officer1", PasswordHasher.hashPasswordV1("P@ss9"), "Le Officer", "off@bank.vn", "0999", Role.OFFICER))
+    private class FakeAccountRepository(initial: List<Account>) : AccountRepository {
+        private val list = initial.toMutableList()
 
-        // Seed accounts
-        // 1: Customer1 checking
-        db.accountDao().insert(
-            AccountEntity(
-                id = 1L,
-                userId = 100L,
-                accountNumber = "1001-CHK",
-                accountType = AccountType.CHECKING,
-                balance = 50_000_000L,
-                currency = "VND",
-                interestRate = 0.0,
-            )
-        )
-        // 2: Customer1 saving
-        db.accountDao().insert(
-            AccountEntity(
-                id = 2L,
-                userId = 100L,
-                accountNumber = "1002-SAV",
-                accountType = AccountType.SAVING,
-                balance = 100_000_000L,
-                currency = "VND",
-                interestRate = 5.8,
-            )
-        )
-        // 3: Customer1 mortgage
-        db.accountDao().insert(
-            AccountEntity(
-                id = 3L,
-                userId = 100L,
-                accountNumber = "1003-MTG",
-                accountType = AccountType.MORTGAGE,
-                balance = 0L,
-                currency = "VND",
-                interestRate = 8.5,
-                loanAmount = 500_000_000L,
-                monthlyPayment = 15_000_000L,
-                payCycle = "MONTHLY",
-            )
-        )
-        // 4: Customer2 checking
-        db.accountDao().insert(
-            AccountEntity(
-                id = 4L,
-                userId = 200L,
-                accountNumber = "2001-CHK",
-                accountType = AccountType.CHECKING,
-                balance = 20_000_000L,
-                currency = "VND",
-            )
-        )
+        override fun observeAccountsByUserId(userId: Long): Flow<List<Account>> =
+            flowOf(list.filter { it.userId == userId })
+
+        override fun observeAllAccounts(): Flow<List<Account>> = flowOf(list.toList())
+
+        override suspend fun getAccountById(id: Long): Account? =
+            list.firstOrNull { it.id == id }
+
+        override suspend fun getAccountByNumber(accountNumber: String): Account? =
+            list.firstOrNull { it.accountNumber == accountNumber }
+
+        override suspend fun getAccountsByUserIdSync(userId: Long): List<Account> =
+            list.filter { it.userId == userId }
+
+        override suspend fun getAllAccountsSync(): List<Account> = list.toList()
+
+        override suspend fun createAccount(account: Account): Long {
+            list.add(account)
+            return account.id
+        }
+
+        override suspend fun updateAccount(account: Account): Int {
+            val idx = list.indexOfFirst { it.id == account.id }
+            return if (idx >= 0) {
+                list[idx] = account
+                1
+            } else 0
+        }
+
+        override suspend fun count(): Int = list.size
+
+        override suspend fun getAccounts(): List<com.mebanking.app.data.model.Account> = emptyList()
+
+        override suspend fun getAccount(id: String): com.mebanking.app.data.model.Account =
+            com.mebanking.app.data.model.Account("1", "test", "ACC", 0L, "VND")
     }
 
-    @After
-    fun tearDown() {
-        // In-memory database is released upon garbage collection to avoid Room InvalidationTracker race conditions
+    @Before
+    fun setUp() {
+        accountRepository = FakeAccountRepository(initialAccounts)
+        accountService = DefaultAccountService(accountRepository)
     }
 
     @Test

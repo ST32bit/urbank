@@ -1,6 +1,8 @@
 package com.mebanking.app.ui.home
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -70,6 +72,7 @@ fun HomeScreen(
     onNavigateToHotels: () -> Unit = {},
     onNavigateToCinema: () -> Unit = {},
     onNavigateToShop: () -> Unit = {},
+    onNavigateToMyQr: () -> Unit = {},
     onNavigateToAccountDetail: (Long) -> Unit = {},
     onLogout: () -> Unit = {},
     isCustomer: Boolean = true,
@@ -86,6 +89,11 @@ fun HomeScreen(
         onNavigateToHistory = onNavigateToHistory,
         onNavigateToBills = onNavigateToBills,
         onNavigateToChatbot = onNavigateToChatbot,
+        onNavigateToFlights = onNavigateToFlights,
+        onNavigateToHotels = onNavigateToHotels,
+        onNavigateToCinema = onNavigateToCinema,
+        onNavigateToShop = onNavigateToShop,
+        onNavigateToMyQr = onNavigateToMyQr,
         onNavigateToAccountDetail = onNavigateToAccountDetail,
         onLogout = onLogout,
         isCustomer = isCustomer,
@@ -110,6 +118,7 @@ fun HomeScreen(
     onNavigateToHotels: () -> Unit = {},
     onNavigateToCinema: () -> Unit = {},
     onNavigateToShop: () -> Unit = {},
+    onNavigateToMyQr: () -> Unit = {},
     onNavigateToAccountDetail: (Long) -> Unit = {},
     onLogout: () -> Unit = {},
     isCustomer: Boolean = true,
@@ -148,6 +157,7 @@ fun HomeScreen(
                 onNavigateToHotels = onNavigateToHotels,
                 onNavigateToCinema = onNavigateToCinema,
                 onNavigateToShop = onNavigateToShop,
+                onNavigateToMyQr = onNavigateToMyQr,
                 onNavigateToAccountDetail = onNavigateToAccountDetail,
                 isCustomer = isCustomer,
                 modifier = Modifier.padding(innerPadding),
@@ -210,6 +220,7 @@ private fun AccountsContent(
     onNavigateToHotels: () -> Unit,
     onNavigateToCinema: () -> Unit,
     onNavigateToShop: () -> Unit,
+    onNavigateToMyQr: () -> Unit,
     onNavigateToAccountDetail: (Long) -> Unit,
     isCustomer: Boolean,
     modifier: Modifier = Modifier,
@@ -223,6 +234,9 @@ private fun AccountsContent(
             BalanceCard(uiState = uiState)
         }
         item {
+            FintechPromoBanner()
+        }
+        item {
             QuickActions(
                 onNavigateToTransfer = onNavigateToTransfer,
                 onNavigateToDeposit = onNavigateToDeposit,
@@ -234,6 +248,7 @@ private fun AccountsContent(
                 onNavigateToHotels = onNavigateToHotels,
                 onNavigateToCinema = onNavigateToCinema,
                 onNavigateToShop = onNavigateToShop,
+                onNavigateToMyQr = onNavigateToMyQr,
                 onNavigateToBranchLocator = onNavigateToBranchLocator,
                 isCustomer = isCustomer,
             )
@@ -278,6 +293,7 @@ private fun QuickActions(
     onNavigateToHotels: () -> Unit,
     onNavigateToCinema: () -> Unit,
     onNavigateToShop: () -> Unit,
+    onNavigateToMyQr: () -> Unit,
     onNavigateToBranchLocator: () -> Unit,
     isCustomer: Boolean,
 ) {
@@ -301,6 +317,16 @@ private fun QuickActions(
                         modifier = Modifier.weight(1f),
                     )
                     QuickActionCard(
+                        emoji = "📱",
+                        title = "QR của tôi",
+                        subtitle = "Nhận tiền VietQR",
+                        iconBg = Color(0xFFE0E7FF),
+                        onClick = onNavigateToMyQr,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    QuickActionCard(
                         emoji = "📥",
                         title = "Nạp tiền",
                         subtitle = "Nạp qua quầy/ATM",
@@ -308,8 +334,6 @@ private fun QuickActions(
                         onClick = onNavigateToDeposit,
                         modifier = Modifier.weight(1f),
                     )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     QuickActionCard(
                         emoji = "🏧",
                         title = "Rút tiền",
@@ -318,6 +342,8 @@ private fun QuickActions(
                         onClick = onNavigateToWithdraw,
                         modifier = Modifier.weight(1f),
                     )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     QuickActionCard(
                         emoji = "📋",
                         title = "Lịch sử GD",
@@ -326,8 +352,6 @@ private fun QuickActions(
                         onClick = onNavigateToHistory,
                         modifier = Modifier.weight(1f),
                     )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     QuickActionCard(
                         emoji = "🧾",
                         title = "Hóa đơn",
@@ -336,6 +360,8 @@ private fun QuickActions(
                         onClick = onNavigateToBills,
                         modifier = Modifier.weight(1f),
                     )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     QuickActionCard(
                         emoji = "📍",
                         title = "Chi nhánh & ATM",
@@ -492,15 +518,25 @@ private fun BalanceCard(uiState: HomeUiState) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(24.dp))
             .background(
                 brush = Brush.linearGradient(
                     colors = listOf(
-                        Color(0xFF0F2027),
-                        Color(0xFF203A43),
-                        Color(0xFF2C5364),
+                        Color(0xFF022C22), // Deepest Obsidian Forest
+                        Color(0xFF064E3B), // Rich Pine Emerald
+                        Color(0xFF0C5A43), // Vibrant Forest Accent
                     )
                 )
+            )
+            .border(
+                width = 1.dp,
+                brush = Brush.horizontalGradient(
+                    colors = listOf(
+                        Color(0xFF34D399).copy(alpha = 0.5f),
+                        Color(0xFF00D09C).copy(alpha = 0.15f),
+                    )
+                ),
+                shape = RoundedCornerShape(24.dp),
             )
             .padding(22.dp),
     ) {
@@ -519,15 +555,15 @@ private fun BalanceCard(uiState: HomeUiState) {
                     )
                     Spacer(Modifier.width(8.dp))
                     Surface(
-                        color = Color(0xFFE6C349).copy(alpha = 0.25f),
+                        color = Color(0xFF00D09C).copy(alpha = 0.25f),
                         shape = RoundedCornerShape(6.dp),
                     ) {
                         Text(
-                            text = "VIP PLATINUM",
+                            text = "SWIFT VIP • 24/7",
                             style = MaterialTheme.typography.labelSmall,
-                            color = Color(0xFFFFD700),
+                            color = Color(0xFF34D399),
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                         )
                     }
                 }
@@ -662,6 +698,49 @@ private fun AccountRow(account: Account, onClick: () -> Unit) {
                 fontWeight = FontWeight.Bold,
                 color = if (isMortgage) MaterialTheme.colorScheme.error else Color(0xFF059669),
             )
+        }
+    }
+}
+
+@Composable
+private fun FintechPromoBanner() {
+    Card(
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        border = BorderStroke(1.dp, Color(0xFFD1FAE5)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFECFDF5)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("🌿", style = MaterialTheme.typography.titleMedium)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Đặc quyền ME Banking Rewards",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF064E3B),
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "Hoàn tiền 10% nạp tiền & hóa đơn • Miễn phí chuyển khoản 24/7",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

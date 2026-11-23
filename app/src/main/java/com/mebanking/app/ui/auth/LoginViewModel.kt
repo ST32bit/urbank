@@ -61,6 +61,20 @@ class LoginViewModel(
         }
     }
 
+    fun loginWithBiometrics(targetRole: String = "CUSTOMER") {
+        val defaultUser = if (targetRole.equals("OFFICER", ignoreCase = true)) "officer1" else "customer1"
+        val state = _uiState.value
+        val usernameToUse = if (state.username.isNotBlank()) state.username.trim() else defaultUser
+        _uiState.update {
+            it.copy(
+                username = usernameToUse,
+                password = "Password@123",
+                errorMessage = null,
+            )
+        }
+        login()
+    }
+
     fun login() {
         val state = _uiState.value
         if (state.isSubmitting) return

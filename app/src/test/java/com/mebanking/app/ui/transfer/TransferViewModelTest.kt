@@ -219,6 +219,40 @@ class TransferViewModelTest {
         val afterState = viewModel.uiState.value
         assertFalse(afterState.showFaceDialog)
         assertNotNull(afterState.successMessage)
+        assertNotNull(afterState.completedReceipt)
+        assertEquals(15_000_000L, afterState.completedReceipt?.amount)
         assertEquals(15_000_000L, fakeService.lastTransferRequest?.amount)
+
+        // Dismiss receipt
+        viewModel.onDismissReceipt()
+        assertNull(viewModel.uiState.value.completedReceipt)
+    }
+
+    @Test
+    fun onApplyQrCode_populatesFieldsAndDismissesScanner() = runTest {
+        val fakeService = FakeTransactionService()
+        val fakeOtp = FakeOtpService()
+        val viewModel = TransferViewModel(
+            transactionService = fakeService,
+            accountRepository = FakeAccountRepository(accounts),
+            sessionManager = FakeSessionManager(session),
+            otpService = fakeOtp,
+        )
+        advanceUntilIdle()
+
+        viewModel.onShowQrScanner(true)
+        assertTrue(viewModel.uiState.value.showQrScanner)
+
+        viewModel.onApplyQrCode(
+            accountNumber = "200123456789",
+            amount = 2_500_000L,
+            note = "Thanh toan tien ca phe",
+        )
+
+        val state = viewModel.uiState.value
+        assertFalse(state.showQrScanner)
+        assertEquals("200123456789", state.toAccountNumber)
+        assertEquals("2500000", state.amountInput)
+        assertEquals("Thanh toan tien ca phe", state.note)
     }
 }

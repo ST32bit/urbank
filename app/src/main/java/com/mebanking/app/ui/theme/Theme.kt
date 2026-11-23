@@ -8,51 +8,56 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
 private val LightColorScheme = lightColorScheme(
-    primary = Teal40,
-    onPrimary = Sand95,
-    primaryContainer = Teal90,
-    onPrimaryContainer = Teal10,
-    secondary = Gold40,
-    onSecondary = Sand95,
-    background = Sand95,
-    onBackground = Sand10,
-    surface = Sand95,
-    onSurface = Sand10,
-    surfaceVariant = Sand90,
-    onSurfaceVariant = Sand20,
-    error = Error40,
-    onError = Sand95,
-    errorContainer = Error90,
-    onErrorContainer = Error40,
+    primary = ForestPrimary,
+    onPrimary = Color.White,
+    primaryContainer = MintLight,
+    onPrimaryContainer = ForestDark,
+    secondary = EmeraldAccent,
+    onSecondary = Color.White,
+    secondaryContainer = MintSurface,
+    onSecondaryContainer = ForestDark,
+    tertiary = GoldLuxury,
+    onTertiary = Color.White,
+    background = ForestBgLight,
+    onBackground = ForestTextPrimary,
+    surface = ForestCardLight,
+    onSurface = ForestTextPrimary,
+    surfaceVariant = Color(0xFFEDF5F0),
+    onSurfaceVariant = ForestTextSecondary,
+    outline = ForestBorder,
+    outlineVariant = Color(0xFFE2E8F0),
+    error = ErrorRed,
+    onError = Color.White,
+    errorContainer = ErrorContainer,
+    onErrorContainer = Color(0xFF991B1B),
 )
 
 private val DarkColorScheme = darkColorScheme(
-    primary = Teal80,
-    onPrimary = Teal20,
-    primaryContainer = Teal30,
-    onPrimaryContainer = Teal90,
-    secondary = Gold80,
-    onSecondary = Sand20,
-    background = Sand10,
-    onBackground = Sand90,
-    surface = Sand10,
-    onSurface = Sand90,
-    surfaceVariant = Sand20,
-    onSurfaceVariant = Sand90,
-    error = Error80,
-    onError = Error40,
-    errorContainer = Error40,
-    onErrorContainer = Error90,
+    primary = MintNeon,
+    onPrimary = ForestDark,
+    primaryContainer = ForestDarkSurfaceVariant,
+    onPrimaryContainer = MintLight,
+    secondary = EmeraldAccent,
+    onSecondary = Color.White,
+    background = ForestDarkBg,
+    onBackground = ForestDarkText,
+    surface = ForestDarkSurface,
+    onSurface = ForestDarkText,
+    surfaceVariant = ForestDarkSurfaceVariant,
+    onSurfaceVariant = Color(0xFFA7F3D0),
+    outline = Color(0xFF1E5240),
+    error = ErrorRed,
+    onError = Color.White,
+    errorContainer = Color(0xFF7F1D1D),
+    onErrorContainer = Color(0xFFFECACA),
 )
 
 /**
- * Brand theme for the app.
- *
- * Set [dynamicColor] to true to let Android 12+ derive the palette from the
- * user's wallpaper instead of the banking brand colors.
+ * Brand theme for MEbanking inspired by SwiftBank modern dark green fintech design.
  */
 @Composable
 fun MEbankingTheme(

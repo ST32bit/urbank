@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -18,6 +19,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -25,6 +27,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -41,6 +46,7 @@ import com.mebanking.app.domain.model.AccountType
 import com.mebanking.app.domain.util.CurrencyFormatter
 import com.mebanking.app.ui.common.FaceVerificationDialog
 import com.mebanking.app.ui.common.OtpVerificationDialog
+import com.mebanking.app.ui.common.ReceiptDialog
 import com.mebanking.app.ui.common.label
 import com.mebanking.app.ui.theme.MEbankingTheme
 
@@ -67,6 +73,10 @@ fun TransferScreen(
         onDismissOtpDialog = viewModel::onDismissOtpDialog,
         onVerifyFace = viewModel::onVerifyFace,
         onDismissFaceDialog = viewModel::onDismissFaceDialog,
+        onDismissReceipt = viewModel::onDismissReceipt,
+        onOpenQrScanner = { viewModel.onShowQrScanner(true) },
+        onDismissQrScanner = { viewModel.onShowQrScanner(false) },
+        onApplyQrCode = viewModel::onApplyQrCode,
         modifier = modifier,
     )
 }
@@ -86,6 +96,10 @@ fun TransferContent(
     onDismissOtpDialog: () -> Unit = {},
     onVerifyFace: () -> Unit = {},
     onDismissFaceDialog: () -> Unit = {},
+    onDismissReceipt: () -> Unit = {},
+    onOpenQrScanner: () -> Unit = {},
+    onDismissQrScanner: () -> Unit = {},
+    onApplyQrCode: (String, Long?, String?) -> Unit = { _, _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -150,6 +164,11 @@ fun TransferContent(
                         singleLine = true,
                         enabled = !uiState.isSubmitting,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+                        trailingIcon = {
+                            TextButton(onClick = onOpenQrScanner) {
+                                Text("📷 Quét QR", style = MaterialTheme.typography.labelSmall)
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -173,6 +192,47 @@ fun TransferContent(
                         },
                         modifier = Modifier.fillMaxWidth(),
                     )
+                }
+                item {
+                    val presetAmounts = listOf(100_000L, 200_000L, 500_000L, 1_000_000L, 2_000_000L)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        presetAmounts.take(3).forEach { amt ->
+                            FilterChip(
+                                selected = uiState.amountInput == amt.toString(),
+                                onClick = { onAmountChanged(amt.toString()) },
+                                label = { Text("${amt / 1_000}k", style = MaterialTheme.typography.labelSmall) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        presetAmounts.drop(3).forEach { amt ->
+                            FilterChip(
+                                selected = uiState.amountInput == amt.toString(),
+                                onClick = { onAmountChanged(amt.toString()) },
+                                label = { Text("${amt / 1_000_000}M", style = MaterialTheme.typography.labelSmall) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        val maxBalance = uiState.selectedFromAccount?.balance
+                        FilterChip(
+                            selected = maxBalance != null && uiState.amountInput == maxBalance.toString(),
+                            onClick = {
+                                if (maxBalance != null && maxBalance > 0) {
+                                    onAmountChanged(maxBalance.toString())
+                                }
+                            },
+                            label = { Text("Tất cả", style = MaterialTheme.typography.labelSmall) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
                 item {
                     OutlinedTextField(
@@ -261,6 +321,93 @@ fun TransferContent(
             onDismiss = onDismissFaceDialog,
         )
     }
+
+    uiState.completedReceipt?.let { receipt ->
+        ReceiptDialog(
+            receipt = receipt,
+            onDismiss = onDismissReceipt,
+        )
+    }
+
+    if (uiState.showQrScanner) {
+        QrScannerDialog(
+            onDismiss = onDismissQrScanner,
+            onApply = onApplyQrCode,
+        )
+    }
+}
+
+@Composable
+private fun QrScannerDialog(
+    onDismiss: () -> Unit,
+    onApply: (accountNumber: String, amount: Long?, note: String?) -> Unit,
+) {
+    var rawInput by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Quét / Nhập mã VietQR") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Dán mã VietQR hoặc chọn mã mẫu có sẵn để điền nhanh:",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                OutlinedTextField(
+                    value = rawInput,
+                    onValueChange = { rawInput = it },
+                    label = { Text("Mã VietQR hoặc STK") },
+                    placeholder = { Text("vietqr://... hoặc 2001-CHK") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                )
+                Text(
+                    text = "Mã VietQR mẫu sẵn có:",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+                OutlinedButton(
+                    onClick = {
+                        onApply("2001-CHK", 500_000L, "Chuyển tiền ăn trưa")
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("📷 Trần Văn B (500.000 đ)")
+                }
+                OutlinedButton(
+                    onClick = {
+                        onApply("2001-CHK", 2_000_000L, "Thanh toán tiền nhà")
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("📷 Trần Văn B (2.000.000 đ)")
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val input = rawInput.trim()
+                    if (input.isNotBlank()) {
+                        if (input.startsWith("vietqr://", ignoreCase = true)) {
+                            val acc = input.substringAfter("account=", "").substringBefore("&")
+                            val amtStr = input.substringAfter("amount=", "").substringBefore("&")
+                            val noteStr = input.substringAfter("note=", "").substringBefore("&")
+                            onApply(acc.ifBlank { input }, amtStr.toLongOrNull(), noteStr.ifBlank { null })
+                        } else {
+                            onApply(input, null, null)
+                        }
+                    }
+                },
+                enabled = rawInput.isNotBlank(),
+            ) {
+                Text("Áp dụng")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Hủy") }
+        },
+    )
 }
 
 @Composable

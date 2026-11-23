@@ -11,6 +11,7 @@ import com.mebanking.app.domain.service.DefaultTransactionAuthenticationPolicy
 import com.mebanking.app.domain.service.OtpService
 import com.mebanking.app.domain.service.SessionManager
 import com.mebanking.app.domain.service.TransactionService
+import com.mebanking.app.ui.common.TransactionReceipt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -39,6 +40,10 @@ data class TransferUiState(
     val showFaceDialog: Boolean = false,
     val isVerifyingFace: Boolean = false,
     val faceErrorMessage: String? = null,
+
+    // Receipt and QR states
+    val completedReceipt: TransactionReceipt? = null,
+    val showQrScanner: Boolean = false,
 ) {
     val selectedFromAccount: Account?
         get() = accounts.firstOrNull { it.id == selectedFromAccountId }
@@ -250,6 +255,26 @@ class TransferViewModel(
         _uiState.update { it.copy(showFaceDialog = false, faceErrorMessage = null) }
     }
 
+    fun onDismissReceipt() {
+        _uiState.update { it.copy(completedReceipt = null) }
+    }
+
+    fun onShowQrScanner(show: Boolean) {
+        _uiState.update { it.copy(showQrScanner = show) }
+    }
+
+    fun onApplyQrCode(accountNumber: String, amount: Long? = null, note: String? = null) {
+        _uiState.update { state ->
+            state.copy(
+                toAccountNumber = accountNumber,
+                amountInput = amount?.toString() ?: state.amountInput,
+                note = note ?: state.note,
+                showQrScanner = false,
+                errorMessage = null,
+            )
+        }
+    }
+
     fun submit() {
         val state = _uiState.value
         if (state.isSubmitting) return
@@ -300,9 +325,22 @@ class TransferViewModel(
                 result
                     .onSuccess { tx ->
                         idempotencyKey = null
+                        val receipt = TransactionReceipt(
+                            transactionId = tx.transactionId,
+                            amount = amount,
+                            transactionType = "Chuyển tiền nội bộ MEbanking",
+                            fromAccountNumber = state.selectedFromAccount?.accountNumber ?: "",
+                            fromAccountName = session.fullName,
+                            toAccountNumber = destination.accountNumber,
+                            toAccountName = destination.accountNumber,
+                            bankName = "ME Banking",
+                            timestamp = tx.timestamp,
+                            note = request.note ?: "Chuyển tiền",
+                        )
                         _uiState.update {
                             it.copy(
                                 isSubmitting = false,
+                                completedReceipt = receipt,
                                 successMessage = "Chuyển khoản thành công. Mã giao dịch #${tx.transactionId}",
                                 toAccountNumber = "",
                                 amountInput = "",

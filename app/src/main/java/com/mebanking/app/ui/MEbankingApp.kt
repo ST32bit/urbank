@@ -28,6 +28,7 @@ import com.mebanking.app.ui.lifestyle.hotels.HotelBookingScreen
 import com.mebanking.app.ui.lifestyle.shop.ShopScreen
 import com.mebanking.app.ui.navigation.BranchLocatorScreen
 import com.mebanking.app.ui.officer.OfficerDashboardScreen
+import com.mebanking.app.ui.qr.MyQrScreen
 import com.mebanking.app.ui.transfer.TransferScreen
 import com.mebanking.app.ui.withdraw.WithdrawScreen
 
@@ -127,6 +128,11 @@ private fun AuthenticatedApp(
                         navController.navigate("shop") { launchSingleTop = true }
                     }
                 },
+                onNavigateToMyQr = {
+                    if (isCustomer) {
+                        navController.navigate("my_qr") { launchSingleTop = true }
+                    }
+                },
                 onNavigateToChatbot = {
                     navController.navigate("chatbot") { launchSingleTop = true }
                 },
@@ -142,6 +148,9 @@ private fun AuthenticatedApp(
         }
         composable("transfer") {
             TransferScreen(onBack = { navController.popBackStack() })
+        }
+        composable("my_qr") {
+            MyQrScreen(onBack = { navController.popBackStack() })
         }
         composable("deposit") {
             DepositScreen(onBack = { navController.popBackStack() })

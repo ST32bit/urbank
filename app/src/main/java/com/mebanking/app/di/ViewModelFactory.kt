@@ -15,6 +15,7 @@ import com.mebanking.app.ui.lifestyle.hotels.HotelBookingViewModel
 import com.mebanking.app.ui.lifestyle.shop.ShopViewModel
 import com.mebanking.app.ui.navigation.BranchLocatorViewModel
 import com.mebanking.app.ui.officer.OfficerViewModel
+import com.mebanking.app.ui.qr.MyQrViewModel
 import com.mebanking.app.ui.transfer.TransferViewModel
 import com.mebanking.app.ui.withdraw.WithdrawViewModel
 
@@ -123,6 +124,12 @@ class ViewModelFactory(
             modelClass.isAssignableFrom(ShopViewModel::class.java) -> {
                 ShopViewModel(
                     lifestyleRepository = container.lifestyleRepository,
+                    accountRepository = container.accountRepository,
+                    sessionManager = container.sessionManager,
+                ) as T
+            }
+            modelClass.isAssignableFrom(MyQrViewModel::class.java) -> {
+                MyQrViewModel(
                     accountRepository = container.accountRepository,
                     sessionManager = container.sessionManager,
                 ) as T
