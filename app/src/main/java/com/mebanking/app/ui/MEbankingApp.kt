@@ -32,6 +32,7 @@ import com.mebanking.app.ui.navigation.BranchLocatorScreen
 import com.mebanking.app.ui.notifications.NotificationCenterScreen
 import com.mebanking.app.ui.officer.OfficerDashboardScreen
 import com.mebanking.app.ui.qr.MyQrScreen
+import com.mebanking.app.ui.rewards.RewardsScreen
 import com.mebanking.app.ui.savings.SavingsScreen
 import com.mebanking.app.ui.transfer.TransferScreen
 import com.mebanking.app.ui.withdraw.WithdrawScreen
@@ -155,6 +156,11 @@ private fun AuthenticatedApp(
                         navController.navigate("analytics") { launchSingleTop = true }
                     }
                 },
+                onNavigateToRewards = {
+                    if (isCustomer) {
+                        navController.navigate("rewards") { launchSingleTop = true }
+                    }
+                },
                 onNavigateToChatbot = {
                     navController.navigate("chatbot") { launchSingleTop = true }
                 },
@@ -182,6 +188,9 @@ private fun AuthenticatedApp(
         }
         composable("analytics") {
             SpendingAnalyticsScreen(onBack = { navController.popBackStack() })
+        }
+        composable("rewards") {
+            RewardsScreen(onBack = { navController.popBackStack() })
         }
         composable("notifications") {
             NotificationCenterScreen(onBack = { navController.popBackStack() })
@@ -235,6 +244,9 @@ private fun AuthenticatedApp(
                         }
                         "savings" -> if (isCustomer) {
                             navController.navigate("savings") { launchSingleTop = true }
+                        }
+                        "rewards" -> if (isCustomer) {
+                            navController.navigate("rewards") { launchSingleTop = true }
                         }
                         "branches" -> navController.navigate("branch_locator") { launchSingleTop = true }
                         "home" -> navController.popBackStack("home", inclusive = false)

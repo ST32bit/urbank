@@ -17,6 +17,7 @@ import com.mebanking.app.data.repository.AuthRepository
 import com.mebanking.app.data.repository.BranchNavigationRepository
 import com.mebanking.app.data.repository.CardRepository
 import com.mebanking.app.data.repository.ChatbotRepository
+import com.mebanking.app.data.repository.LoyaltyRepository
 import com.mebanking.app.data.repository.NotificationRepository
 import com.mebanking.app.data.repository.SavingsRepository
 import com.mebanking.app.data.repository.SimulatorRepository
@@ -56,6 +57,7 @@ interface AppContainer {
     val cardRepository: CardRepository
     val notificationRepository: NotificationRepository
     val savingsRepository: SavingsRepository
+    val loyaltyRepository: LoyaltyRepository
 
     val sessionManager: SessionManager
     val authService: AuthService

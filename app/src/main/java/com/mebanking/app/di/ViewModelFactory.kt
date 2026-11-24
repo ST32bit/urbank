@@ -19,6 +19,7 @@ import com.mebanking.app.ui.navigation.BranchLocatorViewModel
 import com.mebanking.app.ui.notifications.NotificationViewModel
 import com.mebanking.app.ui.officer.OfficerViewModel
 import com.mebanking.app.ui.qr.MyQrViewModel
+import com.mebanking.app.ui.rewards.RewardsViewModel
 import com.mebanking.app.ui.savings.SavingsViewModel
 import com.mebanking.app.ui.transfer.TransferViewModel
 import com.mebanking.app.ui.withdraw.WithdrawViewModel
@@ -165,9 +166,9 @@ class ViewModelFactory(
                     sessionManager = container.sessionManager,
                 ) as T
             }
-            modelClass.isAssignableFrom(SpendingAnalyticsViewModel::class.java) -> {
-                SpendingAnalyticsViewModel(
-                    transactionRepository = container.transactionRepository,
+            modelClass.isAssignableFrom(RewardsViewModel::class.java) -> {
+                RewardsViewModel(
+                    loyaltyRepository = container.loyaltyRepository,
                     accountRepository = container.accountRepository,
                     sessionManager = container.sessionManager,
                 ) as T
