@@ -31,6 +31,7 @@ data class TransactionHistoryUiState(
     val accounts: List<Account> = emptyList(),
     val selectedAccountId: Long? = null,
     val selectedFilter: TransactionFilter = TransactionFilter.ALL,
+    val searchQuery: String = "",
     val allTransactions: List<TransactionEntity> = emptyList(),
     val errorMessage: String? = null,
 ) {
@@ -40,7 +41,7 @@ data class TransactionHistoryUiState(
             if (selectedAccountId != null) {
                 list = list.filter { it.fromAccountId == selectedAccountId || it.toAccountId == selectedAccountId }
             }
-            return when (selectedFilter) {
+            list = when (selectedFilter) {
                 TransactionFilter.ALL -> list
                 TransactionFilter.TRANSFERS -> list.filter {
                     it.type == TransactionType.INTERNAL_TRANSFER || it.type == TransactionType.INTERBANK_TRANSFER
@@ -49,6 +50,18 @@ data class TransactionHistoryUiState(
                 TransactionFilter.WITHDRAWALS -> list.filter { it.type == TransactionType.WITHDRAWAL }
                 TransactionFilter.BILLS -> list.filter { it.type == TransactionType.BILL_PAYMENT }
             }
+            if (searchQuery.isNotBlank()) {
+                val q = searchQuery.trim().lowercase()
+                list = list.filter { tx ->
+                    (tx.note?.lowercase()?.contains(q) == true) ||
+                    (tx.toAccountNo?.lowercase()?.contains(q) == true) ||
+                    tx.amount.toString().contains(q) ||
+                    tx.id.toString().contains(q) ||
+                    (tx.fromAccountId?.toString()?.contains(q) == true) ||
+                    (tx.toAccountId?.toString()?.contains(q) == true)
+                }
+            }
+            return list
         }
 
     val totalIncome: Long
@@ -131,5 +144,9 @@ class TransactionHistoryViewModel(
 
     fun onFilterSelected(filter: TransactionFilter) {
         _uiState.update { it.copy(selectedFilter = filter) }
+    }
+
+    fun onSearchQueryChanged(query: String) {
+        _uiState.update { it.copy(searchQuery = query) }
     }
 }

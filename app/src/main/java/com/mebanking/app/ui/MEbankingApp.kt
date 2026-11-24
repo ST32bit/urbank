@@ -294,18 +294,14 @@ private fun AuthenticatedApp(
             )
         }
         composable("account_detail/{accountId}") { backStackEntry ->
-            val accountId = backStackEntry.arguments?.getString("accountId")?.toLongOrNull()
-            if (accountId != null) {
-                AccountDetailScreen(
-                    accountId = accountId,
-                    onBack = { navController.popBackStack() },
-                )
-            } else {
-                AccountDetailScreen(
-                    accountId = -1L,
-                    onBack = { navController.popBackStack() },
-                )
-            }
+            val accountId = backStackEntry.arguments?.getString("accountId")?.toLongOrNull() ?: -1L
+            AccountDetailScreen(
+                accountId = accountId,
+                onBack = { navController.popBackStack() },
+                onNavigateToTransfer = { if (isCustomer) navController.navigate("transfer") },
+                onNavigateToQr = { if (isCustomer) navController.navigate("my_qr") },
+                onNavigateToHistory = { if (isCustomer) navController.navigate("history") },
+            )
         }
     }
 }

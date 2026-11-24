@@ -28,8 +28,10 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -75,6 +77,7 @@ fun TransactionHistoryScreen(
         onBack = onBack,
         onAccountFilterSelected = viewModel::onAccountFilterSelected,
         onFilterSelected = viewModel::onFilterSelected,
+        onSearchQueryChanged = viewModel::onSearchQueryChanged,
         modifier = modifier,
     )
 }
@@ -86,6 +89,7 @@ fun TransactionHistoryContent(
     onBack: () -> Unit,
     onAccountFilterSelected: (Long?) -> Unit,
     onFilterSelected: (TransactionFilter) -> Unit,
+    onSearchQueryChanged: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -107,6 +111,30 @@ fun TransactionHistoryContent(
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
+            // Realtime Search Bar
+            OutlinedTextField(
+                value = uiState.searchQuery,
+                onValueChange = onSearchQueryChanged,
+                placeholder = {
+                    Text(
+                        "🔍 Tìm theo nội dung, số tiền, tài khoản...",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                },
+                trailingIcon = {
+                    if (uiState.searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { onSearchQueryChanged("") }) {
+                            Text("✕", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+            )
+
             // Account filter row
             if (uiState.accounts.isNotEmpty()) {
                 LazyRow(

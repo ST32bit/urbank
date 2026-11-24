@@ -205,4 +205,26 @@ class TransactionHistoryViewModelTest {
         assertEquals(1, viewModel.uiState.value.filteredTransactions.size)
         assertEquals(TransactionType.BILL_PAYMENT, viewModel.uiState.value.filteredTransactions.first().type)
     }
+
+    @Test
+    fun onSearchQueryChanged_filtersTransactionsByKeywordOrAmount() = runTest {
+        val viewModel = TransactionHistoryViewModel(
+            transactionRepository = FakeTransactionRepository(sampleTransactions),
+            accountRepository = FakeAccountRepository(accounts),
+            sessionManager = FakeSessionManager(session),
+        )
+        advanceUntilIdle()
+
+        viewModel.onSearchQueryChanged("ăn trưa")
+        val state = viewModel.uiState.value
+        assertEquals(1, state.filteredTransactions.size)
+        assertEquals(103L, state.filteredTransactions.first().id)
+
+        viewModel.onSearchQueryChanged("500000")
+        assertEquals(1, viewModel.uiState.value.filteredTransactions.size)
+        assertEquals(102L, viewModel.uiState.value.filteredTransactions.first().id)
+
+        viewModel.onSearchQueryChanged("")
+        assertEquals(4, viewModel.uiState.value.filteredTransactions.size)
+    }
 }
