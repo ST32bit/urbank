@@ -31,6 +31,7 @@ import com.mebanking.app.ui.lifestyle.shop.ShopScreen
 import com.mebanking.app.ui.navigation.BranchLocatorScreen
 import com.mebanking.app.ui.notifications.NotificationCenterScreen
 import com.mebanking.app.ui.officer.OfficerDashboardScreen
+import com.mebanking.app.ui.profile.ProfileScreen
 import com.mebanking.app.ui.qr.MyQrScreen
 import com.mebanking.app.ui.rewards.RewardsScreen
 import com.mebanking.app.ui.savings.SavingsScreen
@@ -156,6 +157,9 @@ private fun AuthenticatedApp(
                         navController.navigate("analytics") { launchSingleTop = true }
                     }
                 },
+                onNavigateToProfile = {
+                    navController.navigate("profile") { launchSingleTop = true }
+                },
                 onNavigateToRewards = {
                     if (isCustomer) {
                         navController.navigate("rewards") { launchSingleTop = true }
@@ -194,6 +198,12 @@ private fun AuthenticatedApp(
         }
         composable("notifications") {
             NotificationCenterScreen(onBack = { navController.popBackStack() })
+        }
+        composable("profile") {
+            ProfileScreen(
+                onBack = { navController.popBackStack() },
+                onLogout = onLogout,
+            )
         }
         composable("deposit") {
             DepositScreen(onBack = { navController.popBackStack() })
@@ -248,6 +258,7 @@ private fun AuthenticatedApp(
                         "rewards" -> if (isCustomer) {
                             navController.navigate("rewards") { launchSingleTop = true }
                         }
+                        "profile" -> navController.navigate("profile") { launchSingleTop = true }
                         "branches" -> navController.navigate("branch_locator") { launchSingleTop = true }
                         "home" -> navController.popBackStack("home", inclusive = false)
                     }

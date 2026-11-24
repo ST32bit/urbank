@@ -18,6 +18,7 @@ import com.mebanking.app.ui.lifestyle.shop.ShopViewModel
 import com.mebanking.app.ui.navigation.BranchLocatorViewModel
 import com.mebanking.app.ui.notifications.NotificationViewModel
 import com.mebanking.app.ui.officer.OfficerViewModel
+import com.mebanking.app.ui.profile.ProfileViewModel
 import com.mebanking.app.ui.qr.MyQrViewModel
 import com.mebanking.app.ui.rewards.RewardsViewModel
 import com.mebanking.app.ui.savings.SavingsViewModel
@@ -171,6 +172,12 @@ class ViewModelFactory(
                     loyaltyRepository = container.loyaltyRepository,
                     accountRepository = container.accountRepository,
                     sessionManager = container.sessionManager,
+                ) as T
+            }
+            modelClass.isAssignableFrom(ProfileViewModel::class.java) -> {
+                ProfileViewModel(
+                    sessionManager = container.sessionManager,
+                    userDao = container.userDao,
                 ) as T
             }
             else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")

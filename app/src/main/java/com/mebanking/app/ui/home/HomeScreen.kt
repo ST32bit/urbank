@@ -3,6 +3,7 @@ package com.mebanking.app.ui.home
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,7 +55,11 @@ import com.mebanking.app.MEbankingApplication
 import com.mebanking.app.R
 import com.mebanking.app.data.model.Account
 import com.mebanking.app.domain.util.CurrencyFormatter
+import com.mebanking.app.ui.theme.ForestDark
+import com.mebanking.app.ui.theme.ForestPrimary
 import com.mebanking.app.ui.theme.MEbankingTheme
+import com.mebanking.app.ui.theme.MintLight
+import com.mebanking.app.ui.theme.MintNeon
 import java.util.Locale
 
 @Composable
@@ -77,9 +82,11 @@ fun HomeScreen(
     onNavigateToMyQr: () -> Unit = {},
     onNavigateToCards: () -> Unit = {},
     onNavigateToSavings: () -> Unit = {},
+    onNavigateToNotifications: () -> Unit = {},
     onNavigateToAnalytics: () -> Unit = {},
     onNavigateToRewards: () -> Unit = {},
-    onNavigateToNotifications: () -> Unit = {},
+    onNavigateToProfile: () -> Unit = {},
+    onNavigateToProfile: () -> Unit = {},
     onNavigateToAccountDetail: (Long) -> Unit = {},
     onLogout: () -> Unit = {},
     isCustomer: Boolean = true,
@@ -103,9 +110,11 @@ fun HomeScreen(
         onNavigateToMyQr = onNavigateToMyQr,
         onNavigateToCards = onNavigateToCards,
         onNavigateToSavings = onNavigateToSavings,
+        onNavigateToNotifications = onNavigateToNotifications,
         onNavigateToAnalytics = onNavigateToAnalytics,
         onNavigateToRewards = onNavigateToRewards,
-        onNavigateToNotifications = onNavigateToNotifications,
+        onNavigateToProfile = onNavigateToProfile,
+        onNavigateToProfile = onNavigateToProfile,
         onNavigateToAccountDetail = onNavigateToAccountDetail,
         onLogout = onLogout,
         isCustomer = isCustomer,
@@ -133,9 +142,11 @@ fun HomeScreen(
     onNavigateToMyQr: () -> Unit = {},
     onNavigateToCards: () -> Unit = {},
     onNavigateToSavings: () -> Unit = {},
+    onNavigateToNotifications: () -> Unit = {},
     onNavigateToAnalytics: () -> Unit = {},
     onNavigateToRewards: () -> Unit = {},
-    onNavigateToNotifications: () -> Unit = {},
+    onNavigateToProfile: () -> Unit = {},
+    onNavigateToProfile: () -> Unit = {},
     onNavigateToAccountDetail: (Long) -> Unit = {},
     onLogout: () -> Unit = {},
     isCustomer: Boolean = true,
@@ -143,19 +154,102 @@ fun HomeScreen(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.home_title)) },
-                actions = {
-                    if (isCustomer) {
-                        IconButton(onClick = onNavigateToNotifications) {
-                            Text("🔔", fontSize = 18.sp)
+            Surface(
+                color = Color.White,
+                shadowElevation = 2.dp,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    // Left: Avatar + Greeting (Click to go to Profile)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(onClick = onNavigateToProfile)
+                            .padding(vertical = 4.dp, horizontal = 2.dp),
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(CircleShape)
+                                .background(Brush.linearGradient(listOf(ForestPrimary, ForestDark)))
+                                .border(1.5.dp, MintNeon, CircleShape),
+                        ) {
+                            Text(
+                                text = "VK",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MintNeon,
+                            )
+                        }
+
+                        Spacer(Modifier.width(10.dp))
+
+                        Column {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "Xin chào 👋",
+                                    fontSize = 11.sp,
+                                    color = Color(0xFF64748B),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(4.dp),
+                                    color = Color(0xFFFEF3C7),
+                                ) {
+                                    Text(
+                                        text = "👑 VIP",
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF92400E),
+                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+                                    )
+                                }
+                            }
+                            Text(
+                                text = "Nguyễn Văn Khách",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF0F172A),
+                            )
                         }
                     }
-                    TextButton(onClick = onLogout) {
-                        Text("Đăng xuất")
+
+                    // Right: Actions (My QR, Notifications, Profile Settings)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (isCustomer) {
+                            IconButton(onClick = onNavigateToMyQr, modifier = Modifier.size(36.dp)) {
+                                Text("📱", fontSize = 18.sp)
+                            }
+                            IconButton(onClick = onNavigateToNotifications, modifier = Modifier.size(36.dp)) {
+                                Box {
+                                    Text("🔔", fontSize = 18.sp)
+                                    Box(
+                                        modifier = Modifier
+                                            .size(8.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(0xFFEF4444))
+                                            .align(Alignment.TopEnd),
+                                    )
+                                }
+                            }
+                        }
+                        IconButton(onClick = onNavigateToProfile, modifier = Modifier.size(36.dp)) {
+                            Text("⚙️", fontSize = 18.sp)
+                        }
                     }
-                },
-            )
+                }
+            }
         },
     ) { innerPadding ->
         when {
@@ -184,6 +278,7 @@ fun HomeScreen(
                 onNavigateToSavings = onNavigateToSavings,
                 onNavigateToAnalytics = onNavigateToAnalytics,
                 onNavigateToRewards = onNavigateToRewards,
+                onNavigateToProfile = onNavigateToProfile,
                 onNavigateToAccountDetail = onNavigateToAccountDetail,
                 isCustomer = isCustomer,
                 modifier = Modifier.padding(innerPadding),
@@ -251,6 +346,7 @@ private fun AccountsContent(
     onNavigateToSavings: () -> Unit,
     onNavigateToAnalytics: () -> Unit,
     onNavigateToRewards: () -> Unit,
+    onNavigateToProfile: () -> Unit,
     onNavigateToAccountDetail: (Long) -> Unit,
     isCustomer: Boolean,
     modifier: Modifier = Modifier,
@@ -283,6 +379,7 @@ private fun AccountsContent(
                 onNavigateToSavings = onNavigateToSavings,
                 onNavigateToAnalytics = onNavigateToAnalytics,
                 onNavigateToRewards = onNavigateToRewards,
+                onNavigateToProfile = onNavigateToProfile,
                 onNavigateToBranchLocator = onNavigateToBranchLocator,
                 isCustomer = isCustomer,
             )
@@ -332,6 +429,7 @@ private fun QuickActions(
     onNavigateToSavings: () -> Unit,
     onNavigateToAnalytics: () -> Unit,
     onNavigateToRewards: () -> Unit,
+    onNavigateToProfile: () -> Unit,
     onNavigateToBranchLocator: () -> Unit,
     isCustomer: Boolean,
 ) {
@@ -444,7 +542,14 @@ private fun QuickActions(
                         onClick = onNavigateToBranchLocator,
                         modifier = Modifier.weight(1f),
                     )
-                    Spacer(modifier = Modifier.weight(1f))
+                    QuickActionCard(
+                        emoji = "🛡️",
+                        title = "Hồ sơ & Bảo mật",
+                        subtitle = "Hạn mức & Smart OTP",
+                        iconBg = Color(0xFFE0E7FF),
+                        onClick = onNavigateToProfile,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             }
 

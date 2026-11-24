@@ -20,6 +20,7 @@ import com.mebanking.app.data.repository.ChatbotRepository
 import com.mebanking.app.data.repository.LoyaltyRepository
 import com.mebanking.app.data.repository.NotificationRepository
 import com.mebanking.app.data.repository.SavingsRepository
+import com.mebanking.app.data.repository.SecurityRepository
 import com.mebanking.app.data.repository.SimulatorRepository
 import com.mebanking.app.data.repository.TransactionRepository
 import com.mebanking.app.data.repository.lifestyle.LifestyleRepository
@@ -58,6 +59,7 @@ interface AppContainer {
     val notificationRepository: NotificationRepository
     val savingsRepository: SavingsRepository
     val loyaltyRepository: LoyaltyRepository
+    val securityRepository: SecurityRepository
 
     val sessionManager: SessionManager
     val authService: AuthService
