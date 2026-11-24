@@ -24,9 +24,11 @@ import com.mebanking.app.data.repository.DefaultAuthRepository
 import com.mebanking.app.data.repository.DefaultCardRepository
 import com.mebanking.app.data.repository.DefaultChatbotRepository
 import com.mebanking.app.data.repository.DefaultNotificationRepository
+import com.mebanking.app.data.repository.DefaultSavingsRepository
 import com.mebanking.app.data.repository.DefaultSimulatorRepository
 import com.mebanking.app.data.repository.DefaultTransactionRepository
 import com.mebanking.app.data.repository.NotificationRepository
+import com.mebanking.app.data.repository.SavingsRepository
 import com.mebanking.app.data.repository.SimulatorRepository
 import com.mebanking.app.data.repository.TransactionRepository
 import com.mebanking.app.data.repository.lifestyle.DefaultLifestyleRepository
@@ -175,6 +177,13 @@ class DefaultAppContainer(
 
     override val notificationRepository: NotificationRepository by lazy {
         DefaultNotificationRepository()
+    }
+
+    override val savingsRepository: SavingsRepository by lazy {
+        DefaultSavingsRepository(
+            accountRepository = accountRepository,
+            notificationRepository = notificationRepository,
+        )
     }
 
     override val authenticationPolicy: TransactionAuthenticationPolicy by lazy {

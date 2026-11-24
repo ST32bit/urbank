@@ -47,6 +47,7 @@ android {
             all {
                 it.maxHeapSize = "2048m"
                 it.systemProperty("robolectric.sqliteMode", "NATIVE")
+                it.forkEvery = 100
             }
         }
     }

@@ -16,6 +16,7 @@ import com.mebanking.app.MEbankingApplication
 import com.mebanking.app.domain.model.Role
 import com.mebanking.app.domain.model.SessionState
 import com.mebanking.app.ui.account.AccountDetailScreen
+import com.mebanking.app.ui.analytics.SpendingAnalyticsScreen
 import com.mebanking.app.ui.auth.LoginScreen
 import com.mebanking.app.ui.bills.BillPaymentScreen
 import com.mebanking.app.ui.cards.CardManagementScreen
@@ -31,6 +32,7 @@ import com.mebanking.app.ui.navigation.BranchLocatorScreen
 import com.mebanking.app.ui.notifications.NotificationCenterScreen
 import com.mebanking.app.ui.officer.OfficerDashboardScreen
 import com.mebanking.app.ui.qr.MyQrScreen
+import com.mebanking.app.ui.savings.SavingsScreen
 import com.mebanking.app.ui.transfer.TransferScreen
 import com.mebanking.app.ui.withdraw.WithdrawScreen
 
@@ -140,8 +142,18 @@ private fun AuthenticatedApp(
                         navController.navigate("cards") { launchSingleTop = true }
                     }
                 },
+                onNavigateToSavings = {
+                    if (isCustomer) {
+                        navController.navigate("savings") { launchSingleTop = true }
+                    }
+                },
                 onNavigateToNotifications = {
                     navController.navigate("notifications") { launchSingleTop = true }
+                },
+                onNavigateToAnalytics = {
+                    if (isCustomer) {
+                        navController.navigate("analytics") { launchSingleTop = true }
+                    }
                 },
                 onNavigateToChatbot = {
                     navController.navigate("chatbot") { launchSingleTop = true }
@@ -164,6 +176,12 @@ private fun AuthenticatedApp(
         }
         composable("cards") {
             CardManagementScreen(onBack = { navController.popBackStack() })
+        }
+        composable("savings") {
+            SavingsScreen(onBack = { navController.popBackStack() })
+        }
+        composable("analytics") {
+            SpendingAnalyticsScreen(onBack = { navController.popBackStack() })
         }
         composable("notifications") {
             NotificationCenterScreen(onBack = { navController.popBackStack() })
@@ -211,6 +229,12 @@ private fun AuthenticatedApp(
                         }
                         "shop" -> if (isCustomer) {
                             navController.navigate("shop") { launchSingleTop = true }
+                        }
+                        "analytics" -> if (isCustomer) {
+                            navController.navigate("analytics") { launchSingleTop = true }
+                        }
+                        "savings" -> if (isCustomer) {
+                            navController.navigate("savings") { launchSingleTop = true }
                         }
                         "branches" -> navController.navigate("branch_locator") { launchSingleTop = true }
                         "home" -> navController.popBackStack("home", inclusive = false)

@@ -8,7 +8,7 @@ enum class NotificationType(val icon: String, val label: String) {
 }
 
 data class BankNotification(
-    val id: Long,
+    val id: Long = System.currentTimeMillis(),
     val userId: Long,
     val title: String,
     val message: String,

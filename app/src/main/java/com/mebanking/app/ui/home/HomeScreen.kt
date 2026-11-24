@@ -76,6 +76,8 @@ fun HomeScreen(
     onNavigateToShop: () -> Unit = {},
     onNavigateToMyQr: () -> Unit = {},
     onNavigateToCards: () -> Unit = {},
+    onNavigateToSavings: () -> Unit = {},
+    onNavigateToAnalytics: () -> Unit = {},
     onNavigateToNotifications: () -> Unit = {},
     onNavigateToAccountDetail: (Long) -> Unit = {},
     onLogout: () -> Unit = {},
@@ -99,6 +101,8 @@ fun HomeScreen(
         onNavigateToShop = onNavigateToShop,
         onNavigateToMyQr = onNavigateToMyQr,
         onNavigateToCards = onNavigateToCards,
+        onNavigateToSavings = onNavigateToSavings,
+        onNavigateToAnalytics = onNavigateToAnalytics,
         onNavigateToNotifications = onNavigateToNotifications,
         onNavigateToAccountDetail = onNavigateToAccountDetail,
         onLogout = onLogout,
@@ -126,6 +130,8 @@ fun HomeScreen(
     onNavigateToShop: () -> Unit = {},
     onNavigateToMyQr: () -> Unit = {},
     onNavigateToCards: () -> Unit = {},
+    onNavigateToSavings: () -> Unit = {},
+    onNavigateToAnalytics: () -> Unit = {},
     onNavigateToNotifications: () -> Unit = {},
     onNavigateToAccountDetail: (Long) -> Unit = {},
     onLogout: () -> Unit = {},
@@ -172,6 +178,8 @@ fun HomeScreen(
                 onNavigateToShop = onNavigateToShop,
                 onNavigateToMyQr = onNavigateToMyQr,
                 onNavigateToCards = onNavigateToCards,
+                onNavigateToSavings = onNavigateToSavings,
+                onNavigateToAnalytics = onNavigateToAnalytics,
                 onNavigateToAccountDetail = onNavigateToAccountDetail,
                 isCustomer = isCustomer,
                 modifier = Modifier.padding(innerPadding),
@@ -236,6 +244,8 @@ private fun AccountsContent(
     onNavigateToShop: () -> Unit,
     onNavigateToMyQr: () -> Unit,
     onNavigateToCards: () -> Unit,
+    onNavigateToSavings: () -> Unit,
+    onNavigateToAnalytics: () -> Unit,
     onNavigateToAccountDetail: (Long) -> Unit,
     isCustomer: Boolean,
     modifier: Modifier = Modifier,
@@ -265,6 +275,8 @@ private fun AccountsContent(
                 onNavigateToShop = onNavigateToShop,
                 onNavigateToMyQr = onNavigateToMyQr,
                 onNavigateToCards = onNavigateToCards,
+                onNavigateToSavings = onNavigateToSavings,
+                onNavigateToAnalytics = onNavigateToAnalytics,
                 onNavigateToBranchLocator = onNavigateToBranchLocator,
                 isCustomer = isCustomer,
             )
@@ -311,6 +323,8 @@ private fun QuickActions(
     onNavigateToShop: () -> Unit,
     onNavigateToMyQr: () -> Unit,
     onNavigateToCards: () -> Unit,
+    onNavigateToSavings: () -> Unit,
+    onNavigateToAnalytics: () -> Unit,
     onNavigateToBranchLocator: () -> Unit,
     isCustomer: Boolean,
 ) {
@@ -385,6 +399,24 @@ private fun QuickActions(
                         subtitle = "Thẻ ATM & Visa",
                         iconBg = Color(0xFFF3E8FF),
                         onClick = onNavigateToCards,
+                        modifier = Modifier.weight(1f),
+                    )
+                    QuickActionCard(
+                        emoji = "🐷",
+                        title = "Tiết kiệm Online",
+                        subtitle = "Heo đất & Lãi 6.5%",
+                        iconBg = Color(0xFFD1FAE5),
+                        onClick = onNavigateToSavings,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    QuickActionCard(
+                        emoji = "📊",
+                        title = "Chi tiêu & PFM",
+                        subtitle = "Báo cáo ngân sách",
+                        iconBg = Color(0xFFFEF3C7),
+                        onClick = onNavigateToAnalytics,
                         modifier = Modifier.weight(1f),
                     )
                     QuickActionCard(
