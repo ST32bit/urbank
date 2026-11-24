@@ -6,6 +6,7 @@ import com.mebanking.app.data.repository.AccountRepository
 import com.mebanking.app.data.repository.CardRepository
 import com.mebanking.app.domain.model.Account
 import com.mebanking.app.domain.model.BankCard
+import com.mebanking.app.domain.model.CardSkin
 import com.mebanking.app.domain.service.SessionManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,6 +27,7 @@ data class CardUiState(
     val showLimitDialog: Boolean = false,
     val showPinDialog: Boolean = false,
     val showIssueDialog: Boolean = false,
+    val showSkinDialog: Boolean = false,
 ) {
     val selectedCard: BankCard?
         get() = cards.getOrNull(selectedCardIndex)
@@ -169,6 +171,27 @@ class CardViewModel(
 
     fun showIssueDialog(show: Boolean) {
         _uiState.update { it.copy(showIssueDialog = show) }
+    }
+
+    fun showSkinPicker(show: Boolean) {
+        _uiState.update { it.copy(showSkinDialog = show) }
+    }
+
+    fun applyCardSkin(cardId: Long, skin: CardSkin) {
+        viewModelScope.launch {
+            val result = cardRepository.updateCardSkin(cardId, skin)
+            result.onSuccess {
+                _uiState.update {
+                    it.copy(
+                        showSkinDialog = false,
+                        successMessage = "Đã cập nhật diện mạo thẻ sang phong cách ${skin.title}",
+                        errorMessage = null,
+                    )
+                }
+            }.onFailure { err ->
+                _uiState.update { it.copy(errorMessage = err.message ?: "Không thể đổi diện mạo thẻ") }
+            }
+        }
     }
 
     fun clearMessages() {

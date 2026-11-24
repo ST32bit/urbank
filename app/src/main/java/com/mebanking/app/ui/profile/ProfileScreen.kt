@@ -66,6 +66,7 @@ import com.mebanking.app.ui.theme.ForestDark
 import com.mebanking.app.ui.theme.ForestPrimary
 import com.mebanking.app.ui.theme.MintLight
 import com.mebanking.app.ui.theme.MintNeon
+import com.mebanking.app.ui.theme.ThemeMode
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -186,7 +187,57 @@ fun ProfileScreen(
                 }
             }
 
-            // 4. Nhóm: Thiết bị tin cậy
+            // 4. Nhóm: Cài đặt Diện mạo & Giao diện (Theme Engine)
+            item {
+                SectionCard(title = "Cài đặt Diện mạo & Giao diện") {
+                    Text(
+                        text = "Chế độ hiển thị ứng dụng",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "Chọn giao diện sáng/tối hoặc đồng bộ tự động theo cài đặt hệ điều hành:",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        ThemeMode.entries.forEach { mode ->
+                            val isSelected = uiState.themeMode == mode
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                border = if (isSelected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable { viewModel.setThemeMode(mode) },
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier.padding(vertical = 12.dp, horizontal = 4.dp),
+                                ) {
+                                    Text(mode.icon, fontSize = 22.sp)
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(
+                                        text = mode.displayName,
+                                        fontSize = 11.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 5. Nhóm: Thiết bị tin cậy
             item {
                 SectionCard(title = "Thiết bị đăng nhập (${uiState.trustedDevices.size})") {
                     uiState.trustedDevices.forEachIndexed { index, device ->
@@ -374,9 +425,9 @@ private fun SectionCard(
 ) {
     Card(
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -384,7 +435,7 @@ private fun SectionCard(
                 text = title,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
-                color = ForestPrimary,
+                color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(bottom = 12.dp),
             )
             content()
@@ -404,13 +455,13 @@ private fun ProfileInfoRow(label: String, value: String) {
         Text(
             text = label,
             fontSize = 14.sp,
-            color = Color(0xFF64748B),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
             text = value,
             fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
-            color = Color(0xFF0F172A),
+            color = MaterialTheme.colorScheme.onSurface,
         )
     }
 }
@@ -438,17 +489,17 @@ private fun SettingActionRow(
                     text = title,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF0F172A),
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
                     text = subtitle,
                     fontSize = 12.sp,
-                    color = Color(0xFF64748B),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
         TextButton(onClick = onClick) {
-            Text(actionText, color = ForestPrimary, fontWeight = FontWeight.Bold)
+            Text(actionText, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -475,12 +526,12 @@ private fun SettingSwitchRow(
                     text = title,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF0F172A),
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
                     text = subtitle,
                     fontSize = 12.sp,
-                    color = Color(0xFF64748B),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -515,7 +566,7 @@ private fun TrustedDeviceRow(
                         text = device.deviceName,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF0F172A),
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                     if (device.isCurrent) {
                         Spacer(Modifier.width(8.dp))
@@ -536,7 +587,7 @@ private fun TrustedDeviceRow(
                 Text(
                     text = "${device.osInfo} • ${device.lastActive}",
                     fontSize = 12.sp,
-                    color = Color(0xFF64748B),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }

@@ -1,6 +1,7 @@
 package com.mebanking.app.data.repository
 
 import com.mebanking.app.domain.model.BankCard
+import com.mebanking.app.domain.model.CardSkin
 import com.mebanking.app.domain.model.CardType
 import com.mebanking.app.domain.model.DomainError
 import kotlinx.coroutines.flow.Flow
@@ -16,6 +17,7 @@ interface CardRepository {
     suspend fun toggleOnlinePayment(cardId: Long): Result<Boolean>
     suspend fun toggleInternationalPayment(cardId: Long): Result<Boolean>
     suspend fun updateDailyLimit(cardId: Long, newLimit: Long): Result<Unit>
+    suspend fun updateCardSkin(cardId: Long, skin: CardSkin): Result<Unit>
     suspend fun issueVirtualCard(userId: Long, accountId: Long, holderName: String): Result<BankCard>
 }
 
@@ -83,6 +85,23 @@ class DefaultCardRepository : CardRepository {
                 if (card.id == cardId) {
                     found = true
                     card.copy(dailyLimit = newLimit)
+                } else card
+            }
+        }
+        return if (found) Result.success(Unit)
+        else Result.failure(DomainError.NotFound("Không tìm thấy thẻ"))
+    }
+
+    override suspend fun updateCardSkin(cardId: Long, skin: CardSkin): Result<Unit> {
+        var found = false
+        _cards.update { list ->
+            list.map { card ->
+                if (card.id == cardId) {
+                    found = true
+                    card.copy(
+                        startGradientHex = skin.startGradientHex,
+                        endGradientHex = skin.endGradientHex,
+                    )
                 } else card
             }
         }

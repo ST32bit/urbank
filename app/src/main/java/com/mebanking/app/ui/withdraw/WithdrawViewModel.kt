@@ -25,6 +25,10 @@ data class WithdrawUiState(
     val isSubmitting: Boolean = false,
     val errorMessage: String? = null,
     val successMessage: String? = null,
+    val isAtmMode: Boolean = true,
+    val atmCode: String? = null,
+    val atmExpiresAt: Long? = null,
+    val isAtmCodeActive: Boolean = false,
 ) {
     val selectedAccount: Account?
         get() = accounts.firstOrNull { it.id == selectedAccountId }
@@ -111,6 +115,50 @@ class WithdrawViewModel(
     fun onNoteChanged(value: String) {
         resetIdempotency()
         _uiState.update { it.copy(note = value.take(120)) }
+    }
+
+    fun setAtmMode(isAtm: Boolean) {
+        _uiState.update { it.copy(isAtmMode = isAtm, errorMessage = null) }
+    }
+
+    fun generateAtmCode() {
+        val state = _uiState.value
+        val amount = state.parsedAmount
+        if (amount == null || amount <= 0L) {
+            _uiState.update { it.copy(errorMessage = "Vui lòng nhập số tiền rút hợp lệ") }
+            return
+        }
+        val account = state.selectedAccount
+        if (account != null && amount > account.balance) {
+            _uiState.update { it.copy(errorMessage = "Số dư không đủ để tạo mã rút tiền ATM") }
+            return
+        }
+
+        val randomCode = (100000..999999).random().toString()
+        val formattedCode = "${randomCode.take(3)} ${randomCode.takeLast(3)}"
+        val expiresAt = System.currentTimeMillis() + 15 * 60 * 1000L
+
+        _uiState.update {
+            it.copy(
+                atmCode = formattedCode,
+                atmExpiresAt = expiresAt,
+                isAtmCodeActive = true,
+                errorMessage = null,
+                successMessage = "Mã rút tiền ATM đã sẵn sàng! Có hiệu lực trong 15 phút.",
+            )
+        }
+    }
+
+    fun cancelAtmCode() {
+        _uiState.update {
+            it.copy(
+                atmCode = null,
+                atmExpiresAt = null,
+                isAtmCodeActive = false,
+                errorMessage = null,
+                successMessage = "Đã hủy mã rút tiền ATM.",
+            )
+        }
     }
 
     fun submit() {

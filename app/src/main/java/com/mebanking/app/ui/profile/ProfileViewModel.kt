@@ -6,6 +6,8 @@ import com.mebanking.app.data.local.dao.UserDao
 import com.mebanking.app.domain.model.Role
 import com.mebanking.app.domain.model.UserSession
 import com.mebanking.app.domain.service.SessionManager
+import com.mebanking.app.ui.theme.ThemeManager
+import com.mebanking.app.ui.theme.ThemeMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -54,6 +56,7 @@ data class ProfileUiState(
     val showChangePinDialog: Boolean = false,
     val showLimitDialog: Boolean = false,
     val showLogoutConfirmDialog: Boolean = false,
+    val themeMode: ThemeMode = ThemeManager.themeMode.value,
     val errorMessage: String? = null,
     val successMessage: String? = null,
 )
@@ -68,6 +71,26 @@ class ProfileViewModel(
 
     init {
         loadUserProfile()
+        observeTheme()
+    }
+
+    private fun observeTheme() {
+        viewModelScope.launch {
+            ThemeManager.themeMode.collect { mode ->
+                _uiState.update { it.copy(themeMode = mode) }
+            }
+        }
+    }
+
+    fun setThemeMode(mode: ThemeMode) {
+        ThemeManager.setThemeMode(mode)
+        _uiState.update {
+            it.copy(
+                themeMode = mode,
+                successMessage = "Đã áp dụng giao diện: ${mode.displayName}",
+                errorMessage = null,
+            )
+        }
     }
 
     fun loadUserProfile() {

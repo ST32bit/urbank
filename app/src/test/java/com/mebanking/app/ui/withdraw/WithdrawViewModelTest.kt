@@ -182,4 +182,79 @@ class WithdrawViewModelTest {
         assertEquals(1L, fakeService.lastWithdrawAccountId)
         assertEquals(500_000L, fakeService.lastWithdrawAmount)
     }
+
+    @Test
+    fun setAtmMode_togglesModeState() = runTest {
+        val viewModel = WithdrawViewModel(
+            transactionService = FakeTransactionService(),
+            accountRepository = FakeAccountRepository(accounts),
+            sessionManager = FakeSessionManager(session),
+        )
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.isAtmMode)
+
+        viewModel.setAtmMode(false)
+        assertFalse(viewModel.uiState.value.isAtmMode)
+
+        viewModel.setAtmMode(true)
+        assertTrue(viewModel.uiState.value.isAtmMode)
+    }
+
+    @Test
+    fun generateAtmCode_validAmount_generatesSixDigitCodeAndActive() = runTest {
+        val viewModel = WithdrawViewModel(
+            transactionService = FakeTransactionService(),
+            accountRepository = FakeAccountRepository(accounts),
+            sessionManager = FakeSessionManager(session),
+        )
+        advanceUntilIdle()
+
+        viewModel.onAmountChanged("500000")
+        viewModel.generateAtmCode()
+
+        val state = viewModel.uiState.value
+        assertTrue(state.isAtmCodeActive)
+        assertNotNull(state.atmCode)
+        assertEquals(7, state.atmCode!!.length) // "XXX YYY" format
+        assertNotNull(state.atmExpiresAt)
+        assertTrue(state.atmExpiresAt!! > System.currentTimeMillis())
+        assertNotNull(state.successMessage)
+    }
+
+    @Test
+    fun generateAtmCode_invalidAmount_setsErrorMessage() = runTest {
+        val viewModel = WithdrawViewModel(
+            transactionService = FakeTransactionService(),
+            accountRepository = FakeAccountRepository(accounts),
+            sessionManager = FakeSessionManager(session),
+        )
+        advanceUntilIdle()
+
+        viewModel.generateAtmCode() // empty amount
+        val state = viewModel.uiState.value
+        assertFalse(state.isAtmCodeActive)
+        assertNull(state.atmCode)
+        assertNotNull(state.errorMessage)
+    }
+
+    @Test
+    fun cancelAtmCode_resetsAtmState() = runTest {
+        val viewModel = WithdrawViewModel(
+            transactionService = FakeTransactionService(),
+            accountRepository = FakeAccountRepository(accounts),
+            sessionManager = FakeSessionManager(session),
+        )
+        advanceUntilIdle()
+
+        viewModel.onAmountChanged("200000")
+        viewModel.generateAtmCode()
+        assertTrue(viewModel.uiState.value.isAtmCodeActive)
+
+        viewModel.cancelAtmCode()
+        val state = viewModel.uiState.value
+        assertFalse(state.isAtmCodeActive)
+        assertNull(state.atmCode)
+        assertNull(state.atmExpiresAt)
+    }
 }

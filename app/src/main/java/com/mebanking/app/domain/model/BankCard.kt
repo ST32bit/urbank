@@ -6,6 +6,57 @@ enum class CardType(val displayName: String, val badge: String) {
     MASTERCARD_VIRTUAL("Mastercard Ảo", "MASTERCARD"),
 }
 
+enum class CardSkin(
+    val title: String,
+    val subtitle: String,
+    val startGradientHex: Long,
+    val endGradientHex: Long,
+) {
+    EMERALD(
+        title = "Emerald Forest",
+        subtitle = "Xanh lục bảo SwiftBank",
+        startGradientHex = 0xFF064E3BL,
+        endGradientHex = 0xFF059669L,
+    ),
+    OBSIDIAN(
+        title = "Obsidian Midnight",
+        subtitle = "Đen tuyền bóng đêm huyền bí",
+        startGradientHex = 0xFF0F172AL,
+        endGradientHex = 0xFF334155L,
+    ),
+    ROYAL_GOLD(
+        title = "Royal Luxury Gold",
+        subtitle = "Vàng kim hoàng gia thượng lưu",
+        startGradientHex = 0xFF78350FL,
+        endGradientHex = 0xFFD97706L,
+    ),
+    CYBER_NEON(
+        title = "Cyberpunk Mint",
+        subtitle = "Sắc tím neon công nghệ cao",
+        startGradientHex = 0xFF1E1B4BL,
+        endGradientHex = 0xFF06B6D4L,
+    ),
+    ROSE_GOLD(
+        title = "Rose Gold VIP",
+        subtitle = "Hồng thạch anh quý phái",
+        startGradientHex = 0xFF831843L,
+        endGradientHex = 0xFFF43F5EL,
+    ),
+    AURORA_PURPLE(
+        title = "Aurora Cosmic",
+        subtitle = "Cực quang tím ngân hà",
+        startGradientHex = 0xFF3B0764L,
+        endGradientHex = 0xFF7C3AEDL,
+    );
+
+    companion object {
+        fun fromGradients(startHex: Long, endHex: Long): CardSkin {
+            return entries.firstOrNull { it.startGradientHex == startHex && it.endGradientHex == endHex }
+                ?: EMERALD
+        }
+    }
+}
+
 data class BankCard(
     val id: Long,
     val userId: Long,
@@ -22,6 +73,9 @@ data class BankCard(
     val startGradientHex: Long = 0xFF1E3A8AL,
     val endGradientHex: Long = 0xFF0D9488L,
 ) {
+    val currentSkin: CardSkin
+        get() = CardSkin.fromGradients(startGradientHex, endGradientHex)
+
     val maskedNumber: String
         get() {
             val clean = cardNumber.replace(" ", "")

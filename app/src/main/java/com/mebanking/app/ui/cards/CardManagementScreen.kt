@@ -1,6 +1,7 @@
 package com.mebanking.app.ui.cards
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -65,8 +66,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mebanking.app.MEbankingApplication
-import com.mebanking.app.domain.util.CurrencyFormatter
 import com.mebanking.app.domain.model.BankCard
+import com.mebanking.app.domain.model.CardSkin
+import com.mebanking.app.domain.util.CurrencyFormatter
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -200,6 +202,67 @@ fun CardManagementScreen(
                         onToggleCardNumber = viewModel::toggleCardNumberVisibility,
                         onToggleCvv = viewModel::toggleCvvVisibility,
                     )
+                }
+
+                // Card Skin Customizer Action Row
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { viewModel.showSkinPicker(true) },
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            Brush.linearGradient(
+                                                listOf(
+                                                    Color(selectedCard.startGradientHex),
+                                                    Color(selectedCard.endGradientHex),
+                                                )
+                                            )
+                                        ),
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Column {
+                                    Text(
+                                        text = "🎨 Đổi diện mạo thẻ (Card Skin)",
+                                        fontWeight = FontWeight.Bold,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                    )
+                                    Text(
+                                        text = "Giao diện hiện tại: ${selectedCard.currentSkin.title}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                            ) {
+                                Text(
+                                    text = "Đổi diện mạo",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                )
+                            }
+                        }
+                    }
                 }
 
                 // Security & Settings Section
@@ -592,6 +655,125 @@ fun CardManagementScreen(
             dismissButton = {
                 TextButton(onClick = { viewModel.showIssueDialog(false) }) {
                     Text("Đóng")
+                }
+            },
+        )
+    }
+
+    // Dialog: Card Skin Customizer
+    if (uiState.showSkinDialog && uiState.selectedCard != null) {
+        val currentCard = uiState.selectedCard!!
+        var chosenSkin by remember { mutableStateOf(currentCard.currentSkin) }
+
+        AlertDialog(
+            onDismissRequest = { viewModel.showSkinPicker(false) },
+            title = {
+                Text("🎨 Tùy chọn diện mạo thẻ", fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = "Chọn phong cách phối màu kim loại & gradient yêu thích cho thẻ của bạn:",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+
+                    // Mini live preview
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(105.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(
+                                        Color(chosenSkin.startGradientHex),
+                                        Color(chosenSkin.endGradientHex),
+                                    )
+                                )
+                            )
+                            .padding(12.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text("M.E BANK", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp)
+                                Text(currentCard.cardType.badge, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                            }
+                            Text(
+                                text = currentCard.maskedNumber,
+                                color = Color.White,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                            )
+                            Text(
+                                text = chosenSkin.title,
+                                color = Color.White.copy(alpha = 0.9f),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
+                    }
+
+                    // Options list
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        CardSkin.entries.forEach { skin ->
+                            val isSelected = skin == chosenSkin
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                border = if (isSelected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { chosenSkin = skin },
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(8.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(26.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                Brush.linearGradient(
+                                                    listOf(Color(skin.startGradientHex), Color(skin.endGradientHex))
+                                                )
+                                            ),
+                                    )
+                                    Spacer(Modifier.width(10.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(skin.title, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                        Text(skin.subtitle, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    if (isSelected) {
+                                        Text("✓", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.ExtraBold)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { viewModel.applyCardSkin(currentCard.id, chosenSkin) },
+                ) {
+                    Text("Áp dụng diện mạo")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.showSkinPicker(false) }) {
+                    Text("Hủy")
                 }
             },
         )

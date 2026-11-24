@@ -108,6 +108,11 @@ class ChatbotViewModel(
             "bills" -> "Thanh toán hóa đơn"
             "branches" -> "Tìm chi nhánh / ATM"
             "home" -> "Về trang chủ"
+            "savings" -> "Tiết kiệm Online"
+            "analytics" -> "Quản lý chi tiêu"
+            "profile" -> "Hồ sơ & Bảo mật"
+            "rewards" -> "Đổi quà ME-Rewards"
+            "withdraw" -> "Rút tiền ATM"
             else -> label
         },
     )

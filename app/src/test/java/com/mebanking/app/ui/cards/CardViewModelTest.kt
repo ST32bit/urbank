@@ -6,6 +6,7 @@ import com.mebanking.app.data.repository.CardRepository
 import com.mebanking.app.domain.model.Account
 import com.mebanking.app.domain.model.AccountType
 import com.mebanking.app.domain.model.BankCard
+import com.mebanking.app.domain.model.CardSkin
 import com.mebanking.app.domain.model.CardType
 import com.mebanking.app.domain.model.DomainError
 import com.mebanking.app.domain.model.Role
@@ -184,6 +185,20 @@ class CardViewModelTest {
             return Result.success(Unit)
         }
 
+        override suspend fun updateCardSkin(cardId: Long, skin: CardSkin): Result<Unit> {
+            _cards.update { list ->
+                list.map {
+                    if (it.id == cardId) {
+                        it.copy(
+                            startGradientHex = skin.startGradientHex,
+                            endGradientHex = skin.endGradientHex,
+                        )
+                    } else it
+                }
+            }
+            return Result.success(Unit)
+        }
+
         override suspend fun issueVirtualCard(userId: Long, accountId: Long, holderName: String): Result<BankCard> {
             val newCard = BankCard(
                 id = 999L,
@@ -287,6 +302,30 @@ class CardViewModelTest {
         val state = viewModel.uiState.value
         assertEquals(3, state.cards.size)
         assertTrue(state.cards.any { it.cardType == CardType.MASTERCARD_VIRTUAL })
+        assertNotNull(state.successMessage)
+    }
+
+    @Test
+    fun applyCardSkin_updatesSkinAndDialogState() = runTest {
+        val viewModel = CardViewModel(
+            cardRepository = FakeCardRepository(testCards),
+            accountRepository = FakeAccountRepository(testAccounts),
+            sessionManager = FakeSessionManager(testSession),
+        )
+        advanceUntilIdle()
+
+        viewModel.showSkinPicker(true)
+        assertTrue(viewModel.uiState.value.showSkinDialog)
+
+        viewModel.applyCardSkin(101L, CardSkin.ROYAL_GOLD)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertFalse(state.showSkinDialog)
+        val updatedCard = state.cards.first { it.id == 101L }
+        assertEquals(CardSkin.ROYAL_GOLD.startGradientHex, updatedCard.startGradientHex)
+        assertEquals(CardSkin.ROYAL_GOLD.endGradientHex, updatedCard.endGradientHex)
+        assertEquals(CardSkin.ROYAL_GOLD, updatedCard.currentSkin)
         assertNotNull(state.successMessage)
     }
 }

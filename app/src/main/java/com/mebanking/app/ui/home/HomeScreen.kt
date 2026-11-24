@@ -1,5 +1,6 @@
 package com.mebanking.app.ui.home
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -34,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,6 +59,8 @@ import com.mebanking.app.data.model.Account
 import com.mebanking.app.domain.util.CurrencyFormatter
 import com.mebanking.app.ui.theme.ForestDark
 import com.mebanking.app.ui.theme.ForestPrimary
+import com.mebanking.app.ui.theme.ThemeManager
+import com.mebanking.app.ui.theme.ThemeMode
 import com.mebanking.app.ui.theme.MEbankingTheme
 import com.mebanking.app.ui.theme.MintLight
 import com.mebanking.app.ui.theme.MintNeon
@@ -86,7 +90,6 @@ fun HomeScreen(
     onNavigateToAnalytics: () -> Unit = {},
     onNavigateToRewards: () -> Unit = {},
     onNavigateToProfile: () -> Unit = {},
-    onNavigateToProfile: () -> Unit = {},
     onNavigateToAccountDetail: (Long) -> Unit = {},
     onLogout: () -> Unit = {},
     isCustomer: Boolean = true,
@@ -113,7 +116,6 @@ fun HomeScreen(
         onNavigateToNotifications = onNavigateToNotifications,
         onNavigateToAnalytics = onNavigateToAnalytics,
         onNavigateToRewards = onNavigateToRewards,
-        onNavigateToProfile = onNavigateToProfile,
         onNavigateToProfile = onNavigateToProfile,
         onNavigateToAccountDetail = onNavigateToAccountDetail,
         onLogout = onLogout,
@@ -146,16 +148,22 @@ fun HomeScreen(
     onNavigateToAnalytics: () -> Unit = {},
     onNavigateToRewards: () -> Unit = {},
     onNavigateToProfile: () -> Unit = {},
-    onNavigateToProfile: () -> Unit = {},
     onNavigateToAccountDetail: (Long) -> Unit = {},
     onLogout: () -> Unit = {},
     isCustomer: Boolean = true,
 ) {
+    val currentThemeMode by ThemeManager.themeMode.collectAsState()
+    val isDark = when (currentThemeMode) {
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+        ThemeMode.DARK -> true
+        ThemeMode.LIGHT -> false
+    }
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
             Surface(
-                color = Color.White,
+                color = MaterialTheme.colorScheme.surface,
                 shadowElevation = 2.dp,
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -197,7 +205,7 @@ fun HomeScreen(
                                 Text(
                                     text = "Xin chào 👋",
                                     fontSize = 11.sp,
-                                    color = Color(0xFF64748B),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 Spacer(Modifier.width(6.dp))
                                 Surface(
@@ -217,16 +225,22 @@ fun HomeScreen(
                                 text = "Nguyễn Văn Khách",
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF0F172A),
+                                color = MaterialTheme.colorScheme.onSurface,
                             )
                         }
                     }
 
-                    // Right: Actions (My QR, Notifications, Profile Settings)
+                    // Right: Actions (Theme Toggle, My QR, Notifications, Profile Settings)
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        IconButton(
+                            onClick = { ThemeManager.toggleTheme(isDark) },
+                            modifier = Modifier.size(36.dp),
+                        ) {
+                            Text(if (isDark) "☀️" else "🌙", fontSize = 18.sp)
+                        }
                         if (isCustomer) {
                             IconButton(onClick = onNavigateToMyQr, modifier = Modifier.size(36.dp)) {
                                 Text("📱", fontSize = 18.sp)
