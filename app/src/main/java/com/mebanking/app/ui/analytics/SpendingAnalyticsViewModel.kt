@@ -49,6 +49,26 @@ enum class AnalyticsPeriod(val label: String) {
     ALL_TIME("Tất cả"),
 }
 
+enum class BudgetStatus(val label: String, val colorHex: Long) {
+    SAFE("An toàn", 0xFF059669),
+    WARNING("Cảnh báo", 0xFFD97706),
+    DANGER("Vượt mức", 0xFFDC2626),
+}
+
+data class EStatementData(
+    val statementCode: String,
+    val accountHolder: String,
+    val accountNumber: String,
+    val periodLabel: String,
+    val openingBalance: Long,
+    val totalIncome: Long,
+    val totalExpense: Long,
+    val closingBalance: Long,
+    val transactionCount: Int,
+    val generatedAt: Long = System.currentTimeMillis(),
+    val digitalVerificationCode: String = "ME-STMT-" + System.currentTimeMillis().toString().takeLast(8),
+)
+
 data class SpendingAnalyticsUiState(
     val isLoading: Boolean = true,
     val period: AnalyticsPeriod = AnalyticsPeriod.THIS_MONTH,
@@ -61,7 +81,28 @@ data class SpendingAnalyticsUiState(
     val errorMessage: String? = null,
     val successMessage: String? = null,
     val activeDepositGoal: SavingsGoal? = null,
-)
+
+    // Budget Management
+    val monthlyBudget: Long = 15_000_000L,
+    val isUpdatingBudget: Boolean = false,
+
+    // E-Statement Export
+    val statementPreview: EStatementData? = null,
+    val isExportingStatement: Boolean = false,
+) {
+    val budgetProgress: Float
+        get() = if (monthlyBudget > 0) (totalExpense.toFloat() / monthlyBudget.toFloat()).coerceIn(0f, 1f) else 0f
+
+    val budgetRemaining: Long
+        get() = (monthlyBudget - totalExpense).coerceAtLeast(0L)
+
+    val budgetStatus: BudgetStatus
+        get() = when {
+            totalExpense > monthlyBudget -> BudgetStatus.DANGER
+            budgetProgress >= 0.75f -> BudgetStatus.WARNING
+            else -> BudgetStatus.SAFE
+        }
+}
 
 class SpendingAnalyticsViewModel(
     private val transactionRepository: TransactionRepository,
@@ -185,6 +226,45 @@ class SpendingAnalyticsViewModel(
                 successMessage = "Đã tích lũy thành công vào \"$goalName\"!",
             )
         }
+    }
+
+    fun updateMonthlyBudget(newBudget: Long) {
+        if (newBudget <= 0L) return
+        _uiState.update {
+            it.copy(
+                monthlyBudget = newBudget,
+                successMessage = "Đã cập nhật hạn mức ngân sách tháng!",
+            )
+        }
+    }
+
+    fun generateEStatement() {
+        val state = _uiState.value
+        val session = sessionManager.currentSession
+        val account = state.accounts.firstOrNull()
+
+        val statement = EStatementData(
+            statementCode = "STM-2026-" + (1000..9999).random(),
+            accountHolder = session?.fullName ?: "Nguyễn Văn Khách",
+            accountNumber = account?.accountNumber ?: "100123456789",
+            periodLabel = state.period.label,
+            openingBalance = (account?.balance ?: 50_000_000L) - state.netSavings,
+            totalIncome = state.totalIncome,
+            totalExpense = state.totalExpense,
+            closingBalance = account?.balance ?: 50_000_000L,
+            transactionCount = rawTransactions.size.coerceAtLeast(12),
+        )
+
+        _uiState.update {
+            it.copy(
+                statementPreview = statement,
+                successMessage = "Đã xuất sao kê điện tử thành công!",
+            )
+        }
+    }
+
+    fun dismissEStatement() {
+        _uiState.update { it.copy(statementPreview = null) }
     }
 
     fun dismissSuccessMessage() {

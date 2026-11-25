@@ -1,6 +1,12 @@
 package com.mebanking.app.ui.bills
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -9,37 +15,66 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.TabRowDefaults
+import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mebanking.app.MEbankingApplication
 import com.mebanking.app.domain.model.Account
-import com.mebanking.app.domain.model.AccountType
 import com.mebanking.app.domain.model.Bill
-import com.mebanking.app.domain.model.BillStatus
 import com.mebanking.app.domain.model.BillType
 import com.mebanking.app.domain.util.CurrencyFormatter
 import com.mebanking.app.ui.common.label
-import com.mebanking.app.ui.theme.MEbankingTheme
+import com.mebanking.app.ui.theme.ForestDark
+import com.mebanking.app.ui.theme.ForestPrimary
+import com.mebanking.app.ui.theme.MintNeon
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -48,18 +83,45 @@ import java.util.Locale
 fun BillPaymentScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: BillPaymentViewModel = viewModel(
-        factory = (LocalContext.current.applicationContext as MEbankingApplication).container.viewModelFactory,
-    ),
+    viewModel: BillPaymentViewModel = run {
+        val app = LocalContext.current.applicationContext as MEbankingApplication
+        viewModel(factory = app.container.viewModelFactory)
+    },
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(uiState.errorMessage, uiState.successMessage) {
+        uiState.errorMessage?.let {
+            snackbarHostState.showSnackbar(it)
+            viewModel.clearMessages()
+        }
+        uiState.successMessage?.let {
+            snackbarHostState.showSnackbar(it)
+            viewModel.clearMessages()
+        }
+    }
 
     BillPaymentContent(
         uiState = uiState,
         onBack = onBack,
+        onTabSelected = viewModel::onTabSelected,
         onBillSelected = viewModel::onBillSelected,
         onAccountSelected = viewModel::onAccountSelected,
-        onPay = viewModel::paySelectedBill,
+        onPayBill = viewModel::initiateBillPayment,
+        onTelcoSelected = viewModel::onTelcoSelected,
+        onDenominationSelected = viewModel::onDenominationSelected,
+        onPhoneNumberChanged = viewModel::onPhoneNumberChanged,
+        onFillMyPhone = viewModel::onFillMyPhone,
+        onTopup = viewModel::initiateTopup,
+        onSearchCustomerCodeChanged = viewModel::onSearchCustomerCodeChanged,
+        onSearchCategoryChanged = viewModel::onSearchCategoryChanged,
+        onLookupBill = viewModel::onLookupBill,
+        onVerifyOtp = viewModel::onVerifyOtp,
+        onResendOtp = viewModel::onResendOtp,
+        onDismissOtp = viewModel::dismissOtpDialog,
+        onDismissReceipt = viewModel::dismissReceipt,
+        snackbarHostState = snackbarHostState,
         modifier = modifier,
     )
 }
@@ -69,288 +131,1235 @@ fun BillPaymentScreen(
 fun BillPaymentContent(
     uiState: BillPaymentUiState,
     onBack: () -> Unit,
+    onTabSelected: (BillHubTab) -> Unit,
     onBillSelected: (Long) -> Unit,
     onAccountSelected: (Long) -> Unit,
-    onPay: () -> Unit,
+    onPayBill: () -> Unit,
+    onTelcoSelected: (Int) -> Unit,
+    onDenominationSelected: (Long) -> Unit,
+    onPhoneNumberChanged: (String) -> Unit,
+    onFillMyPhone: () -> Unit,
+    onTopup: () -> Unit,
+    onSearchCustomerCodeChanged: (String) -> Unit,
+    onSearchCategoryChanged: (BillType) -> Unit,
+    onLookupBill: () -> Unit,
+    onVerifyOtp: (String) -> Unit,
+    onResendOtp: () -> Unit,
+    onDismissOtp: () -> Unit,
+    onDismissReceipt: () -> Unit,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text("Thanh toán hóa đơn") },
-                navigationIcon = {
-                    TextButton(onClick = onBack) { Text("‹ Quay lại") }
+                title = {
+                    Column {
+                        Text(
+                            text = "Tiện ích & Nạp tiền ĐT",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                            color = Color.White,
+                        )
+                        Text(
+                            text = "⚡ Hóa đơn tự động • Nạp ĐT hoàn tiền 5%",
+                            fontSize = 11.sp,
+                            color = MintNeon,
+                        )
+                    }
                 },
+                navigationIcon = {
+                    TextButton(onClick = onBack) {
+                        Text("←", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = ForestDark,
+                ),
             )
         },
     ) { innerPadding ->
-        if (uiState.isLoading) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .background(MaterialTheme.colorScheme.background),
+        ) {
+            // Luxury Tab Row
+            TabRow(
+                selectedTabIndex = uiState.selectedTab.ordinal,
+                containerColor = ForestDark,
+                contentColor = MintNeon,
+                indicator = { tabPositions ->
+                    TabRowDefaults.SecondaryIndicator(
+                        Modifier.tabIndicatorOffset(tabPositions[uiState.selectedTab.ordinal]),
+                        color = MintNeon,
+                        height = 3.dp,
+                    )
+                },
             ) {
-                CircularProgressIndicator()
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                item {
-                    Text("Hóa đơn chưa thanh toán", style = MaterialTheme.typography.titleMedium)
-                }
-                if (uiState.unpaidBills.isEmpty()) {
-                    item {
-                        Text(
-                            text = "Không có hóa đơn nào cần thanh toán",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                } else {
-                    items(uiState.unpaidBills, key = { it.id }) { bill ->
-                        BillRow(
-                            bill = bill,
-                            selected = uiState.selectedBillId == bill.id,
-                            onClick = { onBillSelected(bill.id) },
-                        )
-                    }
-                }
-
-                item {
-                    Spacer(Modifier.height(4.dp))
-                    Text("Tài khoản thanh toán", style = MaterialTheme.typography.titleMedium)
-                }
-                items(uiState.accounts, key = { it.id }) { account ->
-                    AccountRow(
-                        account = account,
-                        selected = uiState.selectedAccountId == account.id,
-                        onClick = { onAccountSelected(account.id) },
+                BillHubTab.values().forEachIndexed { _, tab ->
+                    val isSelected = uiState.selectedTab == tab
+                    Tab(
+                        selected = isSelected,
+                        onClick = { onTabSelected(tab) },
+                        text = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = tab.title,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                    fontSize = 13.sp,
+                                    color = if (isSelected) MintNeon else Color.White.copy(alpha = 0.7f),
+                                )
+                                if (tab == BillHubTab.UTILITIES && uiState.unpaidBills.isNotEmpty()) {
+                                    Spacer(Modifier.width(6.dp))
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = Color(0xFFEF4444),
+                                    ) {
+                                        Text(
+                                            text = "${uiState.unpaidBills.size}",
+                                            color = Color.White,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                                        )
+                                    }
+                                } else if (tab == BillHubTab.TOPUP) {
+                                    Spacer(Modifier.width(6.dp))
+                                    Surface(
+                                        shape = RoundedCornerShape(4.dp),
+                                        color = Color(0xFF00D09C).copy(alpha = 0.2f),
+                                    ) {
+                                        Text(
+                                            text = "-5%",
+                                            color = MintNeon,
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        },
                     )
                 }
-
-                if (uiState.errorMessage != null) {
-                    item {
-                        Text(
-                            text = uiState.errorMessage,
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                }
-                if (uiState.successMessage != null) {
-                    item {
-                        Card(
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            ),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(
-                                text = uiState.successMessage,
-                                modifier = Modifier.padding(16.dp),
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            )
-                        }
-                    }
-                }
-
-                item {
-                    Button(
-                        onClick = onPay,
-                        enabled = uiState.canPay,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp),
-                    ) {
-                        if (uiState.isSubmitting) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.height(22.dp),
-                                strokeWidth = 2.dp,
-                            )
-                        } else {
-                            val amount = uiState.selectedBill?.let { CurrencyFormatter.formatVnd(it.amount) } ?: ""
-                            Text(if (amount.isBlank()) "Thanh toán" else "Thanh toán $amount")
-                        }
-                    }
-                }
-
-                if (uiState.paidBills.isNotEmpty()) {
-                    item {
-                        Spacer(Modifier.height(8.dp))
-                        Text("Lịch sử đã thanh toán", style = MaterialTheme.typography.titleMedium)
-                    }
-                    items(uiState.paidBills, key = { "paid-${it.id}" }) { bill ->
-                        PaidBillRow(bill)
-                    }
-                }
             }
-        }
-    }
-}
 
-@Composable
-private fun BillRow(
-    bill: Bill,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    Card(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = if (selected) {
-                MaterialTheme.colorScheme.primaryContainer
+            if (uiState.isLoading) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = MintNeon)
+                }
             } else {
-                MaterialTheme.colorScheme.surfaceVariant
-            },
-        ),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "${bill.billType.label()} • ${bill.provider}",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                )
-                Text(
-                    text = "Hạn thanh toán: ${formatDate(bill.dueDate)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Text(
-                text = CurrencyFormatter.formatVnd(bill.amount),
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
-    }
-}
-
-@Composable
-private fun AccountRow(
-    account: Account,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    Card(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = if (selected) {
-                MaterialTheme.colorScheme.primaryContainer
-            } else {
-                MaterialTheme.colorScheme.surfaceVariant
-            },
-        ),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "${account.accountType.label()} • ${account.accountNumber}",
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                    text = "Số dư: ${CurrencyFormatter.formatVnd(account.balance)}",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-            if (selected) {
-                Text("✓", style = MaterialTheme.typography.titleLarge)
+                when (uiState.selectedTab) {
+                    BillHubTab.UTILITIES -> UtilitiesTabContent(
+                        uiState = uiState,
+                        onBillSelected = onBillSelected,
+                        onAccountSelected = onAccountSelected,
+                        onPayBill = onPayBill,
+                        onSearchCustomerCodeChanged = onSearchCustomerCodeChanged,
+                        onSearchCategoryChanged = onSearchCategoryChanged,
+                        onLookupBill = onLookupBill,
+                    )
+                    BillHubTab.TOPUP -> TopupTabContent(
+                        uiState = uiState,
+                        onTelcoSelected = onTelcoSelected,
+                        onDenominationSelected = onDenominationSelected,
+                        onPhoneNumberChanged = onPhoneNumberChanged,
+                        onFillMyPhone = onFillMyPhone,
+                        onAccountSelected = onAccountSelected,
+                        onTopup = onTopup,
+                    )
+                    BillHubTab.HISTORY -> HistoryTabContent(
+                        paidBills = uiState.paidBills,
+                    )
+                }
             }
         }
     }
-}
 
-@Composable
-private fun PaidBillRow(bill: Bill) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "${bill.billType.label()} • ${bill.provider}",
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-                Text(
-                    text = "Đã thanh toán: ${bill.paidAt?.let(::formatDate) ?: "—"}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Text(
-                text = CurrencyFormatter.formatVnd(bill.amount),
-                style = MaterialTheme.typography.bodyLarge,
-            )
-        }
+    // Smart OTP Verification Dialog
+    if (uiState.showOtpDialog) {
+        BillOtpDialog(
+            code = uiState.simulatedOtpCode,
+            isVerifying = uiState.isVerifyingOtp,
+            errorMessage = uiState.otpErrorMessage,
+            onVerify = onVerifyOtp,
+            onResend = onResendOtp,
+            onDismiss = onDismissOtp,
+        )
     }
-}
 
-private fun BillType.label(): String = when (this) {
-    BillType.ELECTRICITY -> "Điện"
-    BillType.WATER -> "Nước"
-    BillType.INTERNET -> "Internet"
-    BillType.PHONE -> "Điện thoại"
-}
-
-private fun formatDate(timestamp: Long): String =
-    SimpleDateFormat("dd/MM/yyyy", Locale.forLanguageTag("vi-VN")).format(Date(timestamp))
-
-@Preview(showBackground = true)
-@Composable
-private fun BillPaymentPreview() {
-    MEbankingTheme {
-        BillPaymentContent(
-            uiState = BillPaymentUiState(
-                isLoading = false,
-                unpaidBills = listOf(
-                    Bill(
-                        id = 1,
-                        userId = 1,
-                        provider = "EVN HCMC",
-                        billType = BillType.ELECTRICITY,
-                        amount = 1_250_000L,
-                        dueDate = 1_700_000_000_000L,
-                        status = BillStatus.UNPAID,
-                    ),
-                ),
-                accounts = listOf(
-                    Account(
-                        id = 1,
-                        userId = 1,
-                        accountNumber = "100123456789",
-                        accountType = AccountType.CHECKING,
-                        balance = 50_000_000L,
-                    ),
-                ),
-                selectedBillId = 1,
-                selectedAccountId = 1,
-            ),
-            onBack = {},
-            onBillSelected = {},
-            onAccountSelected = {},
-            onPay = {},
+    // Digital Luxury Receipt Modal
+    uiState.receipt?.let { receipt ->
+        BillReceiptModal(
+            receipt = receipt,
+            onDismiss = onDismissReceipt,
         )
     }
 }
+
+@Composable
+private fun UtilitiesTabContent(
+    uiState: BillPaymentUiState,
+    onBillSelected: (Long) -> Unit,
+    onAccountSelected: (Long) -> Unit,
+    onPayBill: () -> Unit,
+    onSearchCustomerCodeChanged: (String) -> Unit,
+    onSearchCategoryChanged: (BillType) -> Unit,
+    onLookupBill: () -> Unit,
+) {
+    LazyColumn(
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        // Quick Category Badges
+        item {
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Text(
+                        text = "DANH MỤC TIỆN ÍCH DỊCH VỤ",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        CategoryShortcutItem(
+                            icon = "⚡",
+                            title = "Điện EVN",
+                            isSelected = uiState.searchCategory == BillType.ELECTRICITY,
+                            onClick = { onSearchCategoryChanged(BillType.ELECTRICITY) },
+                        )
+                        CategoryShortcutItem(
+                            icon = "💧",
+                            title = "Nước sạch",
+                            isSelected = uiState.searchCategory == BillType.WATER,
+                            onClick = { onSearchCategoryChanged(BillType.WATER) },
+                        )
+                        CategoryShortcutItem(
+                            icon = "🌐",
+                            title = "Internet/Cáp",
+                            isSelected = uiState.searchCategory == BillType.INTERNET,
+                            onClick = { onSearchCategoryChanged(BillType.INTERNET) },
+                        )
+                        CategoryShortcutItem(
+                            icon = "🎓",
+                            title = "Học phí VNPAY",
+                            isSelected = uiState.searchCategory == BillType.PHONE,
+                            onClick = { onSearchCategoryChanged(BillType.PHONE) },
+                        )
+                    }
+                }
+            }
+        }
+
+        // Quick Bill Lookup Bar
+        item {
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = ForestPrimary.copy(alpha = 0.08f),
+                ),
+                border = BorderStroke(1.dp, ForestPrimary.copy(alpha = 0.25f)),
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("🔍", fontSize = 16.sp)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "Tra cứu hóa đơn mới theo Mã khách hàng",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            color = ForestPrimary,
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        OutlinedTextField(
+                            value = uiState.searchCustomerCode,
+                            onValueChange = onSearchCustomerCodeChanged,
+                            placeholder = { Text("Nhập mã (vd: PE0100..., SWA...)") },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = ForestPrimary,
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                            ),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Button(
+                            onClick = onLookupBill,
+                            enabled = !uiState.isSearchingBill && uiState.searchCustomerCode.isNotBlank(),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = ForestPrimary),
+                            modifier = Modifier.height(52.dp),
+                        ) {
+                            if (uiState.isSearchingBill) {
+                                CircularProgressIndicator(Modifier.size(18.dp), color = Color.White)
+                            } else {
+                                Text("Tra cứu", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Section Title
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Hóa đơn cần thanh toán",
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                    text = "${uiState.unpaidBills.size} hóa đơn",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        if (uiState.unpaidBills.isEmpty()) {
+            item {
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(28.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text("🎉", fontSize = 36.sp)
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "Tuyệt vời! Không có hóa đơn nợ cước",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp,
+                        )
+                        Text(
+                            text = "Toàn bộ tiền điện, nước và internet của bạn đã được thanh toán.",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+            }
+        } else {
+            items(uiState.unpaidBills, key = { "bill-${it.id}" }) { bill ->
+                LuxuryBillCard(
+                    bill = bill,
+                    isSelected = uiState.selectedBillId == bill.id,
+                    onClick = { onBillSelected(bill.id) },
+                )
+            }
+        }
+
+        // Source Account Selector
+        item {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "Tài khoản thanh toán nguồn",
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleMedium,
+            )
+        }
+
+        items(uiState.accounts, key = { "acc-${it.id}" }) { account ->
+            LuxuryAccountSourceCard(
+                account = account,
+                isSelected = uiState.selectedAccountId == account.id,
+                onClick = { onAccountSelected(account.id) },
+            )
+        }
+
+        // Action Button
+        item {
+            Spacer(Modifier.height(6.dp))
+            val selectedBill = uiState.selectedBill
+            val payAmountText = selectedBill?.let { CurrencyFormatter.formatVnd(it.amount) } ?: ""
+            Button(
+                onClick = onPayBill,
+                enabled = uiState.canPay,
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = ForestPrimary,
+                    disabledContainerColor = ForestPrimary.copy(alpha = 0.4f),
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp),
+            ) {
+                if (uiState.isSubmitting) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(24.dp),
+                        color = Color.White,
+                        strokeWidth = 2.dp,
+                    )
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = if (payAmountText.isBlank()) "Thanh toán hóa đơn" else "Thanh toán • $payAmountText",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp,
+                            color = Color.White,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text("⚡", fontSize = 16.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TopupTabContent(
+    uiState: BillPaymentUiState,
+    onTelcoSelected: (Int) -> Unit,
+    onDenominationSelected: (Long) -> Unit,
+    onPhoneNumberChanged: (String) -> Unit,
+    onFillMyPhone: () -> Unit,
+    onAccountSelected: (Long) -> Unit,
+    onTopup: () -> Unit,
+) {
+    LazyColumn(
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        // VIP Cashback Banner
+        item {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(
+                        Brush.linearGradient(
+                            listOf(Color(0xFF022C22), Color(0xFF064E3B), Color(0xFF0D5F49))
+                        )
+                    )
+                    .border(1.dp, MintNeon.copy(alpha = 0.35f), RoundedCornerShape(20.dp))
+                    .padding(18.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("🎁", fontSize = 18.sp)
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "ĐẶC QUYỀN VIP TOPUP",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MintNeon,
+                            )
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "Nạp điện thoại siêu tốc • Hoàn tiền đến 5%",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp,
+                            color = Color.White,
+                        )
+                        Text(
+                            text = "Chiết khấu tiền mặt trừ trực tiếp vào số tiền thanh toán.",
+                            fontSize = 11.sp,
+                            color = Color.White.copy(alpha = 0.8f),
+                        )
+                    }
+                }
+            }
+        }
+
+        // Phone Number Input Card
+        item {
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "SỐ ĐIỆN THOẠI NHẬN TIỀN",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MintNeon.copy(alpha = 0.15f),
+                            modifier = Modifier.clickable(onClick = onFillMyPhone),
+                        ) {
+                            Text(
+                                text = "📱 SĐT của tôi",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = ForestPrimary,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = uiState.phoneNumber,
+                        onValueChange = onPhoneNumberChanged,
+                        placeholder = { Text("09xx xxx xxx") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = MintNeon,
+                        ),
+                    )
+                    if (uiState.phoneErrorMessage != null) {
+                        Text(
+                            text = uiState.phoneErrorMessage,
+                            color = MaterialTheme.colorScheme.error,
+                            fontSize = 11.sp,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
+                }
+            }
+        }
+
+        // Select Telco Provider
+        item {
+            Text(
+                text = "Chọn nhà mạng viễn thông",
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Spacer(Modifier.height(6.dp))
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(uiState.telcoProviders.indices.toList()) { index ->
+                    val telco = uiState.telcoProviders[index]
+                    val isSelected = index == uiState.selectedTelcoIndex
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (isSelected) ForestPrimary else MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(
+                            1.5.dp,
+                            if (isSelected) MintNeon else MaterialTheme.colorScheme.outlineVariant,
+                        ),
+                        modifier = Modifier
+                            .width(130.dp)
+                            .clickable { onTelcoSelected(index) },
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(vertical = 12.dp, horizontal = 10.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(
+                                text = telco.shortName,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 14.sp,
+                                color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = if (isSelected) MintNeon else Color(0xFFD1FAE5),
+                            ) {
+                                Text(
+                                    text = telco.discountLabel,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isSelected) ForestDark else Color(0xFF065F46),
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Denominations Grid
+        item {
+            Text(
+                text = "Chọn mệnh giá nạp",
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Spacer(Modifier.height(6.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val chunked = uiState.denominationPresets.chunked(3)
+                chunked.forEach { rowItems ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        rowItems.forEach { denom ->
+                            val isSelected = uiState.selectedDenomination == denom
+                            val discount = (denom * uiState.selectedTelco.discountPercent).toLong()
+                            val payAmount = denom - discount
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (isSelected) ForestPrimary.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(
+                                    1.5.dp,
+                                    if (isSelected) ForestPrimary else MaterialTheme.colorScheme.outlineVariant,
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable { onDenominationSelected(denom) },
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(vertical = 12.dp, horizontal = 6.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    Text(
+                                        text = CurrencyFormatter.formatVnd(denom),
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp,
+                                        color = if (isSelected) ForestPrimary else MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    Text(
+                                        text = "Trả: ${CurrencyFormatter.formatVnd(payAmount)}",
+                                        fontSize = 10.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Source Account Selector
+        item {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "Tài khoản thanh toán nguồn",
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleMedium,
+            )
+        }
+
+        items(uiState.accounts, key = { "topup-acc-${it.id}" }) { account ->
+            LuxuryAccountSourceCard(
+                account = account,
+                isSelected = uiState.selectedAccountId == account.id,
+                onClick = { onAccountSelected(account.id) },
+            )
+        }
+
+        // Price Summary & Action
+        item {
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text("Mệnh giá gốc:", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(CurrencyFormatter.formatVnd(uiState.selectedDenomination), fontSize = 13.sp)
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text("Chiết khấu hoàn tiền VIP:", fontSize = 13.sp, color = Color(0xFF059669))
+                        Text(
+                            "-${CurrencyFormatter.formatVnd(uiState.topupDiscountAmount)} (${uiState.selectedTelco.discountLabel})",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF059669),
+                        )
+                    }
+                    HorizontalDivider(Modifier.padding(vertical = 10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("TỔNG TIỀN THANH TOÁN:", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text(
+                            text = CurrencyFormatter.formatVnd(uiState.topupFinalAmount),
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 18.sp,
+                            color = ForestPrimary,
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+            Button(
+                onClick = onTopup,
+                enabled = uiState.canTopup,
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = ForestPrimary,
+                    disabledContainerColor = ForestPrimary.copy(alpha = 0.4f),
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp),
+            ) {
+                if (uiState.isSubmitting) {
+                    CircularProgressIndicator(Modifier.size(24.dp), color = Color.White)
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "Nạp ngay • ${CurrencyFormatter.formatVnd(uiState.topupFinalAmount)}",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp,
+                            color = Color.White,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text("⚡", fontSize = 16.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HistoryTabContent(paidBills: List<Bill>) {
+    LazyColumn(
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        item {
+            Text(
+                text = "Lịch sử hóa đơn đã thanh toán",
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleMedium,
+            )
+        }
+        if (paidBills.isEmpty()) {
+            item {
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(28.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text("📜", fontSize = 36.sp)
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "Chưa có giao dịch hóa đơn nào",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp,
+                        )
+                        Text(
+                            text = "Các hóa đơn đã thanh toán thành công sẽ hiển thị ở đây.",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        } else {
+            items(paidBills, key = { "paid-${it.id}" }) { bill ->
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFFD1FAE5)),
+                        ) {
+                            Text(
+                                text = when (bill.billType) {
+                                    BillType.ELECTRICITY -> "⚡"
+                                    BillType.WATER -> "💧"
+                                    BillType.INTERNET -> "🌐"
+                                    BillType.PHONE -> "📱"
+                                },
+                                fontSize = 20.sp,
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = bill.provider,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                            )
+                            Text(
+                                text = "Đã thanh toán: ${bill.paidAt?.let(::formatDate) ?: "Thành công"}",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Text(
+                            text = CurrencyFormatter.formatVnd(bill.amount),
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 15.sp,
+                            color = Color(0xFF059669),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CategoryShortcutItem(
+    icon: String,
+    title: String,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(6.dp),
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(46.dp)
+                .clip(CircleShape)
+                .background(if (isSelected) ForestPrimary else Color(0xFFF1F5F9))
+                .border(
+                    1.5.dp,
+                    if (isSelected) MintNeon else Color.Transparent,
+                    CircleShape,
+                ),
+        ) {
+            Text(icon, fontSize = 20.sp)
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = title,
+            fontSize = 11.sp,
+            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+            color = if (isSelected) ForestPrimary else MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+@Composable
+private fun LuxuryBillCard(
+    bill: Bill,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+) {
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (isSelected) ForestPrimary.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surface,
+        ),
+        border = BorderStroke(
+            1.5.dp,
+            if (isSelected) ForestPrimary else MaterialTheme.colorScheme.outlineVariant,
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(
+                                when (bill.billType) {
+                                    BillType.ELECTRICITY -> Color(0xFFFEF3C7)
+                                    BillType.WATER -> Color(0xFFE0F2FE)
+                                    BillType.INTERNET -> Color(0xFFEDE9FE)
+                                    BillType.PHONE -> Color(0xFFD1FAE5)
+                                }
+                            ),
+                    ) {
+                        Text(
+                            text = when (bill.billType) {
+                                BillType.ELECTRICITY -> "⚡"
+                                BillType.WATER -> "💧"
+                                BillType.INTERNET -> "🌐"
+                                BillType.PHONE -> "📱"
+                            },
+                            fontSize = 20.sp,
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text(
+                            text = bill.provider,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp,
+                        )
+                        Text(
+                            text = "Hạn đóng: ${formatDate(bill.dueDate)}",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = Color(0xFFFEF3C7),
+                ) {
+                    Text(
+                        text = "CHƯA ĐÓNG",
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFFB45309),
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                }
+            }
+
+            HorizontalDivider(Modifier.padding(vertical = 12.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Số tiền cước:",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = CurrencyFormatter.formatVnd(bill.amount),
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 17.sp,
+                    color = if (isSelected) ForestPrimary else MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LuxuryAccountSourceCard(
+    account: Account,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+) {
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (isSelected) ForestPrimary.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surface,
+        ),
+        border = BorderStroke(
+            1.5.dp,
+            if (isSelected) ForestPrimary else MaterialTheme.colorScheme.outlineVariant,
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(if (isSelected) ForestPrimary else Color(0xFFE2E8F0)),
+            ) {
+                Text(if (isSelected) "✓" else "🏦", color = if (isSelected) Color.White else Color.Black, fontSize = 16.sp)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "${account.accountType.label()} • ${account.accountNumber}",
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    fontSize = 13.sp,
+                )
+                Text(
+                    text = "Khả dụng: ${CurrencyFormatter.formatVnd(account.balance)}",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                    color = if (isSelected) ForestPrimary else MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BillOtpDialog(
+    code: String,
+    isVerifying: Boolean,
+    errorMessage: String?,
+    onVerify: (String) -> Unit,
+    onResend: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var otpInput by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(54.dp)
+                        .clip(CircleShape)
+                        .background(ForestDark),
+                ) {
+                    Text("🛡️", fontSize = 24.sp)
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = "Xác thực Smart OTP 2FA",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp,
+                )
+                Text(
+                    text = "Mã xác thực giao dịch an toàn",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        text = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = ForestDark,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { otpInput = code },
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text = "MÃ XÁC THỰC SIMULATOR (CHẠM ĐỂ ĐIỀN)",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MintNeon,
+                        )
+                        Text(
+                            text = code,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 24.sp,
+                            color = Color.White,
+                            letterSpacing = 4.sp,
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(14.dp))
+
+                OutlinedTextField(
+                    value = otpInput,
+                    onValueChange = { if (it.length <= 6) otpInput = it },
+                    label = { Text("Nhập mã OTP 6 số") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = ForestPrimary,
+                    ),
+                )
+
+                if (errorMessage != null) {
+                    Text(
+                        text = errorMessage,
+                        color = MaterialTheme.colorScheme.error,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onVerify(otpInput.ifBlank { code }) },
+                enabled = !isVerifying,
+                colors = ButtonDefaults.buttonColors(containerColor = ForestPrimary),
+                shape = RoundedCornerShape(12.dp),
+            ) {
+                if (isVerifying) {
+                    CircularProgressIndicator(Modifier.size(18.dp), color = Color.White)
+                } else {
+                    Text("Xác nhận", fontWeight = FontWeight.Bold)
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Hủy")
+            }
+        },
+    )
+}
+
+@Composable
+private fun BillReceiptModal(
+    receipt: BillReceiptData,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            Button(
+                onClick = onDismiss,
+                colors = ButtonDefaults.buttonColors(containerColor = ForestPrimary),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Hoàn tất", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            }
+        },
+        title = {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(60.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFD1FAE5)),
+                ) {
+                    Text("✓", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF065F46))
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = receipt.title,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 18.sp,
+                    color = ForestDark,
+                )
+                Text(
+                    text = "Mã tham chiếu: ${receipt.referenceCode}",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        text = {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFF8FAFC)),
+                border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = "SỐ TIỀN THANH TOÁN",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = CurrencyFormatter.formatVnd(receipt.finalAmount),
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 22.sp,
+                        color = ForestPrimary,
+                    )
+                    if (receipt.discountAmount > 0L) {
+                        Text(
+                            text = "Đã hoàn tiền VIP: -${CurrencyFormatter.formatVnd(receipt.discountAmount)}",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF059669),
+                        )
+                    }
+
+                    HorizontalDivider(Modifier.padding(vertical = 10.dp))
+
+                    ReceiptDetailRow("Dịch vụ:", receipt.subtitle)
+                    ReceiptDetailRow("Tài khoản trích nợ:", receipt.fromAccountNumber)
+                    ReceiptDetailRow("Số dư khả dụng mới:", CurrencyFormatter.formatVnd(receipt.newBalance))
+                    ReceiptDetailRow("Thời gian:", formatDate(receipt.timestamp))
+                    ReceiptDetailRow("Bảo chứng giao dịch:", "MEbanking Verified 🛡️")
+                }
+            }
+        },
+    )
+}
+
+@Composable
+private fun ReceiptDetailRow(label: String, value: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 3.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(text = label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(text = value, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+private fun formatDate(timestamp: Long): String =
+    SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.forLanguageTag("vi-VN")).format(Date(timestamp))

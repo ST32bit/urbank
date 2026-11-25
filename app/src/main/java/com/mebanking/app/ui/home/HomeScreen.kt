@@ -93,6 +93,7 @@ fun HomeScreen(
     onNavigateToLoanCalculator: () -> Unit = {},
     onNavigateToFxRates: () -> Unit = {},
     onNavigateToSplitBill: () -> Unit = {},
+    onNavigateToScheduledTransfer: () -> Unit = {},
     onNavigateToProfile: () -> Unit = {},
     onNavigateToAccountDetail: (Long) -> Unit = {},
     onLogout: () -> Unit = {},
@@ -124,6 +125,7 @@ fun HomeScreen(
         onNavigateToLoanCalculator = onNavigateToLoanCalculator,
         onNavigateToFxRates = onNavigateToFxRates,
         onNavigateToSplitBill = onNavigateToSplitBill,
+        onNavigateToScheduledTransfer = onNavigateToScheduledTransfer,
         onNavigateToProfile = onNavigateToProfile,
         onNavigateToAccountDetail = onNavigateToAccountDetail,
         onLogout = onLogout,
@@ -159,6 +161,7 @@ fun HomeScreen(
     onNavigateToLoanCalculator: () -> Unit = {},
     onNavigateToFxRates: () -> Unit = {},
     onNavigateToSplitBill: () -> Unit = {},
+    onNavigateToScheduledTransfer: () -> Unit = {},
     onNavigateToProfile: () -> Unit = {},
     onNavigateToAccountDetail: (Long) -> Unit = {},
     onLogout: () -> Unit = {},
@@ -308,6 +311,7 @@ fun HomeScreen(
                 onNavigateToLoanCalculator = onNavigateToLoanCalculator,
                 onNavigateToFxRates = onNavigateToFxRates,
                 onNavigateToSplitBill = onNavigateToSplitBill,
+                onNavigateToScheduledTransfer = onNavigateToScheduledTransfer,
                 onNavigateToProfile = onNavigateToProfile,
                 onNavigateToAccountDetail = onNavigateToAccountDetail,
                 isCustomer = isCustomer,
@@ -380,6 +384,7 @@ private fun AccountsContent(
     onNavigateToLoanCalculator: () -> Unit,
     onNavigateToFxRates: () -> Unit,
     onNavigateToSplitBill: () -> Unit,
+    onNavigateToScheduledTransfer: () -> Unit,
     onNavigateToProfile: () -> Unit,
     onNavigateToAccountDetail: (Long) -> Unit,
     isCustomer: Boolean,
@@ -417,6 +422,7 @@ private fun AccountsContent(
                 onNavigateToLoanCalculator = onNavigateToLoanCalculator,
                 onNavigateToFxRates = onNavigateToFxRates,
                 onNavigateToSplitBill = onNavigateToSplitBill,
+                onNavigateToScheduledTransfer = onNavigateToScheduledTransfer,
                 onNavigateToProfile = onNavigateToProfile,
                 onNavigateToBranchLocator = onNavigateToBranchLocator,
                 isCustomer = isCustomer,
@@ -471,6 +477,7 @@ private fun QuickActions(
     onNavigateToLoanCalculator: () -> Unit,
     onNavigateToFxRates: () -> Unit,
     onNavigateToSplitBill: () -> Unit,
+    onNavigateToScheduledTransfer: () -> Unit,
     onNavigateToProfile: () -> Unit,
     onNavigateToBranchLocator: () -> Unit,
     isCustomer: Boolean,
@@ -628,6 +635,17 @@ private fun QuickActions(
                         onClick = onNavigateToSplitBill,
                         modifier = Modifier.weight(1f),
                     )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    QuickActionCard(
+                        emoji = "⏰",
+                        title = "Chuyển định kỳ",
+                        subtitle = "Lập lịch tự động",
+                        iconBg = Color(0xFFDBEAFE),
+                        onClick = onNavigateToScheduledTransfer,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.weight(1f))
                 }
             }
 

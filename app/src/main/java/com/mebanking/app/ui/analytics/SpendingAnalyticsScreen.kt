@@ -1,6 +1,8 @@
 package com.mebanking.app.ui.analytics
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,11 +26,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -40,6 +45,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,19 +55,29 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mebanking.app.MEbankingApplication
 import com.mebanking.app.domain.util.CurrencyFormatter
-import com.mebanking.app.ui.theme.MEbankingTheme
+import com.mebanking.app.ui.theme.ForestDark
+import com.mebanking.app.ui.theme.ForestPrimary
+import com.mebanking.app.ui.theme.MintNeon
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -76,8 +92,12 @@ fun SpendingAnalyticsScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    LaunchedEffect(uiState.successMessage) {
+    LaunchedEffect(uiState.successMessage, uiState.errorMessage) {
         uiState.successMessage?.let { msg ->
+            snackbarHostState.showSnackbar(msg)
+            viewModel.dismissSuccessMessage()
+        }
+        uiState.errorMessage?.let { msg ->
             snackbarHostState.showSnackbar(msg)
             viewModel.dismissSuccessMessage()
         }
@@ -88,10 +108,34 @@ fun SpendingAnalyticsScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text("Quản lý Chi tiêu & Tiết kiệm") },
-                navigationIcon = {
-                    TextButton(onClick = onBack) { Text("‹ Quay lại") }
+                title = {
+                    Column {
+                        Text(
+                            text = "Chi tiêu & Tài chính PFM",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                            color = Color.White,
+                        )
+                        Text(
+                            text = "📊 Báo cáo Donut Chart • Sao kê điện tử",
+                            fontSize = 11.sp,
+                            color = MintNeon,
+                        )
+                    }
                 },
+                navigationIcon = {
+                    TextButton(onClick = onBack) {
+                        Text("←", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    }
+                },
+                actions = {
+                    TextButton(onClick = viewModel::generateEStatement) {
+                        Text("📄 Xuất sao kê", fontWeight = FontWeight.Bold, color = MintNeon, fontSize = 13.sp)
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = ForestDark,
+                ),
             )
         },
     ) { innerPadding ->
@@ -103,7 +147,7 @@ fun SpendingAnalyticsScreen(
                         .padding(innerPadding),
                     contentAlignment = Alignment.Center,
                 ) {
-                    CircularProgressIndicator()
+                    CircularProgressIndicator(color = MintNeon)
                 }
             }
 
@@ -111,7 +155,8 @@ fun SpendingAnalyticsScreen(
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(innerPadding),
+                        .padding(innerPadding)
+                        .background(MaterialTheme.colorScheme.background),
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
@@ -119,33 +164,60 @@ fun SpendingAnalyticsScreen(
                     item {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(AnalyticsPeriod.values()) { period ->
+                                val isSelected = uiState.period == period
                                 FilterChip(
-                                    selected = uiState.period == period,
+                                    selected = isSelected,
                                     onClick = { viewModel.onPeriodSelected(period) },
                                     label = { Text(period.label) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = ForestPrimary,
+                                        selectedLabelColor = Color.White,
+                                    ),
                                 )
                             }
                         }
                     }
 
-                    // Hero Overview Financial Card
+                    // Hero Overview Financial Card (Dark Green Emerald)
                     item {
                         FinancialOverviewCard(uiState = uiState)
                     }
 
-                    // Visual Spending Breakdown Section
+                    // Interactive Donut Chart Canvas Section
                     item {
-                        SpendingBreakdownSection(categories = uiState.categories)
+                        InteractiveDonutChartSection(
+                            categories = uiState.categories,
+                            totalExpense = uiState.totalExpense,
+                        )
                     }
 
-                    // Spending Categories List
+                    // Monthly Budget Tracker Card
                     item {
-                        Text(
-                            text = "Chi tiết Hạng mục chi tiêu",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
+                        MonthlyBudgetCard(
+                            uiState = uiState,
+                            onUpdateBudget = viewModel::updateMonthlyBudget,
                         )
+                    }
+
+                    // Spending Categories Detail List
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Hạng mục Chi tiêu Chi tiết",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = "${uiState.categories.size} danh mục",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
 
                     items(uiState.categories, key = { it.id }) { category ->
@@ -187,16 +259,30 @@ fun SpendingAnalyticsScreen(
                             onDepositClick = { viewModel.openDepositDialog(goal) },
                         )
                     }
+
+                    // Bottom E-Statement Action Banner
+                    item {
+                        EStatementActionBanner(onGenerate = viewModel::generateEStatement)
+                    }
                 }
             }
         }
     }
 
+    // Deposit to Goal Dialog
     uiState.activeDepositGoal?.let { goal ->
         DepositToGoalDialog(
             goal = goal,
             onDismiss = viewModel::dismissDepositDialog,
             onConfirm = { amount -> viewModel.contributeToGoal(goal.id, amount) },
+        )
+    }
+
+    // Official E-Statement Preview Dialog
+    uiState.statementPreview?.let { stmt ->
+        OfficialEStatementDialog(
+            statement = stmt,
+            onDismiss = viewModel::dismissEStatement,
         )
     }
 }
@@ -220,7 +306,7 @@ private fun FinancialOverviewCard(uiState: SpendingAnalyticsUiState) {
                 width = 1.dp,
                 brush = Brush.horizontalGradient(
                     colors = listOf(
-                        Color(0xFF34D399).copy(alpha = 0.5f),
+                        MintNeon.copy(alpha = 0.5f),
                         Color(0xFF00D09C).copy(alpha = 0.15f),
                     )
                 ),
@@ -241,13 +327,13 @@ private fun FinancialOverviewCard(uiState: SpendingAnalyticsUiState) {
                     fontWeight = FontWeight.SemiBold,
                 )
                 Surface(
-                    color = Color(0xFF00D09C).copy(alpha = 0.25f),
+                    color = MintNeon.copy(alpha = 0.25f),
                     shape = RoundedCornerShape(6.dp),
                 ) {
                     Text(
                         text = "TIẾT KIỆM TỐT",
                         style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xFF34D399),
+                        color = MintNeon,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                     )
@@ -281,7 +367,7 @@ private fun FinancialOverviewCard(uiState: SpendingAnalyticsUiState) {
                         text = "+" + CurrencyFormatter.formatVnd(uiState.totalIncome),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF34D399),
+                        color = MintNeon,
                     )
                 }
 
@@ -305,70 +391,253 @@ private fun FinancialOverviewCard(uiState: SpendingAnalyticsUiState) {
     }
 }
 
+/**
+ * Interactive Donut Chart rendered with pure Jetpack Compose Canvas.
+ */
 @Composable
-private fun SpendingBreakdownSection(categories: List<SpendingCategory>) {
+private fun InteractiveDonutChartSection(
+    categories: List<SpendingCategory>,
+    totalExpense: Long,
+) {
+    Card(
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Biểu đồ Tỷ trọng Chi tiêu (Donut)",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = "100%",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = ForestPrimary,
+                )
+            }
+
+            Spacer(Modifier.height(16.dp))
+
+            // Canvas Donut Chart
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.size(220.dp),
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val strokeWidthPx = 30.dp.toPx()
+                    val diameter = size.minDimension - strokeWidthPx
+                    val radius = diameter / 2f
+                    val topLeft = Offset((size.width - diameter) / 2f, (size.height - diameter) / 2f)
+                    val arcSize = Size(diameter, diameter)
+
+                    if (categories.isEmpty()) {
+                        drawCircle(
+                            color = Color.LightGray.copy(alpha = 0.3f),
+                            radius = radius,
+                            style = Stroke(width = strokeWidthPx),
+                        )
+                    } else {
+                        var startAngle = -90f
+                        categories.forEach { cat ->
+                            val sweep = 360f * cat.percentage
+                            if (sweep > 0f) {
+                                drawArc(
+                                    color = Color(cat.colorHex),
+                                    startAngle = startAngle,
+                                    sweepAngle = (sweep - 2.5f).coerceAtLeast(1f),
+                                    useCenter = false,
+                                    topLeft = topLeft,
+                                    size = arcSize,
+                                    style = Stroke(width = strokeWidthPx, cap = StrokeCap.Round),
+                                )
+                                startAngle += sweep
+                            }
+                        }
+                    }
+                }
+
+                // Inner Center Text
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "TỔNG CHI TIÊU",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = CurrencyFormatter.formatVnd(totalExpense),
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = "Kỳ hiện tại",
+                        fontSize = 10.sp,
+                        color = ForestPrimary,
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(20.dp))
+
+            // Donut Legend Grid
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                categories.chunked(2).forEach { rowCats ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        rowCats.forEach { cat ->
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(10.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(cat.colorHex))
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "${cat.emoji} ${cat.name}",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                        )
+                                        Text(
+                                            text = "${CurrencyFormatter.formatVnd(cat.totalAmount)} (${(cat.percentage * 100).toInt()}%)",
+                                            fontSize = 10.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        if (rowCats.size == 1) {
+                            Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Monthly Budget Tracker with Progress Indicator.
+ */
+@Composable
+private fun MonthlyBudgetCard(
+    uiState: SpendingAnalyticsUiState,
+    onUpdateBudget: (Long) -> Unit,
+) {
+    var showBudgetDialog by remember { mutableStateOf(false) }
+
     Card(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, Color(0xFFD1FAE5)),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(Modifier.padding(18.dp)) {
-            Text(
-                text = "Phân bổ Chi tiêu",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(Modifier.height(12.dp))
-
-            // Multi-segment horizontal progress bar
-            if (categories.isNotEmpty()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(14.dp)
-                        .clip(RoundedCornerShape(7.dp)),
-                ) {
-                    categories.forEach { cat ->
-                        Box(
-                            modifier = Modifier
-                                .weight(cat.percentage.coerceAtLeast(0.05f))
-                                .fillMaxSize()
-                                .background(Color(cat.colorHex))
+        Column(modifier = Modifier.padding(18.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("🎯", fontSize = 18.sp)
+                    Spacer(Modifier.width(8.dp))
+                    Column {
+                        Text(
+                            text = "Hạn mức Ngân sách Tháng",
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Text(
+                            text = "Định mức: ${CurrencyFormatter.formatVnd(uiState.monthlyBudget)}",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                }
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = Color(uiState.budgetStatus.colorHex).copy(alpha = 0.15f),
+                    modifier = Modifier.clickable { showBudgetDialog = true },
+                ) {
+                    Text(
+                        text = uiState.budgetStatus.label + " • Đổi",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(uiState.budgetStatus.colorHex),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
                 }
             }
 
             Spacer(Modifier.height(14.dp))
 
-            // Legend Flow / Row
+            // Linear Progress Bar
+            LinearProgressIndicator(
+                progress = { uiState.budgetProgress },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(10.dp)
+                    .clip(RoundedCornerShape(5.dp)),
+                color = Color(uiState.budgetStatus.colorHex),
+                trackColor = MaterialTheme.colorScheme.outlineVariant,
+            )
+
+            Spacer(Modifier.height(10.dp))
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                categories.take(3).forEach { cat ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(Color(cat.colorHex))
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = "${cat.name.split(" ").firstOrNull() ?: ""} ${(cat.percentage * 100).toInt()}%",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
+                Text(
+                    text = "Đã chi: ${CurrencyFormatter.formatVnd(uiState.totalExpense)} (${(uiState.budgetProgress * 100).toInt()}%)",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = "Còn lại: ${CurrencyFormatter.formatVnd(uiState.budgetRemaining)}",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(uiState.budgetStatus.colorHex),
+                )
             }
         }
+    }
+
+    if (showBudgetDialog) {
+        BudgetAdjustDialog(
+            currentBudget = uiState.monthlyBudget,
+            onDismiss = { showBudgetDialog = false },
+            onConfirm = {
+                onUpdateBudget(it)
+                showBudgetDialog = false
+            },
+        )
     }
 }
 
@@ -380,63 +649,39 @@ private fun CategorySpendingItem(category: SpendingCategory) {
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(Modifier.padding(14.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(CircleShape)
-                        .background(Color(category.colorHex).copy(alpha = 0.15f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(category.emoji, style = MaterialTheme.typography.titleMedium)
-                }
-
-                Spacer(Modifier.width(12.dp))
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = category.name,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = "${category.transactionCount} giao dịch",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        text = CurrencyFormatter.formatVnd(category.totalAmount),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = "${(category.percentage * 100).toInt()}% tổng chi",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color(category.colorHex),
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(10.dp))
-
-            LinearProgressIndicator(
-                progress = { category.percentage },
-                color = Color(category.colorHex),
-                trackColor = Color(category.colorHex).copy(alpha = 0.15f),
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp)
-                    .clip(RoundedCornerShape(3.dp)),
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(Color(category.colorHex).copy(alpha = 0.15f)),
+            ) {
+                Text(category.emoji, fontSize = 20.sp)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = category.name,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                )
+                Text(
+                    text = "${category.transactionCount} giao dịch • ${(category.percentage * 100).toInt()}% tổng chi",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Text(
+                text = CurrencyFormatter.formatVnd(category.totalAmount),
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 15.sp,
+                color = MaterialTheme.colorScheme.onSurface,
             )
         }
     }
@@ -450,86 +695,171 @@ private fun SavingsGoalCard(
     Card(
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, Color(0xFFD1FAE5)),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFFECFDF5)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(goal.emoji, style = MaterialTheme.typography.titleMedium)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(goal.emoji, fontSize = 22.sp)
+                    Spacer(Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            text = goal.title,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                        )
+                        Text(
+                            text = "Hạn: ${goal.deadline}",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
-
-                Spacer(Modifier.width(12.dp))
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = goal.title,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = "Kỳ hạn: ${goal.deadline}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-
-                OutlinedButton(
-                    onClick = onDepositClick,
-                    shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
-                ) {
-                    Text(
-                        text = "➕ Nạp thêm",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF064E3B),
-                    )
+                TextButton(onClick = onDepositClick) {
+                    Text("+ Tích lũy", fontWeight = FontWeight.Bold, color = ForestPrimary)
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
+
+            LinearProgressIndicator(
+                progress = { goal.progress },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(4.dp)),
+                color = ForestPrimary,
+                trackColor = Color(0xFFD1FAE5),
+            )
+
+            Spacer(Modifier.height(8.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    text = "${CurrencyFormatter.formatVnd(goal.currentAmount)} / ${CurrencyFormatter.formatVnd(goal.targetAmount)}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = "Đã tích lũy: ${CurrencyFormatter.formatVnd(goal.currentAmount)}",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = ForestPrimary,
                 )
                 Text(
-                    text = "${(goal.progress * 100).toInt()}%",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF059669),
+                    text = "Mục tiêu: ${CurrencyFormatter.formatVnd(goal.targetAmount)}",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-
-            Spacer(Modifier.height(6.dp))
-
-            LinearProgressIndicator(
-                progress = { goal.progress },
-                color = Color(0xFF059669),
-                trackColor = Color(0xFFD1FAE5),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(8.dp)
-                    .clip(RoundedCornerShape(4.dp)),
-            )
         }
     }
+}
+
+@Composable
+private fun EStatementActionBanner(onGenerate: () -> Unit) {
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = ForestPrimary.copy(alpha = 0.08f)),
+        border = BorderStroke(1.5.dp, ForestPrimary.copy(alpha = 0.3f)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(46.dp)
+                        .clip(CircleShape)
+                        .background(ForestDark),
+                ) {
+                    Text("📜", fontSize = 22.sp)
+                }
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text(
+                        text = "Sao Kê Điện Tử E-Statement",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                    )
+                    Text(
+                        text = "Bản in chính thức kèm con dấu số MEbanking",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Button(
+                onClick = onGenerate,
+                colors = ButtonDefaults.buttonColors(containerColor = ForestPrimary),
+                shape = RoundedCornerShape(12.dp),
+            ) {
+                Text("Xuất ngay", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun BudgetAdjustDialog(
+    currentBudget: Long,
+    onDismiss: () -> Unit,
+    onConfirm: (Long) -> Unit,
+) {
+    val presets = listOf(10_000_000L, 15_000_000L, 20_000_000L, 30_000_000L)
+    var selectedBudget by remember { mutableStateOf(currentBudget) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Điều chỉnh Ngân sách Tháng", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Chọn hạn mức chi tiêu định mức hàng tháng:", fontSize = 12.sp)
+                presets.forEach { preset ->
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (selectedBudget == preset) ForestPrimary.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant,
+                        border = BorderStroke(1.dp, if (selectedBudget == preset) ForestPrimary else Color.Transparent),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { selectedBudget = preset }
+                            .padding(vertical = 4.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(CurrencyFormatter.formatVnd(preset), fontWeight = FontWeight.Bold)
+                            if (selectedBudget == preset) {
+                                Text("✓", color = ForestPrimary, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onConfirm(selectedBudget) },
+                colors = ButtonDefaults.buttonColors(containerColor = ForestPrimary),
+            ) {
+                Text("Lưu hạn mức")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Hủy") }
+        },
+    )
 }
 
 @Composable
@@ -543,54 +873,30 @@ private fun DepositToGoalDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text("Tích lũy vào: ${goal.title}")
+            Text("Tích lũy vào \"${goal.title}\"", fontWeight = FontWeight.Bold)
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = "Nhập số tiền muốn chuyển từ tài khoản thanh toán vào mục tiêu tiết kiệm này:",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Nhập số tiền bạn muốn bỏ vào heo đất:", fontSize = 12.sp)
                 OutlinedTextField(
                     value = amountInput,
-                    onValueChange = { amountInput = it },
-                    label = { Text("Số tiền (VND)") },
-                    singleLine = true,
+                    onValueChange = { amountInput = it.filter { ch -> ch.isDigit() } },
+                    label = { Text("Số tiền (VNĐ)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-
-                // Quick presets
-                Text(
-                    text = "Chọn nhanh:",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    listOf(500_000L, 1_000_000L, 2_000_000L).forEach { amt ->
-                        FilterChip(
-                            selected = amountInput == amt.toString(),
-                            onClick = { amountInput = amt.toString() },
-                            label = { Text("${amt / 1_000}k", style = MaterialTheme.typography.labelSmall) },
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
             }
         },
         confirmButton = {
             Button(
                 onClick = {
-                    val amt = amountInput.toLongOrNull() ?: 0L
-                    if (amt > 0) onConfirm(amt)
+                    val amount = amountInput.toLongOrNull() ?: 0L
+                    if (amount > 0) onConfirm(amount)
                 },
-                enabled = (amountInput.toLongOrNull() ?: 0L) > 0,
+                colors = ButtonDefaults.buttonColors(containerColor = ForestPrimary),
             ) {
-                Text("Xác nhận nạp")
+                Text("Xác nhận")
             }
         },
         dismissButton = {
@@ -599,10 +905,143 @@ private fun DepositToGoalDialog(
     )
 }
 
-@Preview(showBackground = true)
 @Composable
-private fun SpendingAnalyticsPreview() {
-    MEbankingTheme {
-        SpendingAnalyticsScreen(onBack = {})
-    }
+private fun OfficialEStatementDialog(
+    statement: EStatementData,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            Button(
+                onClick = onDismiss,
+                colors = ButtonDefaults.buttonColors(containerColor = ForestPrimary),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Hoàn tất & Đóng", fontWeight = FontWeight.Bold)
+            }
+        },
+        title = {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(CircleShape)
+                        .background(ForestDark),
+                ) {
+                    Text("📜", fontSize = 26.sp)
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "BẢN SAO KÊ TÀI CHÍNH ĐIỆN TỬ",
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 15.sp,
+                    color = ForestDark,
+                )
+                Text(
+                    text = "ME BANKING DIGITAL E-STATEMENT",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MintNeon,
+                )
+            }
+        },
+        text = {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFF8FAFC)),
+                border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text("Mã sao kê:", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(statement.statementCode, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text("Chủ tài khoản:", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(statement.accountHolder, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text("Số tài khoản:", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(statement.accountNumber, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text("Kỳ sao kê:", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(statement.periodLabel, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    }
+
+                    HorizontalDivider(Modifier.padding(vertical = 8.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text("📥 Tổng thu vào:", fontSize = 11.sp, color = Color(0xFF059669))
+                        Text("+" + CurrencyFormatter.formatVnd(statement.totalIncome), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF059669))
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text("📤 Tổng chi ra:", fontSize = 11.sp, color = Color(0xFFDC2626))
+                        Text("-" + CurrencyFormatter.formatVnd(statement.totalExpense), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFDC2626))
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text("Số dư cuối kỳ:", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(CurrencyFormatter.formatVnd(statement.closingBalance), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = ForestPrimary)
+                    }
+
+                    HorizontalDivider(Modifier.padding(vertical = 8.dp))
+
+                    // Digital Certified Stamp Box
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = Color(0xFFD1FAE5),
+                        border = BorderStroke(1.dp, ForestPrimary),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(
+                                text = "BẢO CHỨNG ĐIỆN TỬ • DIGITAL CERTIFIED 🛡️",
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF065F46),
+                            )
+                            Text(
+                                text = statement.digitalVerificationCode,
+                                fontSize = 10.sp,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold,
+                                color = ForestDark,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+    )
 }

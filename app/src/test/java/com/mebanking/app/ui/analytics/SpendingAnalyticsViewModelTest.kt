@@ -291,4 +291,44 @@ class SpendingAnalyticsViewModelTest {
         assertFalse(state.isLoading)
         assertEquals("Phiên đăng nhập đã hết hạn", state.errorMessage)
     }
+
+    @Test
+    fun updateMonthlyBudget_updatesStateAndCalculatesProgress() = runTest {
+        val viewModel = SpendingAnalyticsViewModel(
+            transactionRepository = FakeTransactionRepository(sampleTransactions),
+            accountRepository = FakeAccountRepository(testAccounts),
+            sessionManager = FakeSessionManager(testSession),
+        )
+        advanceUntilIdle()
+
+        viewModel.updateMonthlyBudget(20_000_000L)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(20_000_000L, state.monthlyBudget)
+        assertEquals(15_000_000L, state.budgetRemaining) // 20M - 5M = 15M
+        assertEquals(BudgetStatus.SAFE, state.budgetStatus)
+    }
+
+    @Test
+    fun eStatement_generationAndDismissal() = runTest {
+        val viewModel = SpendingAnalyticsViewModel(
+            transactionRepository = FakeTransactionRepository(sampleTransactions),
+            accountRepository = FakeAccountRepository(testAccounts),
+            sessionManager = FakeSessionManager(testSession),
+        )
+        advanceUntilIdle()
+
+        viewModel.generateEStatement()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertNotNull(state.statementPreview)
+        assertEquals("Nguyễn Văn Khách", state.statementPreview?.accountHolder)
+        assertEquals(10_000_000L, state.statementPreview?.totalIncome)
+        assertEquals(5_000_000L, state.statementPreview?.totalExpense)
+
+        viewModel.dismissEStatement()
+        assertNull(viewModel.uiState.value.statementPreview)
+    }
 }

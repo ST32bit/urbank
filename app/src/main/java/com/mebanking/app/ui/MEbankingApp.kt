@@ -42,6 +42,8 @@ import com.mebanking.app.ui.profile.ProfileScreen
 import com.mebanking.app.ui.qr.MyQrScreen
 import com.mebanking.app.ui.rewards.RewardsScreen
 import com.mebanking.app.ui.savings.SavingsScreen
+import com.mebanking.app.ui.scheduled.ScheduledTransferScreen
+import com.mebanking.app.ui.scheduled.ScheduledTransferViewModel
 import com.mebanking.app.ui.splitbill.SplitBillScreen
 import com.mebanking.app.ui.splitbill.SplitBillViewModel
 import com.mebanking.app.ui.transfer.TransferScreen
@@ -190,6 +192,11 @@ private fun AuthenticatedApp(
                         navController.navigate("split_bill") { launchSingleTop = true }
                     }
                 },
+                onNavigateToScheduledTransfer = {
+                    if (isCustomer) {
+                        navController.navigate("scheduled_transfer") { launchSingleTop = true }
+                    }
+                },
                 onNavigateToChatbot = {
                     navController.navigate("chatbot") { launchSingleTop = true }
                 },
@@ -257,6 +264,15 @@ private fun AuthenticatedApp(
                 factory = (LocalContext.current.applicationContext as MEbankingApplication).container.viewModelFactory,
             )
             SplitBillScreen(
+                viewModel = viewModel,
+                onNavigateBack = { navController.popBackStack() },
+            )
+        }
+        composable("scheduled_transfer") {
+            val viewModel: ScheduledTransferViewModel = viewModel(
+                factory = (LocalContext.current.applicationContext as MEbankingApplication).container.viewModelFactory,
+            )
+            ScheduledTransferScreen(
                 viewModel = viewModel,
                 onNavigateBack = { navController.popBackStack() },
             )
