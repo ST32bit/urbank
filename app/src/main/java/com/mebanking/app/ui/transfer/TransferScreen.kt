@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -31,12 +32,11 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,6 +50,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mebanking.app.MEbankingApplication
@@ -63,7 +64,10 @@ import com.mebanking.app.ui.common.OtpVerificationDialog
 import com.mebanking.app.ui.common.QrScannerDialog
 import com.mebanking.app.ui.common.ReceiptDialog
 import com.mebanking.app.ui.common.label
+import com.mebanking.app.ui.theme.ForestDark
+import com.mebanking.app.ui.theme.ForestPrimary
 import com.mebanking.app.ui.theme.MEbankingTheme
+import com.mebanking.app.ui.theme.MintNeon
 
 @Composable
 fun TransferScreen(
@@ -140,14 +144,26 @@ fun TransferContent(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        if (uiState.isInterbankMode) "Chuyển tiền Napas 24/7" else "Chuyển tiền nội bộ MEbanking",
-                        fontWeight = FontWeight.Bold,
-                    )
+                    Column {
+                        Text(
+                            text = if (uiState.isInterbankMode) "Chuyển tiền Napas 24/7" else "Chuyển tiền MEbanking",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                            color = Color.White,
+                        )
+                        Text(
+                            text = if (uiState.isInterbankMode) "Liên ngân hàng nhanh 24/7 • Miễn phí" else "Chuyển khoản nội bộ tức thời",
+                            fontSize = 11.sp,
+                            color = MintNeon,
+                        )
+                    }
                 },
                 navigationIcon = {
-                    TextButton(onClick = onBack) { Text("‹ Quay lại") }
+                    TextButton(onClick = onBack) {
+                        Text("‹ Quay lại", color = MintNeon, fontWeight = FontWeight.SemiBold)
+                    }
                 },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = ForestDark),
             )
         },
     ) { innerPadding ->
@@ -169,22 +185,54 @@ fun TransferContent(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                // Tab Row Switcher (Internal vs Napas 24/7)
+                // Segmented Pill Switcher (Internal vs Napas 24/7)
                 item {
-                    SecondaryTabRow(
-                        selectedTabIndex = if (uiState.isInterbankMode) 1 else 0,
-                        modifier = Modifier.clip(RoundedCornerShape(12.dp)),
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Tab(
-                            selected = !uiState.isInterbankMode,
-                            onClick = { onToggleInterbank(false) },
-                            text = { Text("Nội bộ MEbanking", fontWeight = FontWeight.Bold) },
-                        )
-                        Tab(
-                            selected = uiState.isInterbankMode,
-                            onClick = { onToggleInterbank(true) },
-                            text = { Text("⚡ Napas 24/7 Siêu tốc", fontWeight = FontWeight.Bold) },
-                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (!uiState.isInterbankMode) ForestPrimary else Color.Transparent,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { onToggleInterbank(false) },
+                            ) {
+                                Text(
+                                    text = "Nội bộ MEbanking",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    color = if (!uiState.isInterbankMode) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(vertical = 11.dp, horizontal = 8.dp),
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (uiState.isInterbankMode) ForestPrimary else Color.Transparent,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { onToggleInterbank(true) },
+                            ) {
+                                Text(
+                                    text = "⚡ Napas 24/7",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    color = if (uiState.isInterbankMode) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(vertical = 11.dp, horizontal = 8.dp),
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -463,17 +511,23 @@ fun TransferContent(
                     Button(
                         onClick = onSubmit,
                         enabled = uiState.canSubmit && uiState.accounts.isNotEmpty(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = ForestPrimary,
+                            contentColor = Color.White,
+                        ),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp),
+                            .height(54.dp),
                     ) {
                         if (uiState.isSubmitting) {
                             CircularProgressIndicator(
                                 modifier = Modifier.height(22.dp),
                                 strokeWidth = 2.dp,
+                                color = Color.White,
                             )
                         } else {
-                            Text("Xác nhận chuyển khoản", fontWeight = FontWeight.Bold)
+                            Text("Xác nhận chuyển khoản", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         }
                     }
                 }

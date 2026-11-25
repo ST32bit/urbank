@@ -53,6 +53,7 @@ import com.mebanking.app.ui.security.SecurityCenterScreen
 import com.mebanking.app.ui.splitbill.SplitBillScreen
 import com.mebanking.app.ui.splitbill.SplitBillViewModel
 import com.mebanking.app.ui.transfer.TransferScreen
+import com.mebanking.app.ui.wealth.WealthScreen
 import com.mebanking.app.ui.withdraw.WithdrawScreen
 
 /**
@@ -235,6 +236,11 @@ private fun AuthenticatedApp(
                         navController.navigate("security_center") { launchSingleTop = true }
                     }
                 },
+                onNavigateToWealth = {
+                    if (isCustomer) {
+                        navController.navigate("wealth") { launchSingleTop = true }
+                    }
+                },
                 onNavigateToAccountDetail = { accountId ->
                     navController.navigate("account_detail/$accountId") { launchSingleTop = true }
                 },
@@ -338,6 +344,11 @@ private fun AuthenticatedApp(
         }
         composable("security_center") {
             SecurityCenterScreen(
+                onBack = { navController.popBackStack() },
+            )
+        }
+        composable("wealth") {
+            WealthScreen(
                 onBack = { navController.popBackStack() },
             )
         }

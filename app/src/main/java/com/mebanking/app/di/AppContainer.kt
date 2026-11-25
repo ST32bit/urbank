@@ -24,6 +24,7 @@ import com.mebanking.app.data.repository.SavingsRepository
 import com.mebanking.app.data.repository.SecurityRepository
 import com.mebanking.app.data.repository.SimulatorRepository
 import com.mebanking.app.data.repository.TransactionRepository
+import com.mebanking.app.data.repository.WealthRepository
 import com.mebanking.app.data.repository.lifestyle.LifestyleRepository
 import com.mebanking.app.domain.service.AccountService
 import com.mebanking.app.domain.service.AuthService
@@ -58,6 +59,7 @@ interface AppContainer {
     val lifestyleRepository: LifestyleRepository
     val cardRepository: CardRepository
     val notificationRepository: NotificationRepository
+    val wealthRepository: WealthRepository
     val savingsRepository: SavingsRepository
     val loyaltyRepository: LoyaltyRepository
     val securityRepository: SecurityRepository

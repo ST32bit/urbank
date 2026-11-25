@@ -29,6 +29,7 @@ import com.mebanking.app.ui.scheduled.ScheduledTransferViewModel
 import com.mebanking.app.ui.security.SecurityCenterViewModel
 import com.mebanking.app.ui.splitbill.SplitBillViewModel
 import com.mebanking.app.ui.transfer.TransferViewModel
+import com.mebanking.app.ui.wealth.WealthViewModel
 import com.mebanking.app.ui.withdraw.WithdrawViewModel
 
 class ViewModelFactory(
@@ -222,6 +223,15 @@ class ViewModelFactory(
                     cardRepository = container.cardRepository,
                     notificationRepository = container.notificationRepository,
                     sessionManager = container.sessionManager,
+                ) as T
+            }
+            modelClass.isAssignableFrom(WealthViewModel::class.java) -> {
+                WealthViewModel(
+                    wealthRepository = container.wealthRepository,
+                    accountRepository = container.accountRepository,
+                    transactionService = container.transactionService,
+                    sessionManager = container.sessionManager,
+                    securityRepository = container.securityRepository,
                 ) as T
             }
             else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
