@@ -546,7 +546,7 @@ private fun MyVouchersTabContent(
             }
         }
     } else {
-        val dateFormat = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
+        val dateFormat = SimpleDateFormat("dd/MM/yyyy", Locale.forLanguageTag("vi-VN"))
         LazyColumn(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -766,7 +766,7 @@ private fun PointHistoryTabContent(transactions: List<PointTransaction>) {
             )
         }
     } else {
-        val dateFormat = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
+        val dateFormat = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.forLanguageTag("vi-VN"))
         LazyColumn(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -967,7 +967,7 @@ private fun VoucherDetailsDialog(
     onCopyCode: (String) -> Unit,
 ) {
     val clipboardManager = LocalClipboardManager.current
-    val dateFormat = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
+    val dateFormat = SimpleDateFormat("dd/MM/yyyy", Locale.forLanguageTag("vi-VN"))
 
     AlertDialog(
         onDismissRequest = onDismiss,
