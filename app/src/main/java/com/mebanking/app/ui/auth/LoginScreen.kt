@@ -25,6 +25,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -147,7 +156,12 @@ fun LoginContent(
                     onClick = { ThemeManager.toggleTheme(isDark) },
                     modifier = Modifier.size(40.dp),
                 ) {
-                    Text(if (isDark) "☀️" else "🌙", fontSize = 18.sp)
+                    Icon(
+                        imageVector = if (isDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                        contentDescription = "Đổi giao diện",
+                        tint = if (isDark) Color(0xFFFBBF24) else ForestPrimary,
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
             }
 
@@ -220,7 +234,12 @@ fun LoginContent(
                             onValueChange = onUsernameChanged,
                             label = { Text("Tên đăng nhập", color = labelTextColor) },
                             leadingIcon = {
-                                Text("👤", modifier = Modifier.padding(start = 6.dp))
+                                Icon(
+                                    imageVector = Icons.Rounded.Person,
+                                    contentDescription = null,
+                                    tint = accentColor,
+                                    modifier = Modifier.size(20.dp),
+                                )
                             },
                             singleLine = true,
                             enabled = !uiState.isSubmitting,
@@ -246,7 +265,12 @@ fun LoginContent(
                             onValueChange = onPasswordChanged,
                             label = { Text("Mật khẩu", color = labelTextColor) },
                             leadingIcon = {
-                                Text("🔒", modifier = Modifier.padding(start = 6.dp))
+                                Icon(
+                                    imageVector = Icons.Rounded.Lock,
+                                    contentDescription = null,
+                                    tint = accentColor,
+                                    modifier = Modifier.size(20.dp),
+                                )
                             },
                             singleLine = true,
                             enabled = !uiState.isSubmitting,
@@ -261,11 +285,12 @@ fun LoginContent(
                                 imeAction = ImeAction.Done,
                             ),
                             trailingIcon = {
-                                TextButton(onClick = { passwordVisible = !passwordVisible }) {
-                                    Text(
-                                        if (passwordVisible) "🙈 Ẩn" else "👁️ Hiện",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = accentColor,
+                                IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                                    Icon(
+                                        imageVector = if (passwordVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                        contentDescription = if (passwordVisible) "Ẩn mật khẩu" else "Hiện mật khẩu",
+                                        tint = accentColor,
+                                        modifier = Modifier.size(20.dp),
                                     )
                                 }
                             },
@@ -333,14 +358,20 @@ fun LoginContent(
                         OutlinedButton(
                             onClick = onBiometricLogin,
                             shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, MintNeon.copy(alpha = 0.5f)),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MintNeon),
+                            border = BorderStroke(1.dp, accentColor.copy(alpha = 0.5f)),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = accentColor),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(48.dp),
                         ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Fingerprint,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
                             Text(
-                                text = "🧬 Đăng nhập 1-chạm Sinh trắc học VIP",
+                                text = "Đăng nhập 1-chạm Sinh trắc học VIP",
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,
                             )
@@ -388,10 +419,11 @@ private fun BrandHeader(isDark: Boolean = true) {
                 .border(2.5.dp, if (isDark) MintNeon else ForestPrimary, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Text(
-                text = "🏛️",
-                style = MaterialTheme.typography.headlineLarge,
-                fontSize = 38.sp,
+            Icon(
+                imageVector = Icons.Rounded.AccountBalance,
+                contentDescription = "ME Banking",
+                tint = Color.White,
+                modifier = Modifier.size(40.dp),
             )
         }
 

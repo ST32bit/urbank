@@ -23,11 +23,44 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.Analytics
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Calculate
+import androidx.compose.material.icons.rounded.CallSplit
+import androidx.compose.material.icons.rounded.CardGiftcard
+import androidx.compose.material.icons.rounded.Contacts
+import androidx.compose.material.icons.rounded.CreditCard
+import androidx.compose.material.icons.rounded.CurrencyExchange
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Diamond
+import androidx.compose.material.icons.rounded.FlightTakeoff
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Hotel
+import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.LocalAtm
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material.icons.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.Savings
+import androidx.compose.material.icons.rounded.ScheduleSend
+import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.ShoppingBag
+import androidx.compose.material.icons.rounded.SmartToy
+import androidx.compose.material.icons.rounded.SouthWest
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -47,6 +80,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -264,15 +298,30 @@ fun HomeScreen(
                             onClick = { ThemeManager.toggleTheme(isDark) },
                             modifier = Modifier.size(36.dp),
                         ) {
-                            Text(if (isDark) "☀️" else "🌙", fontSize = 18.sp)
+                            Icon(
+                                imageVector = if (isDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                                contentDescription = "Đổi giao diện",
+                                tint = if (isDark) Color(0xFFFBBF24) else ForestPrimary,
+                                modifier = Modifier.size(20.dp),
+                            )
                         }
                         if (isCustomer) {
                             IconButton(onClick = onNavigateToMyQr, modifier = Modifier.size(36.dp)) {
-                                Text("📱", fontSize = 18.sp)
+                                Icon(
+                                    imageVector = Icons.Rounded.QrCode2,
+                                    contentDescription = "QR của tôi",
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(21.dp),
+                                )
                             }
                             IconButton(onClick = onNavigateToNotifications, modifier = Modifier.size(36.dp)) {
                                 Box {
-                                    Text("🔔", fontSize = 18.sp)
+                                    Icon(
+                                        imageVector = Icons.Rounded.Notifications,
+                                        contentDescription = "Thông báo",
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.size(21.dp),
+                                    )
                                     Box(
                                         modifier = Modifier
                                             .size(8.dp)
@@ -284,7 +333,12 @@ fun HomeScreen(
                             }
                         }
                         IconButton(onClick = onNavigateToProfile, modifier = Modifier.size(36.dp)) {
-                            Text("⚙️", fontSize = 18.sp)
+                            Icon(
+                                imageVector = Icons.Rounded.Settings,
+                                contentDescription = "Cài đặt",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(20.dp),
+                            )
                         }
                     }
                 }
@@ -516,10 +570,10 @@ private fun QuickActions(
                         .padding(vertical = 14.dp, horizontal = 8.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                 ) {
-                    PrimaryDockItem("↗", "Chuyển tiền", Color(0xFF0EA5E9), onNavigateToTransfer, Modifier.weight(1f))
-                    PrimaryDockItem("📱", "QR của tôi", Color(0xFF6366F1), onNavigateToMyQr, Modifier.weight(1f))
-                    PrimaryDockItem("📥", "Nạp tiền", Color(0xFF10B981), onNavigateToDeposit, Modifier.weight(1f))
-                    PrimaryDockItem("📜", "Sao kê", Color(0xFFF59E0B), onNavigateToHistory, Modifier.weight(1f))
+                    PrimaryDockItem(Icons.Rounded.SwapHoriz, "Chuyển tiền", Color(0xFF0284C7), onNavigateToTransfer, Modifier.weight(1f))
+                    PrimaryDockItem(Icons.Rounded.QrCode2, "QR của tôi", Color(0xFF4F46E5), onNavigateToMyQr, Modifier.weight(1f))
+                    PrimaryDockItem(Icons.Rounded.SouthWest, "Nạp tiền", Color(0xFF059669), onNavigateToDeposit, Modifier.weight(1f))
+                    PrimaryDockItem(Icons.Rounded.ReceiptLong, "Sao kê", Color(0xFFD97706), onNavigateToHistory, Modifier.weight(1f))
                 }
             }
 
@@ -542,22 +596,22 @@ private fun QuickActions(
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         Row(modifier = Modifier.fillMaxWidth()) {
-                            CompactGridAction("🏧", "Rút ATM", Color(0xFFFFEDD5), onNavigateToWithdraw, Modifier.weight(1f))
-                            CompactGridAction("⚡", "Hóa đơn", Color(0xFFFEF3C7), onNavigateToBills, Modifier.weight(1f))
-                            CompactGridAction("🐷", "Tiết kiệm", Color(0xFFDCFCE7), onNavigateToSavings, Modifier.weight(1f))
-                            CompactGridAction("💳", "Quản lý thẻ", Color(0xFFFCE7F3), onNavigateToCards, Modifier.weight(1f))
+                            CompactGridAction(Icons.Rounded.LocalAtm, "Rút ATM", Color(0xFFEA580C), Color(0xFFFFEDD5), onNavigateToWithdraw, Modifier.weight(1f))
+                            CompactGridAction(Icons.Rounded.Bolt, "Hóa đơn", Color(0xFFD97706), Color(0xFFFEF3C7), onNavigateToBills, Modifier.weight(1f))
+                            CompactGridAction(Icons.Rounded.Savings, "Tiết kiệm", Color(0xFF059669), Color(0xFFDCFCE7), onNavigateToSavings, Modifier.weight(1f))
+                            CompactGridAction(Icons.Rounded.CreditCard, "Quản lý thẻ", Color(0xFFDB2777), Color(0xFFFCE7F3), onNavigateToCards, Modifier.weight(1f))
                         }
                         Row(modifier = Modifier.fillMaxWidth()) {
-                            CompactGridAction("📊", "Thống kê", Color(0xFFDBEAFE), onNavigateToAnalytics, Modifier.weight(1f))
-                            CompactGridAction("🎁", "ME-Rewards", Color(0xFFFFEDD5), onNavigateToRewards, Modifier.weight(1f))
-                            CompactGridAction("👥", "Danh bạ", Color(0xFFCCFBF1), onNavigateToBeneficiaries, Modifier.weight(1f))
-                            CompactGridAction("🧮", "Tính lãi vay", Color(0xFFFEF9C3), onNavigateToLoanCalculator, Modifier.weight(1f))
+                            CompactGridAction(Icons.Rounded.Analytics, "Thống kê", Color(0xFF2563EB), Color(0xFFDBEAFE), onNavigateToAnalytics, Modifier.weight(1f))
+                            CompactGridAction(Icons.Rounded.CardGiftcard, "ME-Rewards", Color(0xFFEA580C), Color(0xFFFFEDD5), onNavigateToRewards, Modifier.weight(1f))
+                            CompactGridAction(Icons.Rounded.Contacts, "Danh bạ", Color(0xFF0D9488), Color(0xFFCCFBF1), onNavigateToBeneficiaries, Modifier.weight(1f))
+                            CompactGridAction(Icons.Rounded.Calculate, "Tính lãi vay", Color(0xFFCA8A04), Color(0xFFFEF9C3), onNavigateToLoanCalculator, Modifier.weight(1f))
                         }
                         Row(modifier = Modifier.fillMaxWidth()) {
-                            CompactGridAction("💱", "Tỷ giá & Vàng", Color(0xFFFCE7F3), onNavigateToFxRates, Modifier.weight(1f))
-                            CompactGridAction("🧾", "Chia bill", Color(0xFFEDE9FE), onNavigateToSplitBill, Modifier.weight(1f))
-                            CompactGridAction("⏰", "Định kỳ", Color(0xFFDBEAFE), onNavigateToScheduledTransfer, Modifier.weight(1f))
-                            CompactGridAction("📍", "Chi nhánh", Color(0xFFDCFCE7), onNavigateToBranchLocator, Modifier.weight(1f))
+                            CompactGridAction(Icons.Rounded.CurrencyExchange, "Tỷ giá & Vàng", Color(0xFFDB2777), Color(0xFFFCE7F3), onNavigateToFxRates, Modifier.weight(1f))
+                            CompactGridAction(Icons.Rounded.CallSplit, "Chia bill", Color(0xFF7C3AED), Color(0xFFEDE9FE), onNavigateToSplitBill, Modifier.weight(1f))
+                            CompactGridAction(Icons.Rounded.ScheduleSend, "Định kỳ", Color(0xFF2563EB), Color(0xFFDBEAFE), onNavigateToScheduledTransfer, Modifier.weight(1f))
+                            CompactGridAction(Icons.Rounded.LocationOn, "Chi nhánh", Color(0xFF059669), Color(0xFFDCFCE7), onNavigateToBranchLocator, Modifier.weight(1f))
                         }
                     }
                 }
@@ -575,28 +629,28 @@ private fun QuickActions(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     item {
-                        LifestyleCarouselCard("💎", "Đầu tư VIP", "Quỹ & Trái phiếu 14.5%", Color(0xFFFEF3C7), onNavigateToWealth)
+                        LifestyleCarouselCard(Icons.Rounded.Diamond, "Đầu tư VIP", "Quỹ & Trái phiếu 14.5%", Color(0xFFD97706), Color(0xFFFEF3C7), onNavigateToWealth)
                     }
                     item {
-                        LifestyleCarouselCard("🛡️", "Bảo mật VIP", "Panic Freeze & Điểm 100%", Color(0xFFFEE2E2), onNavigateToSecurityCenter)
+                        LifestyleCarouselCard(Icons.Rounded.Security, "Bảo mật VIP", "Panic Freeze & Điểm 100%", Color(0xFFDC2626), Color(0xFFFEE2E2), onNavigateToSecurityCenter)
                     }
                     item {
-                        LifestyleCarouselCard("💬", "Trợ lý AI", "Hỏi đáp thông minh", Color(0xFFF3E8FF), onNavigateToChatbot)
+                        LifestyleCarouselCard(Icons.Rounded.SmartToy, "Trợ lý AI", "Hỏi đáp thông minh", Color(0xFF7C3AED), Color(0xFFF3E8FF), onNavigateToChatbot)
                     }
                     item {
-                        LifestyleCarouselCard("✈️", "Vé máy bay", "Vietnam Airlines, VJ", Color(0xFFE0F2FE), onNavigateToFlights)
+                        LifestyleCarouselCard(Icons.Rounded.FlightTakeoff, "Vé máy bay", "Vietnam Airlines, VJ", Color(0xFF0284C7), Color(0xFFE0F2FE), onNavigateToFlights)
                     }
                     item {
-                        LifestyleCarouselCard("🏨", "Khách sạn", "Resort 5 sao", Color(0xFFFFEDD5), onNavigateToHotels)
+                        LifestyleCarouselCard(Icons.Rounded.Hotel, "Khách sạn", "Resort 5 sao", Color(0xFFEA580C), Color(0xFFFFEDD5), onNavigateToHotels)
                     }
                     item {
-                        LifestyleCarouselCard("🎬", "Vé xem phim", "CGV, Galaxy, BHD", Color(0xFFFCE7F3), onNavigateToCinema)
+                        LifestyleCarouselCard(Icons.Rounded.Movie, "Vé xem phim", "CGV, Galaxy, BHD", Color(0xFFDB2777), Color(0xFFFCE7F3), onNavigateToCinema)
                     }
                     item {
-                        LifestyleCarouselCard("🛍️", "ME-Shop", "Công nghệ Apple", Color(0xFFCCFBF1), onNavigateToShop)
+                        LifestyleCarouselCard(Icons.Rounded.ShoppingBag, "ME-Shop", "Công nghệ Apple", Color(0xFF0D9488), Color(0xFFCCFBF1), onNavigateToShop)
                     }
                     item {
-                        LifestyleCarouselCard("🛡️", "Hồ sơ & PIN", "Bảo mật & Hạn mức", Color(0xFFE0E7FF), onNavigateToProfile)
+                        LifestyleCarouselCard(Icons.Rounded.Settings, "Hồ sơ & PIN", "Bảo mật & Hạn mức", Color(0xFF4F46E5), Color(0xFFE0E7FF), onNavigateToProfile)
                     }
                 }
             }
@@ -677,7 +731,7 @@ private fun QuickActionCard(
 
 @Composable
 private fun PrimaryDockItem(
-    emoji: String,
+    icon: ImageVector,
     label: String,
     accentColor: Color,
     onClick: () -> Unit,
@@ -698,7 +752,12 @@ private fun PrimaryDockItem(
                 .background(accentColor.copy(alpha = 0.14f)),
             contentAlignment = Alignment.Center,
         ) {
-            Text(text = emoji, fontSize = 20.sp)
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = accentColor,
+                modifier = Modifier.size(24.dp),
+            )
         }
         Text(
             text = label,
@@ -714,8 +773,9 @@ private fun PrimaryDockItem(
 
 @Composable
 private fun CompactGridAction(
-    emoji: String,
+    icon: ImageVector,
     label: String,
+    iconTint: Color,
     iconBg: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -735,7 +795,12 @@ private fun CompactGridAction(
                 .background(iconBg),
             contentAlignment = Alignment.Center,
         ) {
-            Text(text = emoji, fontSize = 19.sp)
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = iconTint,
+                modifier = Modifier.size(22.dp),
+            )
         }
         Text(
             text = label,
@@ -751,9 +816,10 @@ private fun CompactGridAction(
 
 @Composable
 private fun LifestyleCarouselCard(
-    emoji: String,
+    icon: ImageVector,
     title: String,
     subtitle: String,
+    iconTint: Color,
     iconBg: Color,
     onClick: () -> Unit,
 ) {
@@ -776,7 +842,12 @@ private fun LifestyleCarouselCard(
                     .background(iconBg),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(text = emoji, fontSize = 18.sp)
+                Icon(
+                    imageVector = icon,
+                    contentDescription = title,
+                    tint = iconTint,
+                    modifier = Modifier.size(21.dp),
+                )
             }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
@@ -945,10 +1016,10 @@ private fun AccountRow(account: Account, onClick: () -> Unit) {
     val isSavings = account.name.contains("Saving", ignoreCase = true) || account.name.contains("tiết kiệm", ignoreCase = true)
     val isMortgage = account.name.contains("Mortgage", ignoreCase = true) || account.name.contains("vay", ignoreCase = true)
 
-    val (icon, iconBg) = when {
-        isSavings -> "🐷" to Color(0xFFFEF3C7)
-        isMortgage -> "🏠" to Color(0xFFFFEDD5)
-        else -> "💳" to Color(0xFFE0F2FE)
+    val (iconVector, iconTint, iconBg) = when {
+        isSavings -> Triple(Icons.Rounded.Savings, Color(0xFFD97706), Color(0xFFFEF3C7))
+        isMortgage -> Triple(Icons.Rounded.Home, Color(0xFFEA580C), Color(0xFFFFEDD5))
+        else -> Triple(Icons.Rounded.AccountBalanceWallet, Color(0xFF0284C7), Color(0xFFE0F2FE))
     }
 
     val typeLabel = when {
@@ -964,6 +1035,7 @@ private fun AccountRow(account: Account, onClick: () -> Unit) {
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface,
         ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
     ) {
         Row(
@@ -979,7 +1051,12 @@ private fun AccountRow(account: Account, onClick: () -> Unit) {
                     .background(iconBg),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(text = icon, style = MaterialTheme.typography.titleMedium)
+                Icon(
+                    imageVector = iconVector,
+                    contentDescription = typeLabel,
+                    tint = iconTint,
+                    modifier = Modifier.size(22.dp),
+                )
             }
             Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {

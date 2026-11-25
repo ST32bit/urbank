@@ -21,6 +21,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
@@ -118,7 +122,12 @@ fun ChatbotContent(
                                 .background(Brush.linearGradient(listOf(ForestPrimary, ForestDark))),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text("🤖", fontSize = 18.sp)
+                            androidx.compose.material3.Icon(
+                                imageVector = Icons.Rounded.SmartToy,
+                                contentDescription = "ME-Assistant AI",
+                                tint = MintNeon,
+                                modifier = Modifier.size(20.dp),
+                            )
                         }
                         Column {
                             Text(
@@ -214,9 +223,15 @@ fun ChatbotContent(
                                 containerColor = ForestPrimary,
                                 contentColor = Color.White,
                             ),
-                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
                         ) {
-                            Text("Gửi ➤", fontWeight = FontWeight.Bold)
+                            androidx.compose.material3.Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.Send,
+                                contentDescription = "Gửi",
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text("Gửi", fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -334,7 +349,12 @@ private fun ChatBubble(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Text("✨", fontSize = 12.sp)
+                        androidx.compose.material3.Icon(
+                            imageVector = Icons.Rounded.AutoAwesome,
+                            contentDescription = null,
+                            tint = ForestPrimary,
+                            modifier = Modifier.size(14.dp),
+                        )
                         Text(
                             text = "ME-Assistant AI",
                             style = MaterialTheme.typography.labelSmall,
