@@ -14,10 +14,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -48,6 +50,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -484,233 +488,97 @@ private fun QuickActions(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if (isCustomer) {
-            // Group 1: Dịch vụ Tài chính
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "Dịch vụ tài chính",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    QuickActionCard(
-                        emoji = "↗",
-                        title = "Chuyển tiền",
-                        subtitle = "Napas 24/7",
-                        iconBg = Color(0xFFE0F2FE),
-                        onClick = onNavigateToTransfer,
-                        modifier = Modifier.weight(1f),
-                    )
-                    QuickActionCard(
-                        emoji = "📱",
-                        title = "QR của tôi",
-                        subtitle = "Nhận tiền VietQR",
-                        iconBg = Color(0xFFE0E7FF),
-                        onClick = onNavigateToMyQr,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    QuickActionCard(
-                        emoji = "📥",
-                        title = "Nạp tiền",
-                        subtitle = "Nạp qua quầy/ATM",
-                        iconBg = Color(0xFFD1FAE5),
-                        onClick = onNavigateToDeposit,
-                        modifier = Modifier.weight(1f),
-                    )
-                    QuickActionCard(
-                        emoji = "🏧",
-                        title = "Rút tiền",
-                        subtitle = "Không cần thẻ",
-                        iconBg = Color(0xFFEDE9FE),
-                        onClick = onNavigateToWithdraw,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    QuickActionCard(
-                        emoji = "📋",
-                        title = "Lịch sử GD",
-                        subtitle = "Sao kê giao dịch",
-                        iconBg = Color(0xFFFEF3C7),
-                        onClick = onNavigateToHistory,
-                        modifier = Modifier.weight(1f),
-                    )
-                    QuickActionCard(
-                        emoji = "🧾",
-                        title = "Hóa đơn",
-                        subtitle = "Điện, nước, internet",
-                        iconBg = Color(0xFFFEE2E2),
-                        onClick = onNavigateToBills,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    QuickActionCard(
-                        emoji = "💳",
-                        title = "Quản lý thẻ",
-                        subtitle = "Thẻ ATM & Visa",
-                        iconBg = Color(0xFFF3E8FF),
-                        onClick = onNavigateToCards,
-                        modifier = Modifier.weight(1f),
-                    )
-                    QuickActionCard(
-                        emoji = "🐷",
-                        title = "Tiết kiệm Online",
-                        subtitle = "Heo đất & Lãi 6.5%",
-                        iconBg = Color(0xFFD1FAE5),
-                        onClick = onNavigateToSavings,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    QuickActionCard(
-                        emoji = "📊",
-                        title = "Chi tiêu & PFM",
-                        subtitle = "Báo cáo ngân sách",
-                        iconBg = Color(0xFFFEF3C7),
-                        onClick = onNavigateToAnalytics,
-                        modifier = Modifier.weight(1f),
-                    )
-                    QuickActionCard(
-                        emoji = "🎁",
-                        title = "ME-Rewards",
-                        subtitle = "Đổi quà & Hoàn tiền",
-                        iconBg = Color(0xFFFFEDD5),
-                        onClick = onNavigateToRewards,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    QuickActionCard(
-                        emoji = "📍",
-                        title = "Chi nhánh & ATM",
-                        subtitle = "Chỉ đường gần nhất",
-                        iconBg = Color(0xFFDCFCE7),
-                        onClick = onNavigateToBranchLocator,
-                        modifier = Modifier.weight(1f),
-                    )
-                    QuickActionCard(
-                        emoji = "🛡️",
-                        title = "Hồ sơ & Bảo mật",
-                        subtitle = "Hạn mức & Smart OTP",
-                        iconBg = Color(0xFFE0E7FF),
-                        onClick = onNavigateToProfile,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    QuickActionCard(
-                        emoji = "👥",
-                        title = "Danh bạ thụ hưởng",
-                        subtitle = "Người nhận đã lưu",
-                        iconBg = Color(0xFFCCFBF1),
-                        onClick = onNavigateToBeneficiaries,
-                        modifier = Modifier.weight(1f),
-                    )
-                    QuickActionCard(
-                        emoji = "🧮",
-                        title = "Tính lãi vay EMI",
-                        subtitle = "Dự toán lịch trả góp",
-                        iconBg = Color(0xFFFEF3C7),
-                        onClick = onNavigateToLoanCalculator,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    QuickActionCard(
-                        emoji = "💱",
-                        title = "Tỷ giá & Giá vàng",
-                        subtitle = "Quy đổi ngoại tệ, SJC",
-                        iconBg = Color(0xFFFCE7F3),
-                        onClick = onNavigateToFxRates,
-                        modifier = Modifier.weight(1f),
-                    )
-                    QuickActionCard(
-                        emoji = "🧾",
-                        title = "Chia hóa đơn",
-                        subtitle = "Tách bill & nhắc trả",
-                        iconBg = Color(0xFFEDE9FE),
-                        onClick = onNavigateToSplitBill,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    QuickActionCard(
-                        emoji = "⏰",
-                        title = "Chuyển định kỳ",
-                        subtitle = "Lập lịch tự động",
-                        iconBg = Color(0xFFDBEAFE),
-                        onClick = onNavigateToScheduledTransfer,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Spacer(Modifier.weight(1f))
+            // 1. Primary 4-Action Dock (4 tác vụ cốt lõi hàng ngày)
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                tonalElevation = 1.dp,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 14.dp, horizontal = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                ) {
+                    PrimaryDockItem("↗", "Chuyển tiền", Color(0xFF0EA5E9), onNavigateToTransfer, Modifier.weight(1f))
+                    PrimaryDockItem("📱", "QR của tôi", Color(0xFF6366F1), onNavigateToMyQr, Modifier.weight(1f))
+                    PrimaryDockItem("📥", "Nạp tiền", Color(0xFF10B981), onNavigateToDeposit, Modifier.weight(1f))
+                    PrimaryDockItem("📜", "Sao kê", Color(0xFFF59E0B), onNavigateToHistory, Modifier.weight(1f))
                 }
             }
 
-            // Group 2: Hệ sinh thái Lifestyle
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // 2. Lưới 4x3 cân đối tuyệt đối (12 dịch vụ tài chính & tiện ích)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Tiện ích & Phong cách sống",
+                    text = "Tiện ích tài chính",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    QuickActionCard(
-                        emoji = "✈️",
-                        title = "Vé máy bay",
-                        subtitle = "Vietnam Airlines, VJ",
-                        iconBg = Color(0xFFE0F2FE),
-                        onClick = onNavigateToFlights,
-                        modifier = Modifier.weight(1f),
-                    )
-                    QuickActionCard(
-                        emoji = "🏨",
-                        title = "Khách sạn",
-                        subtitle = "Resort 5 sao cao cấp",
-                        iconBg = Color(0xFFFFEDD5),
-                        onClick = onNavigateToHotels,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    QuickActionCard(
-                        emoji = "🎬",
-                        title = "Vé xem phim",
-                        subtitle = "CGV, Galaxy, BHD",
-                        iconBg = Color(0xFFFCE7F3),
-                        onClick = onNavigateToCinema,
-                        modifier = Modifier.weight(1f),
-                    )
-                    QuickActionCard(
-                        emoji = "🛍️",
-                        title = "ME-Shop",
-                        subtitle = "Đồ công nghệ Apple",
-                        iconBg = Color(0xFFCCFBF1),
-                        onClick = onNavigateToShop,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-
-            // Group 3: Trợ lý AI
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "Hỗ trợ thông minh",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                QuickActionCard(
-                    emoji = "💬",
-                    title = "Trợ lý AI Banking",
-                    subtitle = "Hỏi đáp ngoại tuyến & điều hướng thông minh",
-                    iconBg = Color(0xFFF3E8FF),
-                    onClick = onNavigateToChatbot,
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
                     modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(vertical = 14.dp, horizontal = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            CompactGridAction("🏧", "Rút ATM", Color(0xFFFFEDD5), onNavigateToWithdraw, Modifier.weight(1f))
+                            CompactGridAction("⚡", "Hóa đơn", Color(0xFFFEF3C7), onNavigateToBills, Modifier.weight(1f))
+                            CompactGridAction("🐷", "Tiết kiệm", Color(0xFFDCFCE7), onNavigateToSavings, Modifier.weight(1f))
+                            CompactGridAction("💳", "Quản lý thẻ", Color(0xFFFCE7F3), onNavigateToCards, Modifier.weight(1f))
+                        }
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            CompactGridAction("📊", "Thống kê", Color(0xFFDBEAFE), onNavigateToAnalytics, Modifier.weight(1f))
+                            CompactGridAction("🎁", "ME-Rewards", Color(0xFFFFEDD5), onNavigateToRewards, Modifier.weight(1f))
+                            CompactGridAction("👥", "Danh bạ", Color(0xFFCCFBF1), onNavigateToBeneficiaries, Modifier.weight(1f))
+                            CompactGridAction("🧮", "Tính lãi vay", Color(0xFFFEF9C3), onNavigateToLoanCalculator, Modifier.weight(1f))
+                        }
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            CompactGridAction("💱", "Tỷ giá & Vàng", Color(0xFFFCE7F3), onNavigateToFxRates, Modifier.weight(1f))
+                            CompactGridAction("🧾", "Chia bill", Color(0xFFEDE9FE), onNavigateToSplitBill, Modifier.weight(1f))
+                            CompactGridAction("⏰", "Định kỳ", Color(0xFFDBEAFE), onNavigateToScheduledTransfer, Modifier.weight(1f))
+                            CompactGridAction("📍", "Chi nhánh", Color(0xFFDCFCE7), onNavigateToBranchLocator, Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+
+            // 3. Hệ sinh thái Lifestyle & AI (Vuốt ngang thanh lịch)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Phong cách sống & Trợ lý AI",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    item {
+                        LifestyleCarouselCard("💬", "Trợ lý AI", "Hỏi đáp thông minh", Color(0xFFF3E8FF), onNavigateToChatbot)
+                    }
+                    item {
+                        LifestyleCarouselCard("✈️", "Vé máy bay", "Vietnam Airlines, VJ", Color(0xFFE0F2FE), onNavigateToFlights)
+                    }
+                    item {
+                        LifestyleCarouselCard("🏨", "Khách sạn", "Resort 5 sao", Color(0xFFFFEDD5), onNavigateToHotels)
+                    }
+                    item {
+                        LifestyleCarouselCard("🎬", "Vé xem phim", "CGV, Galaxy, BHD", Color(0xFFFCE7F3), onNavigateToCinema)
+                    }
+                    item {
+                        LifestyleCarouselCard("🛍️", "ME-Shop", "Công nghệ Apple", Color(0xFFCCFBF1), onNavigateToShop)
+                    }
+                    item {
+                        LifestyleCarouselCard("🛡️", "Hồ sơ & PIN", "Bảo mật & Hạn mức", Color(0xFFE0E7FF), onNavigateToProfile)
+                    }
+                }
             }
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -788,6 +656,130 @@ private fun QuickActionCard(
 }
 
 @Composable
+private fun PrimaryDockItem(
+    emoji: String,
+    label: String,
+    accentColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 6.dp, horizontal = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(accentColor.copy(alpha = 0.14f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(text = emoji, fontSize = 20.sp)
+        }
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun CompactGridAction(
+    emoji: String,
+    label: String,
+    iconBg: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 4.dp, horizontal = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(iconBg),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(text = emoji, fontSize = 19.sp)
+        }
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun LifestyleCarouselCard(
+    emoji: String,
+    title: String,
+    subtitle: String,
+    iconBg: Color,
+    onClick: () -> Unit,
+) {
+    Card(
+        onClick = onClick,
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        modifier = Modifier.width(148.dp),
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(iconBg),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(text = emoji, fontSize = 18.sp)
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = title,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = subtitle,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun BalanceCard(uiState: HomeUiState) {
     var balanceVisible by remember { mutableStateOf(true) }
 
@@ -813,10 +805,26 @@ private fun BalanceCard(uiState: HomeUiState) {
                     )
                 ),
                 shape = RoundedCornerShape(24.dp),
-            )
-            .padding(22.dp),
+            ),
     ) {
-        Column {
+        // Subtle ambient luxury glow circles
+        Box(
+            modifier = Modifier
+                .size(160.dp)
+                .align(Alignment.TopEnd)
+                .offset(x = 45.dp, y = (-45).dp)
+                .clip(CircleShape)
+                .background(Color(0xFF00D09C).copy(alpha = 0.10f)),
+        )
+        Box(
+            modifier = Modifier
+                .size(110.dp)
+                .align(Alignment.BottomStart)
+                .offset(x = (-30).dp, y = 35.dp)
+                .clip(CircleShape)
+                .background(Color(0xFFF59E0B).copy(alpha = 0.08f)),
+        )
+        Column(modifier = Modifier.padding(22.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
