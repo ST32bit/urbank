@@ -1,5 +1,10 @@
 package com.mebanking.app.ui
 
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -94,6 +99,30 @@ private fun AuthenticatedApp(
     NavHost(
         navController = navController,
         startDestination = "home",
+        enterTransition = {
+            slideIntoContainer(
+                towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                animationSpec = tween(260, easing = FastOutSlowInEasing),
+                initialOffset = { it / 5 },
+            ) + fadeIn(animationSpec = tween(220))
+        },
+        exitTransition = {
+            fadeOut(animationSpec = tween(180))
+        },
+        popEnterTransition = {
+            slideIntoContainer(
+                towards = AnimatedContentTransitionScope.SlideDirection.End,
+                animationSpec = tween(240, easing = FastOutSlowInEasing),
+                initialOffset = { it / 6 },
+            ) + fadeIn(animationSpec = tween(200))
+        },
+        popExitTransition = {
+            slideOutOfContainer(
+                towards = AnimatedContentTransitionScope.SlideDirection.End,
+                animationSpec = tween(220, easing = FastOutSlowInEasing),
+                targetOffset = { it / 5 },
+            ) + fadeOut(animationSpec = tween(180))
+        },
     ) {
         composable("home") {
             HomeScreen(

@@ -107,33 +107,38 @@ fun LoginContent(
     modifier: Modifier = Modifier,
 ) {
     var passwordVisible by remember { mutableStateOf(false) }
+    val currentThemeMode by ThemeManager.themeMode.collectAsState()
+    val isDark = when (currentThemeMode) {
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+        ThemeMode.DARK -> true
+        ThemeMode.LIGHT -> false
+    }
+
+    val bgBrush = if (isDark) {
+        Brush.verticalGradient(listOf(DarkBg, DeepForest, Color(0xFF041E17)))
+    } else {
+        Brush.verticalGradient(listOf(Color(0xFFF4F8F5), Color(0xFFE6F4EE), Color(0xFFF0FDF4)))
+    }
+    val cardBg = if (isDark) GlassCardBg else Color.White.copy(alpha = 0.96f)
+    val cardBorder = if (isDark) MintNeon.copy(alpha = 0.35f) else ForestPrimary.copy(alpha = 0.18f)
+    val accentColor = if (isDark) MintNeon else ForestPrimary
+    val fieldTextColor = if (isDark) Color.White else Color(0xFF06281C)
+    val fieldUnfocusedBorder = if (isDark) Color(0xFF1E3A34) else Color(0xFFCBD5E1)
+    val labelTextColor = if (isDark) Color(0xFF94A3B8) else Color(0xFF475569)
 
     Scaffold(modifier = modifier.fillMaxSize()) { innerPadding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            DarkBg,
-                            DeepForest,
-                            Color(0xFF041E17),
-                        )
-                    )
-                )
+                .background(bgBrush)
                 .padding(innerPadding),
         ) {
             // Quick Theme Switcher (Dark / Light) in Login Screen
-            val currentThemeMode by ThemeManager.themeMode.collectAsState()
-            val isDark = when (currentThemeMode) {
-                ThemeMode.SYSTEM -> isSystemInDarkTheme()
-                ThemeMode.DARK -> true
-                ThemeMode.LIGHT -> false
-            }
             Surface(
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.25f),
-                border = BorderStroke(1.dp, MintNeon.copy(alpha = 0.35f)),
+                color = if (isDark) MaterialTheme.colorScheme.surface.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.9f),
+                border = BorderStroke(1.dp, accentColor.copy(alpha = 0.35f)),
+                shadowElevation = if (isDark) 0.dp else 2.dp,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(16.dp),
@@ -156,16 +161,16 @@ fun LoginContent(
                 verticalArrangement = Arrangement.Center,
             ) {
                 // SwiftBank Luxury Brand Header
-                BrandHeader()
+                BrandHeader(isDark = isDark)
 
                 Spacer(Modifier.height(28.dp))
 
                 // VIP Credentials Form Card
                 Card(
                     shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = GlassCardBg),
-                    border = BorderStroke(1.dp, MintNeon.copy(alpha = 0.35f)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                    colors = CardDefaults.cardColors(containerColor = cardBg),
+                    border = BorderStroke(1.dp, cardBorder),
+                    elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 8.dp else 4.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
@@ -183,26 +188,26 @@ fun LoginContent(
                                     modifier = Modifier
                                         .size(8.dp)
                                         .clip(CircleShape)
-                                        .background(MintNeon),
+                                        .background(accentColor),
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 Text(
                                     text = "ĐĂNG NHẬP BẢO MẬT",
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = MintNeon,
+                                    color = accentColor,
                                     letterSpacing = 1.2.sp,
                                 )
                             }
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
-                                color = MintNeon.copy(alpha = 0.15f),
+                                color = accentColor.copy(alpha = 0.12f),
                             ) {
                                 Text(
                                     text = "FIDO2 • 256-bit",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = MintNeon,
+                                    color = accentColor,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                 )
                             }
@@ -213,7 +218,7 @@ fun LoginContent(
                         OutlinedTextField(
                             value = uiState.username,
                             onValueChange = onUsernameChanged,
-                            label = { Text("Tên đăng nhập", color = Color(0xFF94A3B8)) },
+                            label = { Text("Tên đăng nhập", color = labelTextColor) },
                             leadingIcon = {
                                 Text("👤", modifier = Modifier.padding(start = 6.dp))
                             },
@@ -225,11 +230,11 @@ fun LoginContent(
                                 imeAction = ImeAction.Next,
                             ),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = MintNeon,
-                                unfocusedBorderColor = Color(0xFF1E3A34),
-                                focusedTextColor = Color.White,
-                                unfocusedTextColor = Color.White,
-                                cursorColor = MintNeon,
+                                focusedBorderColor = accentColor,
+                                unfocusedBorderColor = fieldUnfocusedBorder,
+                                focusedTextColor = fieldTextColor,
+                                unfocusedTextColor = fieldTextColor,
+                                cursorColor = accentColor,
                             ),
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -239,7 +244,7 @@ fun LoginContent(
                         OutlinedTextField(
                             value = uiState.password,
                             onValueChange = onPasswordChanged,
-                            label = { Text("Mật khẩu", color = Color(0xFF94A3B8)) },
+                            label = { Text("Mật khẩu", color = labelTextColor) },
                             leadingIcon = {
                                 Text("🔒", modifier = Modifier.padding(start = 6.dp))
                             },
@@ -260,16 +265,16 @@ fun LoginContent(
                                     Text(
                                         if (passwordVisible) "🙈 Ẩn" else "👁️ Hiện",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MintNeon,
+                                        color = accentColor,
                                     )
                                 }
                             },
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = MintNeon,
-                                unfocusedBorderColor = Color(0xFF1E3A34),
-                                focusedTextColor = Color.White,
-                                unfocusedTextColor = Color.White,
-                                cursorColor = MintNeon,
+                                focusedBorderColor = accentColor,
+                                unfocusedBorderColor = fieldUnfocusedBorder,
+                                focusedTextColor = fieldTextColor,
+                                unfocusedTextColor = fieldTextColor,
+                                cursorColor = accentColor,
                             ),
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -361,7 +366,7 @@ fun LoginContent(
 }
 
 @Composable
-private fun BrandHeader() {
+private fun BrandHeader(isDark: Boolean = true) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.fillMaxWidth(),
@@ -380,7 +385,7 @@ private fun BrandHeader() {
                         )
                     )
                 )
-                .border(2.5.dp, MintNeon, CircleShape),
+                .border(2.5.dp, if (isDark) MintNeon else ForestPrimary, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -396,7 +401,7 @@ private fun BrandHeader() {
             text = "M.Ebanking",
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.ExtraBold,
-            color = Color.White,
+            color = if (isDark) Color.White else ForestPrimary,
             letterSpacing = (-0.5).sp,
         )
 
@@ -408,7 +413,7 @@ private fun BrandHeader() {
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.4.sp,
             textAlign = TextAlign.Center,
-            color = MintNeon,
+            color = if (isDark) MintNeon else Color(0xFF059669),
         )
 
         Spacer(Modifier.height(10.dp))
@@ -416,8 +421,8 @@ private fun BrandHeader() {
         // Security Status Pill
         Surface(
             shape = RoundedCornerShape(12.dp),
-            color = Color(0xFF064E3B).copy(alpha = 0.5f),
-            border = BorderStroke(1.dp, MintNeon.copy(alpha = 0.4f)),
+            color = if (isDark) Color(0xFF064E3B).copy(alpha = 0.5f) else Color.White.copy(alpha = 0.85f),
+            border = BorderStroke(1.dp, (if (isDark) MintNeon else ForestPrimary).copy(alpha = 0.35f)),
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
@@ -427,14 +432,14 @@ private fun BrandHeader() {
                     modifier = Modifier
                         .size(8.dp)
                         .clip(CircleShape)
-                        .background(MintNeon)
+                        .background(if (isDark) MintNeon else Color(0xFF059669))
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = "Hệ thống Ngoại tuyến 100% • Bảo mật Cấp độ Ngân hàng",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFFE2E8F0),
+                    color = if (isDark) Color(0xFFE2E8F0) else Color(0xFF064E3B),
                 )
             }
         }
