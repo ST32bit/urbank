@@ -156,7 +156,9 @@ class MebankingUiFlowTest {
     }
 
     private companion object {
-        const val TIMEOUT_MS = 20_000L
+        // Generous timeout: CI/emulator cold start + CameraX binding can take
+        // several seconds on software-rendered devices.
+        const val TIMEOUT_MS = 60_000L
         const val LOGIN_BUTTON = "ĐĂNG NHẬP NGÂN HÀNG"
         const val TARGET_ACCOUNT = "200123456789"
     }

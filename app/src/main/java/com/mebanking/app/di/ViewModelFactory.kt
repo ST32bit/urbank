@@ -10,6 +10,7 @@ import com.mebanking.app.ui.bills.BillPaymentViewModel
 import com.mebanking.app.ui.cards.CardViewModel
 import com.mebanking.app.ui.chatbot.ChatbotViewModel
 import com.mebanking.app.ui.deposit.DepositViewModel
+import com.mebanking.app.ui.fx.FxRateViewModel
 import com.mebanking.app.ui.history.TransactionHistoryViewModel
 import com.mebanking.app.ui.home.HomeViewModel
 import com.mebanking.app.ui.lifestyle.cinema.CinemaBookingViewModel
@@ -190,6 +191,9 @@ class ViewModelFactory(
             }
             modelClass.isAssignableFrom(LoanCalculatorViewModel::class.java) -> {
                 LoanCalculatorViewModel() as T
+            }
+            modelClass.isAssignableFrom(FxRateViewModel::class.java) -> {
+                FxRateViewModel() as T
             }
             else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
         }

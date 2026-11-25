@@ -25,6 +25,8 @@ import com.mebanking.app.ui.bills.BillPaymentScreen
 import com.mebanking.app.ui.cards.CardManagementScreen
 import com.mebanking.app.ui.chatbot.ChatbotScreen
 import com.mebanking.app.ui.deposit.DepositScreen
+import com.mebanking.app.ui.fx.FxRateScreen
+import com.mebanking.app.ui.fx.FxRateViewModel
 import com.mebanking.app.ui.history.TransactionHistoryScreen
 import com.mebanking.app.ui.home.HomeScreen
 import com.mebanking.app.ui.lifestyle.cinema.CinemaBookingScreen
@@ -178,6 +180,9 @@ private fun AuthenticatedApp(
                 onNavigateToLoanCalculator = {
                     navController.navigate("loan_calculator") { launchSingleTop = true }
                 },
+                onNavigateToFxRates = {
+                    navController.navigate("fx_rates") { launchSingleTop = true }
+                },
                 onNavigateToChatbot = {
                     navController.navigate("chatbot") { launchSingleTop = true }
                 },
@@ -227,6 +232,15 @@ private fun AuthenticatedApp(
                 factory = (LocalContext.current.applicationContext as MEbankingApplication).container.viewModelFactory,
             )
             LoanCalculatorScreen(
+                viewModel = viewModel,
+                onNavigateBack = { navController.popBackStack() },
+            )
+        }
+        composable("fx_rates") {
+            val viewModel: FxRateViewModel = viewModel(
+                factory = (LocalContext.current.applicationContext as MEbankingApplication).container.viewModelFactory,
+            )
+            FxRateScreen(
                 viewModel = viewModel,
                 onNavigateBack = { navController.popBackStack() },
             )

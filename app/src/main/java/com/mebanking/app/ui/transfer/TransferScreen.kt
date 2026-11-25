@@ -2,6 +2,7 @@ package com.mebanking.app.ui.transfer
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,27 +21,25 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,6 +55,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mebanking.app.MEbankingApplication
 import com.mebanking.app.domain.model.Account
 import com.mebanking.app.domain.model.AccountType
+import com.mebanking.app.domain.model.Beneficiary
 import com.mebanking.app.domain.util.CurrencyFormatter
 import com.mebanking.app.domain.util.VietQrPayload
 import com.mebanking.app.ui.common.FaceVerificationDialog
@@ -90,6 +90,10 @@ fun TransferScreen(
         onToAccountNumberChanged = viewModel::onToAccountNumberChanged,
         onAmountChanged = viewModel::onAmountChanged,
         onNoteChanged = viewModel::onNoteChanged,
+        onToggleInterbank = viewModel::setInterbankMode,
+        onBankSelected = viewModel::onBankSelected,
+        onToggleSaveBeneficiary = viewModel::onToggleSaveBeneficiary,
+        onSelectBeneficiary = viewModel::onSelectBeneficiary,
         onSubmit = viewModel::initiateTransfer,
         onVerifyOtp = viewModel::onVerifyOtp,
         onResendOtp = viewModel::onResendOtp,
@@ -116,6 +120,10 @@ fun TransferContent(
     onNoteChanged: (String) -> Unit,
     onSubmit: () -> Unit,
     modifier: Modifier = Modifier,
+    onToggleInterbank: (Boolean) -> Unit = {},
+    onBankSelected: (String) -> Unit = {},
+    onToggleSaveBeneficiary: (Boolean) -> Unit = {},
+    onSelectBeneficiary: (Beneficiary) -> Unit = {},
     onNavigateToBeneficiaries: () -> Unit = {},
     onVerifyOtp: (String) -> Unit = {},
     onResendOtp: () -> Unit = {},
@@ -125,13 +133,18 @@ fun TransferContent(
     onDismissReceipt: () -> Unit = {},
     onOpenQrScanner: () -> Unit = {},
     onDismissQrScanner: () -> Unit = {},
-    onApplyQrCode: (String, Long?, String?) -> Unit = { _, _, _ -> },
+    onApplyQrCode: (String, Long?, String?, String?) -> Unit = { _, _, _, _ -> },
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = { Text("Chuyển tiền nội bộ") },
+                title = {
+                    Text(
+                        if (uiState.isInterbankMode) "Chuyển tiền Napas 24/7" else "Chuyển tiền nội bộ MEbanking",
+                        fontWeight = FontWeight.Bold,
+                    )
+                },
                 navigationIcon = {
                     TextButton(onClick = onBack) { Text("‹ Quay lại") }
                 },
@@ -154,10 +167,30 @@ fun TransferContent(
                     .fillMaxSize()
                     .padding(innerPadding),
                 contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
+                // Tab Row Switcher (Internal vs Napas 24/7)
                 item {
-                    Text("Tài khoản nguồn", style = MaterialTheme.typography.titleMedium)
+                    SecondaryTabRow(
+                        selectedTabIndex = if (uiState.isInterbankMode) 1 else 0,
+                        modifier = Modifier.clip(RoundedCornerShape(12.dp)),
+                    ) {
+                        Tab(
+                            selected = !uiState.isInterbankMode,
+                            onClick = { onToggleInterbank(false) },
+                            text = { Text("Nội bộ MEbanking", fontWeight = FontWeight.Bold) },
+                        )
+                        Tab(
+                            selected = uiState.isInterbankMode,
+                            onClick = { onToggleInterbank(true) },
+                            text = { Text("⚡ Napas 24/7 Siêu tốc", fontWeight = FontWeight.Bold) },
+                        )
+                    }
+                }
+
+                // Source Accounts
+                item {
+                    Text("Tài khoản nguồn", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 }
                 if (uiState.accounts.isEmpty()) {
                     item {
@@ -180,35 +213,75 @@ fun TransferContent(
                     }
                 }
 
+                // Interbank Bank Selector
+                if (uiState.isInterbankMode) {
+                    item {
+                        Column {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text("Ngân hàng thụ hưởng (Napas 24/7)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                Text("⚡ Miễn phí 24/7", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(uiState.supportedBanks) { bank ->
+                                    val isSelected = uiState.selectedBankCode == bank.bankCode
+                                    FilterChip(
+                                        selected = isSelected,
+                                        onClick = { onBankSelected(bank.bankCode) },
+                                        label = {
+                                            Text(
+                                                bank.shortName,
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                            )
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Recent & Saved Beneficiaries
                 item {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = "Người nhận gần đây",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
+                        Text("Người nhận đã lưu & Gần đây", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         TextButton(onClick = onNavigateToBeneficiaries) {
-                            Text("Danh bạ thụ hưởng ›", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                            Text("Sổ Danh bạ thụ hưởng ›", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                         }
                     }
-                    Spacer(Modifier.height(4.dp))
-                    RecentBeneficiariesRow(
+                    BeneficiaryCarouselRow(
+                        savedBeneficiaries = uiState.savedBeneficiaries,
                         selectedAccountNumber = uiState.toAccountNumber,
-                        onSelect = onToAccountNumberChanged,
+                        onSelectBeneficiary = onSelectBeneficiary,
+                        onSelectAccountNumber = onToAccountNumberChanged,
                     )
                 }
 
+                // Target Account Number
                 item {
                     OutlinedTextField(
                         value = uiState.toAccountNumber,
                         onValueChange = onToAccountNumberChanged,
-                        label = { Text("Số tài khoản đích") },
-                        supportingText = { Text("Tài khoản nội bộ MEbanking (ví dụ: 200123456789)") },
+                        label = {
+                            Text(if (uiState.isInterbankMode) "Số tài khoản ${uiState.selectedBank?.shortName ?: "Napas"} nhận tiền" else "Số tài khoản MEbanking nhận tiền")
+                        },
+                        supportingText = {
+                            Text(
+                                if (uiState.isInterbankMode) {
+                                    "Chuyển liên ngân hàng Napas 24/7 nhận ngay trong 3 giây"
+                                } else {
+                                    "Tài khoản nội bộ MEbanking (ví dụ: 200123456789)"
+                                }
+                            )
+                        },
                         singleLine = true,
                         enabled = !uiState.isSubmitting,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
@@ -220,6 +293,41 @@ fun TransferContent(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
+
+                // Beneficiary Name Verification Badge
+                if (!uiState.beneficiaryName.isNullOrBlank()) {
+                    item {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text("👤", style = MaterialTheme.typography.titleMedium)
+                                Spacer(Modifier.width(10.dp))
+                                Column {
+                                    Text(
+                                        "Tên người thụ hưởng đã tra cứu:",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Text(
+                                        text = uiState.beneficiaryName,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Amount Input
                 item {
                     OutlinedTextField(
                         value = uiState.amountInput,
@@ -241,6 +349,8 @@ fun TransferContent(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
+
+                // Quick Preset Amounts
                 item {
                     val presetAmounts = listOf(100_000L, 200_000L, 500_000L, 1_000_000L, 2_000_000L)
                     Row(
@@ -282,15 +392,44 @@ fun TransferContent(
                         )
                     }
                 }
+
+                // Note
                 item {
                     OutlinedTextField(
                         value = uiState.note,
                         onValueChange = onNoteChanged,
-                        label = { Text("Nội dung (không bắt buộc)") },
+                        label = { Text("Nội dung chuyển khoản (không bắt buộc)") },
                         enabled = !uiState.isSubmitting,
                         maxLines = 2,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                }
+
+                // Save to Beneficiary Directory Checkbox
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onToggleSaveBeneficiary(!uiState.saveToBeneficiaryBook) }
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(
+                                checked = uiState.saveToBeneficiaryBook,
+                                onCheckedChange = onToggleSaveBeneficiary,
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                "Lưu vào Sổ Danh bạ Người thụ hưởng Yêu thích",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                    }
                 }
 
                 if (uiState.errorMessage != null) {
@@ -334,13 +473,13 @@ fun TransferContent(
                                 strokeWidth = 2.dp,
                             )
                         } else {
-                            Text("Xác nhận chuyển khoản")
+                            Text("Xác nhận chuyển khoản", fontWeight = FontWeight.Bold)
                         }
                     }
                 }
                 item {
                     Text(
-                        text = "Giao dịch sẽ được xác thực theo chính sách bảo mật đang áp dụng trước khi ghi nhận.",
+                        text = "Giao dịch được bảo mật bởi chính sách FIDO2 256-bit & Smart OTP / Face Verification.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -384,19 +523,14 @@ fun TransferContent(
                 val trimmed = raw.trim()
                 val data = VietQrPayload.parse(trimmed)
                 when {
-                    data != null && data.bankBin != VietQrPayload.MEBANK_BIN ->
-                        "Mã QR không thuộc ME Banking. Vui lòng quét mã VietQR của ME Banking."
-
                     data != null -> {
-                        onApplyQrCode(data.accountNumber, data.amount, data.purpose)
+                        onApplyQrCode(data.accountNumber, data.amount, data.purpose, null)
                         null
                     }
-
                     trimmed.matches(Regex("\\d{6,19}")) -> {
-                        onApplyQrCode(trimmed, null, null)
+                        onApplyQrCode(trimmed, null, null, null)
                         null
                     }
-
                     else -> "Mã QR không hợp lệ hoặc đã bị chỉnh sửa."
                 }
             },
@@ -445,69 +579,106 @@ private fun SourceAccountRow(
     }
 }
 
-data class QuickBeneficiary(
-    val name: String,
-    val shortName: String,
-    val accountNumber: String,
-    val emoji: String,
-)
-
-private val demoBeneficiaries = listOf(
-    QuickBeneficiary(name = "Trần Văn B", shortName = "Trần B", accountNumber = "2001-CHK", emoji = "👤"),
-    QuickBeneficiary(name = "Lê Cán bộ", shortName = "Lê CB", accountNumber = "9991-CHK", emoji = "🛡️"),
-    QuickBeneficiary(name = "Nguyễn Văn A (Tiết kiệm)", shortName = "Tiết kiệm", accountNumber = "1002-SAV", emoji = "💰"),
-    QuickBeneficiary(name = "ME Store Tiện ích", shortName = "ME Store", accountNumber = "3001-CHK", emoji = "🛍️"),
-)
-
 @Composable
-private fun RecentBeneficiariesRow(
+private fun BeneficiaryCarouselRow(
+    savedBeneficiaries: List<Beneficiary>,
     selectedAccountNumber: String,
-    onSelect: (String) -> Unit,
+    onSelectBeneficiary: (Beneficiary) -> Unit,
+    onSelectAccountNumber: (String) -> Unit,
 ) {
     LazyRow(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        items(demoBeneficiaries) { b ->
-            val isSelected = selectedAccountNumber == b.accountNumber
-            Surface(
-                onClick = { onSelect(b.accountNumber) },
-                shape = RoundedCornerShape(14.dp),
-                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                border = BorderStroke(
-                    width = if (isSelected) 1.5.dp else 1.dp,
-                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                ),
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+        if (savedBeneficiaries.isNotEmpty()) {
+            items(savedBeneficiaries) { b ->
+                val isSelected = selectedAccountNumber == b.accountNumber
+                Surface(
+                    onClick = { onSelectBeneficiary(b) },
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(
+                        width = if (isSelected) 1.5.dp else 1.dp,
+                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                    ),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(if (isSelected) MaterialTheme.colorScheme.primary else Color(0xFFECFDF5)),
-                        contentAlignment = Alignment.Center,
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = b.emoji,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(if (isSelected) MaterialTheme.colorScheme.primary else Color(0xFFECFDF5)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = b.avatarEmoji,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Column {
+                            Text(
+                                text = b.nickname.ifBlank { b.recipientName },
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = "${b.bankName} • ${b.accountNumber.takeLast(4)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
-                    Spacer(Modifier.width(8.dp))
-                    Column {
-                        Text(
-                            text = b.shortName,
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = b.accountNumber,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                }
+            }
+        } else {
+            val demoList = listOf(
+                Beneficiary("d1", 1L, "200123456789", "TRẦN VĂN B", "Bạn thân ĐH", "MEbanking Nội bộ", "970422", "👤"),
+                Beneficiary("d2", 1L, "999123456789", "LÊ CÁN BỘ", "QL MEbanking", "MEbanking Nội bộ", "970422", "🛡️"),
+                Beneficiary("d3", 1L, "001100223344", "NGUYỄN THỊ MAI", "Tiền thuê nhà", "Vietcombank", "970436", "🏡"),
+            )
+            items(demoList) { b ->
+                val isSelected = selectedAccountNumber == b.accountNumber
+                Surface(
+                    onClick = { onSelectBeneficiary(b) },
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(
+                        width = if (isSelected) 1.5.dp else 1.dp,
+                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                    ),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(if (isSelected) MaterialTheme.colorScheme.primary else Color(0xFFECFDF5)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(text = b.avatarEmoji, style = MaterialTheme.typography.bodyMedium)
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Column {
+                            Text(
+                                text = b.nickname,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = "${b.bankName} • ${b.accountNumber.takeLast(4)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
             }

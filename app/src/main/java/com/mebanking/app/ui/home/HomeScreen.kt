@@ -91,6 +91,7 @@ fun HomeScreen(
     onNavigateToRewards: () -> Unit = {},
     onNavigateToBeneficiaries: () -> Unit = {},
     onNavigateToLoanCalculator: () -> Unit = {},
+    onNavigateToFxRates: () -> Unit = {},
     onNavigateToProfile: () -> Unit = {},
     onNavigateToAccountDetail: (Long) -> Unit = {},
     onLogout: () -> Unit = {},
@@ -120,6 +121,7 @@ fun HomeScreen(
         onNavigateToRewards = onNavigateToRewards,
         onNavigateToBeneficiaries = onNavigateToBeneficiaries,
         onNavigateToLoanCalculator = onNavigateToLoanCalculator,
+        onNavigateToFxRates = onNavigateToFxRates,
         onNavigateToProfile = onNavigateToProfile,
         onNavigateToAccountDetail = onNavigateToAccountDetail,
         onLogout = onLogout,
@@ -153,6 +155,7 @@ fun HomeScreen(
     onNavigateToRewards: () -> Unit = {},
     onNavigateToBeneficiaries: () -> Unit = {},
     onNavigateToLoanCalculator: () -> Unit = {},
+    onNavigateToFxRates: () -> Unit = {},
     onNavigateToProfile: () -> Unit = {},
     onNavigateToAccountDetail: (Long) -> Unit = {},
     onLogout: () -> Unit = {},
@@ -300,6 +303,7 @@ fun HomeScreen(
                 onNavigateToRewards = onNavigateToRewards,
                 onNavigateToBeneficiaries = onNavigateToBeneficiaries,
                 onNavigateToLoanCalculator = onNavigateToLoanCalculator,
+                onNavigateToFxRates = onNavigateToFxRates,
                 onNavigateToProfile = onNavigateToProfile,
                 onNavigateToAccountDetail = onNavigateToAccountDetail,
                 isCustomer = isCustomer,
@@ -370,6 +374,7 @@ private fun AccountsContent(
     onNavigateToRewards: () -> Unit,
     onNavigateToBeneficiaries: () -> Unit,
     onNavigateToLoanCalculator: () -> Unit,
+    onNavigateToFxRates: () -> Unit,
     onNavigateToProfile: () -> Unit,
     onNavigateToAccountDetail: (Long) -> Unit,
     isCustomer: Boolean,
@@ -405,6 +410,7 @@ private fun AccountsContent(
                 onNavigateToRewards = onNavigateToRewards,
                 onNavigateToBeneficiaries = onNavigateToBeneficiaries,
                 onNavigateToLoanCalculator = onNavigateToLoanCalculator,
+                onNavigateToFxRates = onNavigateToFxRates,
                 onNavigateToProfile = onNavigateToProfile,
                 onNavigateToBranchLocator = onNavigateToBranchLocator,
                 isCustomer = isCustomer,
@@ -457,6 +463,7 @@ private fun QuickActions(
     onNavigateToRewards: () -> Unit,
     onNavigateToBeneficiaries: () -> Unit,
     onNavigateToLoanCalculator: () -> Unit,
+    onNavigateToFxRates: () -> Unit,
     onNavigateToProfile: () -> Unit,
     onNavigateToBranchLocator: () -> Unit,
     isCustomer: Boolean,
@@ -596,6 +603,17 @@ private fun QuickActions(
                         onClick = onNavigateToLoanCalculator,
                         modifier = Modifier.weight(1f),
                     )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    QuickActionCard(
+                        emoji = "💱",
+                        title = "Tỷ giá & Giá vàng",
+                        subtitle = "Quy đổi ngoại tệ, SJC",
+                        iconBg = Color(0xFFFCE7F3),
+                        onClick = onNavigateToFxRates,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.weight(1f))
                 }
             }
 

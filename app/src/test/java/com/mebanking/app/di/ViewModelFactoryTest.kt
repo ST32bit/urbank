@@ -54,6 +54,7 @@ class ViewModelFactoryTest {
         assertNotNull(factory.create(AccountDetailViewModel::class.java))
         assertNotNull(factory.create(com.mebanking.app.ui.beneficiary.BeneficiaryViewModel::class.java))
         assertNotNull(factory.create(com.mebanking.app.ui.loan.LoanCalculatorViewModel::class.java))
+        assertNotNull(factory.create(com.mebanking.app.ui.fx.FxRateViewModel::class.java))
     }
 
     @Test
