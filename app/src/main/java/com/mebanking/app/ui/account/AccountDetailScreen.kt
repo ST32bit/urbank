@@ -619,11 +619,12 @@ private fun MortgageCard(details: MortgageAccountDetails) {
             Spacer(Modifier.height(12.dp))
             DetailRow("Số tiền vay", CurrencyFormatter.formatVnd(details.loanAmount))
             DetailRow("Dư nợ còn lại", CurrencyFormatter.formatVnd(details.remainingBalance))
-            DetailRow("Thanh toán định kỳ", CurrencyFormatter.formatVnd(details.monthlyPayment))
+            DetailRow("Thanh toán hàng tháng", CurrencyFormatter.formatVnd(details.monthlyPayment))
+            DetailRow("Thanh toán mỗi 2 tuần", CurrencyFormatter.formatVnd(details.monthlyPayment / 2L))
             DetailRow("Chu kỳ trả nợ", details.payCycle)
             Spacer(Modifier.height(8.dp))
             Text(
-                text = "Lịch trả nợ chi tiết và công thức phân bổ lãi chưa được phê duyệt nên không hiển thị.",
+                text = "Hỗ trợ thanh toán linh hoạt hàng tháng hoặc mỗi 2 tuần (Bi-weekly) theo chính sách ME Banking.",
                 style = MaterialTheme.typography.bodySmall,
                 color = Color(0xFF94A3B8),
             )

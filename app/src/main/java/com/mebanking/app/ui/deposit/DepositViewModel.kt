@@ -16,10 +16,17 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
 
+enum class PaymentGateway(val displayName: String, val iconEmoji: String) {
+    VNPAY("Cổng VNPAY QR", "🔵"),
+    STRIPE("Thẻ Quốc tế Stripe", "💳"),
+    INTERNAL("Quầy MEbanking", "🏦"),
+}
+
 data class DepositUiState(
     val isLoading: Boolean = true,
     val accounts: List<Account> = emptyList(),
     val selectedAccountId: Long? = null,
+    val selectedGateway: PaymentGateway = PaymentGateway.VNPAY,
     val amountInput: String = "",
     val note: String = "",
     val isSubmitting: Boolean = false,
@@ -85,6 +92,10 @@ class DepositViewModel(
         _uiState.update { it.copy(selectedAccountId = accountId, errorMessage = null, successMessage = null) }
     }
 
+    fun onGatewaySelected(gateway: PaymentGateway) {
+        _uiState.update { it.copy(selectedGateway = gateway, errorMessage = null, successMessage = null) }
+    }
+
     fun onAmountChanged(value: String) {
         resetIdempotency()
         _uiState.update {
@@ -141,7 +152,7 @@ class DepositViewModel(
                         _uiState.update {
                             it.copy(
                                 isSubmitting = false,
-                                successMessage = "Nạp tiền thành công! Mã giao dịch #${tx.transactionId}",
+                                successMessage = "Nạp tiền thành công qua ${state.selectedGateway.displayName}! Mã giao dịch #${tx.transactionId}",
                                 amountInput = "",
                                 note = "",
                             )

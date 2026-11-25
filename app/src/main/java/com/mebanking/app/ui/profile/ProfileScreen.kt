@@ -140,6 +140,14 @@ fun ProfileScreen(
                     ProfileInfoRow(label = "Email liên hệ", value = uiState.email)
                     HorizontalDivider(color = Color(0xFFF1F5F9))
                     ProfileInfoRow(label = "CCCD định danh", value = uiState.idNumberMasked)
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedButton(
+                        onClick = viewModel::openEditProfileDialog,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                    ) {
+                        Text("✏️ Chỉnh sửa thông tin cá nhân", fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
 
@@ -305,6 +313,17 @@ fun ProfileScreen(
     }
 
     // Dialog Xác nhận đăng xuất
+    if (uiState.showEditProfileDialog) {
+        EditProfileDialog(
+            initialFullName = uiState.fullName,
+            initialEmail = uiState.email,
+            initialPhone = uiState.phone,
+            errorMessage = uiState.errorMessage,
+            onDismiss = viewModel::dismissEditProfileDialog,
+            onConfirm = viewModel::updateProfileInfo,
+        )
+    }
+
     if (uiState.showLogoutConfirmDialog) {
         AlertDialog(
             onDismissRequest = viewModel::dismissLogoutDialog,
@@ -728,6 +747,70 @@ private fun DailyLimitDialog(
                 colors = ButtonDefaults.buttonColors(containerColor = ForestPrimary),
             ) {
                 Text("Đóng")
+            }
+        },
+    )
+}
+
+@Composable
+private fun EditProfileDialog(
+    initialFullName: String,
+    initialEmail: String,
+    initialPhone: String,
+    errorMessage: String?,
+    onDismiss: () -> Unit,
+    onConfirm: (String, String, String) -> Unit,
+) {
+    var fullName by remember(initialFullName) { mutableStateOf(initialFullName) }
+    var email by remember(initialEmail) { mutableStateOf(initialEmail) }
+    var phone by remember(initialPhone) { mutableStateOf(initialPhone) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Chỉnh sửa thông tin cá nhân", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = fullName,
+                    onValueChange = { fullName = it },
+                    label = { Text("Họ và tên") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = phone,
+                    onValueChange = { phone = it.filter(Char::isDigit).take(15) },
+                    label = { Text("Số điện thoại") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = email,
+                    onValueChange = { email = it },
+                    label = { Text("Email liên hệ") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (errorMessage != null) {
+                    Text(
+                        text = errorMessage,
+                        color = MaterialTheme.colorScheme.error,
+                        fontSize = 12.sp,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onConfirm(fullName, email, phone) },
+                colors = ButtonDefaults.buttonColors(containerColor = ForestPrimary),
+            ) {
+                Text("Lưu thay đổi")
+            }
+        },
+        dismissButton = {
+            OutlinedButton(onClick = onDismiss) {
+                Text("Hủy")
             }
         },
     )

@@ -60,6 +60,7 @@ fun DepositScreen(
         uiState = uiState,
         onBack = onBack,
         onAccountSelected = viewModel::onAccountSelected,
+        onGatewaySelected = viewModel::onGatewaySelected,
         onAmountChanged = viewModel::onAmountChanged,
         onQuickAmountSelected = viewModel::onQuickAmountSelected,
         onNoteChanged = viewModel::onNoteChanged,
@@ -74,6 +75,7 @@ fun DepositContent(
     uiState: DepositUiState,
     onBack: () -> Unit,
     onAccountSelected: (Long) -> Unit,
+    onGatewaySelected: (PaymentGateway) -> Unit = {},
     onAmountChanged: (String) -> Unit,
     onQuickAmountSelected: (Long) -> Unit,
     onNoteChanged: (String) -> Unit,
@@ -174,6 +176,27 @@ fun DepositContent(
                                     }
                                 },
                                 modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                }
+
+                item {
+                    Text(
+                        text = "Cổng thanh toán (VNPay / Stripe)",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        items(PaymentGateway.entries) { gateway ->
+                            FilterChip(
+                                selected = uiState.selectedGateway == gateway,
+                                onClick = { onGatewaySelected(gateway) },
+                                label = { Text("${gateway.iconEmoji} ${gateway.displayName}") },
                             )
                         }
                     }

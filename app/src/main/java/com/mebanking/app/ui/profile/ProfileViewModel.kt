@@ -55,6 +55,7 @@ data class ProfileUiState(
     ),
     val showChangePinDialog: Boolean = false,
     val showLimitDialog: Boolean = false,
+    val showEditProfileDialog: Boolean = false,
     val showLogoutConfirmDialog: Boolean = false,
     val themeMode: ThemeMode = ThemeManager.themeMode.value,
     val errorMessage: String? = null,
@@ -211,6 +212,66 @@ class ProfileViewModel(
 
     fun dismissLimitDialog() {
         _uiState.update { it.copy(showLimitDialog = false, errorMessage = null) }
+    }
+
+    fun openEditProfileDialog() {
+        _uiState.update { it.copy(showEditProfileDialog = true, errorMessage = null) }
+    }
+
+    fun dismissEditProfileDialog() {
+        _uiState.update { it.copy(showEditProfileDialog = false, errorMessage = null) }
+    }
+
+    fun updateProfileInfo(newFullName: String, newEmail: String, newPhone: String) {
+        val cleanName = newFullName.trim()
+        val cleanEmail = newEmail.trim()
+        val cleanPhone = newPhone.trim()
+
+        if (cleanName.length < 2) {
+            _uiState.update { it.copy(errorMessage = "Họ và tên phải có ít nhất 2 ký tự") }
+            return
+        }
+        if (!cleanEmail.contains("@") || !cleanEmail.contains(".")) {
+            _uiState.update { it.copy(errorMessage = "Địa chỉ email không hợp lệ") }
+            return
+        }
+        if (cleanPhone.length < 9 || !cleanPhone.all { it.isDigit() }) {
+            _uiState.update { it.copy(errorMessage = "Số điện thoại phải gồm ít nhất 9 chữ số") }
+            return
+        }
+
+        val currentUserId = _uiState.value.userId
+        viewModelScope.launch {
+            try {
+                val dao = userDao
+                if (dao != null && currentUserId > 0L) {
+                    val existing = dao.getById(currentUserId)
+                    if (existing != null) {
+                        dao.update(
+                            existing.copy(
+                                fullName = cleanName,
+                                email = cleanEmail,
+                                phone = cleanPhone,
+                            )
+                        )
+                    }
+                }
+                _uiState.update {
+                    it.copy(
+                        fullName = cleanName,
+                        email = cleanEmail,
+                        phone = cleanPhone,
+                        showEditProfileDialog = false,
+                        errorMessage = null,
+                        successMessage = "Cập nhật thông tin cá nhân thành công",
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(errorMessage = "Không thể lưu thông tin: ${e.message}")
+                }
+            }
+        }
     }
 
     fun openLogoutDialog() {
