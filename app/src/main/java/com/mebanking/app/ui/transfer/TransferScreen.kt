@@ -21,6 +21,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.rounded.Send
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -29,6 +35,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -223,14 +230,25 @@ fun TransferContent(
                                     .clip(RoundedCornerShape(12.dp))
                                     .clickable { onToggleInterbank(true) },
                             ) {
-                                Text(
-                                    text = "⚡ Napas 24/7",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp,
-                                    color = if (uiState.isInterbankMode) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                Row(
                                     modifier = Modifier.padding(vertical = 11.dp, horizontal = 8.dp),
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                )
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Bolt,
+                                        contentDescription = null,
+                                        tint = if (uiState.isInterbankMode) MintNeon else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        text = "Napas 24/7",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp,
+                                        color = if (uiState.isInterbankMode) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             }
                         }
                     }
@@ -335,7 +353,16 @@ fun TransferContent(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
                         trailingIcon = {
                             TextButton(onClick = onOpenQrScanner) {
-                                Text("📷 Quét QR", style = MaterialTheme.typography.labelSmall)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.QrCodeScanner,
+                                        contentDescription = "Quét QR",
+                                        tint = MintNeon,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Quét QR", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MintNeon)
+                                }
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),
@@ -352,10 +379,15 @@ fun TransferContent(
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text("👤", style = MaterialTheme.typography.titleMedium)
+                                Icon(
+                                    imageVector = Icons.Rounded.VerifiedUser,
+                                    contentDescription = null,
+                                    tint = MintNeon,
+                                    modifier = Modifier.size(22.dp),
+                                )
                                 Spacer(Modifier.width(10.dp))
                                 Column {
                                     Text(
@@ -482,11 +514,31 @@ fun TransferContent(
 
                 if (uiState.errorMessage != null) {
                     item {
-                        Text(
-                            text = uiState.errorMessage,
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.85f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ErrorOutline,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Text(
+                                    text = uiState.errorMessage,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                            }
+                        }
                     }
                 }
                 if (uiState.successMessage != null) {
@@ -513,8 +565,8 @@ fun TransferContent(
                         enabled = uiState.canSubmit && uiState.accounts.isNotEmpty(),
                         shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = ForestPrimary,
-                            contentColor = Color.White,
+                            containerColor = MintNeon,
+                            contentColor = ForestDark,
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -522,12 +574,22 @@ fun TransferContent(
                     ) {
                         if (uiState.isSubmitting) {
                             CircularProgressIndicator(
-                                modifier = Modifier.height(22.dp),
+                                modifier = Modifier.size(22.dp),
                                 strokeWidth = 2.dp,
-                                color = Color.White,
+                                color = ForestDark,
                             )
                         } else {
-                            Text("Xác nhận chuyển khoản", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Send,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Text("Xác nhận chuyển khoản", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                            }
                         }
                     }
                 }
