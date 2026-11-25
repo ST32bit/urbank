@@ -1,5 +1,7 @@
 package com.mebanking.app.ui.deposit
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -9,22 +11,32 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.CreditCard
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -36,19 +48,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mebanking.app.MEbankingApplication
-import com.mebanking.app.domain.model.Account
 import com.mebanking.app.domain.util.CurrencyFormatter
 import com.mebanking.app.ui.common.label
 import com.mebanking.app.ui.theme.ForestDark
+import com.mebanking.app.ui.theme.ForestPrimary
 import com.mebanking.app.ui.theme.MintNeon
 
 @Composable
@@ -94,11 +108,19 @@ fun DepositContent(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        text = "Nạp tiền vào tài khoản",
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                    )
+                    Column {
+                        Text(
+                            text = "Nạp tiền vào tài khoản",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                            color = Color.White,
+                        )
+                        Text(
+                            text = "Hỗ trợ VNPAY QR • Stripe Quốc tế • Quầy",
+                            fontSize = 11.sp,
+                            color = MintNeon,
+                        )
+                    }
                 },
                 navigationIcon = {
                     TextButton(onClick = onBack) {
@@ -117,7 +139,7 @@ fun DepositContent(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                CircularProgressIndicator()
+                CircularProgressIndicator(color = MintNeon)
             }
 
             else -> LazyColumn(
@@ -129,37 +151,59 @@ fun DepositContent(
             ) {
                 if (uiState.errorMessage != null) {
                     item {
-                        Card(
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.errorContainer,
-                                contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                            ),
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.85f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Text(
-                                text = uiState.errorMessage,
-                                modifier = Modifier.padding(16.dp),
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ErrorOutline,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Text(
+                                    text = uiState.errorMessage,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                            }
                         }
                     }
                 }
 
                 if (uiState.successMessage != null) {
                     item {
-                        Card(
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            ),
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = ForestPrimary,
+                            border = BorderStroke(1.dp, MintNeon),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Text(
-                                text = uiState.successMessage,
-                                modifier = Modifier.padding(16.dp),
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold,
-                            )
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CheckCircle,
+                                    contentDescription = null,
+                                    tint = MintNeon,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                                Text(
+                                    text = uiState.successMessage,
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
                         }
                     }
                 }
@@ -168,29 +212,66 @@ fun DepositContent(
                     Text(
                         text = "Chọn tài khoản thụ hưởng",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Bold,
                     )
                 }
 
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         uiState.accounts.forEach { account ->
                             val isSelected = account.id == uiState.selectedAccountId
-                            FilterChip(
-                                selected = isSelected,
-                                onClick = { onAccountSelected(account.id) },
-                                label = {
-                                    Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                                        Text("${account.accountType.label()} • ${account.accountNumber}")
-                                        Text(
-                                            CurrencyFormatter.formatVnd(account.balance),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            fontWeight = FontWeight.Bold,
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = if (isSelected) ForestPrimary.copy(alpha = 0.9f) else MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(
+                                    width = if (isSelected) 1.5.dp else 1.dp,
+                                    color = if (isSelected) MintNeon else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .clickable { onAccountSelected(account.id) },
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.AccountBalanceWallet,
+                                            contentDescription = null,
+                                            tint = if (isSelected) MintNeon else MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(24.dp),
+                                        )
+                                        Column {
+                                            Text(
+                                                text = "${account.accountType.label()} • ${account.accountNumber}",
+                                                fontWeight = FontWeight.SemiBold,
+                                                fontSize = 14.sp,
+                                                color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
+                                            )
+                                            Text(
+                                                text = CurrencyFormatter.formatVnd(account.balance),
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 13.sp,
+                                                color = if (isSelected) MintNeon else MaterialTheme.colorScheme.primary,
+                                            )
+                                        }
+                                    }
+                                    if (isSelected) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.CheckCircle,
+                                            contentDescription = "Đã chọn",
+                                            tint = MintNeon,
+                                            modifier = Modifier.size(22.dp),
                                         )
                                     }
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
+                                }
+                            }
                         }
                     }
                 }
@@ -199,19 +280,50 @@ fun DepositContent(
                     Text(
                         text = "Cổng thanh toán (VNPay / Stripe)",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Bold,
                     )
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         items(PaymentGateway.entries) { gateway ->
-                            FilterChip(
-                                selected = uiState.selectedGateway == gateway,
-                                onClick = { onGatewaySelected(gateway) },
-                                label = { Text("${gateway.iconEmoji} ${gateway.displayName}") },
-                            )
+                            val selected = uiState.selectedGateway == gateway
+                            val gatewayIcon = when (gateway) {
+                                PaymentGateway.VNPAY -> Icons.Rounded.QrCode2
+                                PaymentGateway.STRIPE -> Icons.Rounded.CreditCard
+                                PaymentGateway.INTERNAL -> Icons.Rounded.AccountBalance
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (selected) ForestPrimary else MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(
+                                    width = if (selected) 1.5.dp else 1.dp,
+                                    color = if (selected) MintNeon else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                ),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable { onGatewaySelected(gateway) },
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = gatewayIcon,
+                                        contentDescription = null,
+                                        tint = if (selected) MintNeon else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Text(
+                                        text = gateway.displayName,
+                                        fontSize = 13.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -220,7 +332,7 @@ fun DepositContent(
                     Text(
                         text = "Số tiền nạp (VND)",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Bold,
                     )
                 }
 
@@ -280,20 +392,23 @@ fun DepositContent(
                     Button(
                         onClick = { showConfirmDialog = true },
                         enabled = uiState.canSubmit,
+                        shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MintNeon,
                             contentColor = ForestDark,
                         ),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp),
                     ) {
                         if (uiState.isSubmitting) {
                             CircularProgressIndicator(
                                 strokeWidth = 2.dp,
                                 color = ForestDark,
-                                modifier = Modifier.padding(vertical = 4.dp),
+                                modifier = Modifier.size(22.dp),
                             )
                         } else {
-                            Text("Xác nhận nạp tiền", fontWeight = FontWeight.Bold)
+                            Text("Xác nhận nạp tiền", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
                         }
                     }
                 }
@@ -306,10 +421,10 @@ fun DepositContent(
         val account = uiState.selectedAccount
         AlertDialog(
             onDismissRequest = { showConfirmDialog = false },
-            title = { Text("Xác nhận nạp tiền") },
+            title = { Text("Xác nhận nạp tiền", fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    "Bạn sắp nạp ${CurrencyFormatter.formatVnd(amount)} vào tài khoản ${account?.accountNumber ?: ""}.\n\nThực hiện giao dịch này?",
+                    "Bạn sắp nạp ${CurrencyFormatter.formatVnd(amount)} qua ${uiState.selectedGateway.displayName} vào tài khoản ${account?.accountNumber ?: ""}.\n\nThực hiện giao dịch này?",
                 )
             },
             confirmButton = {
@@ -318,12 +433,13 @@ fun DepositContent(
                         showConfirmDialog = false
                         onSubmit()
                     },
+                    colors = ButtonDefaults.buttonColors(containerColor = MintNeon, contentColor = ForestDark),
                 ) {
-                    Text("Đồng ý")
+                    Text("Đồng ý", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showConfirmDialog = false }) {
+                OutlinedButton(onClick = { showConfirmDialog = false }) {
                     Text("Hủy")
                 }
             },

@@ -18,14 +18,13 @@ the app declares **no `INTERNET` permission** and performs no network calls.
 
 | Area | Highlights |
 |---|---|
-| Auth & security | PBKDF2-SHA256 password hashing, role-based access (customer/officer), session timeout, `FLAG_SECURE`, no sensitive logging |
-| Accounts & transfers | Multi-account, atomic Room transactions, OTP + face-verification simulation, receipts |
+| Auth & security | PBKDF2-SHA256 password hashing, role-based access (customer/officer), AndroidKeystore + BiometricPrompt, `FLAG_SECURE`, VIP Security Center (0-100% Health Score & 1-Tap Panic Freeze enforcement) |
+| Accounts & transfers | Multi-account (Checking, Saving, Mortgage Bi-weekly/Monthly), atomic Room transactions, Napas 24/7, OTP + QĐ 2345 face-verification simulation, VNPay/Stripe deposit gateways |
+| Wealth & Analytics | ME-Wealth & Investment VIP (Net Worth, Equity/Bond funds, Digital Gold SJC 9999, live orders/redemption), PFM Spending Analytics & E-Statement Hub, FX & Gold Converter, Loan EMI Calculator |
 | VietQR | Standards-compliant EMVCo/NAPAS payload builder + parser (CRC-16/CCITT-FALSE), real scannable QR, camera scanner with manual-entry fallback |
-| Bills | Electricity/water/internet bill payment with paid-history |
-| Lifestyle | Flight, hotel, cinema and shop simulators (fully local) |
-| Officer tools | Customer lookup, account approval/management dashboard |
-| Branch locator | Offline road-graph path finding on a bundled JSON graph |
-| Chatbot | Offline rule-based intent matching stored in Room |
+| Bills & Smart Hub | Utility bills + mobile topup, Smart OTT real-time notifications, Scheduled Transfers, Split Bill, Smart Beneficiary Directory, ME-Rewards |
+| Lifestyle & AI | Flight, hotel, cinema, shop simulators & Luxury offline AI Chatbot assistant |
+| Officer & Branch | Customer lookup, account approval/management dashboard, offline road-graph Branch Locator |
 
 ## Project layout
 
