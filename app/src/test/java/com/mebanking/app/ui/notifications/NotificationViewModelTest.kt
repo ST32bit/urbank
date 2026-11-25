@@ -24,6 +24,8 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -118,6 +120,14 @@ class NotificationViewModelTest {
         override suspend fun addNotification(notification: BankNotification) {
             _list.update { listOf(notification) + it }
         }
+
+        override suspend fun deleteNotification(notificationId: Long) {
+            _list.update { list -> list.filterNot { it.id == notificationId } }
+        }
+
+        override suspend fun clearReadNotifications(userId: Long) {
+            _list.update { list -> list.filterNot { it.userId == userId && it.isRead } }
+        }
     }
 
     @Test
@@ -132,6 +142,10 @@ class NotificationViewModelTest {
         assertFalse(state.isLoading)
         assertEquals(3, state.notifications.size)
         assertEquals(2, state.unreadCount)
+        assertEquals(3, state.countAll)
+        assertEquals(1, state.countBalance)
+        assertEquals(1, state.countPromotion)
+        assertEquals(1, state.countSecurity)
     }
 
     @Test
@@ -183,5 +197,73 @@ class NotificationViewModelTest {
         val allRead = viewModel.uiState.value.notifications.all { it.isRead }
         assertTrue(allRead)
         assertEquals(0, viewModel.uiState.value.unreadCount)
+    }
+
+    @Test
+    fun openNotificationDetail_and_dismissDetail() = runTest {
+        val viewModel = NotificationViewModel(
+            notificationRepository = FakeNotificationRepository(testNotifications),
+            sessionManager = FakeSessionManager(testSession),
+        )
+        advanceUntilIdle()
+
+        val target = testNotifications[0]
+        viewModel.openNotificationDetail(target)
+        advanceUntilIdle()
+
+        assertNotNull(viewModel.uiState.value.selectedNotification)
+        assertEquals(target.id, viewModel.uiState.value.selectedNotification?.id)
+        assertTrue(viewModel.uiState.value.selectedNotification?.isRead == true)
+
+        viewModel.dismissNotificationDetail()
+        assertNull(viewModel.uiState.value.selectedNotification)
+    }
+
+    @Test
+    fun simulateRealtimePush_addsNotificationSuccessfully() = runTest {
+        val viewModel = NotificationViewModel(
+            notificationRepository = FakeNotificationRepository(testNotifications),
+            sessionManager = FakeSessionManager(testSession),
+        )
+        advanceUntilIdle()
+
+        val initialCount = viewModel.uiState.value.notifications.size
+        viewModel.simulateRealtimePush()
+        advanceUntilIdle()
+
+        val newCount = viewModel.uiState.value.notifications.size
+        assertEquals(initialCount + 1, newCount)
+        assertNotNull(viewModel.uiState.value.userMessage)
+    }
+
+    @Test
+    fun deleteNotification_removesFromList() = runTest {
+        val viewModel = NotificationViewModel(
+            notificationRepository = FakeNotificationRepository(testNotifications),
+            sessionManager = FakeSessionManager(testSession),
+        )
+        advanceUntilIdle()
+
+        viewModel.deleteNotification(1L)
+        advanceUntilIdle()
+
+        assertEquals(2, viewModel.uiState.value.notifications.size)
+        assertTrue(viewModel.uiState.value.notifications.none { it.id == 1L })
+    }
+
+    @Test
+    fun clearReadNotifications_removesOnlyReadItems() = runTest {
+        val viewModel = NotificationViewModel(
+            notificationRepository = FakeNotificationRepository(testNotifications),
+            sessionManager = FakeSessionManager(testSession),
+        )
+        advanceUntilIdle()
+
+        viewModel.clearReadNotifications()
+        advanceUntilIdle()
+
+        // 1 read item (id=3) was removed, leaving 2 unread items
+        assertEquals(2, viewModel.uiState.value.notifications.size)
+        assertTrue(viewModel.uiState.value.notifications.all { !it.isRead })
     }
 }

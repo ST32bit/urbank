@@ -14,6 +14,8 @@ interface NotificationRepository {
     suspend fun markAsRead(notificationId: Long)
     suspend fun markAllAsRead(userId: Long)
     suspend fun addNotification(notification: BankNotification)
+    suspend fun deleteNotification(notificationId: Long) {}
+    suspend fun clearReadNotifications(userId: Long) {}
 }
 
 class DefaultNotificationRepository : NotificationRepository {
@@ -47,6 +49,14 @@ class DefaultNotificationRepository : NotificationRepository {
 
     override suspend fun addNotification(notification: BankNotification) {
         _notifications.update { listOf(notification) + it }
+    }
+
+    override suspend fun deleteNotification(notificationId: Long) {
+        _notifications.update { list -> list.filterNot { it.id == notificationId } }
+    }
+
+    override suspend fun clearReadNotifications(userId: Long) {
+        _notifications.update { list -> list.filterNot { it.userId == userId && it.isRead } }
     }
 
     private companion object {
