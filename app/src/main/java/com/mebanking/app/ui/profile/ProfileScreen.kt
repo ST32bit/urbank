@@ -803,9 +803,12 @@ private fun EditProfileDialog(
         confirmButton = {
             Button(
                 onClick = { onConfirm(fullName, email, phone) },
-                colors = ButtonDefaults.buttonColors(containerColor = ForestPrimary),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = ForestPrimary,
+                    contentColor = Color.White,
+                ),
             ) {
-                Text("Lưu thay đổi")
+                Text("Lưu thay đổi", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {

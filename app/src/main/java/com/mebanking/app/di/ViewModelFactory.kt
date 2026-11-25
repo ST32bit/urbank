@@ -61,6 +61,7 @@ class ViewModelFactory(
                     accountRepository = container.accountRepository,
                     sessionManager = container.sessionManager,
                     otpService = container.otpService,
+                    securityRepository = container.securityRepository,
                 ) as T
             }
             modelClass.isAssignableFrom(BillPaymentViewModel::class.java) -> {
@@ -70,6 +71,7 @@ class ViewModelFactory(
                     sessionManager = container.sessionManager,
                     otpService = container.otpService,
                     billDao = container.billDao,
+                    securityRepository = container.securityRepository,
                 ) as T
             }
             modelClass.isAssignableFrom(ChatbotViewModel::class.java) -> {
@@ -95,6 +97,7 @@ class ViewModelFactory(
                     transactionService = container.transactionService,
                     accountRepository = container.accountRepository,
                     sessionManager = container.sessionManager,
+                    securityRepository = container.securityRepository,
                 ) as T
             }
             modelClass.isAssignableFrom(TransactionHistoryViewModel::class.java) -> {

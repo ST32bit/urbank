@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.mebanking.app.data.local.dao.BillDao
 import com.mebanking.app.data.local.entity.BillEntity
 import com.mebanking.app.data.repository.AccountRepository
+import com.mebanking.app.data.repository.SecurityRepository
 import com.mebanking.app.domain.model.Account
 import com.mebanking.app.domain.model.Bill
 import com.mebanking.app.domain.model.BillStatus
@@ -18,6 +19,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -129,6 +131,7 @@ class BillPaymentViewModel(
     private val sessionManager: SessionManager,
     private val otpService: OtpService? = null,
     private val billDao: BillDao? = null,
+    private val securityRepository: SecurityRepository? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(BillPaymentUiState())
@@ -438,6 +441,15 @@ class BillPaymentViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
             try {
+                if (securityRepository?.observeSettings(session.userId)?.firstOrNull()?.isEmergencyLocked == true) {
+                    _uiState.update {
+                        it.copy(
+                            isSubmitting = false,
+                            errorMessage = "🚨 Tài khoản đang ở chế độ Khóa Khẩn Cấp (Panic Freeze). Vui lòng mở khóa tại Trung tâm Bảo mật VIP trước khi nạp tiền.",
+                        )
+                    }
+                    return@launch
+                }
                 val providerTitle = "Nạp ĐT ${state.selectedTelco.name} • ${state.phoneNumber}"
                 val finalAmount = state.topupFinalAmount
                 val originalAmount = state.selectedDenomination
@@ -531,6 +543,15 @@ class BillPaymentViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmitting = true, errorMessage = null, successMessage = null) }
             try {
+                if (securityRepository?.observeSettings(session.userId)?.firstOrNull()?.isEmergencyLocked == true) {
+                    _uiState.update {
+                        it.copy(
+                            isSubmitting = false,
+                            errorMessage = "🚨 Tài khoản đang ở chế độ Khóa Khẩn Cấp (Panic Freeze). Vui lòng mở khóa tại Trung tâm Bảo mật VIP trước khi thanh toán.",
+                        )
+                    }
+                    return@launch
+                }
                 val key = idempotencyKey ?: UUID.randomUUID().toString().also { idempotencyKey = it }
                 simulatorService.payBill(
                     billId = bill.id,

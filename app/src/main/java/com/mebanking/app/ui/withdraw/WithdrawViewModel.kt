@@ -3,6 +3,7 @@ package com.mebanking.app.ui.withdraw
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mebanking.app.data.repository.AccountRepository
+import com.mebanking.app.data.repository.SecurityRepository
 import com.mebanking.app.domain.model.Account
 import com.mebanking.app.domain.model.UserSession
 import com.mebanking.app.domain.model.toDomainError
@@ -12,6 +13,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -54,6 +56,7 @@ class WithdrawViewModel(
     private val transactionService: TransactionService,
     private val accountRepository: AccountRepository,
     private val sessionManager: SessionManager,
+    private val securityRepository: SecurityRepository? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(WithdrawUiState())
@@ -189,6 +192,15 @@ class WithdrawViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmitting = true, errorMessage = null, successMessage = null) }
             try {
+                if (securityRepository?.observeSettings(session.userId)?.firstOrNull()?.isEmergencyLocked == true) {
+                    _uiState.update {
+                        it.copy(
+                            isSubmitting = false,
+                            errorMessage = "🚨 Tài khoản đang ở chế độ Khóa Khẩn Cấp (Panic Freeze). Vui lòng mở khóa tại Trung tâm Bảo mật VIP trước khi rút tiền.",
+                        )
+                    }
+                    return@launch
+                }
                 val key = idempotencyKey ?: UUID.randomUUID().toString().also { idempotencyKey = it }
                 val result = transactionService.executeWithdrawal(
                     accountId = accountId,
