@@ -1,9 +1,11 @@
 package com.mebanking.app.ui.chatbot
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,22 +13,28 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,15 +43,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mebanking.app.MEbankingApplication
 import com.mebanking.app.domain.model.ActionChip
+import com.mebanking.app.ui.theme.ForestDark
+import com.mebanking.app.ui.theme.ForestPrimary
 import com.mebanking.app.ui.theme.MEbankingTheme
+import com.mebanking.app.ui.theme.MintNeon
 
 @Composable
 fun ChatbotScreen(
@@ -85,53 +100,124 @@ fun ChatbotContent(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text("Trợ lý ảo") },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                ),
+                title = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(Brush.linearGradient(listOf(ForestPrimary, ForestDark))),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text("🤖", fontSize = 18.sp)
+                        }
+                        Column {
+                            Text(
+                                text = "ME-Assistant AI",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp,
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFF10B981)),
+                                )
+                                Text(
+                                    text = "Trợ lý tài chính 24/7",
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                },
                 navigationIcon = {
-                    TextButton(onClick = onBack) { Text("‹ Quay lại") }
+                    TextButton(onClick = onBack) {
+                        Text("‹ Quay lại", fontWeight = FontWeight.SemiBold)
+                    }
                 },
             )
         },
         bottomBar = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surface)
-                    .imePadding()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 4.dp,
+                shadowElevation = 6.dp,
             ) {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(SUGGESTIONS) { suggestion ->
-                        AssistChip(
-                            onClick = {
-                                input = ""
-                                onSend(suggestion)
-                            },
-                            label = { Text(suggestion) },
-                        )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .imePadding()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(SUGGESTIONS) { suggestion ->
+                            AssistChip(
+                                onClick = {
+                                    input = ""
+                                    onSend(suggestion)
+                                },
+                                label = {
+                                    Text(
+                                        text = suggestion,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium,
+                                    )
+                                },
+                                shape = RoundedCornerShape(20.dp),
+                                colors = AssistChipDefaults.assistChipColors(
+                                    containerColor = ForestPrimary.copy(alpha = 0.08f),
+                                    labelColor = ForestPrimary,
+                                ),
+                                border = BorderStroke(1.dp, ForestPrimary.copy(alpha = 0.2f)),
+                            )
+                        }
                     }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        value = input,
-                        onValueChange = { input = it },
-                        placeholder = { Text("Nhập câu hỏi…") },
-                        maxLines = 3,
-                        enabled = !uiState.isSending,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Button(
-                        onClick = {
-                            if (input.isNotBlank()) {
-                                onSend(input)
-                                input = ""
-                            }
-                        },
-                        enabled = input.isNotBlank() && !uiState.isSending,
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text("Gửi")
+                        OutlinedTextField(
+                            value = input,
+                            onValueChange = { input = it },
+                            placeholder = { Text("Hỏi ME-Assistant về số dư, hóa đơn, chuyển tiền…", fontSize = 13.sp) },
+                            maxLines = 3,
+                            enabled = !uiState.isSending,
+                            shape = RoundedCornerShape(24.dp),
+                            modifier = Modifier.weight(1f),
+                        )
+                        Button(
+                            onClick = {
+                                if (input.isNotBlank()) {
+                                    onSend(input)
+                                    input = ""
+                                }
+                            },
+                            enabled = input.isNotBlank() && !uiState.isSending,
+                            shape = RoundedCornerShape(24.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = ForestPrimary,
+                                contentColor = Color.White,
+                            ),
+                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+                        ) {
+                            Text("Gửi ➤", fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }
@@ -142,8 +228,8 @@ fun ChatbotContent(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             items(uiState.messages, key = { it.id }) { message ->
                 ChatBubble(
@@ -153,20 +239,43 @@ fun ChatbotContent(
             }
             if (uiState.isSending) {
                 item {
-                    Text(
-                        text = "Đang trả lời…",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(14.dp),
+                                strokeWidth = 2.dp,
+                                color = ForestPrimary,
+                            )
+                            Text(
+                                text = "ME-AI đang trả lời…",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                 }
             }
             if (uiState.errorMessage != null) {
                 item {
-                    Text(
-                        text = uiState.errorMessage,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
+                    Surface(
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        shape = RoundedCornerShape(12.dp),
+                    ) {
+                        Text(
+                            text = uiState.errorMessage,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(12.dp),
+                        )
+                    }
                 }
             }
         }
@@ -178,43 +287,88 @@ private fun ChatBubble(
     message: ChatMessage,
     onNavigateToTarget: (String) -> Unit,
 ) {
+    val bubbleShape = RoundedCornerShape(
+        topStart = 18.dp,
+        topEnd = 18.dp,
+        bottomStart = if (message.fromUser) 18.dp else 4.dp,
+        bottomEnd = if (message.fromUser) 4.dp else 18.dp,
+    )
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = if (message.fromUser) Arrangement.End else Arrangement.Start,
     ) {
-        Card(
-            colors = androidx.compose.material3.CardDefaults.cardColors(
-                containerColor = if (message.fromUser) {
-                    MaterialTheme.colorScheme.primaryContainer
-                } else {
-                    MaterialTheme.colorScheme.surfaceVariant
-                },
-            ),
-            shape = RoundedCornerShape(
-                topStart = 16.dp,
-                topEnd = 16.dp,
-                bottomStart = if (message.fromUser) 16.dp else 4.dp,
-                bottomEnd = if (message.fromUser) 4.dp else 16.dp,
-            ),
-            modifier = Modifier.fillMaxWidth(0.88f),
-        ) {
-            Column(Modifier.padding(12.dp)) {
-                Text(
-                    text = if (message.fromUser) "Bạn" else "Trợ lý M.Ebanking",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(text = message.text, style = MaterialTheme.typography.bodyLarge)
-                if (message.chips.isNotEmpty()) {
-                    Spacer(Modifier.height(8.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(message.chips) { chip ->
-                            AssistChip(
-                                onClick = { onNavigateToTarget(chip.targetScreen) },
-                                label = { Text(chip.label) },
-                            )
+        if (message.fromUser) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.84f)
+                    .clip(bubbleShape)
+                    .background(Brush.linearGradient(listOf(ForestPrimary, ForestDark)))
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+            ) {
+                Column {
+                    Text(
+                        text = "Bạn",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MintNeon,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = message.text,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = Color.White,
+                    )
+                }
+            }
+        } else {
+            Surface(
+                shape = bubbleShape,
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                shadowElevation = 1.dp,
+                modifier = Modifier.fillMaxWidth(0.88f),
+            ) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text("✨", fontSize = 12.sp)
+                        Text(
+                            text = "ME-Assistant AI",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = ForestPrimary,
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = message.text,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    if (message.chips.isNotEmpty()) {
+                        Spacer(Modifier.height(10.dp))
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(message.chips) { chip ->
+                                AssistChip(
+                                    onClick = { onNavigateToTarget(chip.targetScreen) },
+                                    label = {
+                                        Text(
+                                            text = "${chip.label} →",
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 12.sp,
+                                        )
+                                    },
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = AssistChipDefaults.assistChipColors(
+                                        containerColor = ForestPrimary.copy(alpha = 0.10f),
+                                        labelColor = ForestPrimary,
+                                    ),
+                                    border = BorderStroke(1.dp, ForestPrimary.copy(alpha = 0.25f)),
+                                )
+                            }
                         }
                     }
                 }
