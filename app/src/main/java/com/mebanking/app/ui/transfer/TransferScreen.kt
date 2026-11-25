@@ -22,10 +22,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.QrCodeScanner
-import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -35,7 +41,9 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -50,11 +58,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -166,8 +177,24 @@ fun TransferContent(
                     }
                 },
                 navigationIcon = {
-                    TextButton(onClick = onBack) {
-                        Text("‹ Quay lại", color = MintNeon, fontWeight = FontWeight.SemiBold)
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.padding(start = 6.dp),
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = Color.White.copy(alpha = 0.12f),
+                            modifier = Modifier.size(36.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    contentDescription = "Quay lại",
+                                    tint = MintNeon,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = ForestDark),
@@ -219,7 +246,7 @@ fun TransferContent(
                                     fontSize = 13.sp,
                                     color = if (!uiState.isInterbankMode) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(vertical = 11.dp, horizontal = 8.dp),
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    textAlign = TextAlign.Center,
                                 )
                             }
                             Surface(
@@ -289,7 +316,29 @@ fun TransferContent(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text("Ngân hàng thụ hưởng (Napas 24/7)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                                Text("⚡ Miễn phí 24/7", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                Surface(
+                                    shape = RoundedCornerShape(99.dp),
+                                    color = MintNeon.copy(alpha = 0.14f),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Bolt,
+                                            contentDescription = null,
+                                            tint = ForestPrimary,
+                                            modifier = Modifier.size(13.dp),
+                                        )
+                                        Text(
+                                            "Miễn phí 24/7",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = ForestPrimary,
+                                        )
+                                    }
+                                }
                             }
                             Spacer(Modifier.height(8.dp))
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -320,7 +369,14 @@ fun TransferContent(
                     ) {
                         Text("Người nhận đã lưu & Gần đây", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         TextButton(onClick = onNavigateToBeneficiaries) {
-                            Text("Sổ Danh bạ thụ hưởng ›", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Danh bạ", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
                         }
                     }
                     BeneficiaryCarouselRow(
@@ -407,27 +463,58 @@ fun TransferContent(
                     }
                 }
 
-                // Amount Input
+                // Amount Input Card with Live Formatted VND Preview
                 item {
-                    OutlinedTextField(
-                        value = uiState.amountInput,
-                        onValueChange = onAmountChanged,
-                        label = { Text("Số tiền (VND)") },
-                        singleLine = true,
-                        enabled = !uiState.isSubmitting,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
-                        supportingText = {
-                            val balance = uiState.selectedFromAccount?.balance
-                            Text(
-                                if (balance != null) {
-                                    "Số dư khả dụng: ${CurrencyFormatter.formatVnd(balance)}"
-                                } else {
-                                    "Nhập số tiền muốn chuyển"
-                                }
-                            )
-                        },
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
                         modifier = Modifier.fillMaxWidth(),
-                    )
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "Số tiền giao dịch",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                uiState.parsedAmount?.takeIf { it > 0 }?.let { amount ->
+                                    Text(
+                                        text = CurrencyFormatter.formatVnd(amount),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = ForestPrimary,
+                                    )
+                                }
+                            }
+                            OutlinedTextField(
+                                value = uiState.amountInput,
+                                onValueChange = onAmountChanged,
+                                label = { Text("Nhập số tiền (VND)") },
+                                singleLine = true,
+                                enabled = !uiState.isSubmitting,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+                                supportingText = {
+                                    val balance = uiState.selectedFromAccount?.balance
+                                    Text(
+                                        if (balance != null) {
+                                            "Số dư khả dụng: ${CurrencyFormatter.formatVnd(balance)}"
+                                        } else {
+                                            "Nhập số tiền muốn chuyển"
+                                        }
+                                    )
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
                 }
 
                 // Quick Preset Amounts
@@ -558,6 +645,73 @@ fun TransferContent(
                     }
                 }
 
+                val previewAmount = uiState.parsedAmount
+                if (previewAmount != null && previewAmount > 0 && uiState.toAccountNumber.isNotBlank()) {
+                    item {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(
+                                    Brush.linearGradient(listOf(ForestDark, ForestPrimary)),
+                                )
+                                .padding(16.dp),
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = "Tóm tắt lệnh chuyển",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = Color.White.copy(alpha = 0.78f),
+                                    )
+                                    Text(
+                                        text = "Phí: 0 ₫",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MintNeon,
+                                    )
+                                }
+                                HorizontalDivider(color = Color.White.copy(alpha = 0.14f))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = uiState.beneficiaryName ?: uiState.toAccountNumber,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            text = if (uiState.isInterbankMode) {
+                                                "${uiState.selectedBank?.shortName ?: "Napas 24/7"} • ${uiState.toAccountNumber}"
+                                            } else {
+                                                "MEbanking • ${uiState.toAccountNumber}"
+                                            },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = Color.White.copy(alpha = 0.72f),
+                                        )
+                                    }
+                                    Text(
+                                        text = CurrencyFormatter.formatVnd(previewAmount),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = MintNeon,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 item {
                     Spacer(Modifier.height(4.dp))
                     Button(
@@ -584,7 +738,7 @@ fun TransferContent(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Send,
+                                    imageVector = Icons.AutoMirrored.Rounded.Send,
                                     contentDescription = null,
                                     modifier = Modifier.size(18.dp),
                                 )
@@ -594,11 +748,22 @@ fun TransferContent(
                     }
                 }
                 item {
-                    Text(
-                        text = "Giao dịch được bảo mật bởi chính sách FIDO2 256-bit & Smart OTP / Face Verification.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Lock,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Text(
+                            text = "Giao dịch được bảo mật bởi chính sách FIDO2 256-bit & Smart OTP / Face Verification.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }
@@ -660,36 +825,60 @@ private fun SourceAccountRow(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    Card(
+    Surface(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = if (selected) {
-                MaterialTheme.colorScheme.primaryContainer
-            } else {
-                MaterialTheme.colorScheme.surfaceVariant
-            },
+        shape = RoundedCornerShape(16.dp),
+        color = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+        } else {
+            MaterialTheme.colorScheme.surface
+        },
+        border = BorderStroke(
+            width = if (selected) 1.5.dp else 1.dp,
+            color = if (selected) ForestPrimary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
         ),
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (selected) ForestDark else MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.AccountBalanceWallet,
+                    contentDescription = null,
+                    tint = if (selected) MintNeon else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "${account.accountType.label()} • ${account.accountNumber}",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
                 )
                 Text(
                     text = "Số dư: ${CurrencyFormatter.formatVnd(account.balance)}",
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             if (selected) {
-                Text("✓", style = MaterialTheme.typography.titleLarge)
+                Icon(
+                    imageVector = Icons.Rounded.CheckCircle,
+                    contentDescription = "Đã chọn",
+                    tint = ForestPrimary,
+                    modifier = Modifier.size(22.dp),
+                )
             }
         }
     }
@@ -702,99 +891,61 @@ private fun BeneficiaryCarouselRow(
     onSelectBeneficiary: (Beneficiary) -> Unit,
     onSelectAccountNumber: (String) -> Unit,
 ) {
+    val displayList = savedBeneficiaries.ifEmpty {
+        listOf(
+            Beneficiary("d1", 1L, "200123456789", "TRẦN VĂN B", "Bạn thân ĐH", "MEbanking Nội bộ", "970422", ""),
+            Beneficiary("d2", 1L, "999123456789", "LÊ CÁN BỘ", "QL MEbanking", "MEbanking Nội bộ", "970422", ""),
+            Beneficiary("d3", 1L, "001100223344", "NGUYỄN THỊ MAI", "Tiền thuê nhà", "Vietcombank", "970436", ""),
+        )
+    }
     LazyRow(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        if (savedBeneficiaries.isNotEmpty()) {
-            items(savedBeneficiaries) { b ->
-                val isSelected = selectedAccountNumber == b.accountNumber
-                Surface(
-                    onClick = { onSelectBeneficiary(b) },
-                    shape = RoundedCornerShape(14.dp),
-                    color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(
-                        width = if (isSelected) 1.5.dp else 1.dp,
-                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                    ),
+        items(displayList) { b ->
+            val isSelected = selectedAccountNumber == b.accountNumber
+            val displayName = b.nickname.ifBlank { b.recipientName }
+            val initial = displayName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "M"
+            Surface(
+                onClick = { onSelectBeneficiary(b) },
+                shape = RoundedCornerShape(14.dp),
+                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else MaterialTheme.colorScheme.surface,
+                border = BorderStroke(
+                    width = if (isSelected) 1.5.dp else 1.dp,
+                    color = if (isSelected) ForestPrimary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                ),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(if (isSelected) ForestDark else Color(0xFFECFDF5)),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(if (isSelected) MaterialTheme.colorScheme.primary else Color(0xFFECFDF5)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = b.avatarEmoji,
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        Column {
-                            Text(
-                                text = b.nickname.ifBlank { b.recipientName },
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Text(
-                                text = "${b.bankName} • ${b.accountNumber.takeLast(4)}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                        Text(
+                            text = initial,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (isSelected) MintNeon else ForestPrimary,
+                        )
                     }
-                }
-            }
-        } else {
-            val demoList = listOf(
-                Beneficiary("d1", 1L, "200123456789", "TRẦN VĂN B", "Bạn thân ĐH", "MEbanking Nội bộ", "970422", "👤"),
-                Beneficiary("d2", 1L, "999123456789", "LÊ CÁN BỘ", "QL MEbanking", "MEbanking Nội bộ", "970422", "🛡️"),
-                Beneficiary("d3", 1L, "001100223344", "NGUYỄN THỊ MAI", "Tiền thuê nhà", "Vietcombank", "970436", "🏡"),
-            )
-            items(demoList) { b ->
-                val isSelected = selectedAccountNumber == b.accountNumber
-                Surface(
-                    onClick = { onSelectBeneficiary(b) },
-                    shape = RoundedCornerShape(14.dp),
-                    color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(
-                        width = if (isSelected) 1.5.dp else 1.dp,
-                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                    ),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(if (isSelected) MaterialTheme.colorScheme.primary else Color(0xFFECFDF5)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(text = b.avatarEmoji, style = MaterialTheme.typography.bodyMedium)
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        Column {
-                            Text(
-                                text = b.nickname,
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Text(
-                                text = "${b.bankName} • ${b.accountNumber.takeLast(4)}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                    Spacer(Modifier.width(8.dp))
+                    Column {
+                        Text(
+                            text = displayName,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "${b.bankName} • ${b.accountNumber.takeLast(4)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }

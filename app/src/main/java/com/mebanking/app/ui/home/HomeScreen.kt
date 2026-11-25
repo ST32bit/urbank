@@ -24,13 +24,15 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.CallSplit
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
+import androidx.compose.material.icons.automirrored.rounded.ScheduleSend
 import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Analytics
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Calculate
-import androidx.compose.material.icons.rounded.CallSplit
 import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.Contacts
 import androidx.compose.material.icons.rounded.CreditCard
@@ -46,9 +48,7 @@ import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.QrCode2
-import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Savings
-import androidx.compose.material.icons.rounded.ScheduleSend
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.ShoppingBag
@@ -573,7 +573,7 @@ private fun QuickActions(
                     PrimaryDockItem(Icons.Rounded.SwapHoriz, "Chuyển tiền", Color(0xFF0284C7), onNavigateToTransfer, Modifier.weight(1f))
                     PrimaryDockItem(Icons.Rounded.QrCode2, "QR của tôi", Color(0xFF4F46E5), onNavigateToMyQr, Modifier.weight(1f))
                     PrimaryDockItem(Icons.Rounded.SouthWest, "Nạp tiền", Color(0xFF059669), onNavigateToDeposit, Modifier.weight(1f))
-                    PrimaryDockItem(Icons.Rounded.ReceiptLong, "Sao kê", Color(0xFFD97706), onNavigateToHistory, Modifier.weight(1f))
+                    PrimaryDockItem(Icons.AutoMirrored.Rounded.ReceiptLong, "Sao kê", Color(0xFFD97706), onNavigateToHistory, Modifier.weight(1f))
                 }
             }
 
@@ -609,8 +609,8 @@ private fun QuickActions(
                         }
                         Row(modifier = Modifier.fillMaxWidth()) {
                             CompactGridAction(Icons.Rounded.CurrencyExchange, "Tỷ giá & Vàng", Color(0xFFDB2777), Color(0xFFFCE7F3), onNavigateToFxRates, Modifier.weight(1f))
-                            CompactGridAction(Icons.Rounded.CallSplit, "Chia bill", Color(0xFF7C3AED), Color(0xFFEDE9FE), onNavigateToSplitBill, Modifier.weight(1f))
-                            CompactGridAction(Icons.Rounded.ScheduleSend, "Định kỳ", Color(0xFF2563EB), Color(0xFFDBEAFE), onNavigateToScheduledTransfer, Modifier.weight(1f))
+                            CompactGridAction(Icons.AutoMirrored.Rounded.CallSplit, "Chia bill", Color(0xFF7C3AED), Color(0xFFEDE9FE), onNavigateToSplitBill, Modifier.weight(1f))
+                            CompactGridAction(Icons.AutoMirrored.Rounded.ScheduleSend, "Định kỳ", Color(0xFF2563EB), Color(0xFFDBEAFE), onNavigateToScheduledTransfer, Modifier.weight(1f))
                             CompactGridAction(Icons.Rounded.LocationOn, "Chi nhánh", Color(0xFF059669), Color(0xFFDCFCE7), onNavigateToBranchLocator, Modifier.weight(1f))
                         }
                     }
