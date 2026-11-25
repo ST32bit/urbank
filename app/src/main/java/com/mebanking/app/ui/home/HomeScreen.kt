@@ -89,6 +89,7 @@ fun HomeScreen(
     onNavigateToNotifications: () -> Unit = {},
     onNavigateToAnalytics: () -> Unit = {},
     onNavigateToRewards: () -> Unit = {},
+    onNavigateToBeneficiaries: () -> Unit = {},
     onNavigateToProfile: () -> Unit = {},
     onNavigateToAccountDetail: (Long) -> Unit = {},
     onLogout: () -> Unit = {},
@@ -116,6 +117,7 @@ fun HomeScreen(
         onNavigateToNotifications = onNavigateToNotifications,
         onNavigateToAnalytics = onNavigateToAnalytics,
         onNavigateToRewards = onNavigateToRewards,
+        onNavigateToBeneficiaries = onNavigateToBeneficiaries,
         onNavigateToProfile = onNavigateToProfile,
         onNavigateToAccountDetail = onNavigateToAccountDetail,
         onLogout = onLogout,
@@ -147,6 +149,7 @@ fun HomeScreen(
     onNavigateToNotifications: () -> Unit = {},
     onNavigateToAnalytics: () -> Unit = {},
     onNavigateToRewards: () -> Unit = {},
+    onNavigateToBeneficiaries: () -> Unit = {},
     onNavigateToProfile: () -> Unit = {},
     onNavigateToAccountDetail: (Long) -> Unit = {},
     onLogout: () -> Unit = {},
@@ -292,6 +295,7 @@ fun HomeScreen(
                 onNavigateToSavings = onNavigateToSavings,
                 onNavigateToAnalytics = onNavigateToAnalytics,
                 onNavigateToRewards = onNavigateToRewards,
+                onNavigateToBeneficiaries = onNavigateToBeneficiaries,
                 onNavigateToProfile = onNavigateToProfile,
                 onNavigateToAccountDetail = onNavigateToAccountDetail,
                 isCustomer = isCustomer,
@@ -360,6 +364,7 @@ private fun AccountsContent(
     onNavigateToSavings: () -> Unit,
     onNavigateToAnalytics: () -> Unit,
     onNavigateToRewards: () -> Unit,
+    onNavigateToBeneficiaries: () -> Unit,
     onNavigateToProfile: () -> Unit,
     onNavigateToAccountDetail: (Long) -> Unit,
     isCustomer: Boolean,
@@ -393,6 +398,7 @@ private fun AccountsContent(
                 onNavigateToSavings = onNavigateToSavings,
                 onNavigateToAnalytics = onNavigateToAnalytics,
                 onNavigateToRewards = onNavigateToRewards,
+                onNavigateToBeneficiaries = onNavigateToBeneficiaries,
                 onNavigateToProfile = onNavigateToProfile,
                 onNavigateToBranchLocator = onNavigateToBranchLocator,
                 isCustomer = isCustomer,
@@ -443,6 +449,7 @@ private fun QuickActions(
     onNavigateToSavings: () -> Unit,
     onNavigateToAnalytics: () -> Unit,
     onNavigateToRewards: () -> Unit,
+    onNavigateToBeneficiaries: () -> Unit,
     onNavigateToProfile: () -> Unit,
     onNavigateToBranchLocator: () -> Unit,
     isCustomer: Boolean,
@@ -564,6 +571,17 @@ private fun QuickActions(
                         onClick = onNavigateToProfile,
                         modifier = Modifier.weight(1f),
                     )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    QuickActionCard(
+                        emoji = "👥",
+                        title = "Danh bạ thụ hưởng",
+                        subtitle = "Người nhận đã lưu",
+                        iconBg = Color(0xFFCCFBF1),
+                        onClick = onNavigateToBeneficiaries,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.weight(1f))
                 }
             }
 

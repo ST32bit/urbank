@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,12 +68,20 @@ import com.mebanking.app.ui.theme.MEbankingTheme
 @Composable
 fun TransferScreen(
     onBack: () -> Unit,
+    initialTargetAccount: String? = null,
+    onNavigateToBeneficiaries: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: TransferViewModel = viewModel(
         factory = (LocalContext.current.applicationContext as MEbankingApplication).container.viewModelFactory,
     ),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(initialTargetAccount) {
+        if (!initialTargetAccount.isNullOrBlank()) {
+            viewModel.onToAccountNumberChanged(initialTargetAccount)
+        }
+    }
 
     TransferContent(
         uiState = uiState,
@@ -91,6 +100,7 @@ fun TransferScreen(
         onOpenQrScanner = { viewModel.onShowQrScanner(true) },
         onDismissQrScanner = { viewModel.onShowQrScanner(false) },
         onApplyQrCode = viewModel::onApplyQrCode,
+        onNavigateToBeneficiaries = onNavigateToBeneficiaries,
         modifier = modifier,
     )
 }
@@ -106,6 +116,7 @@ fun TransferContent(
     onNoteChanged: (String) -> Unit,
     onSubmit: () -> Unit,
     modifier: Modifier = Modifier,
+    onNavigateToBeneficiaries: () -> Unit = {},
     onVerifyOtp: (String) -> Unit = {},
     onResendOtp: () -> Unit = {},
     onDismissOtpDialog: () -> Unit = {},
@@ -170,13 +181,22 @@ fun TransferContent(
                 }
 
                 item {
-                    Text(
-                        text = "Người nhận gần đây (Chạm để chọn)",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Người nhận gần đây",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        TextButton(onClick = onNavigateToBeneficiaries) {
+                            Text("Danh bạ thụ hưởng ›", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
                     RecentBeneficiariesRow(
                         selectedAccountNumber = uiState.toAccountNumber,
                         onSelect = onToAccountNumberChanged,

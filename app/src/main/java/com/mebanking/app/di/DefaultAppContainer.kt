@@ -16,11 +16,13 @@ import com.mebanking.app.data.local.seed.DatabaseSeeder
 import com.mebanking.app.data.navigation.RoadGraphLoader
 import com.mebanking.app.data.repository.AccountRepository
 import com.mebanking.app.data.repository.AuthRepository
+import com.mebanking.app.data.repository.BeneficiaryRepository
 import com.mebanking.app.data.repository.BranchNavigationRepository
 import com.mebanking.app.data.repository.CardRepository
 import com.mebanking.app.data.repository.ChatbotRepository
 import com.mebanking.app.data.repository.DefaultAccountRepository
 import com.mebanking.app.data.repository.DefaultAuthRepository
+import com.mebanking.app.data.repository.DefaultBeneficiaryRepository
 import com.mebanking.app.data.repository.DefaultCardRepository
 import com.mebanking.app.data.repository.DefaultChatbotRepository
 import com.mebanking.app.data.repository.DefaultLoyaltyRepository
@@ -201,6 +203,10 @@ class DefaultAppContainer(
         DefaultSecurityRepository(
             notificationRepository = notificationRepository,
         )
+    }
+
+    override val beneficiaryRepository: BeneficiaryRepository by lazy {
+        DefaultBeneficiaryRepository()
     }
 
     override val authenticationPolicy: TransactionAuthenticationPolicy by lazy {

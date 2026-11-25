@@ -14,6 +14,7 @@ import com.mebanking.app.data.local.dao.UserDao
 import com.mebanking.app.data.local.security.PasswordHasher
 import com.mebanking.app.data.repository.AccountRepository
 import com.mebanking.app.data.repository.AuthRepository
+import com.mebanking.app.data.repository.BeneficiaryRepository
 import com.mebanking.app.data.repository.BranchNavigationRepository
 import com.mebanking.app.data.repository.CardRepository
 import com.mebanking.app.data.repository.ChatbotRepository
@@ -60,6 +61,7 @@ interface AppContainer {
     val savingsRepository: SavingsRepository
     val loyaltyRepository: LoyaltyRepository
     val securityRepository: SecurityRepository
+    val beneficiaryRepository: BeneficiaryRepository
 
     val sessionManager: SessionManager
     val authService: AuthService

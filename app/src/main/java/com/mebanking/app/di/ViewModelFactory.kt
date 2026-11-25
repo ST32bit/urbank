@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import com.mebanking.app.ui.account.AccountDetailViewModel
 import com.mebanking.app.ui.analytics.SpendingAnalyticsViewModel
 import com.mebanking.app.ui.auth.LoginViewModel
+import com.mebanking.app.ui.beneficiary.BeneficiaryViewModel
 import com.mebanking.app.ui.bills.BillPaymentViewModel
 import com.mebanking.app.ui.cards.CardViewModel
 import com.mebanking.app.ui.chatbot.ChatbotViewModel
@@ -178,6 +179,12 @@ class ViewModelFactory(
                 ProfileViewModel(
                     sessionManager = container.sessionManager,
                     userDao = container.userDao,
+                ) as T
+            }
+            modelClass.isAssignableFrom(BeneficiaryViewModel::class.java) -> {
+                BeneficiaryViewModel(
+                    beneficiaryRepository = container.beneficiaryRepository,
+                    sessionManager = container.sessionManager,
                 ) as T
             }
             else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")

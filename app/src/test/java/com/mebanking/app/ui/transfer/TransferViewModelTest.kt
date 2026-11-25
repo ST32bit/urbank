@@ -2,9 +2,12 @@ package com.mebanking.app.ui.transfer
 
 import com.mebanking.app.data.local.entity.AccountEntity
 import com.mebanking.app.data.repository.AccountRepository
+import com.mebanking.app.data.repository.BeneficiaryRepository
 import com.mebanking.app.domain.model.Account
 import com.mebanking.app.domain.model.AccountType
+import com.mebanking.app.domain.model.Beneficiary
 import com.mebanking.app.domain.model.DomainError
+import com.mebanking.app.domain.model.ExternalBank
 import com.mebanking.app.domain.model.ReconciliationReport
 import com.mebanking.app.domain.model.Role
 import com.mebanking.app.domain.model.SessionState
@@ -116,6 +119,18 @@ class TransferViewModelTest {
         override suspend fun generateOtp(userId: Long): Result<OtpChallenge> = generateResult
         override suspend fun verifyOtp(userId: Long, code: String): Result<Boolean> = verifyResult
         override suspend fun getRemainingSeconds(userId: Long): Int = 60
+    }
+
+    private class FakeBeneficiaryRepository : BeneficiaryRepository {
+        val beneficiariesList = mutableListOf<Beneficiary>()
+        override fun observeBeneficiaries(userId: Long): Flow<List<Beneficiary>> = flowOf(beneficiariesList)
+        override suspend fun getBeneficiaries(userId: Long): List<Beneficiary> = beneficiariesList
+        override suspend fun addBeneficiary(beneficiary: Beneficiary): Result<Unit> {
+            beneficiariesList.add(beneficiary)
+            return Result.success(Unit)
+        }
+        override suspend fun updateNickname(id: String, newNickname: String): Result<Unit> = Result.success(Unit)
+        override suspend fun deleteBeneficiary(id: String): Result<Unit> = Result.success(Unit)
     }
 
     private class FakeTransactionService : TransactionService {
@@ -254,5 +269,82 @@ class TransferViewModelTest {
         assertEquals("200123456789", state.toAccountNumber)
         assertEquals("2500000", state.amountInput)
         assertEquals("Thanh toan tien ca phe", state.note)
+    }
+
+    @Test
+    fun setInterbankMode_and_onBankSelected_updatesStateAndLookup() = runTest {
+        val viewModel = TransferViewModel(
+            transactionService = FakeTransactionService(),
+            accountRepository = FakeAccountRepository(accounts),
+            sessionManager = FakeSessionManager(session),
+        )
+        advanceUntilIdle()
+
+        viewModel.setInterbankMode(true)
+        assertTrue(viewModel.uiState.value.isInterbankMode)
+
+        viewModel.onBankSelected("BIDV")
+        assertEquals("BIDV", viewModel.uiState.value.selectedBankCode)
+
+        viewModel.onToAccountNumberChanged("12345678")
+        val state = viewModel.uiState.value
+        assertNotNull(state.beneficiaryName)
+        assertTrue(state.beneficiaryName!!.contains("BIDV"))
+    }
+
+    @Test
+    fun onSelectBeneficiary_populatesFieldsAndBankInfo() = runTest {
+        val viewModel = TransferViewModel(
+            transactionService = FakeTransactionService(),
+            accountRepository = FakeAccountRepository(accounts),
+            sessionManager = FakeSessionManager(session),
+        )
+        advanceUntilIdle()
+
+        val ben = Beneficiary(
+            id = "test-ben-1",
+            userId = 1L,
+            accountNumber = "9876543210",
+            recipientName = "NGUYEN VAN THU HUONG",
+            nickname = "Đối tác KD",
+            bankName = "Vietcombank",
+            bankBin = "970436",
+        )
+
+        viewModel.onSelectBeneficiary(ben)
+        val state = viewModel.uiState.value
+        assertEquals("9876543210", state.toAccountNumber)
+        assertTrue(state.isInterbankMode)
+        assertEquals("VCB", state.selectedBankCode)
+        assertEquals("NGUYEN VAN THU HUONG", state.beneficiaryName)
+    }
+
+    @Test
+    fun transferWithSaveToBeneficiaryBook_savesBeneficiaryToRepository() = runTest {
+        val fakeRepo = FakeBeneficiaryRepository()
+        val fakeService = FakeTransactionService()
+        val viewModel = TransferViewModel(
+            transactionService = fakeService,
+            accountRepository = FakeAccountRepository(accounts),
+            sessionManager = FakeSessionManager(session),
+            beneficiaryRepository = fakeRepo,
+        )
+        advanceUntilIdle()
+
+        viewModel.setInterbankMode(true)
+        viewModel.onBankSelected("MB")
+        viewModel.onToAccountNumberChanged("0987654321")
+        viewModel.onAmountChanged("1000000")
+        viewModel.onToggleSaveBeneficiary(true)
+
+        viewModel.initiateTransfer()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertNotNull(state.completedReceipt)
+        assertEquals(1, fakeRepo.beneficiariesList.size)
+        val saved = fakeRepo.beneficiariesList.first()
+        assertEquals("0987654321", saved.accountNumber)
+        assertEquals("MBBank", saved.bankName)
     }
 }

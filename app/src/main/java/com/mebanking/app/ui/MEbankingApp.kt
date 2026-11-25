@@ -9,15 +9,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.mebanking.app.MEbankingApplication
 import com.mebanking.app.domain.model.Role
 import com.mebanking.app.domain.model.SessionState
 import com.mebanking.app.ui.account.AccountDetailScreen
 import com.mebanking.app.ui.analytics.SpendingAnalyticsScreen
 import com.mebanking.app.ui.auth.LoginScreen
+import com.mebanking.app.ui.beneficiary.BeneficiaryScreen
 import com.mebanking.app.ui.bills.BillPaymentScreen
 import com.mebanking.app.ui.cards.CardManagementScreen
 import com.mebanking.app.ui.chatbot.ChatbotScreen
@@ -165,6 +168,11 @@ private fun AuthenticatedApp(
                         navController.navigate("rewards") { launchSingleTop = true }
                     }
                 },
+                onNavigateToBeneficiaries = {
+                    if (isCustomer) {
+                        navController.navigate("beneficiaries") { launchSingleTop = true }
+                    }
+                },
                 onNavigateToChatbot = {
                     navController.navigate("chatbot") { launchSingleTop = true }
                 },
@@ -179,7 +187,35 @@ private fun AuthenticatedApp(
             BranchLocatorScreen(onBack = { navController.popBackStack() })
         }
         composable("transfer") {
-            TransferScreen(onBack = { navController.popBackStack() })
+            TransferScreen(
+                onBack = { navController.popBackStack() },
+                onNavigateToBeneficiaries = { if (isCustomer) navController.navigate("beneficiaries") },
+            )
+        }
+        composable(
+            route = "transfer?targetAccount={targetAccount}",
+            arguments = listOf(
+                navArgument("targetAccount") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                }
+            )
+        ) { backStackEntry ->
+            val target = backStackEntry.arguments?.getString("targetAccount")
+            TransferScreen(
+                initialTargetAccount = target,
+                onBack = { navController.popBackStack() },
+                onNavigateToBeneficiaries = { if (isCustomer) navController.navigate("beneficiaries") },
+            )
+        }
+        composable("beneficiaries") {
+            BeneficiaryScreen(
+                onBack = { navController.popBackStack() },
+                onNavigateToTransfer = { targetAcc ->
+                    navController.navigate("transfer?targetAccount=$targetAcc")
+                },
+            )
         }
         composable("my_qr") {
             MyQrScreen(onBack = { navController.popBackStack() })
