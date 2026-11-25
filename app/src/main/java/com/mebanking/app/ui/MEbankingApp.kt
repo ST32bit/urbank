@@ -42,6 +42,8 @@ import com.mebanking.app.ui.profile.ProfileScreen
 import com.mebanking.app.ui.qr.MyQrScreen
 import com.mebanking.app.ui.rewards.RewardsScreen
 import com.mebanking.app.ui.savings.SavingsScreen
+import com.mebanking.app.ui.splitbill.SplitBillScreen
+import com.mebanking.app.ui.splitbill.SplitBillViewModel
 import com.mebanking.app.ui.transfer.TransferScreen
 import com.mebanking.app.ui.withdraw.WithdrawScreen
 
@@ -183,6 +185,11 @@ private fun AuthenticatedApp(
                 onNavigateToFxRates = {
                     navController.navigate("fx_rates") { launchSingleTop = true }
                 },
+                onNavigateToSplitBill = {
+                    if (isCustomer) {
+                        navController.navigate("split_bill") { launchSingleTop = true }
+                    }
+                },
                 onNavigateToChatbot = {
                     navController.navigate("chatbot") { launchSingleTop = true }
                 },
@@ -241,6 +248,15 @@ private fun AuthenticatedApp(
                 factory = (LocalContext.current.applicationContext as MEbankingApplication).container.viewModelFactory,
             )
             FxRateScreen(
+                viewModel = viewModel,
+                onNavigateBack = { navController.popBackStack() },
+            )
+        }
+        composable("split_bill") {
+            val viewModel: SplitBillViewModel = viewModel(
+                factory = (LocalContext.current.applicationContext as MEbankingApplication).container.viewModelFactory,
+            )
+            SplitBillScreen(
                 viewModel = viewModel,
                 onNavigateBack = { navController.popBackStack() },
             )

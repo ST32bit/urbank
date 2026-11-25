@@ -92,6 +92,7 @@ fun HomeScreen(
     onNavigateToBeneficiaries: () -> Unit = {},
     onNavigateToLoanCalculator: () -> Unit = {},
     onNavigateToFxRates: () -> Unit = {},
+    onNavigateToSplitBill: () -> Unit = {},
     onNavigateToProfile: () -> Unit = {},
     onNavigateToAccountDetail: (Long) -> Unit = {},
     onLogout: () -> Unit = {},
@@ -122,6 +123,7 @@ fun HomeScreen(
         onNavigateToBeneficiaries = onNavigateToBeneficiaries,
         onNavigateToLoanCalculator = onNavigateToLoanCalculator,
         onNavigateToFxRates = onNavigateToFxRates,
+        onNavigateToSplitBill = onNavigateToSplitBill,
         onNavigateToProfile = onNavigateToProfile,
         onNavigateToAccountDetail = onNavigateToAccountDetail,
         onLogout = onLogout,
@@ -156,6 +158,7 @@ fun HomeScreen(
     onNavigateToBeneficiaries: () -> Unit = {},
     onNavigateToLoanCalculator: () -> Unit = {},
     onNavigateToFxRates: () -> Unit = {},
+    onNavigateToSplitBill: () -> Unit = {},
     onNavigateToProfile: () -> Unit = {},
     onNavigateToAccountDetail: (Long) -> Unit = {},
     onLogout: () -> Unit = {},
@@ -304,6 +307,7 @@ fun HomeScreen(
                 onNavigateToBeneficiaries = onNavigateToBeneficiaries,
                 onNavigateToLoanCalculator = onNavigateToLoanCalculator,
                 onNavigateToFxRates = onNavigateToFxRates,
+                onNavigateToSplitBill = onNavigateToSplitBill,
                 onNavigateToProfile = onNavigateToProfile,
                 onNavigateToAccountDetail = onNavigateToAccountDetail,
                 isCustomer = isCustomer,
@@ -375,6 +379,7 @@ private fun AccountsContent(
     onNavigateToBeneficiaries: () -> Unit,
     onNavigateToLoanCalculator: () -> Unit,
     onNavigateToFxRates: () -> Unit,
+    onNavigateToSplitBill: () -> Unit,
     onNavigateToProfile: () -> Unit,
     onNavigateToAccountDetail: (Long) -> Unit,
     isCustomer: Boolean,
@@ -411,6 +416,7 @@ private fun AccountsContent(
                 onNavigateToBeneficiaries = onNavigateToBeneficiaries,
                 onNavigateToLoanCalculator = onNavigateToLoanCalculator,
                 onNavigateToFxRates = onNavigateToFxRates,
+                onNavigateToSplitBill = onNavigateToSplitBill,
                 onNavigateToProfile = onNavigateToProfile,
                 onNavigateToBranchLocator = onNavigateToBranchLocator,
                 isCustomer = isCustomer,
@@ -464,6 +470,7 @@ private fun QuickActions(
     onNavigateToBeneficiaries: () -> Unit,
     onNavigateToLoanCalculator: () -> Unit,
     onNavigateToFxRates: () -> Unit,
+    onNavigateToSplitBill: () -> Unit,
     onNavigateToProfile: () -> Unit,
     onNavigateToBranchLocator: () -> Unit,
     isCustomer: Boolean,
@@ -613,7 +620,14 @@ private fun QuickActions(
                         onClick = onNavigateToFxRates,
                         modifier = Modifier.weight(1f),
                     )
-                    Spacer(Modifier.weight(1f))
+                    QuickActionCard(
+                        emoji = "🧾",
+                        title = "Chia hóa đơn",
+                        subtitle = "Tách bill & nhắc trả",
+                        iconBg = Color(0xFFEDE9FE),
+                        onClick = onNavigateToSplitBill,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             }
 
