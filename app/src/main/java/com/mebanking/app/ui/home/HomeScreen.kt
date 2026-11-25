@@ -90,6 +90,7 @@ fun HomeScreen(
     onNavigateToAnalytics: () -> Unit = {},
     onNavigateToRewards: () -> Unit = {},
     onNavigateToBeneficiaries: () -> Unit = {},
+    onNavigateToLoanCalculator: () -> Unit = {},
     onNavigateToProfile: () -> Unit = {},
     onNavigateToAccountDetail: (Long) -> Unit = {},
     onLogout: () -> Unit = {},
@@ -118,6 +119,7 @@ fun HomeScreen(
         onNavigateToAnalytics = onNavigateToAnalytics,
         onNavigateToRewards = onNavigateToRewards,
         onNavigateToBeneficiaries = onNavigateToBeneficiaries,
+        onNavigateToLoanCalculator = onNavigateToLoanCalculator,
         onNavigateToProfile = onNavigateToProfile,
         onNavigateToAccountDetail = onNavigateToAccountDetail,
         onLogout = onLogout,
@@ -150,6 +152,7 @@ fun HomeScreen(
     onNavigateToAnalytics: () -> Unit = {},
     onNavigateToRewards: () -> Unit = {},
     onNavigateToBeneficiaries: () -> Unit = {},
+    onNavigateToLoanCalculator: () -> Unit = {},
     onNavigateToProfile: () -> Unit = {},
     onNavigateToAccountDetail: (Long) -> Unit = {},
     onLogout: () -> Unit = {},
@@ -296,6 +299,7 @@ fun HomeScreen(
                 onNavigateToAnalytics = onNavigateToAnalytics,
                 onNavigateToRewards = onNavigateToRewards,
                 onNavigateToBeneficiaries = onNavigateToBeneficiaries,
+                onNavigateToLoanCalculator = onNavigateToLoanCalculator,
                 onNavigateToProfile = onNavigateToProfile,
                 onNavigateToAccountDetail = onNavigateToAccountDetail,
                 isCustomer = isCustomer,
@@ -365,6 +369,7 @@ private fun AccountsContent(
     onNavigateToAnalytics: () -> Unit,
     onNavigateToRewards: () -> Unit,
     onNavigateToBeneficiaries: () -> Unit,
+    onNavigateToLoanCalculator: () -> Unit,
     onNavigateToProfile: () -> Unit,
     onNavigateToAccountDetail: (Long) -> Unit,
     isCustomer: Boolean,
@@ -399,6 +404,7 @@ private fun AccountsContent(
                 onNavigateToAnalytics = onNavigateToAnalytics,
                 onNavigateToRewards = onNavigateToRewards,
                 onNavigateToBeneficiaries = onNavigateToBeneficiaries,
+                onNavigateToLoanCalculator = onNavigateToLoanCalculator,
                 onNavigateToProfile = onNavigateToProfile,
                 onNavigateToBranchLocator = onNavigateToBranchLocator,
                 isCustomer = isCustomer,
@@ -450,6 +456,7 @@ private fun QuickActions(
     onNavigateToAnalytics: () -> Unit,
     onNavigateToRewards: () -> Unit,
     onNavigateToBeneficiaries: () -> Unit,
+    onNavigateToLoanCalculator: () -> Unit,
     onNavigateToProfile: () -> Unit,
     onNavigateToBranchLocator: () -> Unit,
     isCustomer: Boolean,
@@ -581,7 +588,14 @@ private fun QuickActions(
                         onClick = onNavigateToBeneficiaries,
                         modifier = Modifier.weight(1f),
                     )
-                    Spacer(Modifier.weight(1f))
+                    QuickActionCard(
+                        emoji = "🧮",
+                        title = "Tính lãi vay EMI",
+                        subtitle = "Dự toán lịch trả góp",
+                        iconBg = Color(0xFFFEF3C7),
+                        onClick = onNavigateToLoanCalculator,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             }
 

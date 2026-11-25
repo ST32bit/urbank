@@ -16,6 +16,7 @@ import com.mebanking.app.ui.lifestyle.cinema.CinemaBookingViewModel
 import com.mebanking.app.ui.lifestyle.flights.FlightBookingViewModel
 import com.mebanking.app.ui.lifestyle.hotels.HotelBookingViewModel
 import com.mebanking.app.ui.lifestyle.shop.ShopViewModel
+import com.mebanking.app.ui.loan.LoanCalculatorViewModel
 import com.mebanking.app.ui.navigation.BranchLocatorViewModel
 import com.mebanking.app.ui.notifications.NotificationViewModel
 import com.mebanking.app.ui.officer.OfficerViewModel
@@ -186,6 +187,9 @@ class ViewModelFactory(
                     beneficiaryRepository = container.beneficiaryRepository,
                     sessionManager = container.sessionManager,
                 ) as T
+            }
+            modelClass.isAssignableFrom(LoanCalculatorViewModel::class.java) -> {
+                LoanCalculatorViewModel() as T
             }
             else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
         }

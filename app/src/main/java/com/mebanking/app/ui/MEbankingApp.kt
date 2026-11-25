@@ -31,6 +31,8 @@ import com.mebanking.app.ui.lifestyle.cinema.CinemaBookingScreen
 import com.mebanking.app.ui.lifestyle.flights.FlightBookingScreen
 import com.mebanking.app.ui.lifestyle.hotels.HotelBookingScreen
 import com.mebanking.app.ui.lifestyle.shop.ShopScreen
+import com.mebanking.app.ui.loan.LoanCalculatorScreen
+import com.mebanking.app.ui.loan.LoanCalculatorViewModel
 import com.mebanking.app.ui.navigation.BranchLocatorScreen
 import com.mebanking.app.ui.notifications.NotificationCenterScreen
 import com.mebanking.app.ui.officer.OfficerDashboardScreen
@@ -173,6 +175,9 @@ private fun AuthenticatedApp(
                         navController.navigate("beneficiaries") { launchSingleTop = true }
                     }
                 },
+                onNavigateToLoanCalculator = {
+                    navController.navigate("loan_calculator") { launchSingleTop = true }
+                },
                 onNavigateToChatbot = {
                     navController.navigate("chatbot") { launchSingleTop = true }
                 },
@@ -215,6 +220,15 @@ private fun AuthenticatedApp(
                 onNavigateToTransfer = { targetAcc ->
                     navController.navigate("transfer?targetAccount=$targetAcc")
                 },
+            )
+        }
+        composable("loan_calculator") {
+            val viewModel: LoanCalculatorViewModel = viewModel(
+                factory = (LocalContext.current.applicationContext as MEbankingApplication).container.viewModelFactory,
+            )
+            LoanCalculatorScreen(
+                viewModel = viewModel,
+                onNavigateBack = { navController.popBackStack() },
             )
         }
         composable("my_qr") {
