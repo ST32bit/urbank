@@ -19,6 +19,8 @@ interface CardRepository {
     suspend fun updateDailyLimit(cardId: Long, newLimit: Long): Result<Unit>
     suspend fun updateCardSkin(cardId: Long, skin: CardSkin): Result<Unit>
     suspend fun issueVirtualCard(userId: Long, accountId: Long, holderName: String): Result<BankCard>
+    suspend fun lockAllCardsForUser(userId: Long): Result<Int> = Result.success(0)
+    suspend fun unlockAllCardsForUser(userId: Long): Result<Int> = Result.success(0)
 }
 
 class DefaultCardRepository : CardRepository {
@@ -134,6 +136,32 @@ class DefaultCardRepository : CardRepository {
         )
         _cards.update { it + newCard }
         return Result.success(newCard)
+    }
+
+    override suspend fun lockAllCardsForUser(userId: Long): Result<Int> {
+        var lockedCount = 0
+        _cards.update { list ->
+            list.map { card ->
+                if (card.userId == userId) {
+                    lockedCount++
+                    card.copy(isLocked = true)
+                } else card
+            }
+        }
+        return Result.success(lockedCount)
+    }
+
+    override suspend fun unlockAllCardsForUser(userId: Long): Result<Int> {
+        var unlockedCount = 0
+        _cards.update { list ->
+            list.map { card ->
+                if (card.userId == userId) {
+                    unlockedCount++
+                    card.copy(isLocked = false)
+                } else card
+            }
+        }
+        return Result.success(unlockedCount)
     }
 
     private companion object {

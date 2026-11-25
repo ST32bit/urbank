@@ -45,3 +45,25 @@ data class LoginAuditLog(
     val isSuccess: Boolean,
     val failureReason: String? = null,
 )
+
+enum class SecurityLevel(val label: String) {
+    EXCELLENT("AN TOÀN TUYỆT ĐỐI"),
+    GOOD("BẢO MẬT TỐT"),
+    FAIR("CẦN CẢI THIỆN"),
+    AT_RISK("NGUY CƠ CAO"),
+}
+
+data class SecurityRecommendation(
+    val id: String,
+    val title: String,
+    val description: String,
+    val pointsGain: Int,
+    val isCompleted: Boolean,
+)
+
+data class SecurityHealthScore(
+    val score: Int,
+    val maxScore: Int = 100,
+    val level: SecurityLevel,
+    val recommendations: List<SecurityRecommendation>,
+)

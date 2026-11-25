@@ -26,6 +26,7 @@ import com.mebanking.app.ui.qr.MyQrViewModel
 import com.mebanking.app.ui.rewards.RewardsViewModel
 import com.mebanking.app.ui.savings.SavingsViewModel
 import com.mebanking.app.ui.scheduled.ScheduledTransferViewModel
+import com.mebanking.app.ui.security.SecurityCenterViewModel
 import com.mebanking.app.ui.splitbill.SplitBillViewModel
 import com.mebanking.app.ui.transfer.TransferViewModel
 import com.mebanking.app.ui.withdraw.WithdrawViewModel
@@ -209,6 +210,14 @@ class ViewModelFactory(
                 ScheduledTransferViewModel(
                     accountRepository = container.accountRepository,
                     beneficiaryRepository = container.beneficiaryRepository,
+                    sessionManager = container.sessionManager,
+                ) as T
+            }
+            modelClass.isAssignableFrom(SecurityCenterViewModel::class.java) -> {
+                SecurityCenterViewModel(
+                    securityRepository = container.securityRepository,
+                    cardRepository = container.cardRepository,
+                    notificationRepository = container.notificationRepository,
                     sessionManager = container.sessionManager,
                 ) as T
             }

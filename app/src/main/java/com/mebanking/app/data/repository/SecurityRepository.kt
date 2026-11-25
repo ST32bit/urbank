@@ -26,4 +26,6 @@ interface SecurityRepository {
     suspend fun changeSmartOtpPin(userId: Long, oldPin: String, newPin: String): Result<Unit>
     suspend fun triggerEmergencyLock(userId: Long): Result<Unit>
     suspend fun unlockEmergency(userId: Long): Result<Unit>
+    suspend fun activatePanicFreeze(userId: Long): Result<Unit>
+    suspend fun deactivatePanicFreeze(userId: Long, pin: String): Result<Boolean>
 }

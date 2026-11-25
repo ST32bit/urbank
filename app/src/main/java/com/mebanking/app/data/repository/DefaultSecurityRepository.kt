@@ -276,6 +276,8 @@ class DefaultSecurityRepository(
         return Result.success(Unit)
     }
 
+    private val previousLimitsMap = MutableStateFlow<Map<Long, TransactionLimits>>(emptyMap())
+
     override suspend fun triggerEmergencyLock(userId: Long): Result<Unit> {
         val current = settingsMap.value[userId] ?: SecuritySettings(userId = userId)
         val updated = current.copy(isEmergencyLocked = true)
@@ -308,5 +310,53 @@ class DefaultSecurityRepository(
         )
 
         return Result.success(Unit)
+    }
+
+    override suspend fun activatePanicFreeze(userId: Long): Result<Unit> {
+        val currentSettings = settingsMap.value[userId] ?: SecuritySettings(userId = userId)
+        val currentLimits = limitsMap.value[userId] ?: TransactionLimits(userId = userId)
+        if (!currentSettings.isEmergencyLocked) {
+            previousLimitsMap.update { it + (userId to currentLimits) }
+        }
+        limitsMap.update {
+            it + (
+                userId to currentLimits.copy(
+                    perTransactionLimit = 0L,
+                    dailyTransferLimit = 0L,
+                    dailyBillLimit = 0L,
+                )
+            )
+        }
+        settingsMap.update { it + (userId to currentSettings.copy(isEmergencyLocked = true)) }
+
+        notificationRepository.addNotification(
+            BankNotification(
+                userId = userId,
+                title = "🚨 KHÓA KHẨN CẤP (PANIC FREEZE)",
+                message = "Đã đóng băng toàn bộ thẻ ATM/Visa và hạ hạn mức giao dịch về 0đ theo yêu cầu bảo mật 1-chạm.",
+                type = NotificationType.SECURITY,
+            )
+        )
+        return Result.success(Unit)
+    }
+
+    override suspend fun deactivatePanicFreeze(userId: Long, pin: String): Result<Boolean> {
+        if (pin != "123456" && pin != "000000") {
+            return Result.failure(DomainError.InvalidData("Mã PIN Smart OTP không chính xác"))
+        }
+        val currentSettings = settingsMap.value[userId] ?: SecuritySettings(userId = userId)
+        val restoredLimits = previousLimitsMap.value[userId] ?: TransactionLimits(userId = userId)
+        limitsMap.update { it + (userId to restoredLimits) }
+        settingsMap.update { it + (userId to currentSettings.copy(isEmergencyLocked = false)) }
+
+        notificationRepository.addNotification(
+            BankNotification(
+                userId = userId,
+                title = "🔓 Đã gỡ Khóa Khẩn Cấp",
+                message = "Tài khoản, thẻ và hạn mức giao dịch đã được khôi phục an toàn bằng mã PIN Smart OTP.",
+                type = NotificationType.SECURITY,
+            )
+        )
+        return Result.success(true)
     }
 }

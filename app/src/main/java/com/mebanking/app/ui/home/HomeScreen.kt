@@ -99,6 +99,7 @@ fun HomeScreen(
     onNavigateToSplitBill: () -> Unit = {},
     onNavigateToScheduledTransfer: () -> Unit = {},
     onNavigateToProfile: () -> Unit = {},
+    onNavigateToSecurityCenter: () -> Unit = {},
     onNavigateToAccountDetail: (Long) -> Unit = {},
     onLogout: () -> Unit = {},
     isCustomer: Boolean = true,
@@ -131,6 +132,7 @@ fun HomeScreen(
         onNavigateToSplitBill = onNavigateToSplitBill,
         onNavigateToScheduledTransfer = onNavigateToScheduledTransfer,
         onNavigateToProfile = onNavigateToProfile,
+        onNavigateToSecurityCenter = onNavigateToSecurityCenter,
         onNavigateToAccountDetail = onNavigateToAccountDetail,
         onLogout = onLogout,
         isCustomer = isCustomer,
@@ -167,6 +169,7 @@ fun HomeScreen(
     onNavigateToSplitBill: () -> Unit = {},
     onNavigateToScheduledTransfer: () -> Unit = {},
     onNavigateToProfile: () -> Unit = {},
+    onNavigateToSecurityCenter: () -> Unit = {},
     onNavigateToAccountDetail: (Long) -> Unit = {},
     onLogout: () -> Unit = {},
     isCustomer: Boolean = true,
@@ -317,6 +320,7 @@ fun HomeScreen(
                 onNavigateToSplitBill = onNavigateToSplitBill,
                 onNavigateToScheduledTransfer = onNavigateToScheduledTransfer,
                 onNavigateToProfile = onNavigateToProfile,
+                onNavigateToSecurityCenter = onNavigateToSecurityCenter,
                 onNavigateToAccountDetail = onNavigateToAccountDetail,
                 isCustomer = isCustomer,
                 modifier = Modifier.padding(innerPadding),
@@ -390,6 +394,7 @@ private fun AccountsContent(
     onNavigateToSplitBill: () -> Unit,
     onNavigateToScheduledTransfer: () -> Unit,
     onNavigateToProfile: () -> Unit,
+    onNavigateToSecurityCenter: () -> Unit = {},
     onNavigateToAccountDetail: (Long) -> Unit,
     isCustomer: Boolean,
     modifier: Modifier = Modifier,
@@ -428,6 +433,7 @@ private fun AccountsContent(
                 onNavigateToSplitBill = onNavigateToSplitBill,
                 onNavigateToScheduledTransfer = onNavigateToScheduledTransfer,
                 onNavigateToProfile = onNavigateToProfile,
+                onNavigateToSecurityCenter = onNavigateToSecurityCenter,
                 onNavigateToBranchLocator = onNavigateToBranchLocator,
                 isCustomer = isCustomer,
             )
@@ -483,6 +489,7 @@ private fun QuickActions(
     onNavigateToSplitBill: () -> Unit,
     onNavigateToScheduledTransfer: () -> Unit,
     onNavigateToProfile: () -> Unit,
+    onNavigateToSecurityCenter: () -> Unit,
     onNavigateToBranchLocator: () -> Unit,
     isCustomer: Boolean,
 ) {
@@ -560,6 +567,9 @@ private fun QuickActions(
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
+                    item {
+                        LifestyleCarouselCard("🛡️", "Bảo mật VIP", "Panic Freeze & Điểm 100%", Color(0xFFFEE2E2), onNavigateToSecurityCenter)
+                    }
                     item {
                         LifestyleCarouselCard("💬", "Trợ lý AI", "Hỏi đáp thông minh", Color(0xFFF3E8FF), onNavigateToChatbot)
                     }

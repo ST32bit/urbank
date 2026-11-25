@@ -49,6 +49,7 @@ import com.mebanking.app.ui.rewards.RewardsScreen
 import com.mebanking.app.ui.savings.SavingsScreen
 import com.mebanking.app.ui.scheduled.ScheduledTransferScreen
 import com.mebanking.app.ui.scheduled.ScheduledTransferViewModel
+import com.mebanking.app.ui.security.SecurityCenterScreen
 import com.mebanking.app.ui.splitbill.SplitBillScreen
 import com.mebanking.app.ui.splitbill.SplitBillViewModel
 import com.mebanking.app.ui.transfer.TransferScreen
@@ -229,6 +230,11 @@ private fun AuthenticatedApp(
                 onNavigateToChatbot = {
                     navController.navigate("chatbot") { launchSingleTop = true }
                 },
+                onNavigateToSecurityCenter = {
+                    if (isCustomer) {
+                        navController.navigate("security_center") { launchSingleTop = true }
+                    }
+                },
                 onNavigateToAccountDetail = { accountId ->
                     navController.navigate("account_detail/$accountId") { launchSingleTop = true }
                 },
@@ -328,6 +334,11 @@ private fun AuthenticatedApp(
             ProfileScreen(
                 onBack = { navController.popBackStack() },
                 onLogout = onLogout,
+            )
+        }
+        composable("security_center") {
+            SecurityCenterScreen(
+                onBack = { navController.popBackStack() },
             )
         }
         composable("deposit") {

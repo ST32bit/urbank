@@ -1,7 +1,10 @@
 package com.mebanking.app.ui.officer
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -10,8 +13,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -24,12 +31,20 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
+import com.mebanking.app.ui.theme.ForestDark
+import com.mebanking.app.ui.theme.ForestPrimary
+import com.mebanking.app.ui.theme.MintNeon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -121,10 +136,23 @@ fun OfficerDashboardContent(
         modifier = modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = { Text("Quản trị Cán bộ (Officer)") },
+                title = {
+                    Column {
+                        Text(
+                            text = "Cổng Giao dịch viên (Officer)",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                        )
+                        Text(
+                            text = "Quản lý hồ sơ khách hàng & lãi suất",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                },
                 actions = {
                     TextButton(onClick = onLogout) {
-                        Text("Đăng xuất")
+                        Text("Đăng xuất", fontWeight = FontWeight.SemiBold)
                     }
                 },
             )
@@ -135,16 +163,16 @@ fun OfficerDashboardContent(
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
-            TabRow(selectedTabIndex = selectedTab) {
+            PrimaryTabRow(selectedTabIndex = selectedTab) {
                 Tab(
                     selected = selectedTab == 0,
                     onClick = { selectedTab = 0 },
-                    text = { Text("Khách hàng") },
+                    text = { Text("👥 Khách hàng (${uiState.customers.size})", fontWeight = FontWeight.SemiBold) },
                 )
                 Tab(
                     selected = selectedTab == 1,
                     onClick = { selectedTab = 1 },
-                    text = { Text("Mở tài khoản") },
+                    text = { Text("➕ Mở tài khoản", fontWeight = FontWeight.SemiBold) },
                 )
             }
 
@@ -244,11 +272,44 @@ private fun CustomerListTab(
             .fillMaxSize()
             .padding(16.dp),
     ) {
+        // Officer Overview Hero Card
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Brush.linearGradient(listOf(ForestPrimary, ForestDark)))
+                    .padding(16.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column {
+                        Text("Tổng khách hàng", color = MintNeon, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        Text("${uiState.customers.size}", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text("Đã xác thực eKYC", color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp)
+                        val verifiedCount = uiState.customers.count { it.kycVerified }
+                        Text("$verifiedCount / ${uiState.customers.size} hồ sơ", color = MintNeon, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
         OutlinedTextField(
             value = uiState.searchQuery,
             onValueChange = onSearchQueryChanged,
             modifier = Modifier.fillMaxWidth(),
             label = { Text("Tìm kiếm khách hàng (Tên, SĐT, Email)") },
+            shape = RoundedCornerShape(14.dp),
             singleLine = true,
         )
 
@@ -265,9 +326,15 @@ private fun CustomerListTab(
                     val isSelected = uiState.selectedCustomer?.id == customer.id
                     Card(
                         onClick = { onCustomerSelected(customer) },
+                        shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(
-                            containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                            containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f) else MaterialTheme.colorScheme.surface,
                         ),
+                        border = BorderStroke(
+                            width = if (isSelected) 1.5.dp else 1.dp,
+                            color = if (isSelected) ForestPrimary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                        ),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(modifier = Modifier.padding(14.dp)) {
@@ -276,23 +343,51 @@ private fun CustomerListTab(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(
-                                    text = customer.fullName,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                                Text(
-                                    text = if (customer.kycVerified) "✓ eKYC Đạt" else "⚠ Chưa eKYC",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (customer.kycVerified) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                                    fontWeight = FontWeight.Bold,
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .clip(CircleShape)
+                                            .background(ForestPrimary.copy(alpha = 0.14f)),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = customer.fullName.firstOrNull()?.uppercase() ?: "K",
+                                            fontWeight = FontWeight.Bold,
+                                            color = ForestPrimary,
+                                        )
+                                    }
+                                    Column {
+                                        Text(
+                                            text = customer.fullName,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                        Text(
+                                            text = "@${customer.username} • ${customer.phone}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = if (customer.kycVerified) Color(0xFFDCFCE7) else Color(0xFFFEE2E2),
+                                ) {
+                                    Text(
+                                        text = if (customer.kycVerified) "✓ eKYC Đạt" else "⚠ Chưa eKYC",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (customer.kycVerified) Color(0xFF047857) else Color(0xFFDC2626),
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    )
+                                }
                             }
-                            Text(
-                                text = "Username: ${customer.username} • SĐT: ${customer.phone}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = "Email: ${customer.email}",
                                 style = MaterialTheme.typography.bodySmall,
