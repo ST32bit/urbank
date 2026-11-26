@@ -1,5 +1,6 @@
 package com.mebanking.app.ui.loan
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -41,6 +42,11 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.ShoppingBag
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -114,26 +120,51 @@ fun LoanCalculatorScreen(
         ) {
             // 1. Presets Row
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         text = "Gói vay tham khảo nhanh",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onBackground,
                     )
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(uiState.presets, key = { it.id }) { preset ->
                             val selected = uiState.selectedPresetId == preset.id
-                            FilterChip(
-                                selected = selected,
+                            val titleLower = preset.title.lowercase()
+                            val presetIcon = when {
+                                titleLower.contains("nhà") || titleLower.contains("bđs") -> Icons.Rounded.Home
+                                titleLower.contains("ô tô") || titleLower.contains("xe") -> Icons.Rounded.DirectionsCar
+                                titleLower.contains("tiêu dùng") || titleLower.contains("mua") -> Icons.Rounded.ShoppingBag
+                                else -> Icons.Rounded.AccountBalance
+                            }
+                            Surface(
                                 onClick = { viewModel.onPresetSelected(preset) },
-                                label = {
-                                    Text("${preset.emoji} ${preset.title}")
-                                },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = ForestPrimary.copy(alpha = 0.14f),
-                                    selectedLabelColor = ForestPrimary,
+                                shape = RoundedCornerShape(50),
+                                color = if (selected) ForestPrimary else MaterialTheme.colorScheme.surface,
+                                border = if (selected) null else BorderStroke(
+                                    0.8.dp,
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
                                 ),
-                            )
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = presetIcon,
+                                        contentDescription = null,
+                                        tint = if (selected) Color.White else MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Text(
+                                        text = preset.title,
+                                        fontSize = 13.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -312,12 +343,12 @@ fun LoanCalculatorScreen(
                                 val selected = uiState.method == method
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
-                                    color = if (selected) ForestPrimary.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                                    color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .border(
-                                            width = if (selected) 1.5.dp else 1.dp,
-                                            color = if (selected) ForestPrimary else Color.Transparent,
+                                            width = if (selected) 1.2.dp else 0.8.dp,
+                                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
                                             shape = RoundedCornerShape(12.dp),
                                         )
                                         .clip(RoundedCornerShape(12.dp))
@@ -332,14 +363,17 @@ fun LoanCalculatorScreen(
                                             modifier = Modifier
                                                 .size(18.dp)
                                                 .clip(CircleShape)
-                                                .background(if (selected) ForestPrimary else Color.LightGray),
+                                                .background(
+                                                    if (selected) MaterialTheme.colorScheme.primary
+                                                    else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+                                                ),
                                         )
                                         Column {
                                             Text(
                                                 text = method.displayName,
                                                 fontWeight = FontWeight.SemiBold,
                                                 fontSize = 14.sp,
-                                                color = if (selected) ForestPrimary else MaterialTheme.colorScheme.onSurface,
+                                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                                             )
                                             Text(
                                                 text = method.subtitle,
@@ -413,164 +447,221 @@ private fun LoanSummaryHeroCard(
     onViewSchedule: () -> Unit,
 ) {
     val result = uiState.result
-    val principalColor = Color(0xFF10B981)
-    val interestColor = Color(0xFFF59E0B)
+    val principalColor = Color(0xFF34D399)
+    val interestColor = Color(0xFFFBBF24)
 
-    Card(
-        shape = RoundedCornerShape(24.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(Color(0xFF0B1228), Color(0xFF311B4F)),
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(
+                        Color(0xFF312E81),
+                        Color(0xFF4338CA),
+                        Color(0xFF4F46E5),
                     )
                 )
-                .padding(20.dp),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Ước tính trả hàng tháng",
-                            color = MintNeon,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = CurrencyFormatter.formatVnd(result.firstMonthPayment),
-                            color = Color.White,
-                            fontSize = 24.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                        )
-                        Text(
-                            text = "Kỳ đầu tiên • ${uiState.termMonths} tháng",
-                            color = Color.White.copy(alpha = 0.8f),
-                            fontSize = 12.sp,
-                        )
-                    }
-
-                    // Donut Chart
-                    Box(
-                        modifier = Modifier.size(92.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Canvas(modifier = Modifier.size(84.dp)) {
-                            val strokeWidth = 14.dp.toPx()
-                            val principalSweep = result.principalRatio * 360f
-                            val interestSweep = result.interestRatio * 360f
-
-                            drawArc(
-                                color = principalColor,
-                                startAngle = -90f,
-                                sweepAngle = principalSweep,
-                                useCenter = false,
-                                style = Stroke(width = strokeWidth, cap = StrokeCap.Butt),
-                            )
-                            drawArc(
-                                color = interestColor,
-                                startAngle = -90f + principalSweep,
-                                sweepAngle = interestSweep,
-                                useCenter = false,
-                                style = Stroke(width = strokeWidth, cap = StrokeCap.Butt),
-                            )
-                        }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = "${(result.principalRatio * 100).toInt()}%",
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
-                            )
-                            Text(
-                                text = "Gốc",
-                                color = Color.White.copy(alpha = 0.7f),
-                                fontSize = 10.sp,
-                            )
-                        }
-                    }
+            )
+            .border(
+                width = 1.dp,
+                color = Color.White.copy(alpha = 0.16f),
+                shape = RoundedCornerShape(24.dp),
+            )
+            .padding(20.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "ƯỚC TÍNH TRẢ HÀNG THÁNG",
+                        color = Color.White.copy(alpha = 0.78f),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.7.sp,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = CurrencyFormatter.formatVnd(result.firstMonthPayment),
+                        color = Color.White,
+                        fontSize = 26.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "Kỳ đầu tiên · ${uiState.termMonths} tháng",
+                        color = Color.White.copy(alpha = 0.80f),
+                        fontSize = 12.sp,
+                    )
                 }
 
-                HorizontalDivider(color = Color.White.copy(alpha = 0.2f))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                // Donut Chart
+                Box(
+                    modifier = Modifier.size(92.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Column {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(principalColor))
-                            Text("Tiền gốc vay", color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp)
+                    Canvas(modifier = Modifier.size(84.dp)) {
+                        val strokeWidth = 13.dp.toPx()
+                        val principalSweep = result.principalRatio * 360f
+                        val interestSweep = result.interestRatio * 360f
+
+                        drawArc(
+                            color = principalColor,
+                            startAngle = -90f,
+                            sweepAngle = principalSweep,
+                            useCenter = false,
+                            style = Stroke(width = strokeWidth, cap = StrokeCap.Butt),
+                        )
+                        drawArc(
+                            color = interestColor,
+                            startAngle = -90f + principalSweep,
+                            sweepAngle = interestSweep,
+                            useCenter = false,
+                            style = Stroke(width = strokeWidth, cap = StrokeCap.Butt),
+                        )
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = "${(result.principalRatio * 100).toInt()}%",
+                            color = Color.White,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 14.sp,
+                        )
+                        Text(
+                            text = "Gốc",
+                            color = Color.White.copy(alpha = 0.78f),
+                            fontSize = 10.sp,
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color.White.copy(alpha = 0.12f),
+                    border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.18f)),
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(principalColor)
+                            )
+                            Text(
+                                text = "Tiền gốc vay",
+                                color = Color.White.copy(alpha = 0.80f),
+                                fontSize = 11.sp,
+                            )
                         }
+                        Spacer(Modifier.height(4.dp))
                         Text(
                             text = CurrencyFormatter.formatVnd(result.principalAmount),
                             color = Color.White,
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp,
+                            maxLines = 1,
                         )
                     }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(interestColor))
-                            Text("Tổng lãi dự kiến", color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp)
+                }
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color.White.copy(alpha = 0.12f),
+                    border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.18f)),
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(interestColor)
+                            )
+                            Text(
+                                text = "Tổng lãi dự kiến",
+                                color = Color.White.copy(alpha = 0.80f),
+                                fontSize = 11.sp,
+                            )
                         }
+                        Spacer(Modifier.height(4.dp))
                         Text(
                             text = CurrencyFormatter.formatVnd(result.totalInterest),
                             color = Color(0xFFFDE68A),
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp,
+                            maxLines = 1,
                         )
                     }
                 }
+            }
 
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color.White.copy(alpha = 0.12f),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = "Tổng gốc + lãi phải trả",
-                            color = Color.White,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                        )
-                        Text(
-                            text = CurrencyFormatter.formatVnd(result.totalPayment),
-                            color = MintNeon,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                        )
-                    }
-                }
-
-                Button(
-                    onClick = onViewSchedule,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color.White,
-                        contentColor = ForestPrimary,
-                    ),
-                    shape = RoundedCornerShape(12.dp),
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = Color.White.copy(alpha = 0.16f),
+                border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.22f)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "📅 Xem bảng lịch trả nợ chi tiết",
-                        fontWeight = FontWeight.Bold,
+                        text = "Tổng gốc + lãi phải trả",
+                        color = Color.White.copy(alpha = 0.92f),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Text(
+                        text = CurrencyFormatter.formatVnd(result.totalPayment),
+                        color = Color(0xFF6EE7B7),
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.ExtraBold,
                     )
                 }
+            }
+
+            Button(
+                onClick = onViewSchedule,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(46.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color.White,
+                    contentColor = ForestPrimary,
+                ),
+                shape = RoundedCornerShape(50),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.CalendarMonth,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "Xem bảng lịch trả nợ chi tiết",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                )
             }
         }
     }
@@ -607,7 +698,7 @@ private fun ScheduleTableRow(row: AmortizationRow) {
             text = "T${row.month}",
             fontWeight = FontWeight.SemiBold,
             fontSize = 12.sp,
-            color = ForestPrimary,
+            color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.weight(0.6f),
         )
         Text(
