@@ -529,141 +529,57 @@ private fun FloatingAssistantBubble(
                     offsetY += dragAmount.y
                 }
             }
-            .size(64.dp),
+            .size(56.dp),
         contentAlignment = Alignment.Center,
     ) {
-        // Soft ambient outer glow halo
         Box(
             modifier = Modifier
-                .size(64.dp)
-                .clip(CircleShape)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            Color(0xFFA855F7).copy(alpha = 0.42f),
-                            Color(0xFF5B5FE9).copy(alpha = 0.16f),
-                            Color.Transparent,
-                        )
-                    )
-                ),
-        )
-
-        // 3D Crystal Sphere Button
-        Box(
-            modifier = Modifier
-                .size(56.dp)
+                .size(50.dp)
                 .shadow(
-                    elevation = 16.dp,
+                    elevation = 10.dp,
                     shape = CircleShape,
-                    ambientColor = Color(0xFFA855F7),
+                    ambientColor = Color(0xFF4F46E5),
                     spotColor = Color(0xFF070B1A),
                 )
                 .clip(CircleShape)
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(
+                            Color(0xFF28326B),
+                            Color(0xFF1A2044),
+                        )
+                    )
+                )
+                .border(
+                    width = 1.dp,
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            Color(0xFF7DD3FC).copy(alpha = 0.65f),
+                            Color(0xFF818CF8).copy(alpha = 0.35f),
+                        )
+                    ),
+                    shape = CircleShape,
+                )
                 .clickable(onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val r = size.minDimension / 2f
-                val lightCenter = Offset(size.width * 0.30f, size.height * 0.26f)
-
-                // 1. Main 3D off-center sphere body shading
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colorStops = arrayOf(
-                            0.00f to Color(0xFFE0E7FF),
-                            0.22f to Color(0xFFA855F7),
-                            0.58f to Color(0xFF5B5FE9),
-                            0.88f to Color(0xFF1A1B4B),
-                            1.00f to Color(0xFF090E21),
-                        ),
-                        center = lightCenter,
-                        radius = size.width * 0.92f,
-                    ),
-                    radius = r,
-                )
-
-                // 2. Warm bottom-right bounce light (peony coral-gold reflection)
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            Color(0xFFF59E0B).copy(alpha = 0.30f),
-                            Color(0xFFFB7185).copy(alpha = 0.14f),
-                            Color.Transparent,
-                        ),
-                        center = Offset(size.width * 0.80f, size.height * 0.82f),
-                        radius = size.width * 0.55f,
-                    ),
-                    radius = r,
-                )
-
-                // 3. Glossy specular glass highlight at top-left
-                drawOval(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = 0.62f),
-                            Color.White.copy(alpha = 0.12f),
-                            Color.Transparent,
-                        ),
-                        startY = size.height * 0.06f,
-                        endY = size.height * 0.44f,
-                    ),
-                    topLeft = Offset(size.width * 0.18f, size.height * 0.08f),
-                    size = Size(size.width * 0.50f, size.height * 0.28f),
-                )
-
-                // 4. Subtle 3D rim light border
-                drawCircle(
-                    brush = Brush.linearGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = 0.70f),
-                            Color(0xFF7DD3FC).copy(alpha = 0.35f),
-                            Color(0xFFFBBF24).copy(alpha = 0.45f),
-                        ),
-                        start = Offset.Zero,
-                        end = Offset(size.width, size.height),
-                    ),
-                    radius = r - 1.dp.toPx(),
-                    style = Stroke(width = 1.5.dp.toPx()),
-                )
-            }
-
-            // Icon drop-shadow for 3D depth inside the orb
-            Icon(
-                imageVector = Icons.Rounded.AutoAwesome,
-                contentDescription = null,
-                tint = Color(0xFF0B1228).copy(alpha = 0.48f),
-                modifier = Modifier
-                    .offset(x = 1.dp, y = 2.dp)
-                    .size(26.dp),
-            )
             Icon(
                 imageVector = Icons.Rounded.AutoAwesome,
                 contentDescription = "Trợ lý ảo AI",
-                tint = Color.White,
-                modifier = Modifier.size(26.dp),
+                tint = Color(0xFF7DD3FC),
+                modifier = Modifier.size(22.dp),
             )
         }
 
-        // 3D glossy golden status sphere
+        // Clean online indicator dot
         Box(
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(4.dp)
-                .size(13.dp)
-                .shadow(4.dp, CircleShape)
+                .padding(3.dp)
+                .size(10.dp)
                 .clip(CircleShape)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            Color(0xFFFFFBEB),
-                            Color(0xFFFBBF24),
-                            Color(0xFFB45309),
-                        ),
-                        center = Offset(4f, 4f),
-                        radius = 18f,
-                    )
-                )
-                .border(1.5.dp, Color(0xFF0B1228), CircleShape),
+                .background(Color(0xFF34D399))
+                .border(1.5.dp, Color(0xFF121830), CircleShape),
         )
     }
 }
