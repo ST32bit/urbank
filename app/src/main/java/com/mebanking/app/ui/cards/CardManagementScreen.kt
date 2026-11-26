@@ -320,20 +320,21 @@ fun CardManagementScreen(
                     Card(
                         shape = RoundedCornerShape(20.dp),
                         colors = CardDefaults.cardColors(
-                            containerColor = if (selectedCard.isLocked) Color(0xFFFEF2F2) else MaterialTheme.colorScheme.surface,
+                            containerColor = if (selectedCard.isLocked) Color(0xFFEF4444).copy(alpha = 0.12f) else MaterialTheme.colorScheme.surface,
                         ),
                         border = BorderStroke(
-                            1.dp,
-                            if (selectedCard.isLocked) Color(0xFFFCA5A5) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                            0.8.dp,
+                            if (selectedCard.isLocked) Color(0xFFEF4444).copy(alpha = 0.45f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
                         ),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
+                        val lockTint = if (selectedCard.isLocked) Color(0xFFF87171) else Color(0xFF818CF8)
                         CardSettingRow(
                             icon = if (selectedCard.isLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
-                            iconTint = if (selectedCard.isLocked) Color(0xFFDC2626) else Color(0xFF5B5FE9),
-                            iconBg = if (selectedCard.isLocked) Color(0xFFFEE2E2) else Color(0xFFEEF2FF),
+                            iconTint = lockTint,
+                            iconBg = lockTint.copy(alpha = 0.14f),
                             title = if (selectedCard.isLocked) "Thẻ đang tạm khóa" else "Khóa thẻ an toàn",
-                            titleColor = if (selectedCard.isLocked) Color(0xFFDC2626) else MaterialTheme.colorScheme.onSurface,
+                            titleColor = if (selectedCard.isLocked) Color(0xFFF87171) else MaterialTheme.colorScheme.onSurface,
                             subtitle = if (selectedCard.isLocked) "Chạm để kích hoạt lại thẻ ngay" else "Tạm ngưng mọi giao dịch thanh toán",
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                             trailing = {
@@ -342,7 +343,10 @@ fun CardManagementScreen(
                                     onCheckedChange = { viewModel.toggleCardLock(selectedCard.id) },
                                     colors = SwitchDefaults.colors(
                                         checkedThumbColor = Color.White,
-                                        checkedTrackColor = Color(0xFFDC2626),
+                                        checkedTrackColor = Color(0xFFEF4444),
+                                        uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                        uncheckedBorderColor = MaterialTheme.colorScheme.outlineVariant,
                                     ),
                                 )
                             },
@@ -357,20 +361,28 @@ fun CardManagementScreen(
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.surface,
                         ),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                            val onlineTint = Color(0xFF60A5FA)
                             CardSettingRow(
                                 icon = Icons.Rounded.Language,
-                                iconTint = Color(0xFF4F7DF3),
-                                iconBg = Color(0xFFE0E7FF),
+                                iconTint = onlineTint,
+                                iconBg = onlineTint.copy(alpha = 0.14f),
                                 title = "Thanh toán trực tuyến",
                                 subtitle = "E-commerce: Shopee, Lazada, Grab, Netflix",
                                 trailing = {
                                     Switch(
                                         checked = selectedCard.isOnlinePaymentEnabled,
                                         onCheckedChange = { viewModel.toggleOnlinePayment(selectedCard.id) },
+                                        colors = SwitchDefaults.colors(
+                                            checkedThumbColor = Color.White,
+                                            checkedTrackColor = Color(0xFF6366F1),
+                                            uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                            uncheckedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                                        ),
                                     )
                                 },
                             )
@@ -380,16 +392,24 @@ fun CardManagementScreen(
                                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
                             )
 
+                            val intlTint = Color(0xFFA78BFA)
                             CardSettingRow(
                                 icon = Icons.Rounded.Flight,
-                                iconTint = Color(0xFF8B5CF6),
-                                iconBg = Color(0xFFF3F0FF),
+                                iconTint = intlTint,
+                                iconBg = intlTint.copy(alpha = 0.14f),
                                 title = "Thanh toán quốc tế",
                                 subtitle = "Chi tiêu POS & online ngoại tệ",
                                 trailing = {
                                     Switch(
                                         checked = selectedCard.isInternationalPaymentEnabled,
                                         onCheckedChange = { viewModel.toggleInternationalPayment(selectedCard.id) },
+                                        colors = SwitchDefaults.colors(
+                                            checkedThumbColor = Color.White,
+                                            checkedTrackColor = Color(0xFF6366F1),
+                                            uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                            uncheckedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                                        ),
                                     )
                                 },
                             )
@@ -404,17 +424,18 @@ fun CardManagementScreen(
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.surface,
                         ),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                            val limitTint = Color(0xFFFBBF24)
                             CardSettingRow(
                                 icon = Icons.Rounded.Analytics,
-                                iconTint = Color(0xFFD97706),
-                                iconBg = Color(0xFFFEF3C7),
+                                iconTint = limitTint,
+                                iconBg = limitTint.copy(alpha = 0.14f),
                                 title = "Hạn mức chi tiêu ngày",
                                 subtitle = CurrencyFormatter.formatVnd(selectedCard.dailyLimit),
-                                subtitleColor = MaterialTheme.colorScheme.primary,
+                                subtitleColor = Color(0xFF93C5FD),
                                 subtitleBold = true,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(12.dp))
@@ -430,10 +451,11 @@ fun CardManagementScreen(
                                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
                             )
 
+                            val pinTint = Color(0xFF818CF8)
                             CardSettingRow(
                                 icon = Icons.Rounded.Pin,
-                                iconTint = Color(0xFF5B5FE9),
-                                iconBg = Color(0xFFEEF2FF),
+                                iconTint = pinTint,
+                                iconBg = pinTint.copy(alpha = 0.14f),
                                 title = "Đổi mã PIN thẻ ATM",
                                 subtitle = "Thiết lập lại PIN rút tiền tại cây ATM",
                                 modifier = Modifier
@@ -950,8 +972,9 @@ private fun CardSettingRow(
         Box(
             modifier = Modifier
                 .size(42.dp)
-                .clip(CircleShape)
-                .background(iconBg),
+                .clip(RoundedCornerShape(14.dp))
+                .background(iconBg)
+                .border(0.8.dp, iconTint.copy(alpha = 0.28f), RoundedCornerShape(14.dp)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
