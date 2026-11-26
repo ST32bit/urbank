@@ -19,6 +19,19 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.BrightnessAuto
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -52,6 +65,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -146,7 +160,13 @@ fun ProfileScreen(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
                     ) {
-                        Text("✏️ Chỉnh sửa thông tin cá nhân", fontWeight = FontWeight.SemiBold)
+                        Icon(
+                            imageVector = Icons.Rounded.Edit,
+                            contentDescription = null,
+                            modifier = Modifier.size(17.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text("Chỉnh sửa thông tin cá nhân", fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -156,37 +176,41 @@ fun ProfileScreen(
                 SectionCard(title = "Trung tâm Bảo mật & Xác thực") {
                     // Đổi mã Smart OTP
                     SettingActionRow(
-                        icon = "🔐",
+                        icon = Icons.Rounded.Lock,
+                        iconTint = Color(0xFFF59E0B),
                         title = "Mã PIN Smart OTP (6 số)",
                         subtitle = "Xác thực duyệt giao dịch tài chính",
                         actionText = "Đổi PIN",
                         onClick = viewModel::openChangePinDialog,
                     )
-                    HorizontalDivider(color = Color(0xFFF1F5F9))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
 
                     // Bật/tắt sinh trắc học
                     SettingSwitchRow(
-                        icon = "🛡️",
+                        icon = Icons.Rounded.Fingerprint,
+                        iconTint = Color(0xFF10B981),
                         title = "Sinh trắc học Face ID / Vân tay",
                         subtitle = "Đăng nhập và xác thực không cần nhập mật khẩu",
                         checked = uiState.isBiometricsEnabled,
                         onCheckedChange = viewModel::toggleBiometrics,
                     )
-                    HorizontalDivider(color = Color(0xFFF1F5F9))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
 
                     // Cài đặt hạn mức giao dịch
                     SettingActionRow(
-                        icon = "⚡",
+                        icon = Icons.Rounded.Speed,
+                        iconTint = Color(0xFF3B82F6),
                         title = "Hạn mức chuyển khoản / ngày",
                         subtitle = CurrencyFormatter.formatVnd(uiState.dailyTransferLimit),
                         actionText = "Cài đặt",
                         onClick = viewModel::openLimitDialog,
                     )
-                    HorizontalDivider(color = Color(0xFFF1F5F9))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
 
                     // Chế độ riêng tư
                     SettingSwitchRow(
-                        icon = "👁️",
+                        icon = Icons.Rounded.VisibilityOff,
+                        iconTint = Color(0xFF8B5CF6),
                         title = "Chế độ riêng tư (Privacy Shield)",
                         subtitle = "Tự động che số dư tài khoản khi mở ứng dụng",
                         checked = uiState.isPrivacyModeEnabled,
@@ -230,7 +254,17 @@ fun ProfileScreen(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     modifier = Modifier.padding(vertical = 12.dp, horizontal = 4.dp),
                                 ) {
-                                    Text(mode.icon, fontSize = 22.sp)
+                                    val modeIcon = when (mode) {
+                                        ThemeMode.LIGHT -> Icons.Rounded.LightMode
+                                        ThemeMode.DARK -> Icons.Rounded.DarkMode
+                                        ThemeMode.SYSTEM -> Icons.Rounded.BrightnessAuto
+                                    }
+                                    Icon(
+                                        imageVector = modeIcon,
+                                        contentDescription = mode.displayName,
+                                        tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(22.dp),
+                                    )
                                     Spacer(Modifier.height(6.dp))
                                     Text(
                                         text = mode.displayName,
@@ -284,8 +318,14 @@ fun ProfileScreen(
                         .fillMaxWidth()
                         .height(52.dp),
                 ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.Logout,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "🚪 Đăng xuất khỏi tài khoản",
+                        text = "Đăng xuất khỏi tài khoản",
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
                     )
@@ -401,16 +441,28 @@ private fun ProfileHeroCard(uiState: ProfileUiState) {
                 // Membership Badge
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFFFEF3C7),
+                    color = Color(0xFFF59E0B).copy(alpha = 0.18f),
+                    border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.55f)),
                     modifier = Modifier.padding(vertical = 4.dp),
                 ) {
-                    Text(
-                        text = uiState.membershipTier,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF92400E),
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.WorkspacePremium,
+                            contentDescription = null,
+                            tint = Color(0xFFFBBF24),
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = uiState.membershipTier.replace("👑", "").trim(),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFFDE68A),
+                        )
+                    }
                 }
 
                 Spacer(Modifier.height(8.dp))
@@ -424,7 +476,12 @@ private fun ProfileHeroCard(uiState: ProfileUiState) {
                         .background(Color.White.copy(alpha = 0.1f))
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                 ) {
-                    Text("✓", color = MintNeon, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Icon(
+                        imageVector = Icons.Rounded.CheckCircle,
+                        contentDescription = null,
+                        tint = MintNeon,
+                        modifier = Modifier.size(14.dp),
+                    )
                     Spacer(Modifier.width(6.dp))
                     Text(
                         text = "eKYC Cấp độ 2 (QĐ 2345/QĐ-NHNN)",
@@ -487,7 +544,8 @@ private fun ProfileInfoRow(label: String, value: String) {
 
 @Composable
 private fun SettingActionRow(
-    icon: String,
+    icon: ImageVector,
+    iconTint: Color,
     title: String,
     subtitle: String,
     actionText: String,
@@ -502,7 +560,22 @@ private fun SettingActionRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-            Text(icon, fontSize = 20.sp, modifier = Modifier.padding(end = 12.dp))
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = iconTint.copy(alpha = 0.13f),
+                border = BorderStroke(0.8.dp, iconTint.copy(alpha = 0.28f)),
+                modifier = Modifier.size(38.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = iconTint,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.width(12.dp))
             Column {
                 Text(
                     text = title,
@@ -525,7 +598,8 @@ private fun SettingActionRow(
 
 @Composable
 private fun SettingSwitchRow(
-    icon: String,
+    icon: ImageVector,
+    iconTint: Color,
     title: String,
     subtitle: String,
     checked: Boolean,
@@ -539,7 +613,22 @@ private fun SettingSwitchRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-            Text(icon, fontSize = 20.sp, modifier = Modifier.padding(end = 12.dp))
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = iconTint.copy(alpha = 0.13f),
+                border = BorderStroke(0.8.dp, iconTint.copy(alpha = 0.28f)),
+                modifier = Modifier.size(38.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = iconTint,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.width(12.dp))
             Column {
                 Text(
                     text = title,
@@ -578,7 +667,22 @@ private fun TrustedDeviceRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-            Text("📱", fontSize = 20.sp, modifier = Modifier.padding(end = 12.dp))
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+                modifier = Modifier.size(38.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.PhoneAndroid,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.width(12.dp))
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(

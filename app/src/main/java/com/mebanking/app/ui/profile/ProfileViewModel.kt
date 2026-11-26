@@ -31,7 +31,7 @@ data class ProfileUiState(
     val phone: String = "",
     val idNumberMasked: String = "079201******",
     val isKycVerified: Boolean = true,
-    val membershipTier: String = "👑 ME-Priority Diamond",
+    val membershipTier: String = "ME-Priority Diamond",
     val role: Role = Role.CUSTOMER,
     val isBiometricsEnabled: Boolean = true,
     val isPrivacyModeEnabled: Boolean = false,
