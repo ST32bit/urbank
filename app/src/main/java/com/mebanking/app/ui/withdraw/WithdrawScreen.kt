@@ -28,8 +28,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.LocalAtm
 import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -254,11 +258,21 @@ fun WithdrawContent(
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Text(
-                                text = "⚠️ ${uiState.errorMessage}",
+                            Row(
                                 modifier = Modifier.padding(14.dp),
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ErrorOutline,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Text(
+                                    text = uiState.errorMessage,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                            }
                         }
                     }
                 }
@@ -274,12 +288,22 @@ fun WithdrawContent(
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Text(
-                                text = "✅ ${uiState.successMessage}",
+                            Row(
                                 modifier = Modifier.padding(14.dp),
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold,
-                            )
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CheckCircle,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Text(
+                                    text = uiState.successMessage,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
                         }
                     }
                 }
@@ -398,11 +422,22 @@ fun WithdrawContent(
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White,
                                 )
-                                Text(
-                                    text = "⏳ Thời hạn mã: 15 phút từ lúc tạo",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MintNeon,
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Schedule,
+                                        contentDescription = null,
+                                        tint = MintNeon,
+                                        modifier = Modifier.size(15.dp),
+                                    )
+                                    Text(
+                                        text = "Thời hạn mã: 15 phút từ lúc tạo",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MintNeon,
+                                    )
+                                }
 
                                 Spacer(modifier = Modifier.height(16.dp))
 
@@ -415,12 +450,23 @@ fun WithdrawContent(
                                         .padding(12.dp),
                                 ) {
                                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Text(
-                                            "📌 Các bước rút tiền tại cây ATM MEbanking:",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MintNeon,
-                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Info,
+                                                contentDescription = null,
+                                                tint = MintNeon,
+                                                modifier = Modifier.size(15.dp),
+                                            )
+                                            Text(
+                                                "Các bước rút tiền tại cây ATM MEbanking:",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MintNeon,
+                                            )
+                                        }
                                         Text(
                                             "1. Nhấn phím 'Rút tiền bằng mã QR / Mã số' trên ATM",
                                             style = MaterialTheme.typography.bodySmall,
@@ -675,6 +721,8 @@ fun WithdrawContent(
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = ForestPrimary,
                                     contentColor = Color.White,
+                                    disabledContainerColor = ForestPrimary.copy(alpha = 0.30f),
+                                    disabledContentColor = Color.White.copy(alpha = 0.72f),
                                 ),
                             ) {
                                 Icon(
@@ -696,6 +744,8 @@ fun WithdrawContent(
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = ForestPrimary,
                                     contentColor = Color.White,
+                                    disabledContainerColor = ForestPrimary.copy(alpha = 0.30f),
+                                    disabledContentColor = Color.White.copy(alpha = 0.72f),
                                 ),
                             ) {
                                 if (uiState.isSubmitting) {
@@ -715,6 +765,7 @@ fun WithdrawContent(
                                 }
                             }
                         }
+                        Spacer(Modifier.height(80.dp))
                     }
                 }
             }

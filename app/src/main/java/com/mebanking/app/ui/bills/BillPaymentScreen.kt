@@ -762,38 +762,76 @@ private fun TopupTabContent(
                 items(uiState.telcoProviders.indices.toList()) { index ->
                     val telco = uiState.telcoProviders[index]
                     val isSelected = index == uiState.selectedTelcoIndex
+                    val (monogram, brandColor) = telcoBrandVisuals(telco.shortName)
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = if (isSelected) ForestPrimary else MaterialTheme.colorScheme.surface,
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (isSelected) Color(0xFF1A1B4B) else MaterialTheme.colorScheme.surface,
                         border = BorderStroke(
-                            1.5.dp,
-                            if (isSelected) MintNeon else MaterialTheme.colorScheme.outlineVariant,
+                            if (isSelected) 1.5.dp else 1.dp,
+                            if (isSelected) brandColor.copy(alpha = 0.85f) else MaterialTheme.colorScheme.outlineVariant,
                         ),
+                        shadowElevation = if (isSelected) 4.dp else 0.dp,
                         modifier = Modifier
-                            .width(130.dp)
+                            .width(134.dp)
                             .clickable { onTelcoSelected(index) },
                     ) {
                         Column(
-                            modifier = Modifier.padding(vertical = 12.dp, horizontal = 10.dp),
+                            modifier = Modifier.padding(vertical = 12.dp, horizontal = 12.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .align(Alignment.Center)
+                                        .clip(CircleShape)
+                                        .background(brandColor.copy(alpha = if (isSelected) 0.95f else 0.16f))
+                                        .border(1.dp, brandColor.copy(alpha = 0.6f), CircleShape),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = monogram,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = if (isSelected) Color.White else brandColor,
+                                    )
+                                }
+                                if (isSelected) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(16.dp)
+                                            .align(Alignment.TopEnd)
+                                            .clip(CircleShape)
+                                            .background(brandColor),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Check,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(11.dp),
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
                             Text(
                                 text = telco.shortName,
                                 fontWeight = FontWeight.ExtraBold,
-                                fontSize = 14.sp,
+                                fontSize = 13.sp,
                                 color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
                             )
-                            Spacer(Modifier.height(4.dp))
+                            Spacer(Modifier.height(5.dp))
                             Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = if (isSelected) MintNeon else Color(0xFFD1FAE5),
+                                shape = RoundedCornerShape(50),
+                                color = if (isSelected) Color(0xFFF59E0B).copy(alpha = 0.22f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
                             ) {
                                 Text(
                                     text = telco.discountLabel,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isSelected) ForestDark else Color(0xFF065F46),
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    color = if (isSelected) Color(0xFFFDE68A) else MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                                 )
                             }
                         }
@@ -1514,3 +1552,11 @@ private fun ReceiptDetailRow(label: String, value: String) {
 
 private fun formatDate(timestamp: Long): String =
     SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.forLanguageTag("vi-VN")).format(Date(timestamp))
+
+private fun telcoBrandVisuals(shortName: String): Pair<String, Color> = when {
+    shortName.contains("VIETTEL", ignoreCase = true) -> "VT" to Color(0xFFEE0033)
+    shortName.contains("MOBI", ignoreCase = true) -> "MF" to Color(0xFF0068B7)
+    shortName.contains("VINA", ignoreCase = true) -> "VN" to Color(0xFF0095D9)
+    shortName.contains("VIETNAMOBILE", ignoreCase = true) -> "VM" to Color(0xFFFF6B00)
+    else -> shortName.take(2).uppercase() to ForestPrimary
+}
