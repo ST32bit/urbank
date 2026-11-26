@@ -1,6 +1,7 @@
 package com.mebanking.app.ui.splitbill
 
 import android.content.Intent
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -38,6 +39,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -263,15 +267,18 @@ private fun SplitBillGroupCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                val statusBg = if (bill.isFullySettled) Color(0xFF10B981) else Color(0xFFF59E0B)
+                val statusFg = if (bill.isFullySettled) Color(0xFF34D399) else Color(0xFFFBBF24)
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (bill.isFullySettled) Color(0xFFDCFCE7) else Color(0xFFFEF3C7),
+                    shape = RoundedCornerShape(50),
+                    color = statusBg.copy(alpha = 0.14f),
+                    border = BorderStroke(0.8.dp, statusBg.copy(alpha = 0.35f)),
                 ) {
                     Text(
                         text = if (bill.isFullySettled) "Đã xong" else "Chờ thu",
-                        color = if (bill.isFullySettled) Color(0xFF047857) else Color(0xFFB45309),
+                        color = statusFg,
                         fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                     )
                 }
@@ -303,14 +310,21 @@ private fun SplitBillGroupCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
+                        val initial = participant.name.trim().split(" ").lastOrNull()?.take(1)?.uppercase() ?: "?"
                         Box(
                             modifier = Modifier
-                                .size(34.dp)
+                                .size(36.dp)
                                 .clip(CircleShape)
-                                .background(ForestPrimary.copy(alpha = 0.12f)),
+                                .background(ForestPrimary.copy(alpha = 0.16f))
+                                .border(0.8.dp, MintNeon.copy(alpha = 0.35f), CircleShape),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(participant.avatarEmoji, fontSize = 16.sp)
+                            Text(
+                                text = initial,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MintNeon,
+                            )
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
@@ -321,31 +335,66 @@ private fun SplitBillGroupCard(
                             Text(
                                 text = CurrencyFormatter.formatVnd(participant.amountVnd),
                                 fontSize = 12.sp,
-                                color = ForestPrimary,
+                                color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.Bold,
                             )
                         }
 
                         if (!participant.isCurrentUser && !participant.isPaid) {
-                            OutlinedButton(
+                            Surface(
                                 onClick = { onShareReminder(participant) },
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                shape = RoundedCornerShape(50),
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
                             ) {
-                                Text("Nhắc trả", fontSize = 11.sp)
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.NotificationsActive,
+                                        contentDescription = "Nhắc trả",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(13.dp),
+                                    )
+                                    Text(
+                                        text = "Nhắc",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
                             }
                         }
 
+                        val paidBg = if (participant.isPaid) Color(0xFF10B981) else Color(0xFFEF4444)
+                        val paidFg = if (participant.isPaid) Color(0xFF34D399) else Color(0xFFFCA5A5)
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (participant.isPaid) Color(0xFFDCFCE7) else Color(0xFFFEE2E2),
+                            shape = RoundedCornerShape(50),
+                            color = paidBg.copy(alpha = 0.14f),
+                            border = BorderStroke(0.8.dp, paidBg.copy(alpha = 0.35f)),
                         ) {
-                            Text(
-                                text = if (participant.isPaid) "✓ Đã trả" else "Chưa trả",
-                                color = if (participant.isPaid) Color(0xFF047857) else Color(0xFFDC2626),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                if (participant.isPaid) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.CheckCircle,
+                                        contentDescription = null,
+                                        tint = paidFg,
+                                        modifier = Modifier.size(13.dp),
+                                    )
+                                }
+                                Text(
+                                    text = if (participant.isPaid) "Đã trả" else "Chưa trả",
+                                    color = paidFg,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
                         }
                     }
                 }
@@ -355,8 +404,30 @@ private fun SplitBillGroupCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End,
             ) {
-                TextButton(onClick = onDelete) {
-                    Text("Xóa hóa đơn", color = Color(0xFFDC2626), fontSize = 12.sp)
+                Surface(
+                    onClick = onDelete,
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
+                    border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.DeleteOutline,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Text(
+                            text = "Xóa hóa đơn",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
                 }
             }
         }
