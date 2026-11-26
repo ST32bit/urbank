@@ -26,6 +26,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Analytics
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.Flight
 import androidx.compose.material.icons.rounded.Language
@@ -71,11 +72,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -315,149 +318,81 @@ fun CardManagementScreen(
                 // Lock Card Switch
                 item {
                     Card(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(20.dp),
                         colors = CardDefaults.cardColors(
-                            containerColor = if (selectedCard.isLocked) Color(0xFFFEF2F2) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                            containerColor = if (selectedCard.isLocked) Color(0xFFFEF2F2) else MaterialTheme.colorScheme.surface,
+                        ),
+                        border = BorderStroke(
+                            1.dp,
+                            if (selectedCard.isLocked) Color(0xFFFCA5A5) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
                         ),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(42.dp)
-                                        .clip(CircleShape)
-                                        .background(if (selectedCard.isLocked) Color(0xFFFEE2E2) else Color(0xFFE2E8F0)),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        imageVector = if (selectedCard.isLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
-                                        contentDescription = null,
-                                        tint = if (selectedCard.isLocked) Color(0xFFDC2626) else Color(0xFF0F172A),
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                }
-                                Spacer(Modifier.width(14.dp))
-                                Column {
-                                    Text(
-                                        text = if (selectedCard.isLocked) "Thẻ đang tạm khóa" else "Khóa thẻ an toàn",
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = if (selectedCard.isLocked) Color(0xFFDC2626) else MaterialTheme.colorScheme.onSurface,
-                                    )
-                                    Text(
-                                        text = if (selectedCard.isLocked) "Chạm để kích hoạt lại thẻ ngay" else "Tạm ngưng mọi giao dịch thanh toán",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-                            Switch(
-                                checked = selectedCard.isLocked,
-                                onCheckedChange = { viewModel.toggleCardLock(selectedCard.id) },
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = Color(0xFFDC2626),
-                                    checkedTrackColor = Color(0xFFFCA5A5),
-                                ),
-                            )
-                        }
+                        CardSettingRow(
+                            icon = if (selectedCard.isLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
+                            iconTint = if (selectedCard.isLocked) Color(0xFFDC2626) else Color(0xFF5B5FE9),
+                            iconBg = if (selectedCard.isLocked) Color(0xFFFEE2E2) else Color(0xFFEEF2FF),
+                            title = if (selectedCard.isLocked) "Thẻ đang tạm khóa" else "Khóa thẻ an toàn",
+                            titleColor = if (selectedCard.isLocked) Color(0xFFDC2626) else MaterialTheme.colorScheme.onSurface,
+                            subtitle = if (selectedCard.isLocked) "Chạm để kích hoạt lại thẻ ngay" else "Tạm ngưng mọi giao dịch thanh toán",
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                            trailing = {
+                                Switch(
+                                    checked = selectedCard.isLocked,
+                                    onCheckedChange = { viewModel.toggleCardLock(selectedCard.id) },
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = Color.White,
+                                        checkedTrackColor = Color(0xFFDC2626),
+                                    ),
+                                )
+                            },
+                        )
                     }
                 }
 
                 // Online & International Payment Toggles
                 item {
                     Card(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(20.dp),
                         colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                            containerColor = MaterialTheme.colorScheme.surface,
                         ),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(42.dp)
-                                            .clip(CircleShape)
-                                            .background(Color(0xFFE0F2FE)),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Language,
-                                            contentDescription = null,
-                                            tint = Color(0xFF0284C7),
-                                            modifier = Modifier.size(20.dp),
-                                        )
-                                    }
-                                    Spacer(Modifier.width(14.dp))
-                                    Column {
-                                        Text(
-                                            text = "Thanh toán trực tuyến (E-commerce)",
-                                            fontWeight = FontWeight.SemiBold,
-                                        )
-                                        Text(
-                                            text = "Shopee, Lazada, Grab, Netflix, v.v.",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                                Switch(
-                                    checked = selectedCard.isOnlinePaymentEnabled,
-                                    onCheckedChange = { viewModel.toggleOnlinePayment(selectedCard.id) },
-                                )
-                            }
+                        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                            CardSettingRow(
+                                icon = Icons.Rounded.Language,
+                                iconTint = Color(0xFF4F7DF3),
+                                iconBg = Color(0xFFE0E7FF),
+                                title = "Thanh toán trực tuyến",
+                                subtitle = "E-commerce: Shopee, Lazada, Grab, Netflix",
+                                trailing = {
+                                    Switch(
+                                        checked = selectedCard.isOnlinePaymentEnabled,
+                                        onCheckedChange = { viewModel.toggleOnlinePayment(selectedCard.id) },
+                                    )
+                                },
+                            )
 
-                            HorizontalDivider(Modifier.padding(vertical = 12.dp))
+                            HorizontalDivider(
+                                modifier = Modifier.padding(vertical = 12.dp),
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                            )
 
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(42.dp)
-                                            .clip(CircleShape)
-                                            .background(Color(0xFFEDE9FE)),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Flight,
-                                            contentDescription = null,
-                                            tint = Color(0xFF7C3AED),
-                                            modifier = Modifier.size(20.dp),
-                                        )
-                                    }
-                                    Spacer(Modifier.width(14.dp))
-                                    Column {
-                                        Text(
-                                            text = "Thanh toán quốc tế",
-                                            fontWeight = FontWeight.SemiBold,
-                                        )
-                                        Text(
-                                            text = "Chi tiêu POS & online ngoại tệ",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                                Switch(
-                                    checked = selectedCard.isInternationalPaymentEnabled,
-                                    onCheckedChange = { viewModel.toggleInternationalPayment(selectedCard.id) },
-                                )
-                            }
+                            CardSettingRow(
+                                icon = Icons.Rounded.Flight,
+                                iconTint = Color(0xFF8B5CF6),
+                                iconBg = Color(0xFFF3F0FF),
+                                title = "Thanh toán quốc tế",
+                                subtitle = "Chi tiêu POS & online ngoại tệ",
+                                trailing = {
+                                    Switch(
+                                        checked = selectedCard.isInternationalPaymentEnabled,
+                                        onCheckedChange = { viewModel.toggleInternationalPayment(selectedCard.id) },
+                                    )
+                                },
+                            )
                         }
                     }
                 }
@@ -465,93 +400,50 @@ fun CardManagementScreen(
                 // Limit & PIN Management
                 item {
                     Card(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(20.dp),
                         colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                            containerColor = MaterialTheme.colorScheme.surface,
                         ),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Row(
+                        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                            CardSettingRow(
+                                icon = Icons.Rounded.Analytics,
+                                iconTint = Color(0xFFD97706),
+                                iconBg = Color(0xFFFEF3C7),
+                                title = "Hạn mức chi tiêu ngày",
+                                subtitle = CurrencyFormatter.formatVnd(selectedCard.dailyLimit),
+                                subtitleColor = MaterialTheme.colorScheme.primary,
+                                subtitleBold = true,
                                 modifier = Modifier
-                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
                                     .clickable { viewModel.showLimitDialog(true) }
-                                    .padding(vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(42.dp)
-                                            .clip(CircleShape)
-                                            .background(Color(0xFFFEF3C7)),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Analytics,
-                                            contentDescription = null,
-                                            tint = Color(0xFFD97706),
-                                            modifier = Modifier.size(20.dp),
-                                        )
-                                    }
-                                    Spacer(Modifier.width(14.dp))
-                                    Column {
-                                        Text(
-                                            text = "Hạn mức chi tiêu ngày",
-                                            fontWeight = FontWeight.SemiBold,
-                                        )
-                                        Text(
-                                            text = CurrencyFormatter.formatVnd(selectedCard.dailyLimit),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.primary,
-                                            fontWeight = FontWeight.Bold,
-                                        )
-                                    }
-                                }
-                                Text("Đổi ›", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                            }
+                                    .padding(vertical = 2.dp),
+                                trailing = {
+                                    SettingActionPill(label = "Đổi")
+                                },
+                            )
 
-                            HorizontalDivider(Modifier.padding(vertical = 12.dp))
+                            HorizontalDivider(
+                                modifier = Modifier.padding(vertical = 12.dp),
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                            )
 
-                            Row(
+                            CardSettingRow(
+                                icon = Icons.Rounded.Pin,
+                                iconTint = Color(0xFF5B5FE9),
+                                iconBg = Color(0xFFEEF2FF),
+                                title = "Đổi mã PIN thẻ ATM",
+                                subtitle = "Thiết lập lại PIN rút tiền tại cây ATM",
                                 modifier = Modifier
-                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
                                     .clickable { viewModel.showPinDialog(true) }
-                                    .padding(vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(42.dp)
-                                            .clip(CircleShape)
-                                            .background(Color(0xFFEEF2FF)),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Pin,
-                                            contentDescription = null,
-                                            tint = Color(0xFF5B5FE9),
-                                            modifier = Modifier.size(20.dp),
-                                        )
-                                    }
-                                    Spacer(Modifier.width(14.dp))
-                                    Column {
-                                        Text(
-                                            text = "Đổi mã PIN thẻ ATM",
-                                            fontWeight = FontWeight.SemiBold,
-                                        )
-                                        Text(
-                                            text = "Thiết lập lại PIN rút tiền tại cây ATM",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                                Text("Đổi ›", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                            }
+                                    .padding(vertical = 2.dp),
+                                trailing = {
+                                    SettingActionPill(label = "Đổi")
+                                },
+                            )
                         }
                     }
                 }
@@ -1034,6 +926,90 @@ private fun VisualBankCard(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun CardSettingRow(
+    icon: ImageVector,
+    iconTint: Color,
+    iconBg: Color,
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier,
+    titleColor: Color = MaterialTheme.colorScheme.onSurface,
+    subtitleColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    subtitleBold: Boolean = false,
+    trailing: @Composable () -> Unit,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(42.dp)
+                .clip(CircleShape)
+                .background(iconBg),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = title,
+                fontWeight = FontWeight.SemiBold,
+                color = titleColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = subtitleColor,
+                fontWeight = if (subtitleBold) FontWeight.Bold else FontWeight.Normal,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        trailing()
+    }
+}
+
+@Composable
+private fun SettingActionPill(label: String) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(Modifier.width(2.dp))
+            Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(16.dp),
+            )
         }
     }
 }

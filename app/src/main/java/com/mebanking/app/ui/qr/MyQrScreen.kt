@@ -245,7 +245,7 @@ fun MyQrContent(
                                 text = "Số tiền yêu cầu: ${CurrencyFormatter.formatVnd(amt)}",
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF5B5FE9),
+                                color = Color(0xFF059669),
                             )
                         }
                     }
