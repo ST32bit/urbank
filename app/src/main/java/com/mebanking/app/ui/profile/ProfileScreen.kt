@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.TabletMac
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.AlertDialog
@@ -288,7 +289,7 @@ fun ProfileScreen(
                             onRemove = { viewModel.removeTrustedDevice(device.id) },
                         )
                         if (index < uiState.trustedDevices.size - 1) {
-                            HorizontalDivider(color = Color(0xFFF1F5F9))
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
                         }
                     }
                 }
@@ -298,9 +299,9 @@ fun ProfileScreen(
             item {
                 SectionCard(title = "Hỗ trợ & Thông tin") {
                     ProfileInfoRow(label = "Hotline 24/7", value = "1900 8888 (Miễn phí)")
-                    HorizontalDivider(color = Color(0xFFF1F5F9))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
                     ProfileInfoRow(label = "Phiên bản ứng dụng", value = "v2.4.0 SwiftBank Edition")
-                    HorizontalDivider(color = Color(0xFFF1F5F9))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
                     ProfileInfoRow(label = "Tiêu chuẩn bảo mật", value = "AES-256 & QĐ 2345/QĐ-NHNN")
                 }
             }
@@ -674,8 +675,10 @@ private fun TrustedDeviceRow(
                 modifier = Modifier.size(38.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
+                    val isTablet = device.deviceName.contains("iPad", ignoreCase = true) ||
+                        device.deviceName.contains("Tablet", ignoreCase = true)
                     Icon(
-                        imageVector = Icons.Rounded.PhoneAndroid,
+                        imageVector = if (isTablet) Icons.Rounded.TabletMac else Icons.Rounded.PhoneAndroid,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(20.dp),
@@ -694,15 +697,16 @@ private fun TrustedDeviceRow(
                     if (device.isCurrent) {
                         Spacer(Modifier.width(8.dp))
                         Surface(
-                            shape = RoundedCornerShape(4.dp),
-                            color = Color(0xFFD1FAE5),
+                            shape = RoundedCornerShape(6.dp),
+                            color = MintNeon.copy(alpha = 0.14f),
+                            border = BorderStroke(0.8.dp, MintNeon.copy(alpha = 0.45f)),
                         ) {
                             Text(
                                 text = "Thiết bị này",
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF065F46),
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                color = MintNeon,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                             )
                         }
                     }
@@ -716,8 +720,21 @@ private fun TrustedDeviceRow(
         }
 
         if (!device.isCurrent) {
-            TextButton(onClick = onRemove) {
-                Text("Gỡ", color = Color(0xFFDC2626), fontSize = 13.sp)
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.10f),
+                border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onRemove),
+            ) {
+                Text(
+                    text = "Gỡ bỏ",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                )
             }
         }
     }
