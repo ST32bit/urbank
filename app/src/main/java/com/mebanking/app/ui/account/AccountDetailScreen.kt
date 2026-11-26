@@ -25,8 +25,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -47,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -235,7 +240,15 @@ private fun AccountSummaryCard(
     Card(
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = CardBg),
-        border = BorderStroke(1.5.dp, MintNeon.copy(alpha = 0.5f)),
+        border = BorderStroke(
+            1.2.dp,
+            Brush.horizontalGradient(
+                listOf(
+                    Color(0xFFA855F7).copy(alpha = 0.6f),
+                    Color(0xFFF59E0B).copy(alpha = 0.35f),
+                )
+            ),
+        ),
         elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -244,9 +257,9 @@ private fun AccountSummaryCard(
                 .background(
                     Brush.linearGradient(
                         listOf(
-                            ForestPrimary,
-                            DeepForest,
-                            Color(0xFF041E17),
+                            Color(0xFF0B1228),
+                            Color(0xFF1A1B4B),
+                            Color(0xFF311B4F),
                         )
                     )
                 )
@@ -260,16 +273,27 @@ private fun AccountSummaryCard(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = MintNeon.copy(alpha = 0.2f),
-                        border = BorderStroke(0.8.dp, MintNeon),
+                        color = Color(0xFFA855F7).copy(alpha = 0.22f),
+                        border = BorderStroke(0.8.dp, Color(0xFFFDE68A).copy(alpha = 0.45f)),
                     ) {
-                        Text(
-                            text = "👑 ${account.accountType.label()}",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MintNeon,
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        )
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.WorkspacePremium,
+                                contentDescription = null,
+                                tint = Color(0xFFFBBF24),
+                                modifier = Modifier.size(13.dp),
+                            )
+                            Text(
+                                text = account.accountType.label(),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFFDE68A),
+                            )
+                        }
                     }
                     Text(
                         text = "MEbanking VIP Platinum",
@@ -412,19 +436,22 @@ private fun QuickActionsRow(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         QuickActionButton(
-            emoji = "💸",
+            icon = Icons.Rounded.SwapHoriz,
+            iconTint = Color(0xFF7DD3FC),
             label = "Chuyển tiền",
             modifier = Modifier.weight(1f),
             onClick = onNavigateToTransfer,
         )
         QuickActionButton(
-            emoji = "📲",
+            icon = Icons.Rounded.QrCode2,
+            iconTint = Color(0xFFC4B5FD),
             label = "Mã QR nhận",
             modifier = Modifier.weight(1f),
             onClick = onNavigateToQr,
         )
         QuickActionButton(
-            emoji = "📜",
+            icon = Icons.AutoMirrored.Rounded.ReceiptLong,
+            iconTint = Color(0xFFFBBF24),
             label = "Lịch sử",
             modifier = Modifier.weight(1f),
             onClick = onNavigateToHistory,
@@ -434,7 +461,8 @@ private fun QuickActionsRow(
 
 @Composable
 private fun QuickActionButton(
-    emoji: String,
+    icon: ImageVector,
+    iconTint: Color,
     label: String,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
@@ -443,7 +471,7 @@ private fun QuickActionButton(
         onClick = onClick,
         shape = RoundedCornerShape(14.dp),
         color = CardBg,
-        border = BorderStroke(1.dp, Color(0xFF1E3A34)),
+        border = BorderStroke(1.dp, Color(0xFF2D3566)),
         modifier = modifier,
     ) {
         Column(
@@ -452,12 +480,17 @@ private fun QuickActionButton(
         ) {
             Box(
                 modifier = Modifier
-                    .size(38.dp)
+                    .size(40.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFF00B4CC).copy(alpha = 0.5f)),
+                    .background(iconTint.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(emoji, fontSize = 20.sp)
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    tint = iconTint,
+                    modifier = Modifier.size(20.dp),
+                )
             }
             Spacer(Modifier.height(6.dp))
             Text(
