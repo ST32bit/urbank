@@ -87,6 +87,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -770,6 +772,12 @@ private fun QuickActionCard(
 }
 
 @Composable
+private fun adaptiveIconTint(baseTint: Color): Color {
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    return if (isDark) lerp(baseTint, Color.White, 0.45f) else baseTint
+}
+
+@Composable
 private fun PrimaryDockItem(
     icon: ImageVector,
     label: String,
@@ -777,6 +785,7 @@ private fun PrimaryDockItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val tint = adaptiveIconTint(accentColor)
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
@@ -789,14 +798,14 @@ private fun PrimaryDockItem(
             modifier = Modifier
                 .size(48.dp)
                 .clip(CircleShape)
-                .background(accentColor.copy(alpha = 0.13f))
-                .border(0.8.dp, accentColor.copy(alpha = 0.28f), CircleShape),
+                .background(tint.copy(alpha = 0.16f))
+                .border(0.8.dp, tint.copy(alpha = 0.35f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = accentColor,
+                tint = tint,
                 modifier = Modifier.size(23.dp),
             )
         }
@@ -821,6 +830,7 @@ private fun CompactGridAction(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val tint = adaptiveIconTint(iconTint)
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
@@ -833,14 +843,14 @@ private fun CompactGridAction(
             modifier = Modifier
                 .size(44.dp)
                 .clip(RoundedCornerShape(14.dp))
-                .background(iconTint.copy(alpha = 0.12f))
-                .border(0.8.dp, iconTint.copy(alpha = 0.25f), RoundedCornerShape(14.dp)),
+                .background(tint.copy(alpha = 0.16f))
+                .border(0.8.dp, tint.copy(alpha = 0.35f), RoundedCornerShape(14.dp)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = iconTint,
+                tint = tint,
                 modifier = Modifier.size(22.dp),
             )
         }
@@ -865,6 +875,7 @@ private fun LifestyleCarouselCard(
     iconBg: Color,
     onClick: () -> Unit,
 ) {
+    val tint = adaptiveIconTint(iconTint)
     Card(
         onClick = onClick,
         shape = RoundedCornerShape(18.dp),
@@ -881,14 +892,14 @@ private fun LifestyleCarouselCard(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(iconTint.copy(alpha = 0.13f))
-                    .border(0.8.dp, iconTint.copy(alpha = 0.28f), RoundedCornerShape(12.dp)),
+                    .background(tint.copy(alpha = 0.16f))
+                    .border(0.8.dp, tint.copy(alpha = 0.35f), RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = title,
-                    tint = iconTint,
+                    tint = tint,
                     modifier = Modifier.size(21.dp),
                 )
             }
@@ -1179,13 +1190,14 @@ private fun FintechPromoBanner() {
                 modifier = Modifier
                     .size(44.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFFF3F0FF)),
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+                    .border(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.AccountBalance,
+                    imageVector = Icons.Rounded.CardGiftcard,
                     contentDescription = null,
-                    tint = Color(0xFF5B5FE9),
+                    tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(22.dp),
                 )
             }
@@ -1195,7 +1207,7 @@ private fun FintechPromoBanner() {
                     text = "Đặc quyền ME Banking Rewards",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF064E3B),
+                    color = MaterialTheme.colorScheme.primary,
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
