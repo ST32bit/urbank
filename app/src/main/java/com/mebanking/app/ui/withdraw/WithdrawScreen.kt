@@ -27,6 +27,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.LocalAtm
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material3.AlertDialog
@@ -488,11 +489,11 @@ fun WithdrawContent(
                                 val hasBalance = account.balance > 0L
                                 Surface(
                                     onClick = { onAccountSelected(account.id) },
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surface,
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.20f) else MaterialTheme.colorScheme.surface,
                                     border = BorderStroke(
-                                        width = if (isSelected) 1.2.dp else 0.8.dp,
-                                        color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.65f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                                        width = if (isSelected) 1.5.dp else 0.8.dp,
+                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
                                     ),
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
@@ -504,12 +505,26 @@ fun WithdrawContent(
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = account.accountType.label(),
-                                                fontWeight = FontWeight.SemiBold,
-                                                fontSize = 14.sp,
-                                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                            )
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            ) {
+                                                if (isSelected) {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.CheckCircle,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.size(16.dp),
+                                                    )
+                                                }
+                                                Text(
+                                                    text = account.accountType.label(),
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 14.sp,
+                                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                                )
+                                            }
+                                            Spacer(Modifier.height(2.dp))
                                             Text(
                                                 text = account.accountNumber,
                                                 fontFamily = FontFamily.Monospace,
@@ -523,12 +538,23 @@ fun WithdrawContent(
                                                 fontSize = 10.sp,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
-                                            Text(
-                                                text = CurrencyFormatter.formatVnd(account.balance),
-                                                fontSize = 16.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = if (hasBalance) Color(0xFF34D399) else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
+                                            Spacer(Modifier.height(3.dp))
+                                            Surface(
+                                                shape = RoundedCornerShape(50),
+                                                color = if (hasBalance) Color(0xFF10B981).copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                                border = BorderStroke(
+                                                    0.8.dp,
+                                                    if (hasBalance) Color(0xFF34D399).copy(alpha = 0.45f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                                                ),
+                                            ) {
+                                                Text(
+                                                    text = CurrencyFormatter.formatVnd(account.balance),
+                                                    fontSize = 15.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = if (hasBalance) Color(0xFF4ADE80) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                                )
+                                            }
                                         }
                                     }
                                 }

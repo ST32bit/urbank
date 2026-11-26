@@ -900,12 +900,23 @@ private fun SourceAccountRow(
                     fontSize = 10.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Text(
-                    text = CurrencyFormatter.formatVnd(account.balance),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (account.balance > 0L) Color(0xFF34D399) else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Spacer(Modifier.height(3.dp))
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = if (account.balance > 0L) Color(0xFF10B981).copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    border = BorderStroke(
+                        0.8.dp,
+                        if (account.balance > 0L) Color(0xFF34D399).copy(alpha = 0.45f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                    ),
+                ) {
+                    Text(
+                        text = CurrencyFormatter.formatVnd(account.balance),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (account.balance > 0L) Color(0xFF4ADE80) else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                }
             }
             if (selected) {
                 Icon(
