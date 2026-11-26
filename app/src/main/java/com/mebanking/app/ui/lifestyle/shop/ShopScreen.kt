@@ -1,6 +1,8 @@
 package com.mebanking.app.ui.lifestyle.shop
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,6 +20,18 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AddShoppingCart
+import androidx.compose.material.icons.rounded.Devices
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.LaptopMac
+import androidx.compose.material.icons.rounded.PhoneIphone
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.ShoppingBag
+import androidx.compose.material.icons.rounded.ShoppingCart
+import androidx.compose.material.icons.rounded.TabletMac
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -27,14 +41,17 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -45,7 +62,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mebanking.app.data.local.entity.lifestyle.ProductEntity
@@ -67,15 +88,58 @@ fun ShopScreen(
         modifier = modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = { Text("ME-Shop Công Nghệ") },
-                navigationIcon = {
-                    TextButton(onClick = onNavigateBack) { Text("‹ Quay lại") }
-                },
-                actions = {
-                    TextButton(onClick = viewModel::openCart) {
-                        Text("🛒 ${if (uiState.totalItemCount > 0) "(${uiState.totalItemCount})" else ""}")
+                title = {
+                    Column {
+                        Text("ME-Shop Công Nghệ", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Text(
+                            text = "Chính hãng VN/A · Trả góp 0%",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Medium,
+                        )
                     }
                 },
+                navigationIcon = {
+                    IconButton(onClick = onNavigateBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = "Quay lại",
+                        )
+                    }
+                },
+                actions = {
+                    Surface(
+                        onClick = viewModel::openCart,
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                        modifier = Modifier.padding(end = 12.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.ShoppingCart,
+                                contentDescription = "Giỏ hàng",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            if (uiState.totalItemCount > 0) {
+                                Text(
+                                    text = "${uiState.totalItemCount}",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        }
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                ),
             )
         },
         bottomBar = {
@@ -122,11 +186,24 @@ fun ShopScreen(
                 Spacer(Modifier.height(4.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(categories) { cat ->
-                        FilterChip(
-                            selected = uiState.selectedCategory == cat,
+                        val isSelected = uiState.selectedCategory == cat
+                        Surface(
                             onClick = { viewModel.onCategorySelected(cat) },
-                            label = { Text(cat) },
-                        )
+                            shape = RoundedCornerShape(50),
+                            color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(
+                                width = if (isSelected) 1.dp else 0.8.dp,
+                                color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.6f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+                            ),
+                        ) {
+                            Text(
+                                text = cat,
+                                fontSize = 12.sp,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -194,7 +271,14 @@ fun ShopScreen(
         uiState.successOrder?.let { order ->
             AlertDialog(
                 onDismissRequest = viewModel::dismissSuccess,
-                icon = { Text("🛍️", fontSize = 40.sp) },
+                icon = {
+                    Icon(
+                        imageVector = Icons.Rounded.ShoppingBag,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(36.dp),
+                    )
+                },
                 title = { Text("Đặt hàng thành công!") },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -222,44 +306,143 @@ private fun ProductCard(
     quantityInCart: Int,
     onAddToCart: () -> Unit,
 ) {
+    val (productIcon, accentColor) = remember(product.category, product.name) {
+        when {
+            product.category.equals("Audio", ignoreCase = true) ||
+                product.name.contains("WH-", ignoreCase = true) ||
+                product.name.contains("AirPods", ignoreCase = true) ->
+                Icons.Rounded.Headphones to Color(0xFFA855F7)
+            product.category.equals("Tablet", ignoreCase = true) ||
+                product.name.contains("iPad", ignoreCase = true) ->
+                Icons.Rounded.TabletMac to Color(0xFF06B6D4)
+            product.category.equals("Laptop", ignoreCase = true) ||
+                product.name.contains("MacBook", ignoreCase = true) ->
+                Icons.Rounded.LaptopMac to Color(0xFF3B82F6)
+            product.category.equals("Smartphone", ignoreCase = true) ||
+                product.name.contains("iPhone", ignoreCase = true) ||
+                product.name.contains("Galaxy", ignoreCase = true) ->
+                Icons.Rounded.PhoneIphone to Color(0xFF6366F1)
+            else -> Icons.Rounded.Devices to Color(0xFFF59E0B)
+        }
+    }
+
     Card(
         modifier = Modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
     ) {
         Row(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier = Modifier
-                    .size(64.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(MaterialTheme.colorScheme.secondaryContainer),
+                    .size(72.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(
+                        Brush.linearGradient(
+                            colors = listOf(
+                                accentColor.copy(alpha = 0.22f),
+                                accentColor.copy(alpha = 0.08f),
+                            ),
+                        ),
+                    )
+                    .border(0.8.dp, accentColor.copy(alpha = 0.4f), RoundedCornerShape(16.dp)),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(product.emoji, fontSize = 32.sp)
-            }
-
-            Spacer(Modifier.width(16.dp))
-
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(product.name, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                Text(product.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(
-                    text = "${currencyFormat.format(product.price)} VND",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
+                Icon(
+                    imageVector = productIcon,
+                    contentDescription = product.category,
+                    tint = accentColor,
+                    modifier = Modifier.size(34.dp),
                 )
             }
 
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(14.dp))
 
-            Button(onClick = onAddToCart) {
-                if (quantityInCart > 0) {
-                    Text("+1 ($quantityInCart)")
-                } else {
-                    Text("Mua")
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = accentColor.copy(alpha = 0.14f),
+                    ) {
+                        Text(
+                            text = product.category,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = accentColor,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                        )
+                    }
+                    Text(
+                        text = "Chính hãng VN/A",
+                        fontSize = 10.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                Text(
+                    text = product.name,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 15.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+
+                Text(
+                    text = product.description,
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    lineHeight = 16.sp,
+                )
+
+                Spacer(Modifier.height(2.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "${currencyFormat.format(product.price)} ₫",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF34D399),
+                    )
+
+                    Surface(
+                        onClick = onAddToCart,
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AddShoppingCart,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Text(
+                                text = if (quantityInCart > 0) "+1 ($quantityInCart)" else "Mua",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -316,12 +499,12 @@ private fun CartSheetContent(
                     }
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = { onUpdateQuantity(prod.id, -1) }) {
-                            Text("➖")
+                        IconButton(onClick = { onUpdateQuantity(prod.id, -1) }) {
+                            Icon(Icons.Rounded.Remove, contentDescription = "Giảm", modifier = Modifier.size(18.dp))
                         }
                         Text("$qty", fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 4.dp))
-                        TextButton(onClick = { onUpdateQuantity(prod.id, 1) }) {
-                            Text("➕")
+                        IconButton(onClick = { onUpdateQuantity(prod.id, 1) }) {
+                            Icon(Icons.Rounded.Add, contentDescription = "Tăng", modifier = Modifier.size(18.dp))
                         }
                     }
                 }
