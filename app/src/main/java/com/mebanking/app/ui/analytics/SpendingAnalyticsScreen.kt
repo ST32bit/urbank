@@ -50,9 +50,13 @@ import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.FlightTakeoff
+import androidx.compose.material.icons.rounded.LaptopMac
 import androidx.compose.material.icons.rounded.LocalAtm
 import androidx.compose.material.icons.rounded.NorthEast
 import androidx.compose.material.icons.rounded.Restaurant
+import androidx.compose.material.icons.rounded.Savings
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.ShoppingBag
 import androidx.compose.material.icons.rounded.SouthWest
 import androidx.compose.material.icons.rounded.SwapHoriz
@@ -202,7 +206,7 @@ fun SpendingAnalyticsScreen(
                         .fillMaxSize()
                         .padding(innerPadding)
                         .background(MaterialTheme.colorScheme.background),
-                    contentPadding = PaddingValues(16.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 88.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     // Period Selector Chips
@@ -789,10 +793,19 @@ private fun MonthlyBudgetCard(
 
 @Composable
 private fun CategorySpendingItem(category: SpendingCategory) {
+    val iconColor = when {
+        category.id.contains("bill", ignoreCase = true) -> Color(0xFF38BDF8)
+        category.id.contains("cash", ignoreCase = true) || category.id.contains("atm", ignoreCase = true) -> Color(0xFFA78BFA)
+        category.id.contains("food", ignoreCase = true) -> Color(0xFFFBBF24)
+        category.id.contains("shop", ignoreCase = true) -> Color(0xFFF472B6)
+        category.id.contains("transfer", ignoreCase = true) -> Color(0xFF60A5FA)
+        else -> Color(category.colorHex)
+    }
+
     Card(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
@@ -805,13 +818,14 @@ private fun CategorySpendingItem(category: SpendingCategory) {
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(44.dp)
-                    .clip(CircleShape)
-                    .background(Color(category.colorHex).copy(alpha = 0.15f)),
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(iconColor.copy(alpha = 0.16f))
+                    .border(0.8.dp, iconColor.copy(alpha = 0.38f), RoundedCornerShape(14.dp)),
             ) {
                 Icon(
                     imageVector = categoryVectorIcon(category.id),
                     contentDescription = null,
-                    tint = Color(category.colorHex),
+                    tint = iconColor,
                     modifier = Modifier.size(22.dp),
                 )
             }
@@ -821,7 +835,9 @@ private fun CategorySpendingItem(category: SpendingCategory) {
                     text = category.name,
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
+                Spacer(Modifier.height(2.dp))
                 Text(
                     text = "${category.transactionCount} giao dịch • ${(category.percentage * 100).toInt()}% tổng chi",
                     fontSize = 11.sp,
@@ -843,10 +859,22 @@ private fun SavingsGoalCard(
     goal: SavingsGoal,
     onDepositClick: () -> Unit,
 ) {
+    val titleLower = goal.title.lowercase()
+    val (goalIcon, accentColor) = when {
+        titleLower.contains("dự phòng") || titleLower.contains("khẩn cấp") ->
+            Icons.Rounded.Shield to Color(0xFF34D399)
+        titleLower.contains("laptop") || titleLower.contains("công nghệ") ->
+            Icons.Rounded.LaptopMac to Color(0xFF60A5FA)
+        titleLower.contains("du lịch") || titleLower.contains("chuyến đi") ->
+            Icons.Rounded.FlightTakeoff to Color(0xFFFBBF24)
+        else -> Icons.Rounded.Savings to Color(0xFFA78BFA)
+    }
+    val percentText = "${(goal.progress * 100).toInt()}%"
+
     Card(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -855,28 +883,59 @@ private fun SavingsGoalCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(goal.emoji, fontSize = 22.sp)
-                    Spacer(Modifier.width(10.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(accentColor.copy(alpha = 0.16f))
+                            .border(0.8.dp, accentColor.copy(alpha = 0.38f), RoundedCornerShape(14.dp)),
+                    ) {
+                        Icon(
+                            imageVector = goalIcon,
+                            contentDescription = null,
+                            tint = accentColor,
+                            modifier = Modifier.size(21.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
                     Column {
                         Text(
                             text = goal.title,
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
+                        Spacer(Modifier.height(2.dp))
                         Text(
-                            text = "Hạn: ${goal.deadline}",
+                            text = "Hạn: ${goal.deadline} · Đạt $percentText",
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
-                TextButton(onClick = onDepositClick) {
-                    Text("+ Tích lũy", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(8.dp))
+                Surface(
+                    onClick = onDepositClick,
+                    shape = RoundedCornerShape(50),
+                    color = accentColor.copy(alpha = 0.15f),
+                    border = BorderStroke(0.8.dp, accentColor.copy(alpha = 0.38f)),
+                ) {
+                    Text(
+                        text = "+ Tích lũy",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = accentColor,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
                 }
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(14.dp))
 
             LinearProgressIndicator(
                 progress = { goal.progress },
@@ -884,11 +943,11 @@ private fun SavingsGoalCard(
                     .fillMaxWidth()
                     .height(8.dp)
                     .clip(RoundedCornerShape(4.dp)),
-                color = ForestPrimary,
+                color = accentColor,
                 trackColor = MaterialTheme.colorScheme.surfaceVariant,
             )
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -896,13 +955,13 @@ private fun SavingsGoalCard(
             ) {
                 Text(
                     text = "Đã tích lũy: ${CurrencyFormatter.formatVnd(goal.currentAmount)}",
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = accentColor,
                 )
                 Text(
                     text = "Mục tiêu: ${CurrencyFormatter.formatVnd(goal.targetAmount)}",
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -914,8 +973,8 @@ private fun SavingsGoalCard(
 private fun EStatementActionBanner(onGenerate: () -> Unit) {
     Card(
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF6366F1).copy(alpha = 0.12f)),
+        border = BorderStroke(0.8.dp, Color(0xFF818CF8).copy(alpha = 0.40f)),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
@@ -930,13 +989,14 @@ private fun EStatementActionBanner(onGenerate: () -> Unit) {
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .size(46.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color(0xFF818CF8).copy(alpha = 0.18f))
+                        .border(0.8.dp, Color(0xFF818CF8).copy(alpha = 0.42f), RoundedCornerShape(14.dp)),
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Description,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = Color(0xFFA5B4FC),
                         modifier = Modifier.size(22.dp),
                     )
                 }
@@ -948,6 +1008,7 @@ private fun EStatementActionBanner(onGenerate: () -> Unit) {
                         fontSize = 14.sp,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
+                    Spacer(Modifier.height(2.dp))
                     Text(
                         text = "Bản in chính thức kèm con dấu số MEbanking",
                         fontSize = 11.sp,
@@ -955,6 +1016,7 @@ private fun EStatementActionBanner(onGenerate: () -> Unit) {
                     )
                 }
             }
+            Spacer(Modifier.width(10.dp))
             Button(
                 onClick = onGenerate,
                 colors = ButtonDefaults.buttonColors(
@@ -1240,7 +1302,7 @@ private fun OfficialEStatementDialog(
 
 private fun categoryVectorIcon(categoryId: String): ImageVector = when {
     categoryId.contains("bill", ignoreCase = true) -> Icons.Rounded.Bolt
-    categoryId.contains("atm", ignoreCase = true) -> Icons.Rounded.LocalAtm
+    categoryId.contains("atm", ignoreCase = true) || categoryId.contains("cash", ignoreCase = true) -> Icons.Rounded.LocalAtm
     categoryId.contains("shop", ignoreCase = true) -> Icons.Rounded.ShoppingBag
     categoryId.contains("food", ignoreCase = true) -> Icons.Rounded.Restaurant
     categoryId.contains("travel", ignoreCase = true) -> Icons.Rounded.DirectionsCar
