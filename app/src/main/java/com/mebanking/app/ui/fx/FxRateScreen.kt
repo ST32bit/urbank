@@ -1,6 +1,8 @@
 package com.mebanking.app.ui.fx
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,6 +37,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.SwapVert
+import androidx.compose.material.icons.rounded.TrendingDown
+import androidx.compose.material.icons.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -92,12 +99,35 @@ fun FxRateScreen(
                     }
                 },
                 actions = {
-                    TextButton(onClick = viewModel::refreshRates) {
-                        Text("↻ Làm mới", fontWeight = FontWeight.SemiBold, color = ForestPrimary)
+                    Surface(
+                        onClick = viewModel::refreshRates,
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                        modifier = Modifier.padding(end = 12.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Refresh,
+                                contentDescription = "Làm mới",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(15.dp),
+                            )
+                            Text(
+                                text = "Làm mới",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
+                    containerColor = MaterialTheme.colorScheme.background,
                 ),
             )
         },
@@ -218,19 +248,28 @@ private fun CurrencyConverterAndTable(
                         ) {
                             Text("Sang:", color = Color.White.copy(alpha = 0.75f), fontSize = 11.sp)
                             Surface(
+                                onClick = onSwap,
                                 shape = CircleShape,
                                 color = Color.White.copy(alpha = 0.16f),
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .clickable { onSwap() },
                             ) {
-                                Text(
-                                    text = "⇄ Đảo chiều",
-                                    color = MintNeon,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
+                                Row(
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                )
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.SwapVert,
+                                        contentDescription = null,
+                                        tint = MintNeon,
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                    Text(
+                                        text = "Đảo chiều",
+                                        color = MintNeon,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
                             }
                         }
 
@@ -385,15 +424,18 @@ private fun FxRateRow(
 
 @Composable
 private fun GoldRateList(goldRates: List<GoldRateItem>) {
+    val goldAccent = Color(0xFFF59E0B)
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Card(
+            Surface(
                 shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFFFFFBEB)),
+                color = goldAccent.copy(alpha = 0.10f),
+                border = BorderStroke(0.8.dp, goldAccent.copy(alpha = 0.35f)),
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
                     modifier = Modifier
@@ -402,18 +444,32 @@ private fun GoldRateList(goldRates: List<GoldRateItem>) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Text("🪙", fontSize = 28.sp)
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(goldAccent.copy(alpha = 0.16f))
+                            .border(0.8.dp, goldAccent.copy(alpha = 0.4f), CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.WorkspacePremium,
+                            contentDescription = null,
+                            tint = goldAccent,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
                     Column {
                         Text(
                             text = "Thị trường Vàng trong nước",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp,
-                            color = Color(0xFF92400E),
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
                             text = "Đơn vị niêm yết: VND / Lượng (1 Lượng = 10 Chỉ)",
-                            fontSize = 12.sp,
-                            color = Color(0xFFB45309),
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
@@ -424,39 +480,52 @@ private fun GoldRateList(goldRates: List<GoldRateItem>) {
             Card(
                 shape = RoundedCornerShape(18.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column {
-                            Text(item.brand, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(item.brand, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                             Text(item.description, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         val isUp = item.changeVnd >= 0
+                        val deltaColor = if (isUp) Color(0xFF10B981) else Color(0xFFEF4444)
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (isUp) Color(0xFFDCFCE7) else Color(0xFFFEE2E2),
+                            shape = RoundedCornerShape(50),
+                            color = deltaColor.copy(alpha = 0.14f),
+                            border = BorderStroke(0.8.dp, deltaColor.copy(alpha = 0.35f)),
                         ) {
-                            Text(
-                                text = (if (isUp) "▲ +" else "▼ ") + CurrencyFormatter.formatVnd(item.changeVnd),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isUp) Color(0xFF00C853) else Color(0xFFB91C1C),
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(
+                                    imageVector = if (isUp) Icons.Rounded.TrendingUp else Icons.Rounded.TrendingDown,
+                                    contentDescription = null,
+                                    tint = deltaColor,
+                                    modifier = Modifier.size(13.dp),
+                                )
+                                Text(
+                                    text = (if (isUp) "+" else "") + CurrencyFormatter.formatVnd(item.changeVnd),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = deltaColor,
+                                )
+                            }
                         }
                     }
 
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -464,20 +533,22 @@ private fun GoldRateList(goldRates: List<GoldRateItem>) {
                     ) {
                         Column {
                             Text("Giá mua vào", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Spacer(Modifier.height(2.dp))
                             Text(
                                 text = CurrencyFormatter.formatVnd(item.buyVnd),
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 fontSize = 15.sp,
-                                color = Color(0xFF00C853),
+                                color = MaterialTheme.colorScheme.onSurface,
                             )
                         }
                         Column(horizontalAlignment = Alignment.End) {
                             Text("Giá bán ra", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Spacer(Modifier.height(2.dp))
                             Text(
                                 text = CurrencyFormatter.formatVnd(item.sellVnd),
-                                fontWeight = FontWeight.ExtraBold,
+                                fontWeight = FontWeight.Bold,
                                 fontSize = 15.sp,
-                                color = Color(0xFFD97706),
+                                color = MaterialTheme.colorScheme.primary,
                             )
                         }
                     }
