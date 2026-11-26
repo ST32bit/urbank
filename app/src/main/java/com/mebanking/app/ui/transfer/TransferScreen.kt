@@ -924,7 +924,7 @@ private fun BeneficiaryCarouselRow(
                         modifier = Modifier
                             .size(34.dp)
                             .clip(CircleShape)
-                            .background(if (isSelected) ForestDark else Color(0xFFECFDF5)),
+                            .background(if (isSelected) ForestDark else Color(0xFFEEF2FF)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(

@@ -624,7 +624,7 @@ private fun QuickActions(
                         Row(modifier = Modifier.fillMaxWidth()) {
                             CompactGridAction(Icons.Rounded.Analytics, "Thống kê", Color(0xFF2563EB), Color(0xFFDBEAFE), onNavigateToAnalytics, Modifier.weight(1f))
                             CompactGridAction(Icons.Rounded.CardGiftcard, "ME-Rewards", Color(0xFFEA580C), Color(0xFFFFEDD5), onNavigateToRewards, Modifier.weight(1f))
-                            CompactGridAction(Icons.Rounded.Contacts, "Danh bạ", Color(0xFF0D9488), Color(0xFFCCFBF1), onNavigateToBeneficiaries, Modifier.weight(1f))
+                            CompactGridAction(Icons.Rounded.Contacts, "Danh bạ", Color(0xFF5B5FE9), Color(0xFFEEF2FF), onNavigateToBeneficiaries, Modifier.weight(1f))
                             CompactGridAction(Icons.Rounded.Calculate, "Tính lãi vay", Color(0xFFCA8A04), Color(0xFFFEF9C3), onNavigateToLoanCalculator, Modifier.weight(1f))
                         }
                         Row(modifier = Modifier.fillMaxWidth()) {
@@ -667,7 +667,7 @@ private fun QuickActions(
                         LifestyleCarouselCard(Icons.Rounded.Movie, "Vé xem phim", "CGV, Galaxy, BHD", Color(0xFFDB2777), Color(0xFFFCE7F3), onNavigateToCinema)
                     }
                     item {
-                        LifestyleCarouselCard(Icons.Rounded.ShoppingBag, "ME-Shop", "Công nghệ Apple", Color(0xFF0D9488), Color(0xFFCCFBF1), onNavigateToShop)
+                        LifestyleCarouselCard(Icons.Rounded.ShoppingBag, "ME-Shop", "Công nghệ Apple", Color(0xFFA855F7), Color(0xFFF3F0FF), onNavigateToShop)
                     }
                     item {
                         LifestyleCarouselCard(Icons.Rounded.Settings, "Hồ sơ & PIN", "Bảo mật & Hạn mức", Color(0xFF4F46E5), Color(0xFFE0E7FF), onNavigateToProfile)
@@ -688,7 +688,7 @@ private fun QuickActions(
                     emoji = "📍",
                     title = "Chi nhánh & ATM",
                     subtitle = "Chỉ đường đi bộ",
-                    iconBg = Color(0xFFDCFCE7),
+                    iconBg = Color(0xFFEEF2FF),
                     onClick = onNavigateToBranchLocator,
                     modifier = Modifier.weight(1f),
                 )
@@ -1146,7 +1146,7 @@ private fun FintechPromoBanner() {
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        border = BorderStroke(1.dp, Color(0xFFD1FAE5)),
+        border = BorderStroke(1.dp, Color(0xFFE0E7FF)),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
@@ -1159,7 +1159,7 @@ private fun FintechPromoBanner() {
                 modifier = Modifier
                     .size(44.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFFECFDF5)),
+                    .background(Color(0xFFF3F0FF)),
                 contentAlignment = Alignment.Center,
             ) {
                 Text("🌿", style = MaterialTheme.typography.titleMedium)

@@ -55,6 +55,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -121,7 +122,7 @@ fun CardManagementScreen(
                 },
                 navigationIcon = {
                     TextButton(onClick = onBack) {
-                        Text("←", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Icon(imageVector = Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Quay lại")
                     }
                 },
                 actions = {
@@ -526,13 +527,13 @@ fun CardManagementScreen(
                                         modifier = Modifier
                                             .size(42.dp)
                                             .clip(CircleShape)
-                                            .background(Color(0xFFD1FAE5)),
+                                            .background(Color(0xFFEEF2FF)),
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.Pin,
                                             contentDescription = null,
-                                            tint = Color(0xFF00B4CC),
+                                            tint = Color(0xFF5B5FE9),
                                             modifier = Modifier.size(20.dp),
                                         )
                                     }

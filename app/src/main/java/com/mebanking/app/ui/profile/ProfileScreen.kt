@@ -53,6 +53,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -126,7 +127,7 @@ fun ProfileScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Text("←", color = Color.White, fontSize = 22.sp)
+                        Icon(imageVector = Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Quay lại", tint = Color.White)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -841,7 +842,7 @@ private fun DailyLimitDialog(
                     val isSelected = limit == currentLimit
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = if (isSelected) Color(0xFFD1FAE5) else Color(0xFFF8FAFC),
+                        color = if (isSelected) Color(0xFFE0E7FF) else Color(0xFFF8FAFC),
                         border = BorderStroke(
                             1.dp,
                             if (isSelected) MintNeon else Color(0xFFE2E8F0),

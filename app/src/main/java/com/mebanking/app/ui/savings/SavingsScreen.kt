@@ -56,6 +56,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -122,7 +123,7 @@ fun SavingsScreen(
                 title = { Text("Tiết kiệm & Tích lũy", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     TextButton(onClick = onBack) {
-                        Text("←", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Icon(imageVector = Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Quay lại")
                     }
                 },
                 actions = {
@@ -301,7 +302,7 @@ private fun SavingsSummaryBanner(
                     ) {
                         Text(
                             text = "Lãi suất tới 6.5%",
-                            color = Color(0xFF6EE7B7),
+                            color = Color(0xFFFDE68A),
                             fontWeight = FontWeight.Bold,
                             fontSize = 11.sp,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -350,13 +351,13 @@ private fun GoalSavingsTabContent(
                     modifier = Modifier
                         .size(72.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFFDCFCE7)),
+                        .background(Color(0xFFEEF2FF)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Savings,
                         contentDescription = null,
-                        tint = Color(0xFF059669),
+                        tint = Color(0xFF5B5FE9),
                         modifier = Modifier.size(36.dp),
                     )
                 }
@@ -421,13 +422,13 @@ private fun SavingsGoalCard(
                         modifier = Modifier
                             .size(46.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFFDCFCE7)),
+                            .background(Color(0xFFEEF2FF)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             imageVector = goalCategoryIcon(goal.categoryIcon),
                             contentDescription = null,
-                            tint = Color(0xFF059669),
+                            tint = Color(0xFF5B5FE9),
                             modifier = Modifier.size(24.dp),
                         )
                     }
@@ -448,7 +449,7 @@ private fun SavingsGoalCard(
 
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = if (goal.isCompleted) Color(0xFF059669) else MaterialTheme.colorScheme.primaryContainer,
+                    color = if (goal.isCompleted) Color(0xFFA855F7) else MaterialTheme.colorScheme.primaryContainer,
                 ) {
                     Text(
                         text = if (goal.isCompleted) "Hoàn thành!" else "$percentInt%",
@@ -469,8 +470,8 @@ private fun SavingsGoalCard(
                     .fillMaxWidth()
                     .height(8.dp)
                     .clip(RoundedCornerShape(4.dp)),
-                color = Color(0xFF059669),
-                trackColor = Color(0xFFE2E8F0),
+                color = Color(0xFF5B5FE9),
+                trackColor = Color(0xFFE0E7FF),
             )
 
             Spacer(Modifier.height(10.dp))
@@ -485,7 +486,7 @@ private fun SavingsGoalCard(
                     Text(
                         text = CurrencyFormatter.formatVnd(goal.currentAmount),
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF059669),
+                        color = Color(0xFF5B5FE9),
                     )
                 }
 
@@ -508,7 +509,7 @@ private fun SavingsGoalCard(
                 Button(
                     onClick = onDepositClick,
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669)),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF5B5FE9)),
                 ) {
                     Text("+ Nạp tiền")
                 }
@@ -615,7 +616,7 @@ private fun TermDepositCard(
                     Icon(
                         imageVector = Icons.Rounded.AccountBalance,
                         contentDescription = null,
-                        tint = Color(0xFF059669),
+                        tint = Color(0xFF5B5FE9),
                         modifier = Modifier.size(20.dp),
                     )
                     Spacer(Modifier.width(8.dp))
@@ -662,7 +663,7 @@ private fun TermDepositCard(
                         text = "+ " + CurrencyFormatter.formatVnd(deposit.projectedInterestAtMaturity),
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF059669),
+                        color = Color(0xFF5B5FE9),
                     )
                 }
             }
@@ -1067,7 +1068,7 @@ private fun OpenTermDepositDialog(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
                                 Text("$months tháng", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                Text("$r%/năm", color = Color(0xFF059669), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("$r%/năm", color = Color(0xFF5B5FE9), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -1076,7 +1077,7 @@ private fun OpenTermDepositDialog(
                 // Interactive Interest Calculation Card
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFFECFDF5),
+                    color = Color(0xFFF3F0FF),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
@@ -1084,11 +1085,11 @@ private fun OpenTermDepositDialog(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Text("Tiền lãi dự tính:", fontSize = 12.sp, color = Color(0xFF065F46))
+                            Text("Tiền lãi dự tính:", fontSize = 12.sp, color = Color(0xFF4338CA))
                             Text(
                                 text = CurrencyFormatter.formatVnd(estimatedInterest),
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF059669),
+                                color = Color(0xFF5B5FE9),
                             )
                         }
                         Spacer(Modifier.height(4.dp))
@@ -1096,11 +1097,11 @@ private fun OpenTermDepositDialog(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Text("Tổng nhận khi đáo hạn:", fontSize = 12.sp, color = Color(0xFF065F46))
+                            Text("Tổng nhận khi đáo hạn:", fontSize = 12.sp, color = Color(0xFF4338CA))
                             Text(
                                 text = CurrencyFormatter.formatVnd(totalPayout),
                                 fontWeight = FontWeight.ExtraBold,
-                                color = Color(0xFF064E3B),
+                                color = Color(0xFF0B1228),
                             )
                         }
                     }
@@ -1185,12 +1186,12 @@ private fun SettleTermDepositDialog(
                         }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("Tiền lãi:", style = MaterialTheme.typography.bodySmall)
-                            Text("+ ${CurrencyFormatter.formatVnd(deposit.projectedInterestAtMaturity)}", color = Color(0xFF059669), fontWeight = FontWeight.Bold)
+                            Text("+ ${CurrencyFormatter.formatVnd(deposit.projectedInterestAtMaturity)}", color = Color(0xFF5B5FE9), fontWeight = FontWeight.Bold)
                         }
                         HorizontalDivider(Modifier.padding(vertical = 6.dp))
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("Tổng tiền nhận:", fontWeight = FontWeight.Bold)
-                            Text(CurrencyFormatter.formatVnd(payout), color = Color(0xFF059669), fontWeight = FontWeight.ExtraBold)
+                            Text(CurrencyFormatter.formatVnd(payout), color = Color(0xFF5B5FE9), fontWeight = FontWeight.ExtraBold)
                         }
                     }
                 }
