@@ -362,8 +362,11 @@ fun LoginContent(
                         OutlinedButton(
                             onClick = onBiometricLogin,
                             shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, accentColor.copy(alpha = 0.5f)),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = accentColor),
+                            border = BorderStroke(0.9.dp, accentColor.copy(alpha = 0.38f)),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = accentColor.copy(alpha = 0.08f),
+                                contentColor = accentColor,
+                            ),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(48.dp),
@@ -375,9 +378,9 @@ fun LoginContent(
                             )
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                text = "Đăng nhập 1-chạm Sinh trắc học VIP",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
+                                text = "Đăng nhập bằng Face ID / Vân tay",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
                             )
                         }
                     }
@@ -489,39 +492,29 @@ private fun DemoCredentialsCard(
     onFillDemoCredentials: (String) -> Unit,
 ) {
     Card(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = GlassCardBg),
-        border = BorderStroke(1.dp, Color(0xFF2D3566)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+        border = BorderStroke(0.8.dp, Color(0xFF2D3566)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(Modifier.padding(18.dp)) {
+        Column(Modifier.padding(16.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.WorkspacePremium,
-                        contentDescription = null,
-                        tint = GoldAccent,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Text(
-                        text = "Tài khoản Trải nghiệm Đặc quyền",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                    )
-                }
                 Text(
-                    text = "Chạm để điền",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MintNeon,
+                    text = "Tài khoản dùng thử",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White,
+                )
+                Text(
+                    text = "Chạm để điền nhanh",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Color(0xFF94A3B8),
                 )
             }
 
@@ -529,13 +522,12 @@ private fun DemoCredentialsCard(
 
             // Customer Demo Profile Card
             DemoProfileRow(
-                roleLabel = "Khách hàng Cá nhân",
+                roleLabel = "Khách hàng cá nhân",
                 username = "customer1",
                 displayName = "Nguyễn Văn Khách",
-                badgeText = "VIP PLATINUM",
-                badgeColor = Color(0xFFFBBF24),
+                badgeText = "Khách hàng",
+                badgeColor = MintNeon,
                 icon = Icons.Rounded.Person,
-                badgeIcon = Icons.Rounded.WorkspacePremium,
                 isSelected = currentUsername.equals("customer1", ignoreCase = true),
                 onClick = { onFillDemoCredentials("CUSTOMER") },
             )
@@ -544,13 +536,12 @@ private fun DemoCredentialsCard(
 
             // Officer Demo Profile Card
             DemoProfileRow(
-                roleLabel = "Cán bộ Quản trị Ngân hàng",
+                roleLabel = "Cán bộ quản trị",
                 username = "officer1",
                 displayName = "Trần Thị Cán Bộ",
-                badgeText = "ADMIN OFFICER",
-                badgeColor = MintNeon,
+                badgeText = "Quản trị",
+                badgeColor = Color(0xFFFBBF24),
                 icon = Icons.Rounded.AdminPanelSettings,
-                badgeIcon = Icons.Rounded.AdminPanelSettings,
                 isSelected = currentUsername.equals("officer1", ignoreCase = true),
                 onClick = { onFillDemoCredentials("OFFICER") },
             )
@@ -566,17 +557,16 @@ private fun DemoProfileRow(
     badgeText: String,
     badgeColor: Color,
     icon: ImageVector,
-    badgeIcon: ImageVector,
     isSelected: Boolean,
     onClick: () -> Unit,
 ) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(14.dp),
-        color = if (isSelected) Color(0xFF1A1B4B).copy(alpha = 0.78f) else Color(0xFF101730),
+        color = if (isSelected) Color(0xFF1A1B4B).copy(alpha = 0.72f) else Color(0xFF0E152B),
         border = BorderStroke(
-            1.5.dp,
-            if (isSelected) MintNeon else Color(0xFF2D3566),
+            width = if (isSelected) 1.2.dp else 0.8.dp,
+            color = if (isSelected) MintNeon.copy(alpha = 0.7f) else Color(0xFF28305C),
         ),
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -588,15 +578,12 @@ private fun DemoProfileRow(
         ) {
             Box(
                 modifier = Modifier
-                    .size(42.dp)
+                    .size(40.dp)
                     .clip(CircleShape)
-                    .background(
-                        if (isSelected) Brush.radialGradient(listOf(Color(0xFFA855F7), ForestPrimary))
-                        else Brush.radialGradient(listOf(Color(0xFF243063), DeepForest))
-                    )
+                    .background(badgeColor.copy(alpha = 0.14f))
                     .border(
-                        width = 1.dp,
-                        color = if (isSelected) MintNeon else Color(0xFF33417A),
+                        width = 0.8.dp,
+                        color = badgeColor.copy(alpha = 0.35f),
                         shape = CircleShape,
                     ),
                 contentAlignment = Alignment.Center,
@@ -604,8 +591,8 @@ private fun DemoProfileRow(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(22.dp),
+                    tint = badgeColor,
+                    modifier = Modifier.size(20.dp),
                 )
             }
 
@@ -615,90 +602,58 @@ private fun DemoProfileRow(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Text(
-                    text = displayName,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = badgeColor.copy(alpha = 0.16f),
-                        border = BorderStroke(0.8.dp, badgeColor.copy(alpha = 0.7f)),
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                        ) {
-                            Icon(
-                                imageVector = badgeIcon,
-                                contentDescription = null,
-                                tint = badgeColor,
-                                modifier = Modifier.size(11.dp),
-                            )
-                            Text(
-                                text = badgeText,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = badgeColor,
-                                fontWeight = FontWeight.ExtraBold,
-                                maxLines = 1,
-                                softWrap = false,
-                            )
-                        }
-                    }
                     Text(
-                        text = "• $username",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xFFC4B5FD),
+                        text = displayName,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = badgeColor.copy(alpha = 0.14f),
+                        border = BorderStroke(0.6.dp, badgeColor.copy(alpha = 0.35f)),
+                    ) {
+                        Text(
+                            text = badgeText,
+                            fontSize = 10.sp,
+                            color = badgeColor,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                        )
+                    }
                 }
                 Text(
-                    text = roleLabel,
-                    style = MaterialTheme.typography.bodySmall,
+                    text = "@$username · $roleLabel",
+                    fontSize = 12.sp,
                     color = Color(0xFF94A3B8),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
 
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(10.dp))
 
             if (isSelected) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.CheckCircle,
-                        contentDescription = null,
-                        tint = MintNeon,
-                        modifier = Modifier.size(15.dp),
-                    )
-                    Text(
-                        text = "Đã chọn",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MintNeon,
-                        maxLines = 1,
-                        softWrap = false,
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Rounded.CheckCircle,
+                    contentDescription = "Đã chọn",
+                    tint = MintNeon,
+                    modifier = Modifier.size(20.dp),
+                )
             } else {
-                Text(
-                    text = "Chọn",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF94A3B8),
-                    maxLines = 1,
-                    softWrap = false,
+                Box(
+                    modifier = Modifier
+                        .size(20.dp)
+                        .border(1.5.dp, Color(0xFF475569), CircleShape),
                 )
             }
         }
