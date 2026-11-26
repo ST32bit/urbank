@@ -26,11 +26,11 @@ val ForestTextMuted = Color(0xFF8E98B3)        // Muted Periwinkle-gray
 val ForestBorder = Color(0xFFDCDFF5)           // Soft Lavender border
 val ForestBorderActive = Color(0xFF8B5CF6)     // Active Violet border
 
-// DARK THEME TOKENS — Soft Midnight Indigo depths
-val ForestDarkBg = Color(0xFF121830)           // Soft Midnight Indigo background
-val ForestDarkSurface = Color(0xFF1B2345)      // Lighter Slate-Indigo card surface
-val ForestDarkSurfaceVariant = Color(0xFF252F59) // Elevated Indigo-Violet surface
-val ForestDarkText = Color(0xFFEEF2FF)         // Soft Ice-Lavender text
+// DARK THEME TOKENS — Airy Slate Midnight Indigo (easy to read)
+val ForestDarkBg = Color(0xFF1B2340)           // Comfortable Slate Indigo background
+val ForestDarkSurface = Color(0xFF253058)      // Elevated Slate-Indigo card surface
+val ForestDarkSurfaceVariant = Color(0xFF303D6E) // Brighter interactive surface
+val ForestDarkText = Color(0xFFF1F5F9)         // Crisp Ice-White text
 
 // ACCENT — Glowing Coral-Rose & Warm Golden Stardust
 val GoldLuxury = Color(0xFFF59E0B)             // Warm Golden Stardust
@@ -44,7 +44,7 @@ val ErrorContainer = Color(0xFFFEE2E2)
 // ── Extra Peony-specific surface tokens ──────────────────────
 val DeepForest = Color(0xFF141B38)             // Mid-dark Indigo-Violet
 val DarkBg = Color(0xFF090E21)                 // Dark surface tile
-val GlassCardBg = Color(0xB31B2345)            // Semi-transparent glass card
+val GlassCardBg = Color(0xCC253058)            // Semi-transparent glass card
 
 // ── Legacy compatibility aliases (keep names, change values) ──
 val Teal10 = ForestDark

@@ -206,7 +206,7 @@ fun BillPaymentContent(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color(0xFF121830),
+                    containerColor = Color(0xFF1B2340),
                 ),
             )
         },
@@ -220,7 +220,7 @@ fun BillPaymentContent(
             // Luxury Tab Row
             TabRow(
                 selectedTabIndex = uiState.selectedTab.ordinal,
-                containerColor = Color(0xFF121830),
+                containerColor = Color(0xFF1B2340),
                 contentColor = MintNeon,
                 indicator = { tabPositions ->
                     TabRowDefaults.SecondaryIndicator(
