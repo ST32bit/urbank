@@ -27,6 +27,18 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Campaign
+import androidx.compose.material.icons.rounded.CardGiftcard
+import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.NorthEast
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.SouthWest
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -57,6 +69,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -131,17 +144,29 @@ fun NotificationCenterScreen(
                                 }
                             }
                         }
-                        Text(
-                            text = "⚡ Real-time OTT Alert • Napas 24/7",
-                            fontSize = 11.sp,
-                            color = MintNeon,
-                            fontWeight = FontWeight.Medium,
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Icon(
+                                imageVector = Icons.Rounded.Bolt,
+                                contentDescription = null,
+                                tint = MintNeon,
+                                modifier = Modifier.size(13.dp),
+                            )
+                            Text(
+                                text = "Real-time OTT Alert • Napas 24/7",
+                                fontSize = 11.sp,
+                                color = MintNeon,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
                     }
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Text("←", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = "Quay lại",
+                            tint = Color.White,
+                        )
                     }
                 },
                 actions = {
@@ -152,7 +177,12 @@ fun NotificationCenterScreen(
                     }
                     if (uiState.notifications.any { it.isRead }) {
                         IconButton(onClick = viewModel::clearReadNotifications) {
-                            Text("🧹", fontSize = 16.sp)
+                            Icon(
+                                imageVector = Icons.Rounded.CleaningServices,
+                                contentDescription = "Dọn tin đã đọc",
+                                tint = MintNeon,
+                                modifier = Modifier.size(20.dp),
+                            )
                         }
                     }
                 },
@@ -324,7 +354,12 @@ private fun PushSimulatorBanner(
                         .background(MintNeon.copy(alpha = 0.15f)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("⚡", fontSize = 18.sp)
+                    Icon(
+                        imageVector = Icons.Rounded.Bolt,
+                        contentDescription = null,
+                        tint = MintNeon,
+                        modifier = Modifier.size(18.dp),
+                    )
                 }
                 Spacer(Modifier.width(10.dp))
                 Column {
@@ -351,11 +386,18 @@ private fun PushSimulatorBanner(
                 shape = RoundedCornerShape(12.dp),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
             ) {
-                Text(
-                    text = "Mô phỏng ⚡",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = "Mô phỏng",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    Icon(
+                        imageVector = Icons.Rounded.Bolt,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
             }
         }
     }
@@ -409,14 +451,11 @@ private fun LuxuryNotificationCard(
                     ),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = when (notification.type) {
-                        NotificationType.BALANCE_FLUCTUATION -> if (isIncome) "💰" else "💸"
-                        NotificationType.PROMOTION -> "🎁"
-                        NotificationType.SECURITY -> "🛡️"
-                        NotificationType.SYSTEM -> "📢"
-                    },
-                    fontSize = 22.sp,
+                Icon(
+                    imageVector = notificationTypeIcon(notification.type, isIncome),
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(22.dp),
                 )
             }
 
@@ -558,14 +597,11 @@ private fun LuxuryNotificationDetailDialog(
                         .border(1.5.dp, MintNeon, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        text = when (notification.type) {
-                            NotificationType.BALANCE_FLUCTUATION -> if (isIncome) "💰" else "💸"
-                            NotificationType.PROMOTION -> "🎁"
-                            NotificationType.SECURITY -> "🛡️"
-                            NotificationType.SYSTEM -> "📢"
-                        },
-                        fontSize = 28.sp,
+                    Icon(
+                        imageVector = notificationTypeIcon(notification.type, isIncome),
+                        contentDescription = null,
+                        tint = MintNeon,
+                        modifier = Modifier.size(28.dp),
                     )
                 }
 
@@ -656,12 +692,23 @@ private fun LuxuryNotificationDetailDialog(
                                 .padding(vertical = 6.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(
-                                text = "🛡️ BẢO CHỨNG SỐ THỰC THỜI • DIGITAL OTT",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color(0xFF166534),
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.VerifiedUser,
+                                    contentDescription = null,
+                                    tint = Color(0xFF166534),
+                                    modifier = Modifier.size(13.dp),
+                                )
+                                Text(
+                                    text = "BẢO CHỨNG SỐ THỰC THỜI • DIGITAL OTT",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color(0xFF166534),
+                                )
+                            }
                         }
                     }
                 }
@@ -682,7 +729,14 @@ private fun LuxuryNotificationDetailDialog(
                         ),
                         modifier = Modifier.weight(1f),
                     ) {
-                        Text("📋 Sao chép", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Icon(
+                                imageVector = Icons.Rounded.ContentCopy,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Text("Sao chép", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
 
                     OutlinedButton(
@@ -694,7 +748,14 @@ private fun LuxuryNotificationDetailDialog(
                         ),
                         modifier = Modifier.weight(0.8f),
                     ) {
-                        Text("🗑️ Xóa", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Icon(
+                                imageVector = Icons.Rounded.DeleteOutline,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Text("Xóa", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
 
                     Button(
@@ -737,4 +798,12 @@ private fun DetailRow(
             color = Color(0xFF0F172A),
         )
     }
+}
+
+
+private fun notificationTypeIcon(type: NotificationType, isIncome: Boolean): ImageVector = when (type) {
+    NotificationType.BALANCE_FLUCTUATION -> if (isIncome) Icons.Rounded.SouthWest else Icons.Rounded.NorthEast
+    NotificationType.PROMOTION -> Icons.Rounded.CardGiftcard
+    NotificationType.SECURITY -> Icons.Rounded.Shield
+    NotificationType.SYSTEM -> Icons.Rounded.Campaign
 }

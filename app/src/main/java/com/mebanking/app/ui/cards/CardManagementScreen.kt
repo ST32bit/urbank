@@ -23,6 +23,18 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Analytics
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CreditCard
+import androidx.compose.material.icons.rounded.Flight
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Pin
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -31,6 +43,8 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -138,8 +152,15 @@ fun CardManagementScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(
+                        imageVector = Icons.Rounded.CreditCard,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(44.dp),
+                    )
+                    Spacer(Modifier.height(8.dp))
                     Text(
-                        text = "💳 Chưa có thẻ nào",
+                        text = "Chưa có thẻ nào",
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Spacer(Modifier.height(12.dp))
@@ -175,8 +196,15 @@ fun CardManagementScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                                     ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.CreditCard,
+                                            contentDescription = null,
+                                            tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                        Spacer(Modifier.width(6.dp))
                                         Text(
-                                            text = if (card.cardType.name.contains("VISA")) "💳 Visa" else if (card.cardType.name.contains("MASTER")) "💳 Mastercard" else "💳 Napas",
+                                            text = if (card.cardType.name.contains("VISA")) "Visa" else if (card.cardType.name.contains("MASTER")) "Mastercard" else "Napas",
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                             style = MaterialTheme.typography.bodyMedium,
                                         )
@@ -237,11 +265,19 @@ fun CardManagementScreen(
                                 )
                                 Spacer(Modifier.width(12.dp))
                                 Column {
-                                    Text(
-                                        text = "🎨 Đổi diện mạo thẻ (Card Skin)",
-                                        fontWeight = FontWeight.Bold,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                    )
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Palette,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                        Text(
+                                            text = "Đổi diện mạo thẻ (Card Skin)",
+                                            fontWeight = FontWeight.Bold,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                        )
+                                    }
                                     Text(
                                         text = "Giao diện hiện tại: ${selectedCard.currentSkin.title}",
                                         style = MaterialTheme.typography.bodySmall,
@@ -299,7 +335,12 @@ fun CardManagementScreen(
                                         .background(if (selectedCard.isLocked) Color(0xFFFEE2E2) else Color(0xFFE2E8F0)),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Text(if (selectedCard.isLocked) "🔒" else "🔓", fontSize = 20.sp)
+                                    Icon(
+                                        imageVector = if (selectedCard.isLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
+                                        contentDescription = null,
+                                        tint = if (selectedCard.isLocked) Color(0xFFDC2626) else Color(0xFF0F172A),
+                                        modifier = Modifier.size(20.dp),
+                                    )
                                 }
                                 Spacer(Modifier.width(14.dp))
                                 Column {
@@ -350,7 +391,12 @@ fun CardManagementScreen(
                                             .background(Color(0xFFE0F2FE)),
                                         contentAlignment = Alignment.Center,
                                     ) {
-                                        Text("🌐", fontSize = 20.sp)
+                                        Icon(
+                                            imageVector = Icons.Rounded.Language,
+                                            contentDescription = null,
+                                            tint = Color(0xFF0284C7),
+                                            modifier = Modifier.size(20.dp),
+                                        )
                                     }
                                     Spacer(Modifier.width(14.dp))
                                     Column {
@@ -386,7 +432,12 @@ fun CardManagementScreen(
                                             .background(Color(0xFFEDE9FE)),
                                         contentAlignment = Alignment.Center,
                                     ) {
-                                        Text("✈️", fontSize = 20.sp)
+                                        Icon(
+                                            imageVector = Icons.Rounded.Flight,
+                                            contentDescription = null,
+                                            tint = Color(0xFF7C3AED),
+                                            modifier = Modifier.size(20.dp),
+                                        )
                                     }
                                     Spacer(Modifier.width(14.dp))
                                     Column {
@@ -436,7 +487,12 @@ fun CardManagementScreen(
                                             .background(Color(0xFFFEF3C7)),
                                         contentAlignment = Alignment.Center,
                                     ) {
-                                        Text("📊", fontSize = 20.sp)
+                                        Icon(
+                                            imageVector = Icons.Rounded.Analytics,
+                                            contentDescription = null,
+                                            tint = Color(0xFFD97706),
+                                            modifier = Modifier.size(20.dp),
+                                        )
                                     }
                                     Spacer(Modifier.width(14.dp))
                                     Column {
@@ -473,7 +529,12 @@ fun CardManagementScreen(
                                             .background(Color(0xFFD1FAE5)),
                                         contentAlignment = Alignment.Center,
                                     ) {
-                                        Text("🔢", fontSize = 20.sp)
+                                        Icon(
+                                            imageVector = Icons.Rounded.Pin,
+                                            contentDescription = null,
+                                            tint = Color(0xFF059669),
+                                            modifier = Modifier.size(20.dp),
+                                        )
                                     }
                                     Spacer(Modifier.width(14.dp))
                                     Column {
@@ -668,7 +729,15 @@ fun CardManagementScreen(
         AlertDialog(
             onDismissRequest = { viewModel.showSkinPicker(false) },
             title = {
-                Text("🎨 Tùy chọn diện mạo thẻ", fontWeight = FontWeight.Bold)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(
+                        imageVector = Icons.Rounded.Palette,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    Text("Tùy chọn diện mạo thẻ", fontWeight = FontWeight.Bold)
+                }
             },
             text = {
                 Column(
@@ -756,7 +825,12 @@ fun CardManagementScreen(
                                         Text(skin.subtitle, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                     if (isSelected) {
-                                        Text("✓", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.ExtraBold)
+                                        Icon(
+                                            imageVector = Icons.Rounded.Check,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(18.dp),
+                                        )
                                     }
                                 }
                             }
@@ -859,11 +933,17 @@ private fun VisualBankCard(
                         letterSpacing = 2.sp,
                     )
                     Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = if (isCardNumberVisible) "👁️" else "👁️‍🗨️",
-                        fontSize = 14.sp,
-                        modifier = Modifier.clickable { onToggleCardNumber() },
-                    )
+                    IconButton(
+                        onClick = onToggleCardNumber,
+                        modifier = Modifier.size(28.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (isCardNumberVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                            contentDescription = if (isCardNumberVisible) "Ẩn số thẻ" else "Hiện số thẻ",
+                            tint = Color.White.copy(alpha = 0.85f),
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                 }
             }
 
@@ -938,7 +1018,12 @@ private fun VisualBankCard(
                 contentAlignment = Alignment.Center,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("🔒", fontSize = 32.sp)
+                    Icon(
+                        imageVector = Icons.Rounded.Lock,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(32.dp),
+                    )
                     Spacer(Modifier.height(6.dp))
                     Text(
                         text = "THẺ ĐANG TẠM KHÓA",

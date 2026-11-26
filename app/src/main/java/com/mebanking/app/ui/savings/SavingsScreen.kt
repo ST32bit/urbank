@@ -22,6 +22,20 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.material.icons.rounded.CardGiftcard
+import androidx.compose.material.icons.rounded.Diamond
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.Flight
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.LaptopMac
+import androidx.compose.material.icons.rounded.Savings
+import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Smartphone
+import androidx.compose.material.icons.rounded.TrackChanges
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -30,6 +44,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -56,6 +71,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -330,7 +346,20 @@ private fun GoalSavingsTabContent(
             contentAlignment = Alignment.Center,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("🐷", fontSize = 48.sp)
+                Box(
+                    modifier = Modifier
+                        .size(72.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFDCFCE7)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Savings,
+                        contentDescription = null,
+                        tint = Color(0xFF059669),
+                        modifier = Modifier.size(36.dp),
+                    )
+                }
                 Spacer(Modifier.height(12.dp))
                 Text("Chưa có heo đất mục tiêu nào", fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(8.dp))
@@ -395,7 +424,12 @@ private fun SavingsGoalCard(
                             .background(Color(0xFFDCFCE7)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(goal.categoryIcon, fontSize = 24.sp)
+                        Icon(
+                            imageVector = goalCategoryIcon(goal.categoryIcon),
+                            contentDescription = null,
+                            tint = Color(0xFF059669),
+                            modifier = Modifier.size(24.dp),
+                        )
                     }
                     Spacer(Modifier.width(12.dp))
                     Column {
@@ -417,7 +451,7 @@ private fun SavingsGoalCard(
                     color = if (goal.isCompleted) Color(0xFF059669) else MaterialTheme.colorScheme.primaryContainer,
                 ) {
                     Text(
-                        text = if (goal.isCompleted) "Hoàn thành! 🎉" else "$percentInt%",
+                        text = if (goal.isCompleted) "Hoàn thành!" else "$percentInt%",
                         color = if (goal.isCompleted) Color.White else MaterialTheme.colorScheme.onPrimaryContainer,
                         fontWeight = FontWeight.Bold,
                         fontSize = 12.sp,
@@ -509,7 +543,20 @@ private fun TermDepositTabContent(
             contentAlignment = Alignment.Center,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("📈", fontSize = 48.sp)
+                Box(
+                    modifier = Modifier
+                        .size(72.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFDBEAFE)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.TrendingUp,
+                        contentDescription = null,
+                        tint = Color(0xFF2563EB),
+                        modifier = Modifier.size(36.dp),
+                    )
+                }
                 Spacer(Modifier.height(12.dp))
                 Text("Chưa có sổ tiết kiệm trực tuyến nào", fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(8.dp))
@@ -565,7 +612,12 @@ private fun TermDepositCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("🏦", fontSize = 20.sp)
+                    Icon(
+                        imageVector = Icons.Rounded.AccountBalance,
+                        contentDescription = null,
+                        tint = Color(0xFF059669),
+                        modifier = Modifier.size(20.dp),
+                    )
                     Spacer(Modifier.width(8.dp))
                     Text(
                         text = deposit.depositNumber,
@@ -677,19 +729,25 @@ private fun CreateGoalDialog(
         title = { Text("Tạo heo đất mục tiêu mới", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                // Emoji Icon Picker
+                // Vector Icon Picker
                 Text("Chọn biểu tượng:", style = MaterialTheme.typography.labelMedium)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(icons) { icon ->
+                    items(icons) { iconKey ->
+                        val isSelected = selectedIcon == iconKey
                         Box(
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(CircleShape)
-                                .background(if (selectedIcon == icon) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant)
-                                .clickable { selectedIcon = icon },
+                                .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant)
+                                .clickable { selectedIcon = iconKey },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(icon, fontSize = 20.sp)
+                            Icon(
+                                imageVector = goalCategoryIcon(iconKey),
+                                contentDescription = null,
+                                tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp),
+                            )
                         }
                     }
                 }
@@ -1169,4 +1227,19 @@ private fun SettleTermDepositDialog(
             TextButton(onClick = onDismiss) { Text("Hủy") }
         },
     )
+}
+
+
+private fun goalCategoryIcon(iconKey: String): ImageVector = when (iconKey) {
+    "🎯", "goal" -> Icons.Rounded.TrackChanges
+    "✈️", "flight" -> Icons.Rounded.Flight
+    "🚗", "car" -> Icons.Rounded.DirectionsCar
+    "📱", "phone" -> Icons.Rounded.Smartphone
+    "💻", "laptop" -> Icons.Rounded.LaptopMac
+    "🏠", "home" -> Icons.Rounded.Home
+    "🛡️", "shield" -> Icons.Rounded.Shield
+    "🎓", "school" -> Icons.Rounded.School
+    "🎁", "gift" -> Icons.Rounded.CardGiftcard
+    "💍", "diamond" -> Icons.Rounded.Diamond
+    else -> Icons.Rounded.Savings
 }

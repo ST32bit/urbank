@@ -23,6 +23,21 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.CardGiftcard
+import androidx.compose.material.icons.rounded.Celebration
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -31,6 +46,8 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -57,6 +74,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -163,16 +181,28 @@ fun BillPaymentContent(
                             fontSize = 18.sp,
                             color = Color.White,
                         )
-                        Text(
-                            text = "⚡ Hóa đơn tự động • Nạp ĐT hoàn tiền 5%",
-                            fontSize = 11.sp,
-                            color = MintNeon,
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Icon(
+                                imageVector = Icons.Rounded.Bolt,
+                                contentDescription = null,
+                                tint = MintNeon,
+                                modifier = Modifier.size(13.dp),
+                            )
+                            Text(
+                                text = "Hóa đơn tự động • Nạp ĐT hoàn tiền 5%",
+                                fontSize = 11.sp,
+                                color = MintNeon,
+                            )
+                        }
                     }
                 },
                 navigationIcon = {
-                    TextButton(onClick = onBack) {
-                        Text("←", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = "Quay lại",
+                            tint = Color.White,
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -336,25 +366,29 @@ private fun UtilitiesTabContent(
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         CategoryShortcutItem(
-                            icon = "⚡",
+                            icon = Icons.Rounded.Bolt,
+                            iconTint = Color(0xFFD97706),
                             title = "Điện EVN",
                             isSelected = uiState.searchCategory == BillType.ELECTRICITY,
                             onClick = { onSearchCategoryChanged(BillType.ELECTRICITY) },
                         )
                         CategoryShortcutItem(
-                            icon = "💧",
+                            icon = Icons.Rounded.WaterDrop,
+                            iconTint = Color(0xFF0284C7),
                             title = "Nước sạch",
                             isSelected = uiState.searchCategory == BillType.WATER,
                             onClick = { onSearchCategoryChanged(BillType.WATER) },
                         )
                         CategoryShortcutItem(
-                            icon = "🌐",
+                            icon = Icons.Rounded.Language,
+                            iconTint = Color(0xFF7C3AED),
                             title = "Internet/Cáp",
                             isSelected = uiState.searchCategory == BillType.INTERNET,
                             onClick = { onSearchCategoryChanged(BillType.INTERNET) },
                         )
                         CategoryShortcutItem(
-                            icon = "🎓",
+                            icon = Icons.Rounded.School,
+                            iconTint = Color(0xFF059669),
                             title = "Học phí VNPAY",
                             isSelected = uiState.searchCategory == BillType.PHONE,
                             onClick = { onSearchCategoryChanged(BillType.PHONE) },
@@ -375,7 +409,12 @@ private fun UtilitiesTabContent(
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("🔍", fontSize = 16.sp)
+                        Icon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = null,
+                            tint = ForestPrimary,
+                            modifier = Modifier.size(18.dp),
+                        )
                         Spacer(Modifier.width(8.dp))
                         Text(
                             text = "Tra cứu hóa đơn mới theo Mã khách hàng",
@@ -453,7 +492,20 @@ private fun UtilitiesTabContent(
                             .padding(28.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Text("🎉", fontSize = 36.sp)
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(56.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFFDCFCE7)),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Celebration,
+                                contentDescription = null,
+                                tint = Color(0xFF059669),
+                                modifier = Modifier.size(30.dp),
+                            )
+                        }
                         Spacer(Modifier.height(8.dp))
                         Text(
                             text = "Tuyệt vời! Không có hóa đơn nợ cước",
@@ -529,7 +581,12 @@ private fun UtilitiesTabContent(
                             color = Color.White,
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text("⚡", fontSize = 16.sp)
+                        Icon(
+                            imageVector = Icons.Rounded.Bolt,
+                            contentDescription = null,
+                            tint = MintNeon,
+                            modifier = Modifier.size(18.dp),
+                        )
                     }
                 }
             }
@@ -573,7 +630,12 @@ private fun TopupTabContent(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("🎁", fontSize = 18.sp)
+                            Icon(
+                                imageVector = Icons.Rounded.CardGiftcard,
+                                contentDescription = null,
+                                tint = MintNeon,
+                                modifier = Modifier.size(18.dp),
+                            )
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 text = "ĐẶC QUYỀN VIP TOPUP",
@@ -623,13 +685,24 @@ private fun TopupTabContent(
                             color = MintNeon.copy(alpha = 0.15f),
                             modifier = Modifier.clickable(onClick = onFillMyPhone),
                         ) {
-                            Text(
-                                text = "📱 SĐT của tôi",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = ForestPrimary,
+                            Row(
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            )
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.PhoneAndroid,
+                                    contentDescription = null,
+                                    tint = ForestPrimary,
+                                    modifier = Modifier.size(13.dp),
+                                )
+                                Text(
+                                    text = "SĐT của tôi",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = ForestPrimary,
+                                )
+                            }
                         }
                     }
                     Spacer(Modifier.height(8.dp))
@@ -849,7 +922,12 @@ private fun TopupTabContent(
                             color = Color.White,
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text("⚡", fontSize = 16.sp)
+                        Icon(
+                            imageVector = Icons.Rounded.Bolt,
+                            contentDescription = null,
+                            tint = MintNeon,
+                            modifier = Modifier.size(18.dp),
+                        )
                     }
                 }
             }
@@ -884,7 +962,20 @@ private fun HistoryTabContent(paidBills: List<Bill>) {
                             .padding(28.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Text("📜", fontSize = 36.sp)
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(56.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ReceiptLong,
+                                contentDescription = null,
+                                tint = ForestPrimary,
+                                modifier = Modifier.size(28.dp),
+                            )
+                        }
                         Spacer(Modifier.height(8.dp))
                         Text(
                             text = "Chưa có giao dịch hóa đơn nào",
@@ -913,21 +1004,19 @@ private fun HistoryTabContent(paidBills: List<Bill>) {
                             .padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        val (billIcon, billTint, billBg) = billTypeVisuals(bill.billType)
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
                                 .size(44.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFFD1FAE5)),
+                                .background(billBg),
                         ) {
-                            Text(
-                                text = when (bill.billType) {
-                                    BillType.ELECTRICITY -> "⚡"
-                                    BillType.WATER -> "💧"
-                                    BillType.INTERNET -> "🌐"
-                                    BillType.PHONE -> "📱"
-                                },
-                                fontSize = 20.sp,
+                            Icon(
+                                imageVector = billIcon,
+                                contentDescription = null,
+                                tint = billTint,
+                                modifier = Modifier.size(22.dp),
                             )
                         }
                         Spacer(Modifier.width(12.dp))
@@ -958,7 +1047,8 @@ private fun HistoryTabContent(paidBills: List<Bill>) {
 
 @Composable
 private fun CategoryShortcutItem(
-    icon: String,
+    icon: ImageVector,
+    iconTint: Color,
     title: String,
     isSelected: Boolean,
     onClick: () -> Unit,
@@ -982,7 +1072,12 @@ private fun CategoryShortcutItem(
                     CircleShape,
                 ),
         ) {
-            Text(icon, fontSize = 20.sp)
+            Icon(
+                imageVector = icon,
+                contentDescription = title,
+                tint = if (isSelected) MintNeon else iconTint,
+                modifier = Modifier.size(22.dp),
+            )
         }
         Spacer(Modifier.height(6.dp))
         Text(
@@ -1020,28 +1115,19 @@ private fun LuxuryBillCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    val (billIcon, billTint, billBg) = billTypeVisuals(bill.billType)
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .size(44.dp)
                             .clip(CircleShape)
-                            .background(
-                                when (bill.billType) {
-                                    BillType.ELECTRICITY -> Color(0xFFFEF3C7)
-                                    BillType.WATER -> Color(0xFFE0F2FE)
-                                    BillType.INTERNET -> Color(0xFFEDE9FE)
-                                    BillType.PHONE -> Color(0xFFD1FAE5)
-                                }
-                            ),
+                            .background(billBg),
                     ) {
-                        Text(
-                            text = when (bill.billType) {
-                                BillType.ELECTRICITY -> "⚡"
-                                BillType.WATER -> "💧"
-                                BillType.INTERNET -> "🌐"
-                                BillType.PHONE -> "📱"
-                            },
-                            fontSize = 20.sp,
+                        Icon(
+                            imageVector = billIcon,
+                            contentDescription = null,
+                            tint = billTint,
+                            modifier = Modifier.size(22.dp),
                         )
                     }
                     Spacer(Modifier.width(12.dp))
@@ -1127,7 +1213,12 @@ private fun LuxuryAccountSourceCard(
                     .clip(CircleShape)
                     .background(if (isSelected) ForestPrimary else Color(0xFFE2E8F0)),
             ) {
-                Text(if (isSelected) "✓" else "🏦", color = if (isSelected) Color.White else Color.Black, fontSize = 16.sp)
+                Icon(
+                    imageVector = if (isSelected) Icons.Rounded.Check else Icons.Rounded.AccountBalance,
+                    contentDescription = null,
+                    tint = if (isSelected) Color.White else ForestDark,
+                    modifier = Modifier.size(20.dp),
+                )
             }
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
@@ -1169,7 +1260,12 @@ private fun BillOtpDialog(
                         .clip(CircleShape)
                         .background(ForestDark),
                 ) {
-                    Text("🛡️", fontSize = 24.sp)
+                    Icon(
+                        imageVector = Icons.Rounded.Shield,
+                        contentDescription = null,
+                        tint = MintNeon,
+                        modifier = Modifier.size(26.dp),
+                    )
                 }
                 Spacer(Modifier.height(10.dp))
                 Text(
@@ -1290,7 +1386,12 @@ private fun BillReceiptModal(
                         .clip(CircleShape)
                         .background(Color(0xFFD1FAE5)),
                 ) {
-                    Text("✓", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF065F46))
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = null,
+                        tint = Color(0xFF065F46),
+                        modifier = Modifier.size(30.dp),
+                    )
                 }
                 Spacer(Modifier.height(10.dp))
                 Text(
@@ -1341,11 +1442,18 @@ private fun BillReceiptModal(
                     ReceiptDetailRow("Tài khoản trích nợ:", receipt.fromAccountNumber)
                     ReceiptDetailRow("Số dư khả dụng mới:", CurrencyFormatter.formatVnd(receipt.newBalance))
                     ReceiptDetailRow("Thời gian:", formatDate(receipt.timestamp))
-                    ReceiptDetailRow("Bảo chứng giao dịch:", "MEbanking Verified 🛡️")
+                    ReceiptDetailRow("Bảo chứng giao dịch:", "MEbanking Verified")
                 }
             }
         },
     )
+}
+
+private fun billTypeVisuals(type: BillType): Triple<ImageVector, Color, Color> = when (type) {
+    BillType.ELECTRICITY -> Triple(Icons.Rounded.Bolt, Color(0xFFD97706), Color(0xFFFEF3C7))
+    BillType.WATER -> Triple(Icons.Rounded.WaterDrop, Color(0xFF0284C7), Color(0xFFE0F2FE))
+    BillType.INTERNET -> Triple(Icons.Rounded.Language, Color(0xFF7C3AED), Color(0xFFEDE9FE))
+    BillType.PHONE -> Triple(Icons.Rounded.PhoneAndroid, Color(0xFF059669), Color(0xFFD1FAE5))
 }
 
 @Composable
