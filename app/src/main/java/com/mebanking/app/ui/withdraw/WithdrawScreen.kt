@@ -2,6 +2,7 @@ package com.mebanking.app.ui.withdraw
 
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,6 +24,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.material.icons.rounded.LocalAtm
+import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -30,14 +36,13 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SuggestionChip
-import androidx.compose.material3.SuggestionChipDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -137,12 +142,15 @@ fun WithdrawContent(
                     }
                 },
                 navigationIcon = {
-                    TextButton(onClick = onBack) {
-                        Text("‹ Quay lại", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = "Quay lại",
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
+                    containerColor = MaterialTheme.colorScheme.background,
                 ),
             )
         },
@@ -170,49 +178,66 @@ fun WithdrawContent(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(MaterialTheme.colorScheme.surface)
+                            .border(0.8.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
                             .padding(4.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(
-                                    if (uiState.isAtmMode) Brush.horizontalGradient(listOf(ForestPrimary, DeepForest))
-                                    else Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent)),
-                                )
-                                .clickable { onModeChanged(true) }
-                                .padding(vertical = 10.dp),
-                            contentAlignment = Alignment.Center,
+                        Surface(
+                            onClick = { onModeChanged(true) },
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (uiState.isAtmMode) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else Color.Transparent,
+                            border = if (uiState.isAtmMode) BorderStroke(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)) else null,
+                            modifier = Modifier.weight(1f),
                         ) {
-                            Text(
-                                "🏧 Rút tại ATM",
-                                color = if (uiState.isAtmMode) MintNeon else MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = if (uiState.isAtmMode) FontWeight.Bold else FontWeight.Medium,
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
+                            Row(
+                                modifier = Modifier.padding(vertical = 10.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.LocalAtm,
+                                    contentDescription = null,
+                                    tint = if (uiState.isAtmMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = "Rút tại ATM",
+                                    color = if (uiState.isAtmMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = if (uiState.isAtmMode) FontWeight.SemiBold else FontWeight.Medium,
+                                    fontSize = 13.sp,
+                                )
+                            }
                         }
 
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(
-                                    if (!uiState.isAtmMode) Brush.horizontalGradient(listOf(ForestPrimary, DeepForest))
-                                    else Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent)),
-                                )
-                                .clickable { onModeChanged(false) }
-                                .padding(vertical = 10.dp),
-                            contentAlignment = Alignment.Center,
+                        Surface(
+                            onClick = { onModeChanged(false) },
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (!uiState.isAtmMode) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else Color.Transparent,
+                            border = if (!uiState.isAtmMode) BorderStroke(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)) else null,
+                            modifier = Modifier.weight(1f),
                         ) {
-                            Text(
-                                "🏦 Rút tại Quầy",
-                                color = if (!uiState.isAtmMode) MintNeon else MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = if (!uiState.isAtmMode) FontWeight.Bold else FontWeight.Medium,
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
+                            Row(
+                                modifier = Modifier.padding(vertical = 10.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AccountBalance,
+                                    contentDescription = null,
+                                    tint = if (!uiState.isAtmMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = "Rút tại Quầy",
+                                    color = if (!uiState.isAtmMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = if (!uiState.isAtmMode) FontWeight.SemiBold else FontWeight.Medium,
+                                    fontSize = 13.sp,
+                                )
+                            }
                         }
                     }
                 }
@@ -457,32 +482,56 @@ fun WithdrawContent(
                     }
 
                     item {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             uiState.accounts.forEach { account ->
                                 val isSelected = account.id == uiState.selectedAccountId
-                                FilterChip(
-                                    selected = isSelected,
+                                val hasBalance = account.balance > 0L
+                                Surface(
                                     onClick = { onAccountSelected(account.id) },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = ForestPrimary.copy(alpha = 0.15f),
-                                        selectedLabelColor = ForestPrimary,
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(
+                                        width = if (isSelected) 1.2.dp else 0.8.dp,
+                                        color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.65f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
                                     ),
-                                    label = {
-                                        Column(modifier = Modifier.padding(vertical = 6.dp)) {
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
                                             Text(
-                                                "${account.accountType.label()} • ${account.accountNumber}",
+                                                text = account.accountType.label(),
                                                 fontWeight = FontWeight.SemiBold,
+                                                fontSize = 14.sp,
+                                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                                             )
                                             Text(
-                                                "Số dư khả dụng: ${CurrencyFormatter.formatVnd(account.balance)}",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                fontWeight = FontWeight.Bold,
-                                                color = if (isSelected) ForestPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                text = account.accountNumber,
+                                                fontFamily = FontFamily.Monospace,
+                                                fontSize = 12.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
                                         }
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
+                                        Column(horizontalAlignment = Alignment.End) {
+                                            Text(
+                                                text = "Khả dụng",
+                                                fontSize = 10.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                            Text(
+                                                text = CurrencyFormatter.formatVnd(account.balance),
+                                                fontSize = 16.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (hasBalance) Color(0xFF34D399) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -500,7 +549,20 @@ fun WithdrawContent(
                             value = uiState.amountInput,
                             onValueChange = onAmountChanged,
                             modifier = Modifier.fillMaxWidth(),
-                            placeholder = { Text("Nhập số tiền muốn rút") },
+                            placeholder = { Text("0", fontSize = 22.sp, fontWeight = FontWeight.Bold) },
+                            textStyle = MaterialTheme.typography.headlineSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                            ),
+                            suffix = {
+                                Text(
+                                    text = "VND",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            },
+                            shape = RoundedCornerShape(16.dp),
                             keyboardOptions = KeyboardOptions(
                                 keyboardType = KeyboardType.Number,
                                 imeAction = ImeAction.Next,
@@ -514,7 +576,12 @@ fun WithdrawContent(
                                         color = MaterialTheme.colorScheme.error,
                                     )
                                     uiState.parsedAmount != null && (uiState.parsedAmount ?: 0L) > 0L -> {
-                                        Text("Số tiền: ${CurrencyFormatter.formatVnd(uiState.parsedAmount ?: 0L)}")
+                                        Text(
+                                            text = CurrencyFormatter.formatVnd(uiState.parsedAmount ?: 0L),
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF34D399),
+                                        )
                                     }
                                 }
                             },
@@ -527,20 +594,31 @@ fun WithdrawContent(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Spacer(modifier = Modifier.height(6.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
                         LazyRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             val quickAmounts = listOf(100_000L, 200_000L, 500_000L, 1_000_000L, 2_000_000L, 5_000_000L)
                             items(quickAmounts) { amount ->
-                                SuggestionChip(
+                                val isChosen = uiState.parsedAmount == amount
+                                Surface(
                                     onClick = { onQuickAmountSelected(amount) },
-                                    label = { Text(CurrencyFormatter.formatVnd(amount)) },
-                                    colors = SuggestionChipDefaults.suggestionChipColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    shape = RoundedCornerShape(50),
+                                    color = if (isChosen) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(
+                                        width = if (isChosen) 1.dp else 0.8.dp,
+                                        color = if (isChosen) MaterialTheme.colorScheme.primary.copy(alpha = 0.6f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
                                     ),
-                                )
+                                ) {
+                                    Text(
+                                        text = CurrencyFormatter.formatVnd(amount),
+                                        fontSize = 12.sp,
+                                        fontWeight = if (isChosen) FontWeight.Bold else FontWeight.SemiBold,
+                                        color = if (isChosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
+                                    )
+                                }
                             }
                         }
                     }
@@ -550,6 +628,7 @@ fun WithdrawContent(
                             value = uiState.note,
                             onValueChange = onNoteChanged,
                             modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
                             label = { Text("Ghi chú (tùy chọn)") },
                             placeholder = {
                                 Text(if (uiState.isAtmMode) "Rút tiền tại cây ATM SwiftBank" else "Rút tiền mặt tại quầy giao dịch")
@@ -563,19 +642,31 @@ fun WithdrawContent(
                             Button(
                                 onClick = onGenerateAtmCode,
                                 enabled = uiState.canSubmit,
-                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = ForestPrimary,
                                     contentColor = Color.White,
                                 ),
                             ) {
-                                Text("Tạo mã rút tiền ATM không thẻ 🏧", fontWeight = FontWeight.Bold)
+                                Icon(
+                                    imageVector = Icons.Rounded.QrCode2,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text("Tạo mã rút tiền ATM không thẻ", fontWeight = FontWeight.SemiBold)
                             }
                         } else {
                             Button(
                                 onClick = { showConfirmDialog = true },
                                 enabled = uiState.canSubmit,
-                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = ForestPrimary,
                                     contentColor = Color.White,
@@ -588,7 +679,13 @@ fun WithdrawContent(
                                         color = Color.White,
                                     )
                                 } else {
-                                    Text("Xác nhận rút tiền tại quầy 🏦", fontWeight = FontWeight.Bold)
+                                    Icon(
+                                        imageVector = Icons.Rounded.AccountBalance,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Xác nhận rút tiền tại quầy", fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
