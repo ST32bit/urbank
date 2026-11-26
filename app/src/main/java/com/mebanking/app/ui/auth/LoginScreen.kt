@@ -196,39 +196,18 @@ fun LoginContent(
                             .fillMaxWidth()
                             .padding(22.dp),
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(8.dp)
-                                        .clip(CircleShape)
-                                        .background(accentColor),
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    text = "ĐĂNG NHẬP BẢO MẬT",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = accentColor,
-                                    letterSpacing = 1.2.sp,
-                                )
-                            }
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = accentColor.copy(alpha = 0.12f),
-                            ) {
-                                Text(
-                                    text = "FIDO2 • 256-bit",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = accentColor,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                )
-                            }
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "Đăng nhập",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isDark) Color.White else ForestPrimary,
+                            )
+                            Text(
+                                text = "Truy cập tài khoản MEbanking của bạn",
+                                fontSize = 12.sp,
+                                color = labelTextColor,
+                            )
                         }
 
                         Spacer(Modifier.height(16.dp))
@@ -334,12 +313,12 @@ fun LoginContent(
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MintNeon,
                                 contentColor = DeepForest,
-                                disabledContainerColor = Color(0xFF1E3A34),
-                                disabledContentColor = Color(0xFF64748B),
+                                disabledContainerColor = Color(0xFF232C52),
+                                disabledContentColor = Color(0xFF94A3B8),
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(52.dp),
+                                .height(50.dp),
                         ) {
                             if (uiState.isSubmitting) {
                                 CircularProgressIndicator(
@@ -349,10 +328,9 @@ fun LoginContent(
                                 )
                             } else {
                                 Text(
-                                    text = "ĐĂNG NHẬP NGÂN HÀNG",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.5.sp,
+                                    text = "Đăng nhập",
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold,
                                 )
                             }
                         }
