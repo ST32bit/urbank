@@ -493,7 +493,7 @@ private fun AuthenticatedApp(
     }
 
         AnimatedVisibility(
-            visible = isCustomer && currentRoute != "chatbot",
+            visible = isCustomer && currentRoute != "chatbot" && currentRoute != "home",
             enter = scaleIn(tween(200)) + fadeIn(tween(200)),
             exit = scaleOut(tween(150)) + fadeOut(tween(150)),
             modifier = Modifier
