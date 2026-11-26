@@ -1,6 +1,11 @@
 package com.mebanking.app.ui.profile
 
+import android.graphics.Bitmap
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,6 +28,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.BrightnessAuto
+import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Diamond
@@ -69,7 +75,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -85,6 +93,8 @@ import com.mebanking.app.ui.theme.ForestPrimary
 import com.mebanking.app.ui.theme.MintLight
 import com.mebanking.app.ui.theme.MintNeon
 import com.mebanking.app.ui.theme.ThemeMode
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -98,6 +108,26 @@ fun ProfileScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val avatarBitmap by AvatarManager.avatarBitmap.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) {
+        AvatarManager.loadAvatar(context)
+    }
+
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri != null) {
+            val saved = AvatarManager.saveAvatar(context, uri)
+            coroutineScope.launch {
+                snackbarHostState.showSnackbar(
+                    if (saved) "Đã cập nhật ảnh đại diện!" else "Không thể đọc ảnh đã chọn.",
+                )
+            }
+        }
+    }
 
     LaunchedEffect(uiState.errorMessage) {
         uiState.errorMessage?.let {
@@ -145,7 +175,15 @@ fun ProfileScreen(
         ) {
             // 1. Hero Card: Thông tin người dùng & Định danh eKYC
             item {
-                ProfileHeroCard(uiState = uiState)
+                ProfileHeroCard(
+                    uiState = uiState,
+                    avatarBitmap = avatarBitmap,
+                    onPickAvatar = {
+                        photoPickerLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                        )
+                    },
+                )
             }
 
             // 2. Nhóm: Thông tin liên hệ & Tài khoản
@@ -394,7 +432,11 @@ fun ProfileScreen(
 }
 
 @Composable
-private fun ProfileHeroCard(uiState: ProfileUiState) {
+private fun ProfileHeroCard(
+    uiState: ProfileUiState,
+    avatarBitmap: Bitmap?,
+    onPickAvatar: () -> Unit,
+) {
     Card(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
@@ -411,24 +453,57 @@ private fun ProfileHeroCard(uiState: ProfileUiState) {
                 .padding(20.dp),
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                // Avatar with Neon border
+                // Avatar with Neon border + Camera upload badge
                 Box(
-                    contentAlignment = Alignment.Center,
+                    contentAlignment = Alignment.BottomEnd,
                     modifier = Modifier
-                        .size(80.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.15f))
-                        .padding(4.dp)
-                        .clip(CircleShape)
-                        .background(MintNeon),
+                        .size(84.dp)
+                        .clickable(onClick = onPickAvatar),
                 ) {
-                    val initial = uiState.fullName.trim().split(" ").lastOrNull()?.take(1) ?: "U"
-                    Text(
-                        text = initial,
-                        fontSize = 32.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = ForestDark,
-                    )
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(80.dp)
+                            .align(Alignment.Center)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.15f))
+                            .padding(3.dp)
+                            .clip(CircleShape)
+                            .background(MintNeon),
+                    ) {
+                        if (avatarBitmap != null) {
+                            Image(
+                                bitmap = avatarBitmap.asImageBitmap(),
+                                contentDescription = "Ảnh đại diện",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        } else {
+                            val initial = uiState.fullName.trim().split(" ").lastOrNull()?.take(1) ?: "U"
+                            Text(
+                                text = initial,
+                                fontSize = 32.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = ForestDark,
+                            )
+                        }
+                    }
+
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(26.dp)
+                            .clip(CircleShape)
+                            .background(ForestPrimary)
+                            .border(1.5.dp, Color.White, CircleShape),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CameraAlt,
+                            contentDescription = "Đổi ảnh đại diện",
+                            tint = Color.White,
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
                 }
 
                 Spacer(Modifier.height(12.dp))

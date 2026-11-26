@@ -2,6 +2,7 @@ package com.mebanking.app.ui.home
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -74,6 +75,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -84,7 +86,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -99,6 +103,7 @@ import com.mebanking.app.MEbankingApplication
 import com.mebanking.app.R
 import com.mebanking.app.data.model.Account
 import com.mebanking.app.domain.util.CurrencyFormatter
+import com.mebanking.app.ui.profile.AvatarManager
 import com.mebanking.app.ui.theme.ForestDark
 import com.mebanking.app.ui.theme.ForestPrimary
 import com.mebanking.app.ui.theme.ThemeManager
@@ -215,6 +220,12 @@ fun HomeScreen(
     onLogout: () -> Unit = {},
     isCustomer: Boolean = true,
 ) {
+    val context = LocalContext.current
+    val avatarBitmap by AvatarManager.avatarBitmap.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) {
+        AvatarManager.loadAvatar(context)
+    }
+
     val currentThemeMode by ThemeManager.themeMode.collectAsState()
     val isDark = when (currentThemeMode) {
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
@@ -255,12 +266,21 @@ fun HomeScreen(
                                 .background(Brush.linearGradient(listOf(ForestPrimary, ForestDark)))
                                 .border(1.5.dp, MintNeon, CircleShape),
                         ) {
-                            Text(
-                                text = "VK",
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = MintNeon,
-                            )
+                            if (avatarBitmap != null) {
+                                Image(
+                                    bitmap = avatarBitmap!!.asImageBitmap(),
+                                    contentDescription = "Ảnh đại diện",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            } else {
+                                Text(
+                                    text = "VK",
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MintNeon,
+                                )
+                            }
                         }
 
                         Spacer(Modifier.width(10.dp))
