@@ -220,9 +220,10 @@ fun HomeScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        containerColor = Color.Transparent,
         topBar = {
             Surface(
-                color = MaterialTheme.colorScheme.surface,
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
                 shadowElevation = 2.dp,
                 modifier = Modifier.fillMaxWidth(),
             ) {

@@ -60,6 +60,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import com.mebanking.app.ui.theme.AppAmbientBackground
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -123,25 +124,23 @@ fun LoginContent(
         ThemeMode.LIGHT -> false
     }
 
-    val bgBrush = if (isDark) {
-        Brush.verticalGradient(listOf(DarkBg, DeepForest, Color(0xFF041E17)))
-    } else {
-        Brush.verticalGradient(listOf(Color(0xFFF4F8F5), Color(0xFFE6F4EE), Color(0xFFF0FDF4)))
-    }
-    val cardBg = if (isDark) GlassCardBg else Color.White.copy(alpha = 0.96f)
+    val cardBg = if (isDark) GlassCardBg.copy(alpha = 0.88f) else Color.White.copy(alpha = 0.90f)
     val cardBorder = if (isDark) MintNeon.copy(alpha = 0.35f) else ForestPrimary.copy(alpha = 0.18f)
     val accentColor = if (isDark) MintNeon else ForestPrimary
     val fieldTextColor = if (isDark) Color.White else Color(0xFF06281C)
     val fieldUnfocusedBorder = if (isDark) Color(0xFF1E3A34) else Color(0xFFCBD5E1)
     val labelTextColor = if (isDark) Color(0xFF94A3B8) else Color(0xFF475569)
 
-    Scaffold(modifier = modifier.fillMaxSize()) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(bgBrush)
-                .padding(innerPadding),
-        ) {
+    AppAmbientBackground(isHero = true, modifier = modifier) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = Color.Transparent,
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+            ) {
             // Quick Theme Switcher (Dark / Light) in Login Screen
             Surface(
                 shape = CircleShape,
@@ -393,6 +392,7 @@ fun LoginContent(
                 FooterQuickInfo()
             }
         }
+    }
     }
 }
 

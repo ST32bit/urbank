@@ -11,7 +11,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import com.mebanking.app.ui.theme.AppAmbientBackground
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
@@ -69,24 +71,26 @@ fun MEbankingApp() {
     val container = (LocalContext.current.applicationContext as MEbankingApplication).container
     val sessionState by container.authService.sessionState.collectAsStateWithLifecycle()
 
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background,
-    ) {
-        when (val state = sessionState) {
-            is SessionState.Authenticated -> {
-                if (state.user.role == Role.OFFICER) {
-                    OfficerDashboardScreen(
-                        onLogout = { container.sessionManager.logout() },
-                    )
-                } else {
-                    AuthenticatedApp(
-                        isCustomer = true,
-                        onLogout = { container.sessionManager.logout() },
-                    )
+    AppAmbientBackground(isHero = false) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = Color.Transparent,
+        ) {
+            when (val state = sessionState) {
+                is SessionState.Authenticated -> {
+                    if (state.user.role == Role.OFFICER) {
+                        OfficerDashboardScreen(
+                            onLogout = { container.sessionManager.logout() },
+                        )
+                    } else {
+                        AuthenticatedApp(
+                            isCustomer = true,
+                            onLogout = { container.sessionManager.logout() },
+                        )
+                    }
                 }
+                else -> LoginScreen()
             }
-            else -> LoginScreen()
         }
     }
 }
