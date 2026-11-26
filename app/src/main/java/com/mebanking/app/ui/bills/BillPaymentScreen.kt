@@ -1243,15 +1243,27 @@ private fun LuxuryAccountSourceCard(
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "${account.accountType.label()} • ${account.accountNumber}",
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                    fontSize = 13.sp,
+                    text = account.accountType.label(),
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                    fontSize = 14.sp,
                 )
                 Text(
-                    text = "Khả dụng: ${CurrencyFormatter.formatVnd(account.balance)}",
+                    text = account.accountNumber,
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = "Khả dụng",
+                    fontSize = 10.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = CurrencyFormatter.formatVnd(account.balance),
                     fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
-                    color = if (isSelected) ForestPrimary else MaterialTheme.colorScheme.onSurface,
+                    fontSize = 15.sp,
+                    color = if (account.balance > 0L) Color(0xFF34D399) else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }

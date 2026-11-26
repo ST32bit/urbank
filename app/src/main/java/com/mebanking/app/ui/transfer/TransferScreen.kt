@@ -500,17 +500,24 @@ fun TransferContent(
                                 value = uiState.amountInput,
                                 onValueChange = onAmountChanged,
                                 label = { Text("Nhập số tiền (VND)") },
+                                textStyle = MaterialTheme.typography.headlineSmall.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                ),
+                                shape = RoundedCornerShape(14.dp),
                                 singleLine = true,
                                 enabled = !uiState.isSubmitting,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
                                 supportingText = {
                                     val balance = uiState.selectedFromAccount?.balance
                                     Text(
-                                        if (balance != null) {
+                                        text = if (balance != null) {
                                             "Số dư khả dụng: ${CurrencyFormatter.formatVnd(balance)}"
                                         } else {
                                             "Nhập số tiền muốn chuyển"
-                                        }
+                                        },
+                                        fontWeight = if (balance != null) FontWeight.SemiBold else FontWeight.Normal,
+                                        color = if (balance != null) Color(0xFF34D399) else MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 },
                                 modifier = Modifier.fillMaxWidth(),
@@ -521,44 +528,55 @@ fun TransferContent(
 
                 // Quick Preset Amounts
                 item {
-                    val presetAmounts = listOf(100_000L, 200_000L, 500_000L, 1_000_000L, 2_000_000L)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        presetAmounts.take(3).forEach { amt ->
-                            FilterChip(
-                                selected = uiState.amountInput == amt.toString(),
-                                onClick = { onAmountChanged(amt.toString()) },
-                                label = { Text("${amt / 1_000}k", style = MaterialTheme.typography.labelSmall) },
-                                modifier = Modifier.weight(1f),
-                            )
+                    val row1 = listOf(
+                        100_000L to "100.000 ₫",
+                        200_000L to "200.000 ₫",
+                        500_000L to "500.000 ₫",
+                    )
+                    val maxBalance = uiState.selectedFromAccount?.balance
+                    val row2 = listOf(
+                        1_000_000L to "1 Triệu",
+                        2_000_000L to "2 Triệu",
+                        (maxBalance ?: 0L) to "Tất cả",
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            row1.forEach { (amt, label) ->
+                                PresetAmountChip(
+                                    label = label,
+                                    selected = uiState.amountInput == amt.toString(),
+                                    onClick = { onAmountChanged(amt.toString()) },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
                         }
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        presetAmounts.drop(3).forEach { amt ->
-                            FilterChip(
-                                selected = uiState.amountInput == amt.toString(),
-                                onClick = { onAmountChanged(amt.toString()) },
-                                label = { Text("${amt / 1_000_000}M", style = MaterialTheme.typography.labelSmall) },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                        val maxBalance = uiState.selectedFromAccount?.balance
-                        FilterChip(
-                            selected = maxBalance != null && uiState.amountInput == maxBalance.toString(),
-                            onClick = {
-                                if (maxBalance != null && maxBalance > 0) {
-                                    onAmountChanged(maxBalance.toString())
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            row2.forEachIndexed { idx, (amt, label) ->
+                                val isAll = idx == 2
+                                val selected = if (isAll) {
+                                    maxBalance != null && maxBalance > 0 && uiState.amountInput == maxBalance.toString()
+                                } else {
+                                    uiState.amountInput == amt.toString()
                                 }
-                            },
-                            label = { Text("Tất cả", style = MaterialTheme.typography.labelSmall) },
-                            modifier = Modifier.weight(1f),
-                        )
+                                PresetAmountChip(
+                                    label = label,
+                                    selected = selected,
+                                    isAccent = isAll,
+                                    onClick = {
+                                        if (!isAll || (maxBalance != null && maxBalance > 0)) {
+                                            onAmountChanged(amt.toString())
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -866,14 +884,27 @@ private fun SourceAccountRow(
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "${account.accountType.label()} • ${account.accountNumber}",
+                    text = account.accountType.label(),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
                 )
                 Text(
-                    text = "Số dư: ${CurrencyFormatter.formatVnd(account.balance)}",
+                    text = account.accountNumber,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = "Khả dụng",
+                    fontSize = 10.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = CurrencyFormatter.formatVnd(account.balance),
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (account.balance > 0L) Color(0xFF34D399) else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             if (selected) {
@@ -984,5 +1015,55 @@ private fun TransferPreview() {
             onNoteChanged = {},
             onSubmit = {},
         )
+    }
+}
+
+@Composable
+private fun PresetAmountChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    isAccent: Boolean = false,
+) {
+    val containerColor = when {
+        selected -> ForestPrimary
+        isAccent -> Color(0xFFA855F7).copy(alpha = 0.14f)
+        else -> MaterialTheme.colorScheme.surface
+    }
+    val borderColor = when {
+        selected -> MintNeon
+        isAccent -> Color(0xFFA855F7).copy(alpha = 0.55f)
+        else -> MaterialTheme.colorScheme.outlineVariant
+    }
+    val textColor = when {
+        selected -> Color.White
+        isAccent -> Color(0xFFA855F7)
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(12.dp),
+        color = containerColor,
+        border = BorderStroke(if (selected) 1.5.dp else 1.dp, borderColor),
+        shadowElevation = if (selected) 4.dp else 0.dp,
+        modifier = modifier.height(40.dp),
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 6.dp),
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (selected || isAccent) FontWeight.Bold else FontWeight.SemiBold,
+                color = textColor,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+            )
+        }
     }
 }

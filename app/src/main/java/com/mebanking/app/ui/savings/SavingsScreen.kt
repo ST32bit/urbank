@@ -852,9 +852,14 @@ private fun DepositGoalDialog(
                             onClick = { selectedAccountId = acc.id },
                         )
                         Spacer(Modifier.width(8.dp))
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text("${acc.accountNumber} • ${acc.accountType}", fontWeight = FontWeight.SemiBold)
-                            Text("Khả dụng: ${CurrencyFormatter.formatVnd(acc.balance)}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                text = "Khả dụng: ${CurrencyFormatter.formatVnd(acc.balance)}",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (acc.balance > 0L) Color(0xFF34D399) else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
                 }
