@@ -36,8 +36,10 @@ import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.NorthEast
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.SouthWest
+import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -131,15 +133,15 @@ fun NotificationCenterScreen(
                                 Spacer(Modifier.width(8.dp))
                                 Surface(
                                     shape = CircleShape,
-                                    color = Color(0xFFEF4444),
-                                    border = BorderStroke(1.dp, Color.White),
+                                    color = Color(0xFFEF4444).copy(alpha = 0.2f),
+                                    border = BorderStroke(0.8.dp, Color(0xFFFCA5A5).copy(alpha = 0.55f)),
                                 ) {
                                     Text(
                                         text = "${uiState.unreadCount}",
-                                        color = Color.White,
+                                        color = Color(0xFFFCA5A5),
                                         fontSize = 11.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                                     )
                                 }
                             }
@@ -152,7 +154,7 @@ fun NotificationCenterScreen(
                                 modifier = Modifier.size(13.dp),
                             )
                             Text(
-                                text = "Real-time OTT Alert • Napas 24/7",
+                                text = "Real-time OTT Alert · Napas 24/7",
                                 fontSize = 11.sp,
                                 color = MintNeon,
                                 fontWeight = FontWeight.Medium,
@@ -171,8 +173,19 @@ fun NotificationCenterScreen(
                 },
                 actions = {
                     if (uiState.unreadCount > 0) {
-                        TextButton(onClick = viewModel::markAllAsRead) {
-                            Text("Đọc tất cả", color = MintNeon, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Surface(
+                            onClick = viewModel::markAllAsRead,
+                            shape = RoundedCornerShape(50),
+                            color = MintNeon.copy(alpha = 0.14f),
+                            border = BorderStroke(0.8.dp, MintNeon.copy(alpha = 0.35f)),
+                        ) {
+                            Text(
+                                text = "Đọc tất cả",
+                                color = MintNeon,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            )
                         }
                     }
                     if (uiState.notifications.any { it.isRead }) {
@@ -180,14 +193,14 @@ fun NotificationCenterScreen(
                             Icon(
                                 imageVector = Icons.Rounded.CleaningServices,
                                 contentDescription = "Dọn tin đã đọc",
-                                tint = MintNeon,
+                                tint = Color(0xFF94A3B8),
                                 modifier = Modifier.size(20.dp),
                             )
                         }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = ForestPrimary,
+                    containerColor = Color(0xFF0B1228),
                 ),
             )
         },
@@ -282,37 +295,42 @@ private fun FilterCategoryRow(
             }
 
             Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = if (isSelected) ForestPrimary else Color(0xFF0F3E33),
+                onClick = { onFilterSelected(filter) },
+                shape = RoundedCornerShape(50),
+                color = if (isSelected) ForestPrimary.copy(alpha = 0.24f) else Color(0xFF131B3A),
                 border = BorderStroke(
-                    width = if (isSelected) 1.5.dp else 1.dp,
-                    color = if (isSelected) MintNeon else Color(0xFF1E5144),
+                    width = if (isSelected) 1.dp else 0.8.dp,
+                    color = if (isSelected) MintNeon.copy(alpha = 0.65f) else Color(0xFF28305C),
                 ),
-                modifier = Modifier.clickable { onFilterSelected(filter) },
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                 ) {
-                    Text(filter.icon, fontSize = 14.sp)
+                    Icon(
+                        imageVector = filterCategoryIcon(filter),
+                        contentDescription = null,
+                        tint = if (isSelected) MintNeon else Color(0xFF94A3B8),
+                        modifier = Modifier.size(15.dp),
+                    )
                     Spacer(Modifier.width(6.dp))
                     Text(
                         text = filter.label,
-                        fontSize = 13.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isSelected) MintNeon else Color.White.copy(alpha = 0.85f),
+                        fontSize = 12.sp,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (isSelected) Color.White else Color(0xFFCBD5E1),
                     )
                     Spacer(Modifier.width(6.dp))
                     Surface(
                         shape = CircleShape,
-                        color = if (isSelected) MintNeon else Color(0xFF1A4A3E),
+                        color = if (isSelected) MintNeon.copy(alpha = 0.2f) else Color(0xFF1E294E),
                     ) {
                         Text(
                             text = "$count",
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isSelected) ForestDark else Color.White.copy(alpha = 0.7f),
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isSelected) MintNeon else Color(0xFF94A3B8),
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
                         )
                     }
                 }
@@ -329,9 +347,9 @@ private fun PushSimulatorBanner(
     Card(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = Color(0xFF063328),
+            containerColor = Color(0xFF131B3A),
         ),
-        border = BorderStroke(1.dp, MintNeon.copy(alpha = 0.35f)),
+        border = BorderStroke(0.8.dp, ForestPrimary.copy(alpha = 0.45f)),
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp),
@@ -339,63 +357,65 @@ private fun PushSimulatorBanner(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 14.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f),
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(MintNeon.copy(alpha = 0.14f))
+                    .border(0.8.dp, MintNeon.copy(alpha = 0.35f), CircleShape),
+                contentAlignment = Alignment.Center,
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(MintNeon.copy(alpha = 0.15f)),
-                    contentAlignment = Alignment.Center,
+                Icon(
+                    imageVector = Icons.Rounded.Bolt,
+                    contentDescription = null,
+                    tint = MintNeon,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Mô phỏng OTT Biến động",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "Nhận thông báo giả lập tức thời",
+                    fontSize = 11.sp,
+                    color = Color(0xFF94A3B8),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            Surface(
+                onClick = onSimulate,
+                shape = RoundedCornerShape(50),
+                color = MintNeon.copy(alpha = 0.16f),
+                border = BorderStroke(0.8.dp, MintNeon.copy(alpha = 0.45f)),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Bolt,
                         contentDescription = null,
                         tint = MintNeon,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(14.dp),
                     )
-                }
-                Spacer(Modifier.width(10.dp))
-                Column {
-                    Text(
-                        text = "Mô phỏng OTT Biến động số dư",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                    )
-                    Text(
-                        text = "Nhận tin nhắn giả lập tức thời vào hộp thư",
-                        fontSize = 11.sp,
-                        color = Color.White.copy(alpha = 0.65f),
-                    )
-                }
-            }
-
-            Button(
-                onClick = onSimulate,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MintNeon,
-                    contentColor = ForestDark,
-                ),
-                shape = RoundedCornerShape(12.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         text = "Mô phỏng",
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                    )
-                    Icon(
-                        imageVector = Icons.Rounded.Bolt,
-                        contentDescription = null,
-                        modifier = Modifier.size(14.dp),
+                        fontWeight = FontWeight.SemiBold,
+                        color = MintNeon,
                     )
                 }
             }
@@ -417,14 +437,21 @@ private fun LuxuryNotificationCard(
     val isIncome = (notification.amountChange ?: 0L) > 0
     val hasAmount = notification.amountChange != null
 
+    val (iconBg, iconFg) = when (notification.type) {
+        NotificationType.BALANCE_FLUCTUATION -> if (isIncome) Color(0xFF10B981) to Color(0xFF34D399) else Color(0xFFEF4444) to Color(0xFFFCA5A5)
+        NotificationType.PROMOTION -> Color(0xFFF59E0B) to Color(0xFFFBBF24)
+        NotificationType.SECURITY -> Color(0xFF6366F1) to Color(0xFFA5B4FC)
+        NotificationType.SYSTEM -> Color(0xFF64748B) to Color(0xFFCBD5E1)
+    }
+
     Card(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (isUnread) Color(0xFF0F3E33) else Color(0xFF08271F),
+            containerColor = if (isUnread) Color(0xFF151E40) else Color(0xFF0F1631),
         ),
         border = BorderStroke(
-            width = if (isUnread) 1.5.dp else 1.dp,
-            color = if (isUnread) MintNeon.copy(alpha = 0.6f) else Color(0xFF144537),
+            width = if (isUnread) 1.dp else 0.8.dp,
+            color = if (isUnread) MintNeon.copy(alpha = 0.45f) else Color(0xFF252D54),
         ),
         modifier = modifier
             .fillMaxWidth()
@@ -436,26 +463,19 @@ private fun LuxuryNotificationCard(
                 .padding(14.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            // Icon phân loại sang trọng
             Box(
                 modifier = Modifier
-                    .size(46.dp)
+                    .size(42.dp)
                     .clip(CircleShape)
-                    .background(
-                        when (notification.type) {
-                            NotificationType.BALANCE_FLUCTUATION -> if (isIncome) Color(0xFF065F46) else Color(0xFF7F1D1D)
-                            NotificationType.PROMOTION -> Color(0xFF78350F)
-                            NotificationType.SECURITY -> Color(0xFF1E3A8A)
-                            NotificationType.SYSTEM -> Color(0xFF1F2937)
-                        },
-                    ),
+                    .background(iconBg.copy(alpha = 0.14f))
+                    .border(0.8.dp, iconBg.copy(alpha = 0.35f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = notificationTypeIcon(notification.type, isIncome),
                     contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(22.dp),
+                    tint = iconFg,
+                    modifier = Modifier.size(20.dp),
                 )
             }
 
@@ -464,43 +484,47 @@ private fun LuxuryNotificationCard(
             Column(modifier = Modifier.weight(1f)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         text = notification.title,
-                        fontWeight = if (isUnread) FontWeight.Bold else FontWeight.SemiBold,
-                        color = if (isUnread) Color.White else Color.White.copy(alpha = 0.8f),
+                        fontWeight = if (isUnread) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (isUnread) Color.White else Color(0xFFE2E8F0),
                         fontSize = 14.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
                     )
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (isUnread) {
                             Box(
                                 modifier = Modifier
-                                    .size(8.dp)
+                                    .size(7.dp)
                                     .clip(CircleShape)
                                     .background(MintNeon),
                             )
-                            Spacer(Modifier.width(8.dp))
+                            Spacer(Modifier.width(6.dp))
                         }
                         Text(
                             text = formattedTime,
                             fontSize = 11.sp,
-                            color = Color.White.copy(alpha = 0.5f),
+                            color = Color(0xFF94A3B8),
+                            maxLines = 1,
+                            softWrap = false,
                         )
                     }
                 }
 
                 Spacer(Modifier.height(4.dp))
 
-                // Hiển thị biến động tiền lớn nếu có
                 if (hasAmount) {
                     Text(
                         text = (if (isIncome) "+" else "") + CurrencyFormatter.formatVnd(notification.amountChange),
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Bold,
                         fontSize = 16.sp,
-                        color = if (isIncome) MintNeon else Color(0xFFF87171),
+                        color = if (isIncome) Color(0xFF34D399) else Color(0xFFFCA5A5),
                     )
                     Spacer(Modifier.height(3.dp))
                 }
@@ -508,7 +532,7 @@ private fun LuxuryNotificationCard(
                 Text(
                     text = notification.message,
                     fontSize = 12.sp,
-                    color = Color.White.copy(alpha = 0.75f),
+                    color = Color(0xFF94A3B8),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     lineHeight = 17.sp,
@@ -532,12 +556,18 @@ private fun EmptyNotificationState(
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
                 modifier = Modifier
-                    .size(80.dp)
+                    .size(72.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFF0F3E33)),
+                    .background(ForestPrimary.copy(alpha = 0.16f))
+                    .border(0.8.dp, MintNeon.copy(alpha = 0.35f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(selectedFilter.icon, fontSize = 40.sp)
+                Icon(
+                    imageVector = filterCategoryIcon(selectedFilter),
+                    contentDescription = null,
+                    tint = MintNeon,
+                    modifier = Modifier.size(34.dp),
+                )
             }
             Spacer(Modifier.height(16.dp))
             Text(
@@ -800,6 +830,13 @@ private fun DetailRow(
     }
 }
 
+
+private fun filterCategoryIcon(filter: NotificationFilter): ImageVector = when (filter) {
+    NotificationFilter.ALL -> Icons.Rounded.Notifications
+    NotificationFilter.BALANCE -> Icons.Rounded.SwapVert
+    NotificationFilter.PROMOTION -> Icons.Rounded.CardGiftcard
+    NotificationFilter.SECURITY -> Icons.Rounded.Shield
+}
 
 private fun notificationTypeIcon(type: NotificationType, isIncome: Boolean): ImageVector = when (type) {
     NotificationType.BALANCE_FLUCTUATION -> if (isIncome) Icons.Rounded.SouthWest else Icons.Rounded.NorthEast
