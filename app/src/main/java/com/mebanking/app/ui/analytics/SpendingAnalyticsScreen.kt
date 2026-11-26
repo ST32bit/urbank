@@ -1068,14 +1068,21 @@ private fun OfficialEStatementDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        shape = RoundedCornerShape(24.dp),
         confirmButton = {
             Button(
                 onClick = onDismiss,
-                colors = ButtonDefaults.buttonColors(containerColor = ForestPrimary),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = ForestPrimary,
+                    contentColor = Color.White,
+                ),
+                shape = RoundedCornerShape(50),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
             ) {
-                Text("Hoàn tất & Đóng", fontWeight = FontWeight.Bold)
+                Text("Hoàn tất & Đóng", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             }
         },
         title = {
@@ -1088,27 +1095,31 @@ private fun OfficialEStatementDialog(
                     modifier = Modifier
                         .size(56.dp)
                         .clip(CircleShape)
-                        .background(ForestDark),
+                        .background(Color(0xFFEEF2FF))
+                        .border(1.dp, Color(0xFFC7D2FE), CircleShape),
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Description,
                         contentDescription = null,
-                        tint = MintNeon,
+                        tint = ForestPrimary,
                         modifier = Modifier.size(26.dp),
                     )
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
                 Text(
                     text = "BẢN SAO KÊ TÀI CHÍNH ĐIỆN TỬ",
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 15.sp,
-                    color = ForestDark,
+                    color = Color(0xFF0F172A),
+                    textAlign = TextAlign.Center,
                 )
+                Spacer(Modifier.height(2.dp))
                 Text(
                     text = "ME BANKING DIGITAL E-STATEMENT",
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
-                    color = MintNeon,
+                    color = ForestPrimary,
+                    letterSpacing = 0.8.sp,
                 )
             }
         },
@@ -1119,79 +1130,84 @@ private fun OfficialEStatementDialog(
                 border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Column(modifier = Modifier.padding(14.dp)) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text("Mã sao kê:", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(statement.statementCode, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("Mã sao kê:", fontSize = 12.sp, color = Color(0xFF64748B))
+                        Text(statement.statementCode, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF0F172A))
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text("Chủ tài khoản:", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(statement.accountHolder, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("Chủ tài khoản:", fontSize = 12.sp, color = Color(0xFF64748B))
+                        Text(statement.accountHolder, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF0F172A))
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text("Số tài khoản:", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(statement.accountNumber, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                        Text("Số tài khoản:", fontSize = 12.sp, color = Color(0xFF64748B))
+                        Text(statement.accountNumber, fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = Color(0xFF0F172A))
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text("Kỳ sao kê:", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(statement.periodLabel, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                    }
-
-                    HorizontalDivider(Modifier.padding(vertical = 8.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text("Tổng thu vào:", fontSize = 11.sp, color = Color(0xFF5B5FE9))
-                        Text("+" + CurrencyFormatter.formatVnd(statement.totalIncome), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF5B5FE9))
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text("Tổng chi ra:", fontSize = 11.sp, color = Color(0xFFDC2626))
-                        Text("-" + CurrencyFormatter.formatVnd(statement.totalExpense), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFDC2626))
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text("Số dư cuối kỳ:", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        Text(CurrencyFormatter.formatVnd(statement.closingBalance), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = ForestPrimary)
+                        Text("Kỳ sao kê:", fontSize = 12.sp, color = Color(0xFF64748B))
+                        Text(statement.periodLabel, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF0F172A))
                     }
 
-                    HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                    HorizontalDivider(Modifier.padding(vertical = 6.dp), color = Color(0xFFE2E8F0))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text("Tổng thu vào:", fontSize = 12.sp, color = Color(0xFF059669), fontWeight = FontWeight.Medium)
+                        Text("+" + CurrencyFormatter.formatVnd(statement.totalIncome), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF059669))
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text("Tổng chi ra:", fontSize = 12.sp, color = Color(0xFFDC2626), fontWeight = FontWeight.Medium)
+                        Text("-" + CurrencyFormatter.formatVnd(statement.totalExpense), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFDC2626))
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Số dư cuối kỳ:", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A))
+                        Text(CurrencyFormatter.formatVnd(statement.closingBalance), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = ForestPrimary)
+                    }
+
+                    HorizontalDivider(Modifier.padding(vertical = 6.dp), color = Color(0xFFE2E8F0))
 
                     // Digital Certified Stamp Box
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(10.dp),
                         color = Color(0xFFEEF2FF),
-                        border = BorderStroke(1.dp, ForestPrimary),
+                        border = BorderStroke(0.8.dp, Color(0xFFC7D2FE)),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(
-                            modifier = Modifier.padding(8.dp),
+                            modifier = Modifier.padding(10.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
                                 Text(
-                                    text = "BẢO CHỨNG ĐIỆN TỬ • DIGITAL CERTIFIED",
+                                    text = "BẢO CHỨNG ĐIỆN TỬ · DIGITAL CERTIFIED",
                                     fontSize = 9.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color(0xFF4338CA),
@@ -1205,10 +1221,10 @@ private fun OfficialEStatementDialog(
                             }
                             Text(
                                 text = statement.digitalVerificationCode,
-                                fontSize = 10.sp,
+                                fontSize = 11.sp,
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
-                                color = ForestDark,
+                                color = Color(0xFF1E293B),
                             )
                         }
                     }
