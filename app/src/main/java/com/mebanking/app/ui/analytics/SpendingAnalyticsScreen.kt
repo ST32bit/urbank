@@ -296,9 +296,9 @@ private fun FinancialOverviewCard(uiState: SpendingAnalyticsUiState) {
             .background(
                 brush = Brush.linearGradient(
                     colors = listOf(
-                        Color(0xFF041C22),
-                        Color(0xFF072226),
-                        Color(0xFF0A3540),
+                        Color(0xFF0B1228),
+                        Color(0xFF1A1B4B),
+                        Color(0xFF311B4F),
                     )
                 )
             )

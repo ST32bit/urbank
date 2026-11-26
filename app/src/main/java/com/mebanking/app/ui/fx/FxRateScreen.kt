@@ -164,7 +164,7 @@ private fun CurrencyConverterAndTable(
                         .fillMaxWidth()
                         .background(
                             Brush.linearGradient(
-                                colors = listOf(Color(0xFF041C22), Color(0xFF007B8E)),
+                                colors = listOf(Color(0xFF0B1228), Color(0xFF4338CA)),
                             )
                         )
                         .padding(18.dp),

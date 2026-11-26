@@ -56,6 +56,9 @@ import androidx.compose.material.icons.rounded.ShoppingBag
 import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material.icons.rounded.SouthWest
 import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -573,10 +576,10 @@ private fun QuickActions(
                         .padding(vertical = 14.dp, horizontal = 8.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                 ) {
-                    PrimaryDockItem(Icons.Rounded.SwapHoriz, "Chuyển tiền", Color(0xFF0284C7), onNavigateToTransfer, Modifier.weight(1f))
-                    PrimaryDockItem(Icons.Rounded.QrCode2, "QR của tôi", Color(0xFF4F46E5), onNavigateToMyQr, Modifier.weight(1f))
-                    PrimaryDockItem(Icons.Rounded.SouthWest, "Nạp tiền", Color(0xFF00B4CC), onNavigateToDeposit, Modifier.weight(1f))
-                    PrimaryDockItem(Icons.AutoMirrored.Rounded.ReceiptLong, "Sao kê", Color(0xFFD97706), onNavigateToHistory, Modifier.weight(1f))
+                    PrimaryDockItem(Icons.Rounded.SwapHoriz, "Chuyển tiền", Color(0xFF4F7DF3), onNavigateToTransfer, Modifier.weight(1f))
+                    PrimaryDockItem(Icons.Rounded.QrCode2, "QR của tôi", Color(0xFF6366F1), onNavigateToMyQr, Modifier.weight(1f))
+                    PrimaryDockItem(Icons.Rounded.SouthWest, "Nạp tiền", Color(0xFFA855F7), onNavigateToDeposit, Modifier.weight(1f))
+                    PrimaryDockItem(Icons.AutoMirrored.Rounded.ReceiptLong, "Sao kê", Color(0xFFF59E0B), onNavigateToHistory, Modifier.weight(1f))
                 }
             }
 
@@ -884,9 +887,9 @@ private fun BalanceCard(uiState: HomeUiState) {
             .background(
                 brush = Brush.linearGradient(
                     colors = listOf(
-                        Color(0xFF041C22), // Deepest Midnight Teal
-                        Color(0xFF072226), // Deep Lotus
-                        Color(0xFF0A3540), // Vibrant Teal Accent
+                        Color(0xFF0B1228), // Midnight Indigo-Navy
+                        Color(0xFF1A1B4B), // Deep Sapphire-Violet
+                        Color(0xFF311B4F), // Mystic Lavender-Plum
                     )
                 )
             )
@@ -894,21 +897,21 @@ private fun BalanceCard(uiState: HomeUiState) {
                 width = 1.dp,
                 brush = Brush.horizontalGradient(
                     colors = listOf(
-                        Color(0xFF00E5FF).copy(alpha = 0.5f),
-                        Color(0xFF00E5FF).copy(alpha = 0.15f),
+                        Color(0xFFA855F7).copy(alpha = 0.55f),
+                        Color(0xFFF59E0B).copy(alpha = 0.30f),
                     )
                 ),
                 shape = RoundedCornerShape(24.dp),
             ),
     ) {
-        // Subtle ambient luxury glow circles
+        // Subtle ambient luxury glow circles matching peony petals & golden core
         Box(
             modifier = Modifier
                 .size(160.dp)
                 .align(Alignment.TopEnd)
                 .offset(x = 45.dp, y = (-45).dp)
                 .clip(CircleShape)
-                .background(Color(0xFF00E5FF).copy(alpha = 0.10f)),
+                .background(Color(0xFF60A5FA).copy(alpha = 0.14f)),
         )
         Box(
             modifier = Modifier
@@ -916,7 +919,7 @@ private fun BalanceCard(uiState: HomeUiState) {
                 .align(Alignment.BottomStart)
                 .offset(x = (-30).dp, y = 35.dp)
                 .clip(CircleShape)
-                .background(Color(0xFFF59E0B).copy(alpha = 0.08f)),
+                .background(Color(0xFFFB7185).copy(alpha = 0.12f)),
         )
         Column(modifier = Modifier.padding(22.dp)) {
             Row(
@@ -933,24 +936,35 @@ private fun BalanceCard(uiState: HomeUiState) {
                     )
                     Spacer(Modifier.width(8.dp))
                     Surface(
-                        color = Color(0xFF00D09C).copy(alpha = 0.25f),
+                        color = Color(0xFFA855F7).copy(alpha = 0.28f),
                         shape = RoundedCornerShape(6.dp),
                     ) {
                         Text(
                             text = "SWIFT VIP • 24/7",
                             style = MaterialTheme.typography.labelSmall,
-                            color = Color(0xFF34D399),
+                            color = Color(0xFFFDE68A),
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                         )
                     }
                 }
-                Text(
-                    text = "💳 EMV",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White.copy(alpha = 0.8f),
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.CreditCard,
+                        contentDescription = null,
+                        tint = Color(0xFFFBBF24),
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = "EMV",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White.copy(alpha = 0.85f),
+                    )
+                }
             }
 
             Spacer(Modifier.height(18.dp))
@@ -963,18 +977,29 @@ private fun BalanceCard(uiState: HomeUiState) {
                 Text(
                     text = "TỔNG SỐ DƯ KHẢ DỤNG",
                     style = MaterialTheme.typography.labelMedium,
-                    color = Color.White.copy(alpha = 0.7f),
+                    color = Color.White.copy(alpha = 0.72f),
                     fontWeight = FontWeight.Medium,
                 )
                 TextButton(
                     onClick = { balanceVisible = !balanceVisible },
                     contentPadding = PaddingValues(0.dp),
                 ) {
-                    Text(
-                        text = if (balanceVisible) "👁️ Ẩn" else "👁️‍🗨️ Hiện",
-                        color = Color.White.copy(alpha = 0.85f),
-                        style = MaterialTheme.typography.labelSmall,
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (balanceVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                            contentDescription = null,
+                            tint = Color(0xFFC4B5FD),
+                            modifier = Modifier.size(15.dp),
+                        )
+                        Text(
+                            text = if (balanceVisible) "Ẩn" else "Hiện",
+                            color = Color.White.copy(alpha = 0.88f),
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    }
                 }
             }
 
@@ -1004,11 +1029,22 @@ private fun BalanceCard(uiState: HomeUiState) {
                     fontWeight = FontWeight.SemiBold,
                     color = Color.White.copy(alpha = 0.8f),
                 )
-                Text(
-                    text = "VAL THRU 12/29  📶",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.65f),
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Text(
+                        text = "VAL THRU 12/29",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White.copy(alpha = 0.65f),
+                    )
+                    Icon(
+                        imageVector = Icons.Rounded.Wifi,
+                        contentDescription = null,
+                        tint = Color(0xFFFBBF24),
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
             }
         }
     }

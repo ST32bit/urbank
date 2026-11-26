@@ -617,7 +617,7 @@ private fun TopupTabContent(
                     .clip(RoundedCornerShape(20.dp))
                     .background(
                         Brush.linearGradient(
-                            listOf(Color(0xFF041C22), Color(0xFF072226), Color(0xFF0A3540))
+                            listOf(Color(0xFF0B1228), Color(0xFF1A1B4B), Color(0xFF311B4F))
                         )
                     )
                     .border(1.dp, MintNeon.copy(alpha = 0.35f), RoundedCornerShape(20.dp))

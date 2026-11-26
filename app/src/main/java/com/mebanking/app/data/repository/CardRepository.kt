@@ -180,8 +180,8 @@ class DefaultCardRepository : CardRepository {
                     isOnlinePaymentEnabled = true,
                     isInternationalPaymentEnabled = false,
                     dailyLimit = 50_000_000L,
-                    startGradientHex = 0xFF041C22L,
-                    endGradientHex = 0xFF00B4CCL,
+                    startGradientHex = 0xFF0B1228L,
+                    endGradientHex = 0xFF5B5FE9L,
                 ),
                 BankCard(
                     id = 102L,

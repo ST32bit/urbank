@@ -39,30 +39,30 @@ fun AppAmbientBackground(
     val scrimBrush = when {
         isHero && isDark -> Brush.verticalGradient(
             colors = listOf(
-                Color(0x88031215),
-                Color(0x55041A1D),
-                Color(0xD8031012),
+                Color(0x66070B1A),
+                Color(0x3D0B1228),
+                Color(0xCC060916),
             ),
         )
         isHero && !isDark -> Brush.verticalGradient(
             colors = listOf(
-                Color(0xC8F0FAF6),
-                Color(0xAEE4F5EE),
-                Color(0xE0F4FBF8),
+                Color(0xBDF5F6FF),
+                Color(0x9CECEEFF),
+                Color(0xDAF5F6FF),
             ),
         )
         !isHero && isDark -> Brush.verticalGradient(
             colors = listOf(
-                Color(0xB8041215),
-                Color(0xCC041418),
-                Color(0xB8041215),
+                Color(0xB3070B1A),
+                Color(0xC70B1228),
+                Color(0xB3070B1A),
             ),
         )
         else -> Brush.verticalGradient(
             colors = listOf(
-                Color(0xE6F3FAF7),
-                Color(0xECF4FAF7),
-                Color(0xE6EFF8F4),
+                Color(0xE0F5F6FF),
+                Color(0xE8F3F0FF),
+                Color(0xE0EEF2FF),
             ),
         )
     }

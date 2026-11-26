@@ -59,12 +59,12 @@ import com.mebanking.app.domain.util.CurrencyFormatter
 import com.mebanking.app.ui.common.label
 import com.mebanking.app.ui.theme.MEbankingTheme
 
-// Bioluminescent Lotus Color Palette
-private val ForestPrimary = Color(0xFF00B4CC)
-private val DeepForest = Color(0xFF041C22)
-private val MintNeon = Color(0xFF00E5FF)
-private val GoldAccent = Color(0xFFE8A020)
-private val CardBg = Color(0xFF072226)
+// Bioluminescent Peony Color Palette
+private val ForestPrimary = Color(0xFF5B5FE9)
+private val DeepForest = Color(0xFF0B1228)
+private val MintNeon = Color(0xFF7DD3FC)
+private val GoldAccent = Color(0xFFF59E0B)
+private val CardBg = Color(0xFF101730)
 
 @Composable
 fun AccountDetailScreen(
