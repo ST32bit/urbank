@@ -1,6 +1,8 @@
 package com.mebanking.app.ui.lifestyle.flights
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,7 +17,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Flight
+import androidx.compose.material.icons.rounded.FlightLand
+import androidx.compose.material.icons.rounded.FlightTakeoff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -25,12 +33,17 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -40,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -70,10 +84,28 @@ fun FlightBookingScreen(
         modifier = modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = { Text("Đặt Vé Máy Bay") },
-                navigationIcon = {
-                    TextButton(onClick = onNavigateBack) { Text("‹ Quay lại") }
+                title = {
+                    Column {
+                        Text("Đặt Vé Máy Bay", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Text(
+                            text = "Đặt vé nội địa · Thanh toán 1-chạm",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
                 },
+                navigationIcon = {
+                    IconButton(onClick = onNavigateBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = "Quay lại",
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                ),
             )
         },
     ) { innerPadding ->
@@ -88,7 +120,9 @@ fun FlightBookingScreen(
                 Spacer(Modifier.height(4.dp))
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(
@@ -108,6 +142,14 @@ fun FlightBookingScreen(
                                 onValueChange = {},
                                 readOnly = true,
                                 label = { Text("Điểm khởi hành") },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Rounded.FlightTakeoff,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                },
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = originExpanded) },
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -140,6 +182,14 @@ fun FlightBookingScreen(
                                 onValueChange = {},
                                 readOnly = true,
                                 label = { Text("Điểm đến") },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Rounded.FlightLand,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                },
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = destExpanded) },
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -229,7 +279,14 @@ fun FlightBookingScreen(
         uiState.successBooking?.let { booking ->
             AlertDialog(
                 onDismissRequest = viewModel::dismissSuccess,
-                icon = { Text("✈️", fontSize = 40.sp) },
+                icon = {
+                    Icon(
+                        imageVector = Icons.Rounded.FlightTakeoff,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(36.dp),
+                    )
+                },
                 title = { Text("Đặt vé máy bay thành công!") },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -255,11 +312,21 @@ private fun FlightCard(
     currencyFormat: NumberFormat,
     onClick: () -> Unit,
 ) {
+    val (airlineBg, airlineFg) = remember(flight.airline) {
+        when {
+            flight.airline.contains("Vietjet", ignoreCase = true) -> Color(0xFFEF4444) to Color(0xFFFCA5A5)
+            flight.airline.contains("Bamboo", ignoreCase = true) -> Color(0xFF10B981) to Color(0xFF34D399)
+            else -> Color(0xFF38BDF8) to Color(0xFF7DD3FC)
+        }
+    }
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -267,20 +334,40 @@ private fun FlightCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("✈️", fontSize = 20.sp)
-                    Spacer(Modifier.width(8.dp))
-                    Text(flight.airline, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(airlineBg.copy(alpha = 0.14f))
+                            .border(0.8.dp, airlineBg.copy(alpha = 0.35f), CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.FlightTakeoff,
+                            contentDescription = flight.airline,
+                            tint = airlineFg,
+                            modifier = Modifier.size(17.dp),
+                        )
+                    }
+                    Text(
+                        text = flight.airline,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 15.sp,
+                    )
                 }
                 Text(
-                    text = "${currencyFormat.format(flight.price)} VND",
-                    style = MaterialTheme.typography.titleMedium,
+                    text = "${currencyFormat.format(flight.price)} ₫",
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = Color(0xFF34D399),
                 )
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(14.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -292,7 +379,30 @@ private fun FlightCard(
                     Text(flight.departureCity, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
 
-                Text(" ➔ ", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    HorizontalDivider(
+                        modifier = Modifier.weight(1f),
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                    )
+                    Icon(
+                        imageVector = Icons.Rounded.Flight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .padding(horizontal = 6.dp)
+                            .size(18.dp)
+                            .rotate(90f),
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.weight(1f),
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                    )
+                }
 
                 Column(horizontalAlignment = Alignment.End) {
                     Text(flight.arrivalTime, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -300,13 +410,30 @@ private fun FlightCard(
                 }
             }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Số hiệu: ${flight.flightNumber}", style = MaterialTheme.typography.bodySmall)
-                Text("Còn ${flight.availableSeats} ghế", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                Text(
+                    text = "Số hiệu: ${flight.flightNumber}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                    border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                ) {
+                    Text(
+                        text = "Còn ${flight.availableSeats} ghế",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                    )
+                }
             }
         }
     }
