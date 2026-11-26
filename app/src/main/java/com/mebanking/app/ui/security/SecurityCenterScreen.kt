@@ -40,6 +40,12 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.ReportProblem
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -77,10 +83,12 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val DeepBg = Color(0xFF070B1A)
-private val CardBg = Color(0xFF101730)
+private val DeepBg = Color(0xFF121830)
+private val CardBg = Color(0xFF1B2345)
+private val CardBorder = Color(0xFF2D3866)
+private val DividerColor = Color(0xFF263059)
 private val DangerRed = Color(0xFFEF4444)
-private val DangerBg = Color(0xFF3B0D0C)
+private val DangerSoft = Color(0xFFFCA5A5)
 private val WarningAmber = Color(0xFFF59E0B)
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -125,12 +133,23 @@ fun SecurityCenterScreen(
                             fontSize = 18.sp,
                             color = Color.White,
                         )
-                        Text(
-                            text = "⚡ Zero-Trust • AES-256 • FIDO2",
-                            fontSize = 11.sp,
-                            color = MintNeon,
-                            fontWeight = FontWeight.Medium,
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Bolt,
+                                contentDescription = null,
+                                tint = MintNeon,
+                                modifier = Modifier.size(13.dp),
+                            )
+                            Text(
+                                text = "Zero-Trust · AES-256 · FIDO2",
+                                fontSize = 11.sp,
+                                color = MintNeon,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
                     }
                 },
                 navigationIcon = {
@@ -139,7 +158,7 @@ fun SecurityCenterScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = ForestDark,
+                    containerColor = DeepBg,
                 ),
             )
         },
@@ -219,20 +238,14 @@ private fun PanicFreezeBanner(
     onTriggerFreeze: () -> Unit,
     onOpenUnfreeze: () -> Unit,
 ) {
-    val borderColor = if (isActive) DangerRed else Color(0xFF7F1D1D)
-    val bgBrush = if (isActive) {
-        Brush.linearGradient(listOf(Color(0xFF7F1D1D), Color(0xFF450A0A)))
-    } else {
-        Brush.linearGradient(listOf(Color(0xFF2B1014), Color(0xFF1A0D10)))
-    }
+    val borderColor = if (isActive) DangerRed.copy(alpha = 0.7f) else DangerRed.copy(alpha = 0.35f)
+    val bgColor = if (isActive) Color(0xFF3B1522) else Color(0xFF23182D)
 
     Surface(
         shape = RoundedCornerShape(20.dp),
-        color = Color.Transparent,
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(1.5.dp, borderColor, RoundedCornerShape(20.dp))
-            .background(bgBrush, RoundedCornerShape(20.dp)),
+        color = bgColor,
+        border = BorderStroke(if (isActive) 1.2.dp else 0.9.dp, borderColor),
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
             modifier = Modifier.padding(18.dp),
@@ -240,25 +253,31 @@ private fun PanicFreezeBanner(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(42.dp)
                         .clip(CircleShape)
-                        .background(if (isActive) DangerRed else Color(0xFF7F1D1D)),
+                        .background(DangerRed.copy(alpha = 0.16f))
+                        .border(0.8.dp, DangerRed.copy(alpha = 0.4f), CircleShape),
                 ) {
-                    Text(if (isActive) "🔴" else "🚨", fontSize = 20.sp)
+                    Icon(
+                        imageVector = if (isActive) Icons.Rounded.Lock else Icons.Rounded.ReportProblem,
+                        contentDescription = null,
+                        tint = DangerSoft,
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = if (isActive) {
-                            "TÀI KHOẢN ĐANG BỊ KHÓA KHẨN CẤP"
+                            "Tài khoản đang bị khóa khẩn cấp"
                         } else {
-                            "Khóa Khẩn Cấp 1-Chạm (Panic Freeze)"
+                            "Khóa khẩn cấp 1-chạm (Panic Freeze)"
                         },
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
                         color = if (isActive) Color(0xFFFEE2E2) else Color.White,
                     )
@@ -269,42 +288,66 @@ private fun PanicFreezeBanner(
                             "Đóng băng ngay toàn bộ thẻ ATM/Visa & hạ hạn mức về 0đ khi nghi ngờ lộ lọt"
                         },
                         fontSize = 12.sp,
-                        color = Color(0xFFFCA5A5),
+                        color = DangerSoft.copy(alpha = 0.9f),
                     )
                 }
             }
 
             if (isActive) {
-                Button(
+                Surface(
                     onClick = onOpenUnfreeze,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MintNeon,
-                        contentColor = ForestDark,
-                    ),
                     shape = RoundedCornerShape(12.dp),
+                    color = MintNeon.copy(alpha = 0.16f),
+                    border = BorderStroke(0.9.dp, MintNeon.copy(alpha = 0.5f)),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text(
-                        text = "🔓 NHẬP PIN SMART OTP ĐỂ MỞ KHÓA",
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 13.sp,
-                    )
+                    Row(
+                        modifier = Modifier.padding(vertical = 12.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.LockOpen,
+                            contentDescription = null,
+                            tint = MintNeon,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "Nhập PIN Smart OTP để mở khóa",
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.sp,
+                            color = MintNeon,
+                        )
+                    }
                 }
             } else {
-                Button(
+                Surface(
                     onClick = onTriggerFreeze,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = DangerRed,
-                        contentColor = Color.White,
-                    ),
                     shape = RoundedCornerShape(12.dp),
+                    color = DangerRed.copy(alpha = 0.22f),
+                    border = BorderStroke(0.9.dp, DangerRed.copy(alpha = 0.55f)),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text(
-                        text = "🚨 KHÓA KHẨN CẤP (PANIC FREEZE)",
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 13.sp,
-                    )
+                    Row(
+                        modifier = Modifier.padding(vertical = 12.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Lock,
+                            contentDescription = null,
+                            tint = DangerSoft,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "Khóa khẩn cấp (Panic Freeze)",
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.sp,
+                            color = DangerSoft,
+                        )
+                    }
                 }
             }
         }
@@ -324,7 +367,7 @@ private fun SecurityHealthScoreCard(healthScore: SecurityHealthScore) {
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = CardBg),
-        border = BorderStroke(1.dp, Color(0xFF1E4D3B)),
+        border = BorderStroke(0.9.dp, CardBorder),
     ) {
         Column(
             modifier = Modifier.padding(18.dp),
@@ -340,7 +383,7 @@ private fun SecurityHealthScoreCard(healthScore: SecurityHealthScore) {
                 ) {
                     Canvas(modifier = Modifier.size(84.dp)) {
                         drawArc(
-                            color = Color(0xFF163C2F),
+                            color = DividerColor,
                             startAngle = -90f,
                             sweepAngle = 360f,
                             useCenter = false,
@@ -381,15 +424,16 @@ private fun SecurityHealthScoreCard(healthScore: SecurityHealthScore) {
                         color = Color.White,
                     )
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = scoreColor.copy(alpha = 0.16f),
+                        shape = RoundedCornerShape(50),
+                        color = scoreColor.copy(alpha = 0.14f),
+                        border = BorderStroke(0.8.dp, scoreColor.copy(alpha = 0.35f)),
                     ) {
                         Text(
                             text = healthScore.level.label,
                             color = scoreColor,
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
                         )
                     }
                     Text(
@@ -400,9 +444,9 @@ private fun SecurityHealthScoreCard(healthScore: SecurityHealthScore) {
                 }
             }
 
-            HorizontalDivider(color = Color(0xFF163C2F))
+            HorizontalDivider(color = DividerColor)
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 healthScore.recommendations.forEach { item ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -412,11 +456,13 @@ private fun SecurityHealthScoreCard(healthScore: SecurityHealthScore) {
                         Row(
                             modifier = Modifier.weight(1f),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            Text(
-                                text = if (item.isCompleted) "✅" else "⚠️",
-                                fontSize = 14.sp,
+                            Icon(
+                                imageVector = if (item.isCompleted) Icons.Rounded.CheckCircle else Icons.Rounded.Warning,
+                                contentDescription = null,
+                                tint = if (item.isCompleted) Color(0xFF34D399) else WarningAmber,
+                                modifier = Modifier.size(18.dp),
                             )
                             Column {
                                 Text(
@@ -455,7 +501,7 @@ private fun MultiLayerProtectionCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = CardBg),
-        border = BorderStroke(1.dp, Color(0xFF1E4D3B)),
+        border = BorderStroke(0.9.dp, CardBorder),
     ) {
         Column(
             modifier = Modifier.padding(18.dp),
@@ -487,7 +533,7 @@ private fun MultiLayerProtectionCard(
                 )
             }
 
-            HorizontalDivider(color = Color(0xFF163C2F))
+            HorizontalDivider(color = DividerColor)
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -508,7 +554,7 @@ private fun MultiLayerProtectionCard(
                 )
             }
 
-            HorizontalDivider(color = Color(0xFF163C2F))
+            HorizontalDivider(color = DividerColor)
 
             StatusMetricRow(
                 label = "Hạn mức chuyển tiền / ngày",
@@ -556,7 +602,7 @@ private fun SecurityAuditEventsCard(events: List<BankNotification>) {
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = CardBg),
-        border = BorderStroke(1.dp, Color(0xFF1E4D3B)),
+        border = BorderStroke(0.9.dp, CardBorder),
     ) {
         Column(
             modifier = Modifier.padding(18.dp),
@@ -577,7 +623,7 @@ private fun SecurityAuditEventsCard(events: List<BankNotification>) {
             } else {
                 events.forEachIndexed { index, event ->
                     if (index > 0) {
-                        HorizontalDivider(color = Color(0xFF163C2F))
+                        HorizontalDivider(color = DividerColor)
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Row(
