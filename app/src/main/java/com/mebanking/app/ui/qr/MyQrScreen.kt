@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,17 +22,27 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -42,6 +53,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -68,6 +80,8 @@ import com.mebanking.app.MEbankingApplication
 import com.mebanking.app.domain.model.Account
 import com.mebanking.app.domain.util.CurrencyFormatter
 import com.mebanking.app.ui.common.label
+import com.mebanking.app.ui.theme.ForestDark
+import com.mebanking.app.ui.theme.ForestPrimary
 
 @Composable
 fun MyQrScreen(
@@ -116,10 +130,25 @@ fun MyQrContent(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text("Mã QR của tôi") },
-                navigationIcon = {
-                    TextButton(onClick = onBack) { Text("‹ Quay lại") }
+                title = {
+                    Text(
+                        text = "Mã QR của tôi",
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                    )
                 },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = "Quay lại",
+                            tint = Color.White,
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = ForestDark,
+                ),
             )
         },
     ) { innerPadding ->
@@ -145,6 +174,7 @@ fun MyQrContent(
                 Card(
                     shape = RoundedCornerShape(24.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
                     elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -231,9 +261,15 @@ fun MyQrContent(
                                         copyToClipboard(context, acc.accountNumber)
                                         onCopied("Đã sao chép số tài khoản: ${acc.accountNumber}")
                                     },
-                                    contentPadding = PaddingValues(0.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                                 ) {
-                                    Text("📋 Chép", style = MaterialTheme.typography.labelSmall)
+                                    Icon(
+                                        imageVector = Icons.Rounded.ContentCopy,
+                                        contentDescription = "Sao chép",
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Chép", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -262,15 +298,27 @@ fun MyQrContent(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(8.dp))
-                    Row(
+                    LazyRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        uiState.accounts.forEach { account ->
+                        items(uiState.accounts, key = { it.id }) { account ->
+                            val isSelected = uiState.selectedAccountId == account.id
                             FilterChip(
-                                selected = uiState.selectedAccountId == account.id,
+                                selected = isSelected,
                                 onClick = { onSelectAccount(account.id) },
-                                label = { Text("${account.accountType.label()} (${account.accountNumber.takeLast(4)})") },
+                                label = {
+                                    Text(
+                                        text = "${account.accountType.label()} (${account.accountNumber.takeLast(4)})",
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = ForestPrimary,
+                                    selectedLabelColor = Color.White,
+                                ),
                             )
                         }
                     }
@@ -304,9 +352,17 @@ fun MyQrContent(
                             onCopied("Đã sao chép toàn bộ thông tin tài khoản!")
                         },
                         shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
                     ) {
-                        Text("📋 Sao chép TT")
+                        Icon(
+                            imageVector = Icons.Rounded.ContentCopy,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text("Sao chép TT", fontWeight = FontWeight.SemiBold)
                     }
 
                     Button(
@@ -314,11 +370,22 @@ fun MyQrContent(
                             shareQrInfo(context, uiState)
                         },
                         shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = ForestPrimary),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
                     ) {
-                        Text("📤 Chia sẻ QR")
+                        Icon(
+                            imageVector = Icons.Rounded.Share,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text("Chia sẻ QR", fontWeight = FontWeight.Bold)
                     }
                 }
+
+                Spacer(Modifier.height(80.dp))
             }
         }
     }
