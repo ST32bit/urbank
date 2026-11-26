@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,22 +22,30 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.LocalAtm
+import androidx.compose.material.icons.rounded.NorthEast
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SouthWest
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,10 +53,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mebanking.app.MEbankingApplication
@@ -99,10 +110,18 @@ fun TransactionHistoryContent(
         modifier = modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = { Text("Lịch sử giao dịch") },
+                title = { Text("Lịch sử giao dịch", fontWeight = FontWeight.Bold, fontSize = 18.sp) },
                 navigationIcon = {
-                    TextButton(onClick = onBack) { Text("‹ Quay lại") }
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = "Quay lại",
+                        )
+                    }
                 },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                ),
             )
         },
     ) { innerPadding ->
@@ -115,21 +134,34 @@ fun TransactionHistoryContent(
             OutlinedTextField(
                 value = uiState.searchQuery,
                 onValueChange = onSearchQueryChanged,
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Rounded.Search,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                },
                 placeholder = {
                     Text(
-                        "🔍 Tìm theo nội dung, số tiền, tài khoản...",
+                        "Tìm theo nội dung, số tiền, tài khoản...",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 },
                 trailingIcon = {
                     if (uiState.searchQuery.isNotEmpty()) {
                         IconButton(onClick = { onSearchQueryChanged("") }) {
-                            Text("✕", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Xóa tìm kiếm",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
+                            )
                         }
                     }
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 6.dp),
@@ -142,17 +174,17 @@ fun TransactionHistoryContent(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     item {
-                        FilterChip(
-                            selected = uiState.selectedAccountId == null,
+                        HistoryFilterPill(
+                            label = "Tất cả tài khoản",
+                            isSelected = uiState.selectedAccountId == null,
                             onClick = { onAccountFilterSelected(null) },
-                            label = { Text("Tất cả tài khoản") },
                         )
                     }
                     items(uiState.accounts) { account ->
-                        FilterChip(
-                            selected = uiState.selectedAccountId == account.id,
+                        HistoryFilterPill(
+                            label = "${account.accountType.label()} · ${account.accountNumber}",
+                            isSelected = uiState.selectedAccountId == account.id,
                             onClick = { onAccountFilterSelected(account.id) },
-                            label = { Text("${account.accountType.label()} • ${account.accountNumber}") },
                         )
                     }
                 }
@@ -164,10 +196,10 @@ fun TransactionHistoryContent(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(TransactionFilter.values()) { filter ->
-                    FilterChip(
-                        selected = uiState.selectedFilter == filter,
+                    HistoryFilterPill(
+                        label = filter.label,
+                        isSelected = uiState.selectedFilter == filter,
                         onClick = { onFilterSelected(filter) },
-                        label = { Text(filter.label) },
                     )
                 }
             }
@@ -274,11 +306,13 @@ private fun TransactionListItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val emoji = when (transaction.type) {
-        TransactionType.DEPOSIT -> "📥"
-        TransactionType.WITHDRAWAL -> "🏧"
-        TransactionType.INTERNAL_TRANSFER, TransactionType.INTERBANK_TRANSFER -> if (isIncome) "↘" else "↗"
-        TransactionType.BILL_PAYMENT -> "🧾"
+    val (iconVector, iconBg, iconFg) = when (transaction.type) {
+        TransactionType.DEPOSIT -> Triple(Icons.Rounded.SouthWest, Color(0xFF10B981), Color(0xFF34D399))
+        TransactionType.WITHDRAWAL -> Triple(Icons.Rounded.LocalAtm, Color(0xFFF59E0B), Color(0xFFFBBF24))
+        TransactionType.INTERNAL_TRANSFER, TransactionType.INTERBANK_TRANSFER ->
+            if (isIncome) Triple(Icons.Rounded.SouthWest, Color(0xFF10B981), Color(0xFF34D399))
+            else Triple(Icons.Rounded.NorthEast, Color(0xFFEF4444), Color(0xFFFCA5A5))
+        TransactionType.BILL_PAYMENT -> Triple(Icons.AutoMirrored.Rounded.ReceiptLong, Color(0xFFA855F7), Color(0xFFC4B5FD))
     }
 
     val typeLabel = when (transaction.type) {
@@ -289,15 +323,17 @@ private fun TransactionListItem(
         TransactionType.BILL_PAYMENT -> "Thanh toán hóa đơn"
     }
 
-    val amountColor = if (isIncome) Color(0xFF2E7D32) else MaterialTheme.colorScheme.error
+    val amountColor = if (isIncome) Color(0xFF34D399) else Color(0xFFFCA5A5)
     val amountPrefix = if (isIncome) "+" else "-"
 
-    val dateFormatter = remember { SimpleDateFormat("HH:mm • dd/MM/yyyy", Locale.getDefault()) }
+    val dateFormatter = remember { SimpleDateFormat("HH:mm · dd/MM/yyyy", Locale.getDefault()) }
     val timeFormatted = remember(transaction.timestamp) { dateFormatter.format(Date(transaction.timestamp)) }
 
     Card(
         onClick = onClick,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(
@@ -311,17 +347,20 @@ private fun TransactionListItem(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.weight(1f),
             ) {
-                Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = MaterialTheme.colorScheme.surface,
-                    modifier = Modifier.size(42.dp),
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(iconBg.copy(alpha = 0.14f))
+                        .border(0.8.dp, iconBg.copy(alpha = 0.35f), RoundedCornerShape(14.dp)),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Text(emoji, style = MaterialTheme.typography.titleMedium)
-                    }
+                    Icon(
+                        imageVector = iconVector,
+                        contentDescription = typeLabel,
+                        tint = iconFg,
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
@@ -437,6 +476,31 @@ private fun DetailRow(label: String, value: String) {
 }
 
 @Composable
+private fun HistoryFilterPill(
+    label: String,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(50),
+        color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surface,
+        border = BorderStroke(
+            width = if (isSelected) 1.dp else 0.8.dp,
+            color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.6f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+        ),
+    ) {
+        Text(
+            text = label,
+            fontSize = 12.sp,
+            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
+        )
+    }
+}
+
+@Composable
 private fun IncomeExpenseSummaryCard(
     totalIncome: Long,
     totalExpense: Long,
@@ -445,8 +509,7 @@ private fun IncomeExpenseSummaryCard(
     Card(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, Color(0xFFD1FAE5)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp),
@@ -462,7 +525,7 @@ private fun IncomeExpenseSummaryCard(
                 Text(
                     text = "Tiền vào (+)",
                     style = MaterialTheme.typography.labelSmall,
-                    color = Color(0xFF00B4CC),
+                    color = Color(0xFF34D399),
                     fontWeight = FontWeight.SemiBold,
                 )
                 Spacer(Modifier.height(2.dp))
@@ -470,7 +533,7 @@ private fun IncomeExpenseSummaryCard(
                     text = "+" + CurrencyFormatter.formatVnd(totalIncome),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF00B4CC),
+                    color = Color(0xFF34D399),
                 )
             }
 
@@ -478,7 +541,7 @@ private fun IncomeExpenseSummaryCard(
                 modifier = Modifier
                     .width(1.dp)
                     .height(32.dp)
-                    .background(MaterialTheme.colorScheme.outlineVariant)
+                    .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
             )
 
             Spacer(Modifier.width(10.dp))
@@ -487,7 +550,7 @@ private fun IncomeExpenseSummaryCard(
                 Text(
                     text = "Tiền ra (-)",
                     style = MaterialTheme.typography.labelSmall,
-                    color = Color(0xFFEF4444),
+                    color = Color(0xFFFCA5A5),
                     fontWeight = FontWeight.SemiBold,
                 )
                 Spacer(Modifier.height(2.dp))
@@ -495,20 +558,34 @@ private fun IncomeExpenseSummaryCard(
                     text = "-" + CurrencyFormatter.formatVnd(totalExpense),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFFEF4444),
+                    color = Color(0xFFFCA5A5),
                 )
             }
 
-            OutlinedButton(
+            Surface(
                 onClick = onExportStatement,
-                shape = RoundedCornerShape(10.dp),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                shape = RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
             ) {
-                Text(
-                    text = "📤 Sao kê",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                )
+                Row(
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ReceiptLong,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Text(
+                        text = "Sao kê",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
             }
         }
     }
