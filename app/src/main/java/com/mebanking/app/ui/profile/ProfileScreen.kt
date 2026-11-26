@@ -2,6 +2,7 @@ package com.mebanking.app.ui.profile
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.BrightnessAuto
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Diamond
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.LightMode
@@ -437,57 +439,62 @@ private fun ProfileHeroCard(uiState: ProfileUiState) {
                     color = Color.White,
                 )
 
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
 
-                // Membership Badge
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFFF59E0B).copy(alpha = 0.18f),
-                    border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.55f)),
-                    modifier = Modifier.padding(vertical = 4.dp),
+                // Membership Badge — Luxury Diamond Gold Pill
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(
+                                    Color(0xFFF59E0B).copy(alpha = 0.22f),
+                                    Color(0xFFFBBF24).copy(alpha = 0.12f),
+                                ),
+                            ),
+                        )
+                        .border(0.8.dp, Color(0xFFFCD34D).copy(alpha = 0.65f), CircleShape)
+                        .padding(horizontal = 14.dp, vertical = 5.dp),
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.WorkspacePremium,
+                            imageVector = Icons.Rounded.Diamond,
                             contentDescription = null,
-                            tint = Color(0xFFFBBF24),
-                            modifier = Modifier.size(16.dp),
+                            tint = Color(0xFFFCD34D),
+                            modifier = Modifier.size(14.dp),
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            text = uiState.membershipTier.replace("👑", "").trim(),
-                            fontSize = 12.sp,
+                            text = uiState.membershipTier.replace("👑", "").trim().uppercase(),
+                            fontSize = 11.sp,
+                            letterSpacing = 0.8.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFFFDE68A),
+                            color = Color(0xFFFEF3C7),
                         )
                     }
                 }
 
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
 
-                // eKYC badge
+                // eKYC verified subtle status line (no heavy gray box)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Color.White.copy(alpha = 0.1f))
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.CheckCircle,
                         contentDescription = null,
-                        tint = MintNeon,
+                        tint = Color(0xFF34D399),
                         modifier = Modifier.size(14.dp),
                     )
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(5.dp))
                     Text(
-                        text = "eKYC Cấp độ 2 (QĐ 2345/QĐ-NHNN)",
-                        fontSize = 11.sp,
-                        color = MintLight,
+                        text = "eKYC Cấp độ 2 • QĐ 2345/QĐ-NHNN",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Color.White.copy(alpha = 0.85f),
                     )
                 }
             }
