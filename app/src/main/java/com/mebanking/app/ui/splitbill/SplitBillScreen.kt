@@ -290,7 +290,7 @@ private fun SplitBillGroupCard(
                     .fillMaxWidth()
                     .height(6.dp)
                     .clip(RoundedCornerShape(4.dp)),
-                color = ForestPrimary,
+                color = MaterialTheme.colorScheme.primary,
                 trackColor = MaterialTheme.colorScheme.surfaceVariant,
             )
 

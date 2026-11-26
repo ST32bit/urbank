@@ -182,7 +182,7 @@ fun LoanCalculatorScreen(
                                     text = CurrencyFormatter.formatVnd(uiState.parsedAmount),
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = ForestPrimary,
+                                    color = MaterialTheme.colorScheme.primary,
                                 )
                             }
                             OutlinedTextField(
@@ -200,8 +200,8 @@ fun LoanCalculatorScreen(
                                 onValueChange = viewModel::onAmountSliderChanged,
                                 valueRange = 10f..5_000f,
                                 colors = SliderDefaults.colors(
-                                    thumbColor = ForestPrimary,
-                                    activeTrackColor = ForestPrimary,
+                                    thumbColor = MaterialTheme.colorScheme.primary,
+                                    activeTrackColor = MaterialTheme.colorScheme.primary,
                                 ),
                             )
                             Row(
@@ -240,7 +240,7 @@ fun LoanCalculatorScreen(
                                     text = termText,
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = ForestPrimary,
+                                    color = MaterialTheme.colorScheme.primary,
                                 )
                             }
                             Slider(
@@ -248,8 +248,8 @@ fun LoanCalculatorScreen(
                                 onValueChange = { viewModel.onTermMonthsChanged(it.toInt()) },
                                 valueRange = 3f..300f,
                                 colors = SliderDefaults.colors(
-                                    thumbColor = ForestPrimary,
-                                    activeTrackColor = ForestPrimary,
+                                    thumbColor = MaterialTheme.colorScheme.primary,
+                                    activeTrackColor = MaterialTheme.colorScheme.primary,
                                 ),
                             )
                             Row(
