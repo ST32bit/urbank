@@ -36,51 +36,42 @@ fun AppAmbientBackground(
         ThemeMode.LIGHT -> false
     }
 
-    val scrimBrush = when {
+    val backgroundBrush = when {
         isHero && isDark -> Brush.verticalGradient(
             colors = listOf(
-                Color(0x66070B1A),
-                Color(0x3D0B1228),
-                Color(0xCC060916),
+                Color(0xFF0B1120),
+                Color(0xFF0E1422),
+                Color(0xFF090D16),
             ),
         )
         isHero && !isDark -> Brush.verticalGradient(
             colors = listOf(
-                Color(0xBDF5F6FF),
-                Color(0x9CECEEFF),
-                Color(0xDAF5F6FF),
+                Color(0xFFEFF6FF),
+                Color(0xFFF4F6F9),
+                Color(0xFFF8FAFC),
             ),
         )
         !isHero && isDark -> Brush.verticalGradient(
             colors = listOf(
-                Color(0xB3070B1A),
-                Color(0xC70B1228),
-                Color(0xB3070B1A),
+                Color(0xFF0E121A),
+                Color(0xFF101622),
+                Color(0xFF0E121A),
             ),
         )
         else -> Brush.verticalGradient(
             colors = listOf(
-                Color(0xE0F5F6FF),
-                Color(0xE8F3F0FF),
-                Color(0xE0EEF2FF),
+                Color(0xFFF4F6F9),
+                Color(0xFFF8FAFC),
+                Color(0xFFF4F6F9),
             ),
         )
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
-        Image(
-            painter = painterResource(
-                id = if (isHero) R.drawable.bg_lotus_hero else R.drawable.bg_lotus_ambient,
-            ),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(scrimBrush),
-        )
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(backgroundBrush),
+    ) {
         content()
     }
 }

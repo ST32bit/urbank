@@ -3,48 +3,47 @@ package com.mebanking.app.ui.theme
 import androidx.compose.ui.graphics.Color
 
 // ============================================================
-//  Bioluminescent Peony Palette — MEbanking Theme
-//  Inspired by deep-midnight indigo/navy + glowing sapphire blue,
-//  mystic lavender-violet, coral-rose & warm golden stardust
+//  Obsidian & Royal Sapphire — Private Banking Palette
+//  Authentic, high-contrast, calm & luxurious fintech palette
 // ============================================================
 
-// PRIMARY — Sapphire & Mystic Violet (replaces teal/green)
-val ForestPrimary = Color(0xFF5B5FE9)          // Royal Indigo-Sapphire (main CTA, buttons)
-val ForestDark = Color(0xFF0B1228)             // Deep Midnight Indigo-Navy
-val ForestMedium = Color(0xFF4338CA)           // Deep Indigo
-val EmeraldAccent = Color(0xFFA855F7)          // Mystic Lavender-Violet accent
-val MintNeon = Color(0xFF7DD3FC)               // Luminous Periwinkle-Sky glow
-val MintLight = Color(0xFFE0E7FF)              // Soft Indigo-Lavender container
-val MintSurface = Color(0xFFF3F0FF)            // Very light Lavender surface
+// PRIMARY — Royal Sapphire & Banking Emerald
+val ForestPrimary = Color(0xFF1D4ED8)          // Royal Sapphire Blue (main CTA, buttons)
+val ForestDark = Color(0xFF0B1120)             // Deep Obsidian Navy
+val ForestMedium = Color(0xFF1E3A8A)           // Deep Royal Blue
+val EmeraldAccent = Color(0xFF10B981)          // Banking Emerald
+val MintNeon = Color(0xFF60A5FA)               // Crisp Sky-Sapphire (Dark mode primary)
+val MintLight = Color(0xFFDBEAFE)              // Soft Ice-Blue container
+val MintSurface = Color(0xFFF1F5F9)            // Clean Slate 100 surface
 
 // LIGHT THEME FOUNDATIONS
-val ForestBgLight = Color(0xFFF5F6FF)          // Soft Ice-Lavender off-white
-val ForestCardLight = Color(0xFFFFFFFF)        // Pure white card
-val ForestTextPrimary = Color(0xFF111836)      // Deep Midnight Navy text
-val ForestTextSecondary = Color(0xFF525D7A)    // Slate-Indigo secondary
-val ForestTextMuted = Color(0xFF8E98B3)        // Muted Periwinkle-gray
-val ForestBorder = Color(0xFFDCDFF5)           // Soft Lavender border
-val ForestBorderActive = Color(0xFF8B5CF6)     // Active Violet border
+val ForestBgLight = Color(0xFFF4F6F9)          // Clean Porcelain Cool-Gray
+val ForestCardLight = Color(0xFFFFFFFF)        // Pure White card
+val ForestTextPrimary = Color(0xFF0F172A)      // Midnight Ink text
+val ForestTextSecondary = Color(0xFF475569)    // Cool Slate secondary
+val ForestTextMuted = Color(0xFF94A3B8)        // Muted Silver-Slate
+val ForestBorder = Color(0xFFE2E8F0)           // Crisp Hairline Slate border
+val ForestBorderActive = Color(0xFF2563EB)     // Active Sapphire border
 
-// DARK THEME TOKENS — Airy Slate Midnight Indigo (easy to read)
-val ForestDarkBg = Color(0xFF1B2340)           // Comfortable Slate Indigo background
-val ForestDarkSurface = Color(0xFF253058)      // Elevated Slate-Indigo card surface
-val ForestDarkSurfaceVariant = Color(0xFF303D6E) // Brighter interactive surface
-val ForestDarkText = Color(0xFFF1F5F9)         // Crisp Ice-White text
+// DARK THEME TOKENS — Deep Obsidian Charcoal & Gunmetal Slate
+val ForestDarkBg = Color(0xFF0E121A)           // Deep Obsidian Charcoal background
+val ForestDarkSurface = Color(0xFF161C26)      // Elevated Gunmetal Slate card surface
+val ForestDarkSurfaceVariant = Color(0xFF1F2735) // Interactive Graphite surface
+val ForestDarkText = Color(0xFFF8FAFC)         // Crisp White-Slate text
 
-// ACCENT — Glowing Coral-Rose & Warm Golden Stardust
-val GoldLuxury = Color(0xFFF59E0B)             // Warm Golden Stardust
-val GoldLight = Color(0xFFFFF8E1)              // Light Gold container
-val RoseGlow = Color(0xFFFB7185)               // Glowing Coral-Rose (flower core)
+// ACCENT — Champagne Gold & Soft Coral
+val GoldLuxury = Color(0xFFD97706)             // Warm Champagne Gold
+val GoldLight = Color(0xFFFEF3C7)              // Light Gold container
+val RoseGlow = Color(0xFFF43F5E)               // Crisp Coral-Rose
 
 // FEEDBACK
 val ErrorRed = Color(0xFFEF4444)
 val ErrorContainer = Color(0xFFFEE2E2)
 
-// ── Extra Peony-specific surface tokens ──────────────────────
-val DeepForest = Color(0xFF141B38)             // Mid-dark Indigo-Violet
-val DarkBg = Color(0xFF090E21)                 // Dark surface tile
-val GlassCardBg = Color(0xCC253058)            // Semi-transparent glass card
+// ── Extra banking surface tokens ──────────────────────────────
+val DeepForest = Color(0xFF111827)             // Dark Slate 900
+val DarkBg = Color(0xFF090D14)                 // Deepest Obsidian tile
+val GlassCardBg = Color(0xCC161C26)            // Semi-transparent slate card
 
 // ── Legacy compatibility aliases (keep names, change values) ──
 val Teal10 = ForestDark

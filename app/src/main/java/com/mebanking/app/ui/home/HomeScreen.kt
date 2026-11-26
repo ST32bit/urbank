@@ -240,8 +240,7 @@ fun HomeScreen(
         containerColor = Color.Transparent,
         topBar = {
             Surface(
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
-                shadowElevation = 2.dp,
+                color = MaterialTheme.colorScheme.background.copy(alpha = 0.94f),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
@@ -500,8 +499,8 @@ private fun AccountsContent(
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 92.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
             BalanceCard(uiState = uiState)
@@ -612,9 +611,9 @@ private fun QuickActions(
                         .padding(vertical = 14.dp, horizontal = 8.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                 ) {
-                    PrimaryDockItem(Icons.Rounded.SwapHoriz, "Chuyển tiền", Color(0xFF4F7DF3), onNavigateToTransfer, Modifier.weight(1f))
+                    PrimaryDockItem(Icons.Rounded.SwapHoriz, "Chuyển tiền", Color(0xFF3B82F6), onNavigateToTransfer, Modifier.weight(1f))
                     PrimaryDockItem(Icons.Rounded.QrCode2, "QR của tôi", Color(0xFF6366F1), onNavigateToMyQr, Modifier.weight(1f))
-                    PrimaryDockItem(Icons.Rounded.SouthWest, "Nạp tiền", Color(0xFFA855F7), onNavigateToDeposit, Modifier.weight(1f))
+                    PrimaryDockItem(Icons.Rounded.SouthWest, "Nạp tiền", Color(0xFF10B981), onNavigateToDeposit, Modifier.weight(1f))
                     PrimaryDockItem(Icons.AutoMirrored.Rounded.ReceiptLong, "Sao kê", Color(0xFFF59E0B), onNavigateToHistory, Modifier.weight(1f))
                 }
             }
@@ -630,7 +629,7 @@ private fun QuickActions(
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                    border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
@@ -638,22 +637,22 @@ private fun QuickActions(
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         Row(modifier = Modifier.fillMaxWidth()) {
-                            CompactGridAction(Icons.Rounded.LocalAtm, "Rút ATM", Color(0xFFEA580C), Color(0xFFFFEDD5), onNavigateToWithdraw, Modifier.weight(1f))
-                            CompactGridAction(Icons.Rounded.Bolt, "Hóa đơn", Color(0xFFD97706), Color(0xFFFEF3C7), onNavigateToBills, Modifier.weight(1f))
-                            CompactGridAction(Icons.Rounded.Savings, "Tiết kiệm", Color(0xFF00B4CC), Color(0xFFE0F7FA), onNavigateToSavings, Modifier.weight(1f))
-                            CompactGridAction(Icons.Rounded.CreditCard, "Quản lý thẻ", Color(0xFFDB2777), Color(0xFFFCE7F3), onNavigateToCards, Modifier.weight(1f))
+                            CompactGridAction(Icons.Rounded.LocalAtm, "Rút ATM", Color(0xFF3B82F6), Color(0xFFDBEAFE), onNavigateToWithdraw, Modifier.weight(1f))
+                            CompactGridAction(Icons.Rounded.Bolt, "Hóa đơn", Color(0xFFF59E0B), Color(0xFFFEF3C7), onNavigateToBills, Modifier.weight(1f))
+                            CompactGridAction(Icons.Rounded.Savings, "Tiết kiệm", Color(0xFF10B981), Color(0xFFD1FAE5), onNavigateToSavings, Modifier.weight(1f))
+                            CompactGridAction(Icons.Rounded.CreditCard, "Quản lý thẻ", Color(0xFF6366F1), Color(0xFFE0E7FF), onNavigateToCards, Modifier.weight(1f))
                         }
                         Row(modifier = Modifier.fillMaxWidth()) {
-                            CompactGridAction(Icons.Rounded.Analytics, "Thống kê", Color(0xFF2563EB), Color(0xFFDBEAFE), onNavigateToAnalytics, Modifier.weight(1f))
-                            CompactGridAction(Icons.Rounded.CardGiftcard, "ME-Rewards", Color(0xFFEA580C), Color(0xFFFFEDD5), onNavigateToRewards, Modifier.weight(1f))
-                            CompactGridAction(Icons.Rounded.Contacts, "Danh bạ", Color(0xFF5B5FE9), Color(0xFFEEF2FF), onNavigateToBeneficiaries, Modifier.weight(1f))
-                            CompactGridAction(Icons.Rounded.Calculate, "Tính lãi vay", Color(0xFFCA8A04), Color(0xFFFEF9C3), onNavigateToLoanCalculator, Modifier.weight(1f))
+                            CompactGridAction(Icons.Rounded.Analytics, "Thống kê", Color(0xFF0EA5E9), Color(0xFFE0F2FE), onNavigateToAnalytics, Modifier.weight(1f))
+                            CompactGridAction(Icons.Rounded.CardGiftcard, "ME-Rewards", Color(0xFFF59E0B), Color(0xFFFEF3C7), onNavigateToRewards, Modifier.weight(1f))
+                            CompactGridAction(Icons.Rounded.Contacts, "Danh bạ", Color(0xFF3B82F6), Color(0xFFDBEAFE), onNavigateToBeneficiaries, Modifier.weight(1f))
+                            CompactGridAction(Icons.Rounded.Calculate, "Tính lãi vay", Color(0xFF10B981), Color(0xFFD1FAE5), onNavigateToLoanCalculator, Modifier.weight(1f))
                         }
                         Row(modifier = Modifier.fillMaxWidth()) {
-                            CompactGridAction(Icons.Rounded.CurrencyExchange, "Tỷ giá & Vàng", Color(0xFFDB2777), Color(0xFFFCE7F3), onNavigateToFxRates, Modifier.weight(1f))
-                            CompactGridAction(Icons.AutoMirrored.Rounded.CallSplit, "Chia bill", Color(0xFF7C3AED), Color(0xFFEDE9FE), onNavigateToSplitBill, Modifier.weight(1f))
-                            CompactGridAction(Icons.AutoMirrored.Rounded.ScheduleSend, "Định kỳ", Color(0xFF2563EB), Color(0xFFDBEAFE), onNavigateToScheduledTransfer, Modifier.weight(1f))
-                            CompactGridAction(Icons.Rounded.LocationOn, "Chi nhánh", Color(0xFF00B4CC), Color(0xFFE0F7FA), onNavigateToBranchLocator, Modifier.weight(1f))
+                            CompactGridAction(Icons.Rounded.CurrencyExchange, "Tỷ giá & Vàng", Color(0xFFF59E0B), Color(0xFFFEF3C7), onNavigateToFxRates, Modifier.weight(1f))
+                            CompactGridAction(Icons.AutoMirrored.Rounded.CallSplit, "Chia bill", Color(0xFF6366F1), Color(0xFFE0E7FF), onNavigateToSplitBill, Modifier.weight(1f))
+                            CompactGridAction(Icons.AutoMirrored.Rounded.ScheduleSend, "Định kỳ", Color(0xFF3B82F6), Color(0xFFDBEAFE), onNavigateToScheduledTransfer, Modifier.weight(1f))
+                            CompactGridAction(Icons.Rounded.LocationOn, "Chi nhánh", Color(0xFF0EA5E9), Color(0xFFE0F2FE), onNavigateToBranchLocator, Modifier.weight(1f))
                         }
                     }
                 }
@@ -935,39 +934,26 @@ private fun BalanceCard(uiState: HomeUiState) {
             .background(
                 brush = Brush.linearGradient(
                     colors = listOf(
-                        Color(0xFF0B1228), // Midnight Indigo-Navy
-                        Color(0xFF1A1B4B), // Deep Sapphire-Violet
-                        Color(0xFF311B4F), // Mystic Lavender-Plum
+                        Color(0xFF0F172A), // Deep Obsidian Slate
+                        Color(0xFF1E293B), // Brushed Titanium Slate
+                        Color(0xFF172554), // Royal Midnight Sapphire
                     )
                 )
             )
             .border(
                 width = 1.dp,
-                brush = Brush.horizontalGradient(
-                    colors = listOf(
-                        Color(0xFFA855F7).copy(alpha = 0.55f),
-                        Color(0xFFF59E0B).copy(alpha = 0.30f),
-                    )
-                ),
+                color = Color.White.copy(alpha = 0.14f),
                 shape = RoundedCornerShape(24.dp),
             ),
     ) {
-        // Subtle ambient luxury glow circles matching peony petals & golden core
+        // Subtle metallic sapphire sheen
         Box(
             modifier = Modifier
                 .size(160.dp)
                 .align(Alignment.TopEnd)
                 .offset(x = 45.dp, y = (-45).dp)
                 .clip(CircleShape)
-                .background(Color(0xFF60A5FA).copy(alpha = 0.14f)),
-        )
-        Box(
-            modifier = Modifier
-                .size(110.dp)
-                .align(Alignment.BottomStart)
-                .offset(x = (-30).dp, y = 35.dp)
-                .clip(CircleShape)
-                .background(Color(0xFFFB7185).copy(alpha = 0.12f)),
+                .background(Color(0xFF3B82F6).copy(alpha = 0.14f)),
         )
         Column(modifier = Modifier.padding(22.dp)) {
             Row(
@@ -984,8 +970,9 @@ private fun BalanceCard(uiState: HomeUiState) {
                     )
                     Spacer(Modifier.width(8.dp))
                     Surface(
-                        color = Color(0xFFA855F7).copy(alpha = 0.28f),
+                        color = Color(0xFFF59E0B).copy(alpha = 0.18f),
                         shape = RoundedCornerShape(6.dp),
+                        border = BorderStroke(0.6.dp, Color(0xFFF59E0B).copy(alpha = 0.45f)),
                     ) {
                         Text(
                             text = "SWIFT VIP • 24/7",
@@ -1027,6 +1014,7 @@ private fun BalanceCard(uiState: HomeUiState) {
                     style = MaterialTheme.typography.labelMedium,
                     color = Color.White.copy(alpha = 0.72f),
                     fontWeight = FontWeight.Medium,
+                    letterSpacing = 0.5.sp,
                 )
                 TextButton(
                     onClick = { balanceVisible = !balanceVisible },
@@ -1039,7 +1027,7 @@ private fun BalanceCard(uiState: HomeUiState) {
                         Icon(
                             imageVector = if (balanceVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
                             contentDescription = null,
-                            tint = Color(0xFFC4B5FD),
+                            tint = Color(0xFF93C5FD),
                             modifier = Modifier.size(15.dp),
                         )
                         Text(
@@ -1055,7 +1043,7 @@ private fun BalanceCard(uiState: HomeUiState) {
 
             Text(
                 text = if (balanceVisible) CurrencyFormatter.formatVnd(uiState.totalBalance) else "•••••••• ₫",
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
                 fontWeight = FontWeight.Bold,
                 color = Color.White,
             )
@@ -1176,8 +1164,7 @@ private fun FintechPromoBanner() {
     Card(
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        border = BorderStroke(1.dp, Color(0xFFE0E7FF)),
+        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
@@ -1189,15 +1176,15 @@ private fun FintechPromoBanner() {
             Box(
                 modifier = Modifier
                     .size(44.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
-                    .border(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), CircleShape),
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xFFF59E0B).copy(alpha = 0.14f))
+                    .border(0.8.dp, Color(0xFFF59E0B).copy(alpha = 0.35f), RoundedCornerShape(14.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Icons.Rounded.CardGiftcard,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = Color(0xFFF59E0B),
                     modifier = Modifier.size(22.dp),
                 )
             }
@@ -1207,7 +1194,7 @@ private fun FintechPromoBanner() {
                     text = "Đặc quyền ME Banking Rewards",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(

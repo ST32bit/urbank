@@ -536,17 +536,17 @@ private fun FloatingAssistantBubble(
             modifier = Modifier
                 .size(50.dp)
                 .shadow(
-                    elevation = 10.dp,
+                    elevation = 8.dp,
                     shape = CircleShape,
-                    ambientColor = Color(0xFF4F46E5),
-                    spotColor = Color(0xFF070B1A),
+                    ambientColor = Color(0xFF0F172A),
+                    spotColor = Color(0xFF000000),
                 )
                 .clip(CircleShape)
                 .background(
                     Brush.linearGradient(
                         colors = listOf(
-                            Color(0xFF28326B),
-                            Color(0xFF1A2044),
+                            Color(0xFF1E293B),
+                            Color(0xFF0F172A),
                         )
                     )
                 )
@@ -554,8 +554,8 @@ private fun FloatingAssistantBubble(
                     width = 1.dp,
                     brush = Brush.linearGradient(
                         colors = listOf(
-                            Color(0xFF7DD3FC).copy(alpha = 0.65f),
-                            Color(0xFF818CF8).copy(alpha = 0.35f),
+                            Color(0xFF60A5FA).copy(alpha = 0.55f),
+                            Color(0xFF94A3B8).copy(alpha = 0.25f),
                         )
                     ),
                     shape = CircleShape,
@@ -566,8 +566,8 @@ private fun FloatingAssistantBubble(
             Icon(
                 imageVector = Icons.Rounded.AutoAwesome,
                 contentDescription = "Trợ lý ảo AI",
-                tint = Color(0xFF7DD3FC),
-                modifier = Modifier.size(22.dp),
+                tint = Color(0xFF93C5FD),
+                modifier = Modifier.size(21.dp),
             )
         }
 
@@ -578,8 +578,8 @@ private fun FloatingAssistantBubble(
                 .padding(3.dp)
                 .size(10.dp)
                 .clip(CircleShape)
-                .background(Color(0xFF34D399))
-                .border(1.5.dp, Color(0xFF121830), CircleShape),
+                .background(Color(0xFF10B981))
+                .border(1.5.dp, Color(0xFF0E121A), CircleShape),
         )
     }
 }
