@@ -337,7 +337,7 @@ class SpendingAnalyticsViewModel(
         }
 
         val totalExpense = billAmount + foodAmount + shopAmount + cashAmount + transferAmount
-        val netSavings = (totalIncome - totalExpense).coerceAtLeast(0L)
+        val netSavings = totalIncome - totalExpense
 
         // Build categories
         val categories = mutableListOf<SpendingCategory>()

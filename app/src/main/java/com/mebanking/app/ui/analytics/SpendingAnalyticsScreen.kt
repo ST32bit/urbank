@@ -134,23 +134,12 @@ fun SpendingAnalyticsScreen(
                             fontSize = 18.sp,
                             color = MaterialTheme.colorScheme.onBackground,
                         )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Analytics,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(13.dp),
-                            )
-                            Text(
-                                text = "Báo cáo Donut Chart · Sao kê điện tử",
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Medium,
-                            )
-                        }
+                        Text(
+                            text = "Phân tích dòng tiền & Ngân sách",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = FontWeight.Medium,
+                        )
                     }
                 },
                 navigationIcon = {
@@ -166,25 +155,24 @@ fun SpendingAnalyticsScreen(
                     Surface(
                         onClick = viewModel::generateEStatement,
                         shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                        color = ForestPrimary,
                         modifier = Modifier.padding(end = 12.dp),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Description,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(15.dp),
+                                tint = Color.White,
+                                modifier = Modifier.size(14.dp),
                             )
                             Text(
                                 text = "Xuất sao kê",
                                 fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.primary,
+                                color = Color.White,
                                 fontSize = 12.sp,
                             )
                         }
@@ -225,18 +213,18 @@ fun SpendingAnalyticsScreen(
                                 Surface(
                                     onClick = { viewModel.onPeriodSelected(period) },
                                     shape = RoundedCornerShape(50),
-                                    color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surface,
-                                    border = BorderStroke(
-                                        width = if (isSelected) 1.dp else 0.8.dp,
-                                        color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                                    color = if (isSelected) ForestPrimary else MaterialTheme.colorScheme.surface,
+                                    border = if (isSelected) null else BorderStroke(
+                                        width = 0.8.dp,
+                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
                                     ),
                                 ) {
                                     Text(
                                         text = period.label,
                                         fontSize = 12.sp,
-                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                                     )
                                 }
                             }
@@ -355,6 +343,23 @@ fun SpendingAnalyticsScreen(
 
 @Composable
 private fun FinancialOverviewCard(uiState: SpendingAnalyticsUiState) {
+    val netSavings = uiState.netSavings
+    val statusLabel = when {
+        netSavings > 0L -> "TIẾT KIỆM TỐT"
+        netSavings < 0L -> "CHI VƯỢT THU"
+        else -> "CÂN BẰNG"
+    }
+    val statusColor = when {
+        netSavings > 0L -> Color(0xFF6EE7B7)
+        netSavings < 0L -> Color(0xFFFCA5A5)
+        else -> Color(0xFFCBD5E1)
+    }
+    val formattedNet = when {
+        netSavings > 0L -> "+" + CurrencyFormatter.formatVnd(netSavings)
+        netSavings < 0L -> "-" + CurrencyFormatter.formatVnd(-netSavings)
+        else -> CurrencyFormatter.formatVnd(0L)
+    }
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -362,20 +367,15 @@ private fun FinancialOverviewCard(uiState: SpendingAnalyticsUiState) {
             .background(
                 brush = Brush.linearGradient(
                     colors = listOf(
-                        Color(0xFF0B1228),
-                        Color(0xFF1A1B4B),
-                        Color(0xFF311B4F),
+                        Color(0xFF312E81),
+                        Color(0xFF4338CA),
+                        Color(0xFF4F46E5),
                     )
                 )
             )
             .border(
                 width = 1.dp,
-                brush = Brush.horizontalGradient(
-                    colors = listOf(
-                        Color(0xFFA855F7).copy(alpha = 0.55f),
-                        Color(0xFFF59E0B).copy(alpha = 0.30f),
-                    )
-                ),
+                color = Color.White.copy(alpha = 0.16f),
                 shape = RoundedCornerShape(24.dp),
             )
             .padding(20.dp),
@@ -387,23 +387,23 @@ private fun FinancialOverviewCard(uiState: SpendingAnalyticsUiState) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "DƯ TIẾT KIỆM RÒNG",
+                    text = "DÒNG TIỀN RÒNG",
                     style = MaterialTheme.typography.labelMedium,
-                    color = Color.White.copy(alpha = 0.72f),
+                    color = Color.White.copy(alpha = 0.78f),
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 0.8.sp,
                 )
                 Surface(
-                    color = Color(0xFFA855F7).copy(alpha = 0.25f),
-                    shape = RoundedCornerShape(8.dp),
-                    border = BorderStroke(0.8.dp, Color(0xFFFDE68A).copy(alpha = 0.4f)),
+                    color = statusColor.copy(alpha = 0.16f),
+                    shape = RoundedCornerShape(50),
+                    border = BorderStroke(0.8.dp, statusColor.copy(alpha = 0.45f)),
                 ) {
                     Text(
-                        text = "TIẾT KIỆM TỐT",
+                        text = statusLabel,
                         style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xFFFDE68A),
+                        color = statusColor,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                     )
                 }
             }
@@ -411,10 +411,10 @@ private fun FinancialOverviewCard(uiState: SpendingAnalyticsUiState) {
             Spacer(Modifier.height(8.dp))
 
             Text(
-                text = "+" + CurrencyFormatter.formatVnd(uiState.netSavings),
+                text = formattedNet,
                 fontSize = 30.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = Color.White,
+                color = if (netSavings < 0L) Color(0xFFFEE2E2) else Color.White,
             )
 
             Spacer(Modifier.height(18.dp))
@@ -426,17 +426,17 @@ private fun FinancialOverviewCard(uiState: SpendingAnalyticsUiState) {
                 CashFlowMetricTile(
                     label = "Tổng thu vào",
                     amount = "+" + CurrencyFormatter.formatVnd(uiState.totalIncome),
-                    amountColor = Color(0xFF7DD3FC),
+                    amountColor = Color(0xFF6EE7B7),
                     icon = Icons.Rounded.SouthWest,
-                    iconBg = Color(0xFF7DD3FC).copy(alpha = 0.16f),
+                    iconBg = Color(0xFF10B981).copy(alpha = 0.22f),
                     modifier = Modifier.weight(1f),
                 )
                 CashFlowMetricTile(
                     label = "Tổng chi ra",
                     amount = "-" + CurrencyFormatter.formatVnd(uiState.totalExpense),
-                    amountColor = Color(0xFFFB7185),
+                    amountColor = Color(0xFFFCA5A5),
                     icon = Icons.Rounded.NorthEast,
-                    iconBg = Color(0xFFFB7185).copy(alpha = 0.16f),
+                    iconBg = Color(0xFFEF4444).copy(alpha = 0.22f),
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -456,8 +456,8 @@ private fun CashFlowMetricTile(
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(16.dp),
-        color = Color.White.copy(alpha = 0.07f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
+        color = Color.White.copy(alpha = 0.12f),
+        border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.18f)),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
@@ -482,7 +482,7 @@ private fun CashFlowMetricTile(
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.72f),
+                    color = Color.White.copy(alpha = 0.80f),
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
@@ -539,7 +539,7 @@ private fun InteractiveDonutChartSection(
                     text = "100%",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    color = ForestPrimary,
+                    color = MaterialTheme.colorScheme.primary,
                 )
             }
 
@@ -600,7 +600,7 @@ private fun InteractiveDonutChartSection(
                     Text(
                         text = "Kỳ hiện tại",
                         fontSize = 10.sp,
-                        color = ForestPrimary,
+                        color = MaterialTheme.colorScheme.primary,
                     )
                 }
             }
@@ -872,7 +872,7 @@ private fun SavingsGoalCard(
                     }
                 }
                 TextButton(onClick = onDepositClick) {
-                    Text("+ Tích lũy", fontWeight = FontWeight.Bold, color = ForestPrimary)
+                    Text("+ Tích lũy", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 }
             }
 
@@ -885,7 +885,7 @@ private fun SavingsGoalCard(
                     .height(8.dp)
                     .clip(RoundedCornerShape(4.dp)),
                 color = ForestPrimary,
-                trackColor = Color(0xFFE0E7FF),
+                trackColor = MaterialTheme.colorScheme.surfaceVariant,
             )
 
             Spacer(Modifier.height(8.dp))
@@ -898,7 +898,7 @@ private fun SavingsGoalCard(
                     text = "Đã tích lũy: ${CurrencyFormatter.formatVnd(goal.currentAmount)}",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
-                    color = ForestPrimary,
+                    color = MaterialTheme.colorScheme.primary,
                 )
                 Text(
                     text = "Mục tiêu: ${CurrencyFormatter.formatVnd(goal.targetAmount)}",
@@ -914,8 +914,8 @@ private fun SavingsGoalCard(
 private fun EStatementActionBanner(onGenerate: () -> Unit) {
     Card(
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = ForestPrimary.copy(alpha = 0.08f)),
-        border = BorderStroke(1.5.dp, ForestPrimary.copy(alpha = 0.3f)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
@@ -931,12 +931,12 @@ private fun EStatementActionBanner(onGenerate: () -> Unit) {
                     modifier = Modifier
                         .size(46.dp)
                         .clip(CircleShape)
-                        .background(ForestDark),
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Description,
                         contentDescription = null,
-                        tint = MintNeon,
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(22.dp),
                     )
                 }
@@ -946,6 +946,7 @@ private fun EStatementActionBanner(onGenerate: () -> Unit) {
                         text = "Sao Kê Điện Tử E-Statement",
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
                         text = "Bản in chính thức kèm con dấu số MEbanking",
@@ -956,8 +957,11 @@ private fun EStatementActionBanner(onGenerate: () -> Unit) {
             }
             Button(
                 onClick = onGenerate,
-                colors = ButtonDefaults.buttonColors(containerColor = ForestPrimary),
-                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = ForestPrimary,
+                    contentColor = Color.White,
+                ),
+                shape = RoundedCornerShape(50),
             ) {
                 Text("Xuất ngay", fontWeight = FontWeight.Bold, fontSize = 12.sp)
             }
