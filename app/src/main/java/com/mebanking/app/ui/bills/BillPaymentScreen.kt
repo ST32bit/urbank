@@ -206,7 +206,7 @@ fun BillPaymentContent(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = ForestDark,
+                    containerColor = Color(0xFF121830),
                 ),
             )
         },
@@ -220,55 +220,75 @@ fun BillPaymentContent(
             // Luxury Tab Row
             TabRow(
                 selectedTabIndex = uiState.selectedTab.ordinal,
-                containerColor = ForestDark,
+                containerColor = Color(0xFF121830),
                 contentColor = MintNeon,
                 indicator = { tabPositions ->
                     TabRowDefaults.SecondaryIndicator(
                         Modifier.tabIndicatorOffset(tabPositions[uiState.selectedTab.ordinal]),
                         color = MintNeon,
-                        height = 3.dp,
+                        height = 2.5.dp,
                     )
                 },
             ) {
-                BillHubTab.values().forEachIndexed { _, tab ->
+                BillHubTab.values().forEach { tab ->
                     val isSelected = uiState.selectedTab == tab
+                    val (tabIcon, tabLabel) = when (tab) {
+                        BillHubTab.UTILITIES -> Icons.Rounded.Bolt to "Hóa đơn"
+                        BillHubTab.TOPUP -> Icons.Rounded.PhoneAndroid to "Nạp ĐT"
+                        BillHubTab.HISTORY -> Icons.AutoMirrored.Rounded.ReceiptLong to "Lịch sử"
+                    }
                     Tab(
                         selected = isSelected,
                         onClick = { onTabSelected(tab) },
                         text = {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                Icon(
+                                    imageVector = tabIcon,
+                                    contentDescription = null,
+                                    tint = if (isSelected) MintNeon else Color(0xFF94A3B8),
+                                    modifier = Modifier.size(15.dp),
+                                )
                                 Text(
-                                    text = tab.title,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                    fontSize = 13.sp,
-                                    color = if (isSelected) MintNeon else Color.White.copy(alpha = 0.7f),
+                                    text = tabLabel,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                    fontSize = 12.sp,
+                                    color = if (isSelected) MintNeon else Color(0xFFCBD5E1),
+                                    maxLines = 1,
+                                    softWrap = false,
                                 )
                                 if (tab == BillHubTab.UTILITIES && uiState.unpaidBills.isNotEmpty()) {
-                                    Spacer(Modifier.width(6.dp))
                                     Surface(
                                         shape = CircleShape,
-                                        color = Color(0xFFEF4444),
+                                        color = Color(0xFFEF4444).copy(alpha = 0.22f),
+                                        border = BorderStroke(0.6.dp, Color(0xFFFCA5A5).copy(alpha = 0.5f)),
                                     ) {
                                         Text(
                                             text = "${uiState.unpaidBills.size}",
-                                            color = Color.White,
+                                            color = Color(0xFFFCA5A5),
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            softWrap = false,
                                             modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
                                         )
                                     }
                                 } else if (tab == BillHubTab.TOPUP) {
-                                    Spacer(Modifier.width(6.dp))
                                     Surface(
-                                        shape = RoundedCornerShape(4.dp),
-                                        color = Color(0xFF00E5FF).copy(alpha = 0.2f),
+                                        shape = RoundedCornerShape(50),
+                                        color = Color(0xFF10B981).copy(alpha = 0.18f),
+                                        border = BorderStroke(0.6.dp, Color(0xFF34D399).copy(alpha = 0.45f)),
                                     ) {
                                         Text(
                                             text = "-5%",
-                                            color = MintNeon,
+                                            color = Color(0xFF34D399),
                                             fontSize = 9.sp,
                                             fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
                                         )
                                     }
                                 }
