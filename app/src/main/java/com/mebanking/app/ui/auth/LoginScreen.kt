@@ -27,6 +27,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.material.icons.rounded.AdminPanelSettings
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.LightMode
@@ -34,6 +36,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -60,9 +63,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import com.mebanking.app.ui.theme.AppAmbientBackground
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -486,7 +491,7 @@ private fun DemoCredentialsCard(
     Card(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = GlassCardBg),
-        border = BorderStroke(1.dp, Color(0xFF1E3A34)),
+        border = BorderStroke(1.dp, Color(0xFF2D3566)),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -496,9 +501,16 @@ private fun DemoCredentialsCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("👑", style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.width(8.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.WorkspacePremium,
+                        contentDescription = null,
+                        tint = GoldAccent,
+                        modifier = Modifier.size(20.dp),
+                    )
                     Text(
                         text = "Tài khoản Trải nghiệm Đặc quyền",
                         style = MaterialTheme.typography.titleSmall,
@@ -520,9 +532,10 @@ private fun DemoCredentialsCard(
                 roleLabel = "Khách hàng Cá nhân",
                 username = "customer1",
                 displayName = "Nguyễn Văn Khách",
-                badgeText = "VIP Platinum 👑",
-                badgeColor = GoldAccent,
-                emoji = "👤",
+                badgeText = "VIP PLATINUM",
+                badgeColor = Color(0xFFFBBF24),
+                icon = Icons.Rounded.Person,
+                badgeIcon = Icons.Rounded.WorkspacePremium,
                 isSelected = currentUsername.equals("customer1", ignoreCase = true),
                 onClick = { onFillDemoCredentials("CUSTOMER") },
             )
@@ -534,9 +547,10 @@ private fun DemoCredentialsCard(
                 roleLabel = "Cán bộ Quản trị Ngân hàng",
                 username = "officer1",
                 displayName = "Trần Thị Cán Bộ",
-                badgeText = "Admin Officer 🛡️",
+                badgeText = "ADMIN OFFICER",
                 badgeColor = MintNeon,
-                emoji = "🛡️",
+                icon = Icons.Rounded.AdminPanelSettings,
+                badgeIcon = Icons.Rounded.AdminPanelSettings,
                 isSelected = currentUsername.equals("officer1", ignoreCase = true),
                 onClick = { onFillDemoCredentials("OFFICER") },
             )
@@ -551,24 +565,25 @@ private fun DemoProfileRow(
     displayName: String,
     badgeText: String,
     badgeColor: Color,
-    emoji: String,
+    icon: ImageVector,
+    badgeIcon: ImageVector,
     isSelected: Boolean,
     onClick: () -> Unit,
 ) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(14.dp),
-        color = if (isSelected) Color(0xFF1A1B4B).copy(alpha = 0.7f) else Color(0xFF101730),
+        color = if (isSelected) Color(0xFF1A1B4B).copy(alpha = 0.78f) else Color(0xFF101730),
         border = BorderStroke(
             1.5.dp,
-            if (isSelected) MintNeon else Color(0xFF1E3A34),
+            if (isSelected) MintNeon else Color(0xFF2D3566),
         ),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
@@ -576,54 +591,116 @@ private fun DemoProfileRow(
                     .size(42.dp)
                     .clip(CircleShape)
                     .background(
-                        if (isSelected) Brush.radialGradient(listOf(MintNeon, ForestPrimary))
-                        else Brush.radialGradient(listOf(Color(0xFF1E3A34), DeepForest))
+                        if (isSelected) Brush.radialGradient(listOf(Color(0xFFA855F7), ForestPrimary))
+                        else Brush.radialGradient(listOf(Color(0xFF243063), DeepForest))
                     )
-                    .border(1.dp, if (isSelected) MintNeon else Color.Transparent, CircleShape),
+                    .border(
+                        width = 1.dp,
+                        color = if (isSelected) MintNeon else Color(0xFF33417A),
+                        shape = CircleShape,
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(emoji, style = MaterialTheme.typography.titleMedium)
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(22.dp),
+                )
             }
 
             Spacer(Modifier.width(12.dp))
 
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = displayName,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Surface(
-                        shape = RoundedCornerShape(4.dp),
-                        color = badgeColor.copy(alpha = 0.2f),
-                        border = BorderStroke(0.8.dp, badgeColor),
-                    ) {
-                        Text(
-                            text = badgeText,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = badgeColor,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                        )
-                    }
-                }
-                Spacer(Modifier.height(2.dp))
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 Text(
-                    text = "$roleLabel • $username",
+                    text = displayName,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = badgeColor.copy(alpha = 0.16f),
+                        border = BorderStroke(0.8.dp, badgeColor.copy(alpha = 0.7f)),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                        ) {
+                            Icon(
+                                imageVector = badgeIcon,
+                                contentDescription = null,
+                                tint = badgeColor,
+                                modifier = Modifier.size(11.dp),
+                            )
+                            Text(
+                                text = badgeText,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = badgeColor,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
+                    }
+                    Text(
+                        text = "• $username",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFFC4B5FD),
+                        maxLines = 1,
+                    )
+                }
+                Text(
+                    text = roleLabel,
                     style = MaterialTheme.typography.bodySmall,
                     color = Color(0xFF94A3B8),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
 
-            Text(
-                text = if (isSelected) "✓ Đã chọn" else "Chọn",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = if (isSelected) MintNeon else Color(0xFF64748B),
-            )
+            Spacer(Modifier.width(8.dp))
+
+            if (isSelected) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.CheckCircle,
+                        contentDescription = null,
+                        tint = MintNeon,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Text(
+                        text = "Đã chọn",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MintNeon,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            } else {
+                Text(
+                    text = "Chọn",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFF94A3B8),
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
         }
     }
 }
