@@ -757,14 +757,14 @@ private fun PrimaryDockItem(
             modifier = Modifier
                 .size(48.dp)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
-                .border(0.8.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f), CircleShape),
+                .background(accentColor.copy(alpha = 0.13f))
+                .border(0.8.dp, accentColor.copy(alpha = 0.28f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = MaterialTheme.colorScheme.onSurface,
+                tint = accentColor,
                 modifier = Modifier.size(23.dp),
             )
         }
@@ -801,14 +801,14 @@ private fun CompactGridAction(
             modifier = Modifier
                 .size(44.dp)
                 .clip(RoundedCornerShape(14.dp))
-                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f))
-                .border(0.8.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f), RoundedCornerShape(14.dp)),
+                .background(iconTint.copy(alpha = 0.12f))
+                .border(0.8.dp, iconTint.copy(alpha = 0.25f), RoundedCornerShape(14.dp)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = MaterialTheme.colorScheme.onSurface,
+                tint = iconTint,
                 modifier = Modifier.size(22.dp),
             )
         }
@@ -849,14 +849,14 @@ private fun LifestyleCarouselCard(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f))
-                    .border(0.8.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f), RoundedCornerShape(12.dp)),
+                    .background(iconTint.copy(alpha = 0.13f))
+                    .border(0.8.dp, iconTint.copy(alpha = 0.28f), RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = title,
-                    tint = MaterialTheme.colorScheme.onSurface,
+                    tint = iconTint,
                     modifier = Modifier.size(21.dp),
                 )
             }
@@ -1092,14 +1092,14 @@ private fun AccountRow(account: Account, onClick: () -> Unit) {
                 modifier = Modifier
                     .size(46.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
-                    .border(0.8.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f), CircleShape),
+                    .background(iconTint.copy(alpha = 0.13f))
+                    .border(0.8.dp, iconTint.copy(alpha = 0.28f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = iconVector,
                     contentDescription = typeLabel,
-                    tint = MaterialTheme.colorScheme.onSurface,
+                    tint = iconTint,
                     modifier = Modifier.size(22.dp),
                 )
             }
