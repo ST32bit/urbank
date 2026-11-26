@@ -2,6 +2,7 @@ package com.mebanking.app.ui.rewards
 
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -44,6 +45,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material.icons.Icons
@@ -845,70 +847,230 @@ private fun PointHistoryTabContent(transactions: List<PointTransaction>) {
                 .padding(32.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text(
-                text = "Chưa có biến động điểm nào",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.History,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    modifier = Modifier.size(44.dp),
+                )
+                Text(
+                    text = "Chưa có biến động điểm nào",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
         }
     } else {
-        val dateFormat = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.forLanguageTag("vi-VN"))
+        val dateFormat = remember { SimpleDateFormat("dd/MM/yyyy · HH:mm", Locale.forLanguageTag("vi-VN")) }
+        val totalEarned = remember(transactions) { transactions.filter { it.points > 0 }.sumOf { it.points } }
+        val totalRedeemed = remember(transactions) { transactions.filter { it.points < 0 }.sumOf { -it.points } }
+
         LazyColumn(
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    PointSummaryStatCard(
+                        label = "Đã tích lũy",
+                        value = "+%,d điểm".format(totalEarned),
+                        accentColor = Color(0xFF10B981),
+                        icon = Icons.Rounded.Stars,
+                        modifier = Modifier.weight(1f),
+                    )
+                    PointSummaryStatCard(
+                        label = "Đã đổi quà",
+                        value = "-%,d điểm".format(totalRedeemed),
+                        accentColor = Color(0xFFF43F5E),
+                        icon = Icons.Rounded.CardGiftcard,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Biến động điểm gần đây",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = "${transactions.size} giao dịch",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
             items(transactions, key = { it.id }) { tx ->
+                val isEarn = tx.type == PointTransactionType.EARN || tx.points > 0
+                val accentColor = if (isEarn) Color(0xFF10B981) else Color(0xFFF43F5E)
+                val descLower = tx.description.lowercase()
+                val txIcon = when {
+                    !isEarn || descLower.contains("voucher") || descLower.contains("đổi") ->
+                        Icons.Rounded.ConfirmationNumber
+                    descLower.contains("tiết kiệm") -> Icons.Rounded.WorkspacePremium
+                    descLower.contains("hóa đơn") || descLower.contains("chuyển khoản") ->
+                        Icons.Rounded.Payments
+                    else -> Icons.Rounded.Stars
+                }
+
                 Card(
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-                    ),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(14.dp),
+                            .padding(horizontal = 14.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (tx.type == PointTransactionType.EARN) Color(0xFFDCFCE7) else Color(0xFFFEE2E2)
-                                ),
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(accentColor.copy(alpha = 0.14f))
+                                .border(0.8.dp, accentColor.copy(alpha = 0.35f), RoundedCornerShape(14.dp)),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                imageVector = if (tx.type == PointTransactionType.EARN) Icons.Rounded.Add else Icons.Rounded.Remove,
+                                imageVector = txIcon,
                                 contentDescription = null,
-                                tint = if (tx.type == PointTransactionType.EARN) Color(0xFF16A34A) else Color(0xFFDC2626),
-                                modifier = Modifier.size(20.dp),
+                                tint = accentColor,
+                                modifier = Modifier.size(21.dp),
                             )
                         }
 
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
                             Text(
                                 text = tx.description,
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
                             )
-                            Text(
-                                text = dateFormat.format(Date(tx.timestamp)),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = accentColor.copy(alpha = 0.12f),
+                                ) {
+                                    Text(
+                                        text = if (isEarn) "Tích điểm" else "Đổi quà",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = accentColor,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    )
+                                }
+                                Text(
+                                    text = dateFormat.format(Date(tx.timestamp)),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
 
-                        Text(
-                            text = if (tx.points > 0) "+%,d".format(tx.points) else "%,d".format(tx.points),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = if (tx.points > 0) Color(0xFF16A34A) else Color(0xFFDC2626),
-                        )
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = accentColor.copy(alpha = 0.12f),
+                            border = BorderStroke(0.8.dp, accentColor.copy(alpha = 0.30f)),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                horizontalAlignment = Alignment.End,
+                            ) {
+                                Text(
+                                    text = if (tx.points > 0) "+%,d".format(tx.points) else "%,d".format(tx.points),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = accentColor,
+                                )
+                                Text(
+                                    text = "điểm",
+                                    fontSize = 10.sp,
+                                    color = accentColor.copy(alpha = 0.85f),
+                                    fontWeight = FontWeight.Medium,
+                                )
+                            }
+                        }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PointSummaryStatCard(
+    label: String,
+    value: String,
+    accentColor: Color,
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(0.8.dp, accentColor.copy(alpha = 0.32f)),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(accentColor.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = accentColor,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            Column {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = accentColor,
+                    maxLines = 1,
+                )
             }
         }
     }
