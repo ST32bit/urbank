@@ -59,12 +59,12 @@ import com.mebanking.app.domain.util.CurrencyFormatter
 import com.mebanking.app.ui.common.label
 import com.mebanking.app.ui.theme.MEbankingTheme
 
-// SwiftBank Pro VIP Color Palette
-private val ForestPrimary = Color(0xFF064E3B)
-private val DeepForest = Color(0xFF022C22)
-private val MintNeon = Color(0xFF00D09C)
-private val GoldAccent = Color(0xFFF59E0B)
-private val CardBg = Color(0xFF132A24)
+// Bioluminescent Lotus Color Palette
+private val ForestPrimary = Color(0xFF00B4CC)
+private val DeepForest = Color(0xFF041C22)
+private val MintNeon = Color(0xFF00E5FF)
+private val GoldAccent = Color(0xFFE8A020)
+private val CardBg = Color(0xFF072226)
 
 @Composable
 fun AccountDetailScreen(
@@ -440,7 +440,7 @@ private fun QuickActionButton(
                 modifier = Modifier
                     .size(38.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFF064E3B).copy(alpha = 0.5f)),
+                    .background(Color(0xFF00B4CC).copy(alpha = 0.5f)),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(emoji, fontSize = 20.sp)

@@ -462,7 +462,7 @@ private fun IncomeExpenseSummaryCard(
                 Text(
                     text = "Tiền vào (+)",
                     style = MaterialTheme.typography.labelSmall,
-                    color = Color(0xFF059669),
+                    color = Color(0xFF00B4CC),
                     fontWeight = FontWeight.SemiBold,
                 )
                 Spacer(Modifier.height(2.dp))
@@ -470,7 +470,7 @@ private fun IncomeExpenseSummaryCard(
                     text = "+" + CurrencyFormatter.formatVnd(totalIncome),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF059669),
+                    color = Color(0xFF00B4CC),
                 )
             }
 

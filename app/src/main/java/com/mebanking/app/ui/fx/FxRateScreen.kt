@@ -164,7 +164,7 @@ private fun CurrencyConverterAndTable(
                         .fillMaxWidth()
                         .background(
                             Brush.linearGradient(
-                                colors = listOf(Color(0xFF064E3B), Color(0xFF065F46)),
+                                colors = listOf(Color(0xFF041C22), Color(0xFF007B8E)),
                             )
                         )
                         .padding(18.dp),
@@ -201,7 +201,7 @@ private fun CurrencyConverterAndTable(
                                     label = { Text(code, fontSize = 12.sp) },
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = MintNeon,
-                                        selectedLabelColor = Color(0xFF064E3B),
+                                        selectedLabelColor = Color(0xFF041C22),
                                         labelColor = Color.White,
                                     ),
                                 )
@@ -239,7 +239,7 @@ private fun CurrencyConverterAndTable(
                                     label = { Text(code, fontSize = 12.sp) },
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = MintNeon,
-                                        selectedLabelColor = Color(0xFF064E3B),
+                                        selectedLabelColor = Color(0xFF041C22),
                                         labelColor = Color.White,
                                     ),
                                 )
@@ -357,7 +357,7 @@ private fun FxRateRow(
                         text = String.format(Locale.US, "%s%.2f%%", if (isUp) "+" else "", rate.changePercent24h),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = if (isUp) Color(0xFF059669) else Color(0xFFDC2626),
+                        color = if (isUp) Color(0xFF00B4CC) else Color(0xFFDC2626),
                     )
                 }
                 Text(rate.name, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -447,7 +447,7 @@ private fun GoldRateList(goldRates: List<GoldRateItem>) {
                                 text = (if (isUp) "▲ +" else "▼ ") + CurrencyFormatter.formatVnd(item.changeVnd),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isUp) Color(0xFF15803D) else Color(0xFFB91C1C),
+                                color = if (isUp) Color(0xFF00C853) else Color(0xFFB91C1C),
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                             )
                         }
@@ -465,7 +465,7 @@ private fun GoldRateList(goldRates: List<GoldRateItem>) {
                                 text = CurrencyFormatter.formatVnd(item.buyVnd),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 15.sp,
-                                color = Color(0xFF059669),
+                                color = Color(0xFF00C853),
                             )
                         }
                         Column(horizontalAlignment = Alignment.End) {

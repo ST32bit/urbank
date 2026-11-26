@@ -296,9 +296,9 @@ private fun FinancialOverviewCard(uiState: SpendingAnalyticsUiState) {
             .background(
                 brush = Brush.linearGradient(
                     colors = listOf(
-                        Color(0xFF022C22),
-                        Color(0xFF064E3B),
-                        Color(0xFF0C5A43),
+                        Color(0xFF041C22),
+                        Color(0xFF072226),
+                        Color(0xFF0A3540),
                     )
                 )
             )
@@ -307,7 +307,7 @@ private fun FinancialOverviewCard(uiState: SpendingAnalyticsUiState) {
                 brush = Brush.horizontalGradient(
                     colors = listOf(
                         MintNeon.copy(alpha = 0.5f),
-                        Color(0xFF00D09C).copy(alpha = 0.15f),
+                        Color(0xFF00E5FF).copy(alpha = 0.15f),
                     )
                 ),
                 shape = RoundedCornerShape(24.dp),
@@ -994,8 +994,8 @@ private fun OfficialEStatementDialog(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text("📥 Tổng thu vào:", fontSize = 11.sp, color = Color(0xFF059669))
-                        Text("+" + CurrencyFormatter.formatVnd(statement.totalIncome), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF059669))
+                        Text("📥 Tổng thu vào:", fontSize = 11.sp, color = Color(0xFF00B4CC))
+                        Text("+" + CurrencyFormatter.formatVnd(statement.totalIncome), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF00B4CC))
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),

@@ -13,10 +13,10 @@ enum class CardSkin(
     val endGradientHex: Long,
 ) {
     EMERALD(
-        title = "Emerald Forest",
-        subtitle = "Xanh lục bảo SwiftBank",
-        startGradientHex = 0xFF064E3BL,
-        endGradientHex = 0xFF059669L,
+        title = "Lotus Teal",
+        subtitle = "Teal Bioluminescent MEbanking",
+        startGradientHex = 0xFF041C22L,
+        endGradientHex = 0xFF00B4CCL,
     ),
     OBSIDIAN(
         title = "Obsidian Midnight",

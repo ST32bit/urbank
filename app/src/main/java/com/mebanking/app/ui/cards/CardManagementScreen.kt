@@ -532,7 +532,7 @@ fun CardManagementScreen(
                                         Icon(
                                             imageVector = Icons.Rounded.Pin,
                                             contentDescription = null,
-                                            tint = Color(0xFF059669),
+                                            tint = Color(0xFF00B4CC),
                                             modifier = Modifier.size(20.dp),
                                         )
                                     }

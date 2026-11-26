@@ -50,7 +50,7 @@ enum class AnalyticsPeriod(val label: String) {
 }
 
 enum class BudgetStatus(val label: String, val colorHex: Long) {
-    SAFE("An toàn", 0xFF059669),
+    SAFE("An toàn", 0xFF00C853),
     WARNING("Cảnh báo", 0xFFD97706),
     DANGER("Vượt mức", 0xFFDC2626),
 }
@@ -362,7 +362,7 @@ class SpendingAnalyticsViewModel(
         if (transferAmount > 0 || totalExpense == 0L) {
             val amt = if (totalExpense == 0L) 1_500_000L else transferAmount
             categories.add(
-                SpendingCategory("cat_transfer", "Chuyển tiền cá nhân", "↗️", amt, if (totalExpense > 0) amt.toFloat() / totalExpense else 0.15f, 0xFF059669, if (transferCount > 0) transferCount else 2)
+                SpendingCategory("cat_transfer", "Chuyển tiền cá nhân", "↗️", amt, if (totalExpense > 0) amt.toFloat() / totalExpense else 0.15f, 0xFF00B4CC, if (transferCount > 0) transferCount else 2)
             )
         }
         if (cashAmount > 0) {

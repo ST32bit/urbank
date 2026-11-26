@@ -2,61 +2,74 @@ package com.mebanking.app.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// SwiftBank Inspired Deep Forest & Emerald Green Palette
-val ForestPrimary = Color(0xFF064E3B) // Dark Green Primary (Emerald / Forest)
-val ForestDark = Color(0xFF022C22) // Deep Pine Forest Darkest
-val ForestMedium = Color(0xFF0F766E) // Medium Forest
-val EmeraldAccent = Color(0xFF059669) // Vibrant Emerald Accent
-val MintNeon = Color(0xFF00D09C) // SwiftBank Signature Mint Neon
-val MintLight = Color(0xFFD1FAE5) // Soft Mint Container
-val MintSurface = Color(0xFFECFDF5) // Fresh Mint Surface Tint
+// ============================================================
+//  Bioluminescent Lotus Palette — MEbanking Theme
+//  Inspired by deep-midnight teal/navy + glowing cyan/purple
+//  with warm golden-amber bokeh accents
+// ============================================================
 
-// Neutral Foundations with clean, fresh fintech tone
-val ForestBgLight = Color(0xFFF4F8F5) // Clean Off-white with fresh green tint
-val ForestCardLight = Color(0xFFFFFFFF) // Pure white card
-val ForestTextPrimary = Color(0xFF06281C) // High-contrast Deep Pine
-val ForestTextSecondary = Color(0xFF475569) // Slate secondary
-val ForestTextMuted = Color(0xFF94A3B8) // Muted gray
-val ForestBorder = Color(0xFFE2E8F0) // Subtle outline
-val ForestBorderActive = Color(0xFF6EE7B7) // Active mint border
+// PRIMARY — Lotus Teal-Cyan (replaces Forest Green)
+val ForestPrimary = Color(0xFF00B4CC)          // Bright teal-cyan (main CTA, buttons)
+val ForestDark = Color(0xFF041C22)             // Midnight teal-navy (was Deep Pine)
+val ForestMedium = Color(0xFF007B8E)           // Mid teal (was Medium Forest)
+val EmeraldAccent = Color(0xFF7C4DDB)          // Purple-violet accent (was Vibrant Emerald)
+val MintNeon = Color(0xFF00E5FF)               // Electric cyan glow (was SwiftBank Mint)
+val MintLight = Color(0xFFB2EBF2)              // Light cyan container (was Soft Mint)
+val MintSurface = Color(0xFFE0F7FA)            // Very light cyan surface (was Fresh Mint)
 
-// Dark Mode Tokens
-val ForestDarkBg = Color(0xFF051D14) // Deep Obsidian Forest
-val ForestDarkSurface = Color(0xFF0A2E22) // Luxury Dark Green Card
-val ForestDarkSurfaceVariant = Color(0xFF134233)
-val ForestDarkText = Color(0xFFF0FDF4)
+// LIGHT THEME FOUNDATIONS
+val ForestBgLight = Color(0xFFF0FDFF)          // Ice-blue off-white (was green tint)
+val ForestCardLight = Color(0xFFFFFFFF)        // Pure white card
+val ForestTextPrimary = Color(0xFF012B35)      // Deep teal-navy text (was Deep Pine)
+val ForestTextSecondary = Color(0xFF546E7A)    // Blue-grey secondary
+val ForestTextMuted = Color(0xFF90A4AE)        // Muted blue-grey
+val ForestBorder = Color(0xFFB2EBF2)           // Cyan border (was subtle green)
+val ForestBorderActive = Color(0xFF00E5FF)     // Active cyan border
 
-// Metallic & Feedback Accents
-val GoldLuxury = Color(0xFFF59E0B) // Luxury VIP Gold
-val GoldLight = Color(0xFFFEF3C7) // Light Gold
+// DARK THEME TOKENS — Midnight Lotus depths
+val ForestDarkBg = Color(0xFF031215)           // Deepest background (#031215)
+val ForestDarkSurface = Color(0xFF041C22)      // Dark teal card surface
+val ForestDarkSurfaceVariant = Color(0xFF0A2830) // Slightly lighter surface
+val ForestDarkText = Color(0xFFE0F7FA)         // Off-white cyan text
+
+// ACCENT — Warm Golden Bokeh (replaces no change — gold stays)
+val GoldLuxury = Color(0xFFE8A020)             // Warm amber/gold bokeh
+val GoldLight = Color(0xFFFFF8E1)              // Light gold container
+
+// FEEDBACK
 val ErrorRed = Color(0xFFEF4444)
 val ErrorContainer = Color(0xFFFEE2E2)
 
-// Legacy compatibility aliases (so existing references compile smoothly)
-val Teal10 = ForestDark
-val Teal20 = Color(0xFF063C2D)
-val Teal30 = Color(0xFF084B38)
-val Teal40 = ForestPrimary
-val Teal80 = MintNeon
-val Teal90 = MintLight
+// ── Extra Lotus-specific surface tokens ──────────────────────
+val DeepForest = Color(0xFF072226)             // Mid-dark teal (ambient bg)
+val DarkBg = Color(0xFF041418)                 // Dark surface tile
+val GlassCardBg = Color(0x99072226)            // Semi-transparent glass card
+
+// ── Legacy compatibility aliases (keep names, change values) ──
+val Teal10 = ForestDark                        // was ForestDark (green) → now teal-navy
+val Teal20 = Color(0xFF06303C)
+val Teal30 = Color(0xFF084B5A)
+val Teal40 = ForestPrimary                     // now teal-cyan
+val Teal80 = MintNeon                          // now electric cyan
+val Teal90 = MintLight                         // now light cyan
 
 val Sand10 = ForestTextPrimary
 val Sand20 = ForestTextSecondary
-val Sand90 = Color(0xFFE2ECE5)
+val Sand90 = Color(0xFFE0F7FA)
 val Sand95 = ForestBgLight
 
-val Gold40 = Color(0xFF745B00)
+val Gold40 = Color(0xFF8A6400)
 val Gold80 = Color(0xFFE6C349)
 
 val Error40 = Color(0xFFBA1A1A)
 val Error80 = Color(0xFFFFB4AB)
 val Error90 = Color(0xFFFFDAD6)
 
-// Fintech Gradient & Accent Tokens
+// ── Fintech gradient / semantic aliases ──────────────────────
 val NavyPrimary = ForestDark
 val NavySecondary = ForestPrimary
 val NavyAccent = ForestMedium
-val EmeraldSuccess = EmeraldAccent
+val EmeraldSuccess = Color(0xFF00C853)         // Keep green only for success states
 val EmeraldLight = MintLight
 val GoldPremium = GoldLuxury
 val SlateBackground = ForestBgLight

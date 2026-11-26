@@ -261,7 +261,7 @@ fun BillPaymentContent(
                                     Spacer(Modifier.width(6.dp))
                                     Surface(
                                         shape = RoundedCornerShape(4.dp),
-                                        color = Color(0xFF00D09C).copy(alpha = 0.2f),
+                                        color = Color(0xFF00E5FF).copy(alpha = 0.2f),
                                     ) {
                                         Text(
                                             text = "-5%",
@@ -388,7 +388,7 @@ private fun UtilitiesTabContent(
                         )
                         CategoryShortcutItem(
                             icon = Icons.Rounded.School,
-                            iconTint = Color(0xFF059669),
+                            iconTint = Color(0xFF00B4CC),
                             title = "Học phí VNPAY",
                             isSelected = uiState.searchCategory == BillType.PHONE,
                             onClick = { onSearchCategoryChanged(BillType.PHONE) },
@@ -502,7 +502,7 @@ private fun UtilitiesTabContent(
                             Icon(
                                 imageVector = Icons.Rounded.Celebration,
                                 contentDescription = null,
-                                tint = Color(0xFF059669),
+                                tint = Color(0xFF00B4CC),
                                 modifier = Modifier.size(30.dp),
                             )
                         }
@@ -617,7 +617,7 @@ private fun TopupTabContent(
                     .clip(RoundedCornerShape(20.dp))
                     .background(
                         Brush.linearGradient(
-                            listOf(Color(0xFF022C22), Color(0xFF064E3B), Color(0xFF0D5F49))
+                            listOf(Color(0xFF041C22), Color(0xFF072226), Color(0xFF0A3540))
                         )
                     )
                     .border(1.dp, MintNeon.copy(alpha = 0.35f), RoundedCornerShape(20.dp))
@@ -873,12 +873,12 @@ private fun TopupTabContent(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text("Chiết khấu hoàn tiền VIP:", fontSize = 13.sp, color = Color(0xFF059669))
+                        Text("Chiết khấu hoàn tiền VIP:", fontSize = 13.sp, color = Color(0xFF00B4CC))
                         Text(
                             "-${CurrencyFormatter.formatVnd(uiState.topupDiscountAmount)} (${uiState.selectedTelco.discountLabel})",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF059669),
+                            color = Color(0xFF00B4CC),
                         )
                     }
                     HorizontalDivider(Modifier.padding(vertical = 10.dp))
@@ -1036,7 +1036,7 @@ private fun HistoryTabContent(paidBills: List<Bill>) {
                             text = CurrencyFormatter.formatVnd(bill.amount),
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 15.sp,
-                            color = Color(0xFF059669),
+                            color = Color(0xFF00B4CC),
                         )
                     }
                 }
@@ -1432,7 +1432,7 @@ private fun BillReceiptModal(
                             text = "Đã hoàn tiền VIP: -${CurrencyFormatter.formatVnd(receipt.discountAmount)}",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF059669),
+                            color = Color(0xFF00B4CC),
                         )
                     }
 
@@ -1453,7 +1453,7 @@ private fun billTypeVisuals(type: BillType): Triple<ImageVector, Color, Color> =
     BillType.ELECTRICITY -> Triple(Icons.Rounded.Bolt, Color(0xFFD97706), Color(0xFFFEF3C7))
     BillType.WATER -> Triple(Icons.Rounded.WaterDrop, Color(0xFF0284C7), Color(0xFFE0F2FE))
     BillType.INTERNET -> Triple(Icons.Rounded.Language, Color(0xFF7C3AED), Color(0xFFEDE9FE))
-    BillType.PHONE -> Triple(Icons.Rounded.PhoneAndroid, Color(0xFF059669), Color(0xFFD1FAE5))
+    BillType.PHONE -> Triple(Icons.Rounded.PhoneAndroid, Color(0xFF00B4CC), Color(0xFFE0F7FA))
 }
 
 @Composable

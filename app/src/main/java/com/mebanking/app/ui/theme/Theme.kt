@@ -27,7 +27,7 @@ private val LightColorScheme = lightColorScheme(
     onBackground = ForestTextPrimary,
     surface = ForestCardLight,
     onSurface = ForestTextPrimary,
-    surfaceVariant = Color(0xFFEDF5F0),
+    surfaceVariant = Color(0xFFE0F7FA),
     onSurfaceVariant = ForestTextSecondary,
     outline = ForestBorder,
     outlineVariant = Color(0xFFE2E8F0),
@@ -49,8 +49,8 @@ private val DarkColorScheme = darkColorScheme(
     surface = ForestDarkSurface,
     onSurface = ForestDarkText,
     surfaceVariant = ForestDarkSurfaceVariant,
-    onSurfaceVariant = Color(0xFFA7F3D0),
-    outline = Color(0xFF1E5240),
+    onSurfaceVariant = Color(0xFF80DEEA),
+    outline = Color(0xFF0D3D4D),
     error = ErrorRed,
     onError = Color.White,
     errorContainer = Color(0xFF7F1D1D),
@@ -58,7 +58,7 @@ private val DarkColorScheme = darkColorScheme(
 )
 
 /**
- * Brand theme for MEbanking inspired by SwiftBank modern dark green fintech design.
+ * Brand theme for MEbanking — Bioluminescent Lotus: midnight teal-navy, cyan glow, warm gold bokeh.
  */
 @Composable
 fun MEbankingTheme(

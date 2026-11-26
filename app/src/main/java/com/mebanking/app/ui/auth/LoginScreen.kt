@@ -78,13 +78,13 @@ import com.mebanking.app.ui.theme.MEbankingTheme
 import com.mebanking.app.ui.theme.ThemeManager
 import com.mebanking.app.ui.theme.ThemeMode
 
-// SwiftBank Pro VIP Color Palette
-private val ForestPrimary = Color(0xFF064E3B)
-private val DeepForest = Color(0xFF022C22)
-private val MintNeon = Color(0xFF00D09C)
-private val GoldAccent = Color(0xFFF59E0B)
-private val GlassCardBg = Color(0xFF132A24).copy(alpha = 0.95f)
-private val DarkBg = Color(0xFF0A1815)
+// Bioluminescent Lotus Color Palette
+private val ForestPrimary = Color(0xFF00B4CC)
+private val DeepForest = Color(0xFF041C22)
+private val MintNeon = Color(0xFF00E5FF)
+private val GoldAccent = Color(0xFFE8A020)
+private val GlassCardBg = Color(0xFF072226).copy(alpha = 0.95f)
+private val DarkBg = Color(0xFF031215)
 
 @Composable
 fun LoginScreen(
@@ -410,9 +410,9 @@ private fun BrandHeader(isDark: Boolean = true) {
                 .background(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            Color(0xFF00D09C).copy(alpha = 0.3f),
-                            Color(0xFF064E3B),
-                            Color(0xFF022C22),
+                            Color(0xFF00E5FF).copy(alpha = 0.3f),
+                            Color(0xFF041C22),
+                            Color(0xFF031215),
                         )
                     )
                 )
@@ -445,7 +445,7 @@ private fun BrandHeader(isDark: Boolean = true) {
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.4.sp,
             textAlign = TextAlign.Center,
-            color = if (isDark) MintNeon else Color(0xFF059669),
+            color = if (isDark) MintNeon else Color(0xFF00B4CC),
         )
 
         Spacer(Modifier.height(10.dp))
@@ -453,7 +453,7 @@ private fun BrandHeader(isDark: Boolean = true) {
         // Security Status Pill
         Surface(
             shape = RoundedCornerShape(12.dp),
-            color = if (isDark) Color(0xFF064E3B).copy(alpha = 0.5f) else Color.White.copy(alpha = 0.85f),
+            color = if (isDark) Color(0xFF00B4CC).copy(alpha = 0.5f) else Color.White.copy(alpha = 0.85f),
             border = BorderStroke(1.dp, (if (isDark) MintNeon else ForestPrimary).copy(alpha = 0.35f)),
         ) {
             Row(
@@ -471,7 +471,7 @@ private fun BrandHeader(isDark: Boolean = true) {
                     text = "Hệ thống Ngoại tuyến 100% • Bảo mật Cấp độ Ngân hàng",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (isDark) Color(0xFFE2E8F0) else Color(0xFF064E3B),
+                    color = if (isDark) Color(0xFFE2E8F0) else Color(0xFF00B4CC),
                 )
             }
         }
@@ -558,7 +558,7 @@ private fun DemoProfileRow(
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(14.dp),
-        color = if (isSelected) Color(0xFF064E3B).copy(alpha = 0.6f) else Color(0xFF0F2620),
+        color = if (isSelected) Color(0xFF041C22).copy(alpha = 0.6f) else Color(0xFF072226),
         border = BorderStroke(
             1.5.dp,
             if (isSelected) MintNeon else Color(0xFF1E3A34),
