@@ -44,6 +44,19 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Analytics
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.LocalAtm
+import androidx.compose.material.icons.rounded.NorthEast
+import androidx.compose.material.icons.rounded.Restaurant
+import androidx.compose.material.icons.rounded.ShoppingBag
+import androidx.compose.material.icons.rounded.SouthWest
+import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.TrackChanges
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -64,6 +77,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -119,11 +133,22 @@ fun SpendingAnalyticsScreen(
                             fontSize = 18.sp,
                             color = Color.White,
                         )
-                        Text(
-                            text = "📊 Báo cáo Donut Chart • Sao kê điện tử",
-                            fontSize = 11.sp,
-                            color = MintNeon,
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Analytics,
+                                contentDescription = null,
+                                tint = MintNeon,
+                                modifier = Modifier.size(13.dp),
+                            )
+                            Text(
+                                text = "Báo cáo Donut Chart • Sao kê điện tử",
+                                fontSize = 11.sp,
+                                color = MintNeon,
+                            )
+                        }
                     }
                 },
                 navigationIcon = {
@@ -133,7 +158,18 @@ fun SpendingAnalyticsScreen(
                 },
                 actions = {
                     TextButton(onClick = viewModel::generateEStatement) {
-                        Text("📄 Xuất sao kê", fontWeight = FontWeight.Bold, color = MintNeon, fontSize = 13.sp)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Description,
+                                contentDescription = null,
+                                tint = MintNeon,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text("Xuất sao kê", fontWeight = FontWeight.Bold, color = MintNeon, fontSize = 13.sp)
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -243,12 +279,12 @@ fun SpendingAnalyticsScreen(
                             )
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color = Color(0xFFD1FAE5),
+                                color = Color(0xFFEEF2FF),
                             ) {
                                 Text(
                                     text = "${uiState.savingsGoals.size} Mục tiêu",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = Color(0xFF065F46),
+                                    color = Color(0xFF5B5FE9),
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                 )
@@ -309,13 +345,13 @@ private fun FinancialOverviewCard(uiState: SpendingAnalyticsUiState) {
                 width = 1.dp,
                 brush = Brush.horizontalGradient(
                     colors = listOf(
-                        MintNeon.copy(alpha = 0.5f),
-                        Color(0xFF00E5FF).copy(alpha = 0.15f),
+                        Color(0xFFA855F7).copy(alpha = 0.55f),
+                        Color(0xFFF59E0B).copy(alpha = 0.30f),
                     )
                 ),
                 shape = RoundedCornerShape(24.dp),
             )
-            .padding(22.dp),
+            .padding(20.dp),
     ) {
         Column {
             Row(
@@ -326,69 +362,109 @@ private fun FinancialOverviewCard(uiState: SpendingAnalyticsUiState) {
                 Text(
                     text = "DƯ TIẾT KIỆM RÒNG",
                     style = MaterialTheme.typography.labelMedium,
-                    color = Color.White.copy(alpha = 0.75f),
+                    color = Color.White.copy(alpha = 0.72f),
                     fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.8.sp,
                 )
                 Surface(
-                    color = MintNeon.copy(alpha = 0.25f),
-                    shape = RoundedCornerShape(6.dp),
+                    color = Color(0xFFA855F7).copy(alpha = 0.25f),
+                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(0.8.dp, Color(0xFFFDE68A).copy(alpha = 0.4f)),
                 ) {
                     Text(
                         text = "TIẾT KIỆM TỐT",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MintNeon,
+                        color = Color(0xFFFDE68A),
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
                     )
                 }
             }
 
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
 
             Text(
                 text = "+" + CurrencyFormatter.formatVnd(uiState.netSavings),
-                style = MaterialTheme.typography.headlineMedium,
+                fontSize = 30.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = Color(0xFFF0FDF4),
+                color = Color.White,
             )
 
             Spacer(Modifier.height(18.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                // Income
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "📥 Tổng thu vào",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color.White.copy(alpha = 0.7f),
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = "+" + CurrencyFormatter.formatVnd(uiState.totalIncome),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MintNeon,
-                    )
-                }
+                CashFlowMetricTile(
+                    label = "Tổng thu vào",
+                    amount = "+" + CurrencyFormatter.formatVnd(uiState.totalIncome),
+                    amountColor = Color(0xFF7DD3FC),
+                    icon = Icons.Rounded.SouthWest,
+                    iconBg = Color(0xFF7DD3FC).copy(alpha = 0.16f),
+                    modifier = Modifier.weight(1f),
+                )
+                CashFlowMetricTile(
+                    label = "Tổng chi ra",
+                    amount = "-" + CurrencyFormatter.formatVnd(uiState.totalExpense),
+                    amountColor = Color(0xFFFB7185),
+                    icon = Icons.Rounded.NorthEast,
+                    iconBg = Color(0xFFFB7185).copy(alpha = 0.16f),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
 
-                // Expense
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "📤 Tổng chi ra",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color.White.copy(alpha = 0.7f),
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = "-" + CurrencyFormatter.formatVnd(uiState.totalExpense),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFFF87171),
-                    )
-                }
+@Composable
+private fun CashFlowMetricTile(
+    label: String,
+    amount: String,
+    amountColor: Color,
+    icon: ImageVector,
+    iconBg: Color,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
+        color = Color.White.copy(alpha = 0.07f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(iconBg),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = amountColor,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            Column {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White.copy(alpha = 0.72f),
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = amount,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = amountColor,
+                    maxLines = 1,
+                )
             }
         }
     }
@@ -520,12 +596,23 @@ private fun InteractiveDonutChartSection(
                                     )
                                     Spacer(Modifier.width(8.dp))
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = "${cat.emoji} ${cat.name}",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1,
-                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = categoryVectorIcon(cat.id),
+                                                contentDescription = null,
+                                                tint = Color(cat.colorHex),
+                                                modifier = Modifier.size(13.dp),
+                                            )
+                                            Text(
+                                                text = cat.name,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                            )
+                                        }
                                         Text(
                                             text = "${CurrencyFormatter.formatVnd(cat.totalAmount)} (${(cat.percentage * 100).toInt()}%)",
                                             fontSize = 10.sp,
@@ -568,8 +655,21 @@ private fun MonthlyBudgetCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("🎯", fontSize = 18.sp)
-                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFFEEF2FF)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.TrackChanges,
+                            contentDescription = null,
+                            tint = Color(0xFF5B5FE9),
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
                     Column {
                         Text(
                             text = "Hạn mức Ngân sách Tháng",
@@ -665,7 +765,12 @@ private fun CategorySpendingItem(category: SpendingCategory) {
                     .clip(CircleShape)
                     .background(Color(category.colorHex).copy(alpha = 0.15f)),
             ) {
-                Text(category.emoji, fontSize = 20.sp)
+                Icon(
+                    imageVector = categoryVectorIcon(category.id),
+                    contentDescription = null,
+                    tint = Color(category.colorHex),
+                    modifier = Modifier.size(22.dp),
+                )
             }
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
@@ -737,7 +842,7 @@ private fun SavingsGoalCard(
                     .height(8.dp)
                     .clip(RoundedCornerShape(4.dp)),
                 color = ForestPrimary,
-                trackColor = Color(0xFFD1FAE5),
+                trackColor = Color(0xFFE0E7FF),
             )
 
             Spacer(Modifier.height(8.dp))
@@ -785,7 +890,12 @@ private fun EStatementActionBanner(onGenerate: () -> Unit) {
                         .clip(CircleShape)
                         .background(ForestDark),
                 ) {
-                    Text("📜", fontSize = 22.sp)
+                    Icon(
+                        imageVector = Icons.Rounded.Description,
+                        contentDescription = null,
+                        tint = MintNeon,
+                        modifier = Modifier.size(22.dp),
+                    )
                 }
                 Spacer(Modifier.width(12.dp))
                 Column {
@@ -937,7 +1047,12 @@ private fun OfficialEStatementDialog(
                         .clip(CircleShape)
                         .background(ForestDark),
                 ) {
-                    Text("📜", fontSize = 26.sp)
+                    Icon(
+                        imageVector = Icons.Rounded.Description,
+                        contentDescription = null,
+                        tint = MintNeon,
+                        modifier = Modifier.size(26.dp),
+                    )
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
@@ -997,14 +1112,14 @@ private fun OfficialEStatementDialog(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text("📥 Tổng thu vào:", fontSize = 11.sp, color = Color(0xFF00B4CC))
-                        Text("+" + CurrencyFormatter.formatVnd(statement.totalIncome), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF00B4CC))
+                        Text("Tổng thu vào:", fontSize = 11.sp, color = Color(0xFF5B5FE9))
+                        Text("+" + CurrencyFormatter.formatVnd(statement.totalIncome), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF5B5FE9))
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text("📤 Tổng chi ra:", fontSize = 11.sp, color = Color(0xFFDC2626))
+                        Text("Tổng chi ra:", fontSize = 11.sp, color = Color(0xFFDC2626))
                         Text("-" + CurrencyFormatter.formatVnd(statement.totalExpense), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFDC2626))
                     }
                     Row(
@@ -1020,7 +1135,7 @@ private fun OfficialEStatementDialog(
                     // Digital Certified Stamp Box
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = Color(0xFFD1FAE5),
+                        color = Color(0xFFEEF2FF),
                         border = BorderStroke(1.dp, ForestPrimary),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
@@ -1028,12 +1143,23 @@ private fun OfficialEStatementDialog(
                             modifier = Modifier.padding(8.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Text(
-                                text = "BẢO CHỨNG ĐIỆN TỬ • DIGITAL CERTIFIED 🛡️",
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF065F46),
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Text(
+                                    text = "BẢO CHỨNG ĐIỆN TỬ • DIGITAL CERTIFIED",
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF4338CA),
+                                )
+                                Icon(
+                                    imageVector = Icons.Rounded.VerifiedUser,
+                                    contentDescription = null,
+                                    tint = Color(0xFF4338CA),
+                                    modifier = Modifier.size(12.dp),
+                                )
+                            }
                             Text(
                                 text = statement.digitalVerificationCode,
                                 fontSize = 10.sp,
@@ -1047,4 +1173,14 @@ private fun OfficialEStatementDialog(
             }
         },
     )
+}
+
+private fun categoryVectorIcon(categoryId: String): ImageVector = when {
+    categoryId.contains("bill", ignoreCase = true) -> Icons.Rounded.Bolt
+    categoryId.contains("atm", ignoreCase = true) -> Icons.Rounded.LocalAtm
+    categoryId.contains("shop", ignoreCase = true) -> Icons.Rounded.ShoppingBag
+    categoryId.contains("food", ignoreCase = true) -> Icons.Rounded.Restaurant
+    categoryId.contains("travel", ignoreCase = true) -> Icons.Rounded.DirectionsCar
+    categoryId.contains("transfer", ignoreCase = true) -> Icons.Rounded.SwapHoriz
+    else -> Icons.Rounded.Category
 }

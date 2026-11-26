@@ -268,7 +268,7 @@ fun HomeScreen(
                         Column {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    text = "Xin chào 👋",
+                                    text = "Xin chào,",
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -1162,7 +1162,12 @@ private fun FintechPromoBanner() {
                     .background(Color(0xFFF3F0FF)),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("🌿", style = MaterialTheme.typography.titleMedium)
+                Icon(
+                    imageVector = Icons.Rounded.AccountBalance,
+                    contentDescription = null,
+                    tint = Color(0xFF5B5FE9),
+                    modifier = Modifier.size(22.dp),
+                )
             }
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {

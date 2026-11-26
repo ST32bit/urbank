@@ -24,10 +24,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -297,7 +301,12 @@ private fun AccountSummaryCard(
                             )
                             .border(0.5.dp, Color(0xFFFEF3C7), RoundedCornerShape(4.dp)),
                     )
-                    Text("📶", fontSize = 18.sp, color = Color(0xFF94A3B8))
+                    Icon(
+                        imageVector = Icons.Rounded.Wifi,
+                        contentDescription = null,
+                        tint = Color(0xFF94A3B8),
+                        modifier = Modifier.size(18.dp),
+                    )
                 }
 
                 Spacer(Modifier.height(12.dp))
@@ -373,7 +382,12 @@ private fun AccountSummaryCard(
                         modifier = Modifier.size(36.dp),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Text("📤", fontSize = 16.sp)
+                            Icon(
+                                imageVector = Icons.Rounded.Share,
+                                contentDescription = "Chia sẻ",
+                                tint = MintNeon,
+                                modifier = Modifier.size(16.dp),
+                            )
                         }
                     }
                 }
