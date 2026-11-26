@@ -64,8 +64,8 @@ import com.mebanking.app.ui.theme.ForestDark
 import com.mebanking.app.ui.theme.ForestPrimary
 import com.mebanking.app.ui.theme.MintNeon
 
-private val DeepBg = Color(0xFF04140F)
-private val CardBg = Color(0xFF0C241C)
+private val DeepBg = Color(0xFF070B1A)
+private val CardBg = Color(0xFF101730)
 private val GoldVip = Color(0xFFF59E0B)
 
 @OptIn(ExperimentalMaterial3Api::class)

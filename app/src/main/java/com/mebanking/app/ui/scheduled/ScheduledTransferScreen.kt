@@ -193,7 +193,7 @@ private fun ScheduledSummaryBanner(
                 .fillMaxWidth()
                 .background(
                     Brush.linearGradient(
-                        colors = listOf(Color(0xFF064E3B), Color(0xFF047857)),
+                        colors = listOf(Color(0xFF0B1228), Color(0xFF311B4F)),
                     )
                 )
                 .padding(20.dp),

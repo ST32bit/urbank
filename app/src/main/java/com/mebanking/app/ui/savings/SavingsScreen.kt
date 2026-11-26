@@ -277,7 +277,7 @@ private fun SavingsSummaryBanner(
                 .fillMaxWidth()
                 .background(
                     Brush.linearGradient(
-                        listOf(Color(0xFF064E3B), Color(0xFF047857), Color(0xFF0D9488))
+                        listOf(Color(0xFF0B1228), Color(0xFF1A1B4B), Color(0xFF4338CA))
                     )
                 )
                 .padding(20.dp),

@@ -68,11 +68,11 @@ import com.mebanking.app.MEbankingApplication
 import com.mebanking.app.domain.util.CurrencyFormatter
 import com.mebanking.app.ui.common.label
 
-// SwiftBank Color System
-private val ForestPrimary = Color(0xFF064E3B)
-private val DeepForest = Color(0xFF022C22)
-private val MintNeon = Color(0xFF00D09C)
-private val CardBg = Color(0xFF132A24)
+// Peony Midnight Indigo Color System
+private val ForestPrimary = Color(0xFF5B5FE9)
+private val DeepForest = Color(0xFF0B1228)
+private val MintNeon = Color(0xFF7DD3FC)
+private val CardBg = Color(0xFF101730)
 
 @Composable
 fun WithdrawScreen(
@@ -299,7 +299,7 @@ fun WithdrawContent(
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(12.dp))
-                                        .background(Color(0xFF022C22))
+                                        .background(DeepForest)
                                         .border(1.dp, MintNeon.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
                                         .clickable {
                                             clipboardManager.setText(AnnotatedString(uiState.atmCode.replace(" ", "")))
@@ -385,7 +385,7 @@ fun WithdrawContent(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(10.dp))
-                                        .background(Color(0xFF064E3B).copy(alpha = 0.4f))
+                                        .background(ForestPrimary.copy(alpha = 0.25f))
                                         .padding(12.dp),
                                 ) {
                                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -435,7 +435,7 @@ fun WithdrawContent(
                                         modifier = Modifier.weight(1f),
                                         colors = ButtonDefaults.buttonColors(
                                             containerColor = MintNeon,
-                                            contentColor = Color(0xFF022C22),
+                                            contentColor = DeepForest,
                                         ),
                                     ) {
                                         Text("Đã nhận tiền", fontWeight = FontWeight.Bold)

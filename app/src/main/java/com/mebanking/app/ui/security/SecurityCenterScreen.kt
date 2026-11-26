@@ -74,8 +74,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val DeepBg = Color(0xFF04140F)
-private val CardBg = Color(0xFF0C241C)
+private val DeepBg = Color(0xFF070B1A)
+private val CardBg = Color(0xFF101730)
 private val DangerRed = Color(0xFFEF4444)
 private val DangerBg = Color(0xFF3B0D0C)
 private val WarningAmber = Color(0xFFF59E0B)

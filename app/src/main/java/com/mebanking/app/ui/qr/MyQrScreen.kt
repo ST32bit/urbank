@@ -162,7 +162,7 @@ fun MyQrContent(
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color = Color(0xFF064E3B),
+                                color = Color(0xFF4338CA),
                             ) {
                                 Text(
                                     text = "ME BANKING",
