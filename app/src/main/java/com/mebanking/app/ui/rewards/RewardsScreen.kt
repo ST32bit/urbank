@@ -48,6 +48,19 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.CardGiftcard
+import androidx.compose.material.icons.rounded.ConfirmationNumber
+import androidx.compose.material.icons.rounded.Diamond
+import androidx.compose.material.icons.rounded.Flight
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Payments
+import androidx.compose.material.icons.rounded.Restaurant
+import androidx.compose.material.icons.rounded.ShoppingBag
+import androidx.compose.material.icons.rounded.Smartphone
+import androidx.compose.material.icons.rounded.Stars
+import androidx.compose.material.icons.rounded.WorkspacePremium
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -158,10 +171,20 @@ fun RewardsScreen(
                         text = {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
                             ) {
-                                Text(tab.icon, fontSize = 14.sp)
-                                Text(tab.label, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                val tabIcon = when (tab) {
+                                    RewardsTab.VOUCHERS -> Icons.Rounded.CardGiftcard
+                                    RewardsTab.MY_VOUCHERS -> Icons.Rounded.ConfirmationNumber
+                                    RewardsTab.TIER_BENEFITS -> Icons.Rounded.WorkspacePremium
+                                    RewardsTab.HISTORY -> Icons.Rounded.History
+                                }
+                                Icon(
+                                    imageVector = tabIcon,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Text(tab.label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                             }
                         },
                     )
@@ -230,10 +253,10 @@ private fun MembershipCard(
     modifier: Modifier = Modifier,
 ) {
     val gradientBrush = when (profile.tier) {
-        LoyaltyTier.STANDARD -> Brush.linearGradient(listOf(Color(0xFF334155), Color(0xFF1E293B)))
-        LoyaltyTier.SILVER -> Brush.linearGradient(listOf(Color(0xFF475569), Color(0xFF64748B), Color(0xFF94A3B8)))
-        LoyaltyTier.GOLD -> Brush.linearGradient(listOf(Color(0xFFB45309), Color(0xFFD97706), Color(0xFFF59E0B)))
-        LoyaltyTier.DIAMOND -> Brush.linearGradient(listOf(Color(0xFF0F172A), Color(0xFF1E3A8A), Color(0xFF0284C7)))
+        LoyaltyTier.STANDARD -> Brush.linearGradient(listOf(Color(0xFF0B1228), Color(0xFF1E293B)))
+        LoyaltyTier.SILVER -> Brush.linearGradient(listOf(Color(0xFF0B1228), Color(0xFF1E293B), Color(0xFF334155)))
+        LoyaltyTier.GOLD -> Brush.linearGradient(listOf(Color(0xFF451A03), Color(0xFF92400E), Color(0xFFD97706)))
+        LoyaltyTier.DIAMOND -> Brush.linearGradient(listOf(Color(0xFF0B1228), Color(0xFF1A1B4B), Color(0xFF4338CA)))
     }
 
     Card(
@@ -263,10 +286,15 @@ private fun MembershipCard(
                         )
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.padding(top = 2.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.padding(top = 4.dp),
                         ) {
-                            Text(profile.tier.badgeIcon, fontSize = 20.sp)
+                            Icon(
+                                imageVector = if (profile.tier == LoyaltyTier.DIAMOND) Icons.Rounded.Diamond else Icons.Rounded.WorkspacePremium,
+                                contentDescription = null,
+                                tint = Color(0xFFFCD34D),
+                                modifier = Modifier.size(22.dp),
+                            )
                             Text(
                                 text = "Hội viên ${profile.tier.label}",
                                 color = Color.White,
@@ -276,16 +304,25 @@ private fun MembershipCard(
                         }
                     }
 
-                    Box(
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
                         modifier = Modifier
                             .clip(RoundedCornerShape(12.dp))
-                            .background(Color.White.copy(alpha = 0.2f))
+                            .background(Color(0xFFF59E0B).copy(alpha = 0.2f))
+                            .border(0.8.dp, Color(0xFFFCD34D).copy(alpha = 0.5f), RoundedCornerShape(12.dp))
                             .clickable(onClick = onViewBenefits)
                             .padding(horizontal = 10.dp, vertical = 6.dp),
                     ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Diamond,
+                            contentDescription = null,
+                            tint = Color(0xFFFCD34D),
+                            modifier = Modifier.size(14.dp),
+                        )
                         Text(
-                            text = "Đặc quyền 👑",
-                            color = Color.White,
+                            text = "Đặc quyền",
+                            color = Color(0xFFFEF3C7),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
@@ -336,7 +373,7 @@ private fun MembershipCard(
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Text(
-                                text = "Lên hạng ${next.label} ${next.badgeIcon}",
+                                text = "Lên hạng ${next.label}",
                                 color = Color.White.copy(alpha = 0.9f),
                                 fontSize = 11.sp,
                             )
@@ -381,8 +418,15 @@ private fun VouchersTabContent(
                 FilterChip(
                     selected = selectedCategory == category,
                     onClick = { onCategorySelect(category) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = rewardCategoryIcon(category),
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    },
                     label = {
-                        Text("${category.icon} ${category.label}", fontSize = 12.sp)
+                        Text(category.label, fontSize = 12.sp)
                     },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -442,14 +486,21 @@ private fun VoucherItemCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            val catColor = rewardCategoryColor(voucher.category)
             Box(
                 modifier = Modifier
-                    .size(52.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                    .size(50.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(catColor.copy(alpha = 0.13f))
+                    .border(0.8.dp, catColor.copy(alpha = 0.28f), RoundedCornerShape(14.dp)),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(voucher.brandIcon, fontSize = 26.sp)
+                Icon(
+                    imageVector = rewardCategoryIcon(voucher.category),
+                    contentDescription = null,
+                    tint = catColor,
+                    modifier = Modifier.size(24.dp),
+                )
             }
 
             Column(modifier = Modifier.weight(1f)) {
@@ -478,12 +529,18 @@ private fun VoucherItemCard(
                 Row(
                     modifier = Modifier.padding(top = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Stars,
+                        contentDescription = null,
+                        tint = Color(0xFFF59E0B),
+                        modifier = Modifier.size(15.dp),
+                    )
                     Text(
-                        text = "⭐ %,d điểm".format(voucher.pointsRequired),
+                        text = "%,d điểm".format(voucher.pointsRequired),
                         style = MaterialTheme.typography.labelLarge,
-                        color = Color(0xFFD97706),
+                        color = Color(0xFFF59E0B),
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
@@ -530,7 +587,12 @@ private fun MyVouchersTabContent(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text("🎫", fontSize = 48.sp)
+                Icon(
+                    imageVector = Icons.Rounded.ConfirmationNumber,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(48.dp),
+                )
                 Text(
                     text = "Bạn chưa đổi voucher nào",
                     style = MaterialTheme.typography.titleMedium,
@@ -687,7 +749,12 @@ private fun TierBenefitsTabContent(currentTier: LoyaltyTier) {
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(tier.badgeIcon, fontSize = 24.sp)
+                            Icon(
+                                imageVector = if (tier == LoyaltyTier.DIAMOND) Icons.Rounded.Diamond else Icons.Rounded.WorkspacePremium,
+                                contentDescription = null,
+                                tint = Color(0xFFF59E0B),
+                                modifier = Modifier.size(24.dp),
+                            )
                             Column {
                                 Text(
                                     text = "Hạng ${tier.label}",
@@ -851,7 +918,12 @@ private fun RedeemConfirmationDialog(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(voucher.brandIcon, fontSize = 24.sp)
+                Icon(
+                    imageVector = rewardCategoryIcon(voucher.category),
+                    contentDescription = null,
+                    tint = rewardCategoryColor(voucher.category),
+                    modifier = Modifier.size(24.dp),
+                )
                 Text("Xác nhận đổi quà", fontWeight = FontWeight.Bold)
             }
         },
@@ -1093,4 +1165,22 @@ private fun VoucherDetailsDialog(
             }
         },
     )
+}
+
+private fun rewardCategoryIcon(category: RewardCategory): ImageVector = when (category) {
+    RewardCategory.ALL -> Icons.Rounded.Apps
+    RewardCategory.CASHBACK -> Icons.Rounded.Payments
+    RewardCategory.FOOD_BEVERAGE -> Icons.Rounded.Restaurant
+    RewardCategory.SHOPPING -> Icons.Rounded.ShoppingBag
+    RewardCategory.TRAVEL -> Icons.Rounded.Flight
+    RewardCategory.TELCO -> Icons.Rounded.Smartphone
+}
+
+private fun rewardCategoryColor(category: RewardCategory): Color = when (category) {
+    RewardCategory.ALL -> Color(0xFF5B5FE9)
+    RewardCategory.CASHBACK -> Color(0xFF10B981)
+    RewardCategory.FOOD_BEVERAGE -> Color(0xFFF59E0B)
+    RewardCategory.SHOPPING -> Color(0xFFEC4899)
+    RewardCategory.TRAVEL -> Color(0xFF3B82F6)
+    RewardCategory.TELCO -> Color(0xFF8B5CF6)
 }
