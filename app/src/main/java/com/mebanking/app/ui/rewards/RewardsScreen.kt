@@ -48,13 +48,18 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.CardGiftcard
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ConfirmationNumber
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Diamond
 import androidx.compose.material.icons.rounded.Flight
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Payments
+import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.ShoppingBag
 import androidx.compose.material.icons.rounded.Smartphone
@@ -682,12 +687,23 @@ private fun MyVouchersTabContent(
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp,
                             )
-                            Text(
-                                text = "Xem mã 🔍",
-                                color = MaterialTheme.colorScheme.primary,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Text(
+                                    text = "Xem mã",
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Icon(
+                                    imageVector = Icons.Rounded.QrCode2,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(15.dp),
+                                )
+                            }
                         }
 
                         Spacer(modifier = Modifier.height(8.dp))
@@ -802,11 +818,11 @@ private fun TierBenefitsTabContent(currentTier: LoyaltyTier) {
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             modifier = Modifier.padding(vertical = 2.dp)
                         ) {
-                            Text(
-                                "✓",
-                                color = Color(0xFF16A34A),
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
+                            Icon(
+                                imageVector = Icons.Rounded.CheckCircle,
+                                contentDescription = null,
+                                tint = Color(0xFF16A34A),
+                                modifier = Modifier.size(16.dp),
                             )
                             Text(
                                 text = privilege,
@@ -864,9 +880,11 @@ private fun PointHistoryTabContent(transactions: List<PointTransaction>) {
                                 ),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(
-                                text = if (tx.type == PointTransactionType.EARN) "➕" else "➖",
-                                fontSize = 16.sp,
+                            Icon(
+                                imageVector = if (tx.type == PointTransactionType.EARN) Icons.Rounded.Add else Icons.Rounded.Remove,
+                                contentDescription = null,
+                                tint = if (tx.type == PointTransactionType.EARN) Color(0xFF16A34A) else Color(0xFFDC2626),
+                                modifier = Modifier.size(20.dp),
                             )
                         }
 
@@ -1112,7 +1130,13 @@ private fun VoucherDetailsDialog(
                     },
                     shape = RoundedCornerShape(10.dp),
                 ) {
-                    Text("📋 Sao chép mã ưu đãi")
+                    Icon(
+                        imageVector = Icons.Rounded.ContentCopy,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Sao chép mã ưu đãi")
                 }
 
                 HorizontalDivider()
