@@ -107,6 +107,7 @@ fun MEbankingApp() {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onBackground,
         ) {
             when (val state = sessionState) {
                 is SessionState.Authenticated -> {

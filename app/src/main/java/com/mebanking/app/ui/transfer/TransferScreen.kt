@@ -160,6 +160,7 @@ fun TransferContent(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
             TopAppBar(
                 title = {
@@ -722,6 +723,8 @@ fun TransferContent(
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MintNeon,
                             contentColor = ForestDark,
+                            disabledContainerColor = ForestPrimary.copy(alpha = 0.28f),
+                            disabledContentColor = Color.White.copy(alpha = 0.65f),
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
