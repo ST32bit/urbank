@@ -34,6 +34,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -131,7 +132,7 @@ fun SpendingAnalyticsScreen(
                             text = "Chi tiêu & Tài chính PFM",
                             fontWeight = FontWeight.Bold,
                             fontSize = 18.sp,
-                            color = Color.White,
+                            color = MaterialTheme.colorScheme.onBackground,
                         )
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -140,40 +141,57 @@ fun SpendingAnalyticsScreen(
                             Icon(
                                 imageVector = Icons.Rounded.Analytics,
                                 contentDescription = null,
-                                tint = MintNeon,
+                                tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(13.dp),
                             )
                             Text(
-                                text = "Báo cáo Donut Chart • Sao kê điện tử",
+                                text = "Báo cáo Donut Chart · Sao kê điện tử",
                                 fontSize = 11.sp,
-                                color = MintNeon,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Medium,
                             )
                         }
                     }
                 },
                 navigationIcon = {
-                    TextButton(onClick = onBack) {
-                        Icon(imageVector = Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Quay lại", tint = Color.White)
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = "Quay lại",
+                            tint = MaterialTheme.colorScheme.onBackground,
+                        )
                     }
                 },
                 actions = {
-                    TextButton(onClick = viewModel::generateEStatement) {
+                    Surface(
+                        onClick = viewModel::generateEStatement,
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                        modifier = Modifier.padding(end = 12.dp),
+                    ) {
                         Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Description,
                                 contentDescription = null,
-                                tint = MintNeon,
-                                modifier = Modifier.size(16.dp),
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(15.dp),
                             )
-                            Text("Xuất sao kê", fontWeight = FontWeight.Bold, color = MintNeon, fontSize = 13.sp)
+                            Text(
+                                text = "Xuất sao kê",
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontSize = 12.sp,
+                            )
                         }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = ForestDark,
+                    containerColor = MaterialTheme.colorScheme.background,
                 ),
             )
         },
@@ -204,15 +222,23 @@ fun SpendingAnalyticsScreen(
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(AnalyticsPeriod.values()) { period ->
                                 val isSelected = uiState.period == period
-                                FilterChip(
-                                    selected = isSelected,
+                                Surface(
                                     onClick = { viewModel.onPeriodSelected(period) },
-                                    label = { Text(period.label) },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = ForestPrimary,
-                                        selectedLabelColor = Color.White,
+                                    shape = RoundedCornerShape(50),
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(
+                                        width = if (isSelected) 1.dp else 0.8.dp,
+                                        color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
                                     ),
-                                )
+                                ) {
+                                    Text(
+                                        text = period.label,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                                    )
+                                }
                             }
                         }
                     }
@@ -278,15 +304,16 @@ fun SpendingAnalyticsScreen(
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = Color(0xFFEEF2FF),
+                                shape = RoundedCornerShape(50),
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
                             ) {
                                 Text(
                                     text = "${uiState.savingsGoals.size} Mục tiêu",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = Color(0xFF5B5FE9),
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                 )
                             }
                         }
@@ -478,10 +505,20 @@ private fun InteractiveDonutChartSection(
     categories: List<SpendingCategory>,
     totalExpense: Long,
 ) {
+    val donutPalette = remember {
+        listOf(
+            Color(0xFF5B5FE9), // Sapphire Indigo
+            Color(0xFFA855F7), // Mystic Violet
+            Color(0xFF0EA5E9), // Sky Cyan
+            Color(0xFFF59E0B), // Warm Amber
+            Color(0xFFEC4899), // Rose
+        )
+    }
+
     Card(
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
@@ -528,13 +565,13 @@ private fun InteractiveDonutChartSection(
                         )
                     } else {
                         var startAngle = -90f
-                        categories.forEach { cat ->
+                        categories.forEachIndexed { idx, cat ->
                             val sweep = 360f * cat.percentage
                             if (sweep > 0f) {
                                 drawArc(
-                                    color = Color(cat.colorHex),
+                                    color = donutPalette[idx % donutPalette.size],
                                     startAngle = startAngle,
-                                    sweepAngle = (sweep - 2.5f).coerceAtLeast(1f),
+                                    sweepAngle = (sweep - 3f).coerceAtLeast(1f),
                                     useCenter = false,
                                     topLeft = topLeft,
                                     size = arcSize,
@@ -572,16 +609,17 @@ private fun InteractiveDonutChartSection(
 
             // Donut Legend Grid
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                categories.chunked(2).forEach { rowCats ->
+                categories.chunked(2).forEachIndexed { chunkIdx, rowCats ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        rowCats.forEach { cat ->
+                        rowCats.forEachIndexed { innerIdx, cat ->
+                            val sliceColor = donutPalette[(chunkIdx * 2 + innerIdx) % donutPalette.size]
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
                                 modifier = Modifier.weight(1f),
                             ) {
                                 Row(
@@ -592,7 +630,7 @@ private fun InteractiveDonutChartSection(
                                         modifier = Modifier
                                             .size(10.dp)
                                             .clip(CircleShape)
-                                            .background(Color(cat.colorHex))
+                                            .background(sliceColor)
                                     )
                                     Spacer(Modifier.width(8.dp))
                                     Column(modifier = Modifier.weight(1f)) {
@@ -603,7 +641,7 @@ private fun InteractiveDonutChartSection(
                                             Icon(
                                                 imageVector = categoryVectorIcon(cat.id),
                                                 contentDescription = null,
-                                                tint = Color(cat.colorHex),
+                                                tint = sliceColor,
                                                 modifier = Modifier.size(13.dp),
                                             )
                                             Text(
@@ -645,7 +683,7 @@ private fun MonthlyBudgetCard(
     Card(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
@@ -654,18 +692,19 @@ private fun MonthlyBudgetCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                     Box(
                         modifier = Modifier
-                            .size(36.dp)
+                            .size(38.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFFEEF2FF)),
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+                            .border(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.TrackChanges,
                             contentDescription = null,
-                            tint = Color(0xFF5B5FE9),
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(20.dp),
                         )
                     }
@@ -683,17 +722,21 @@ private fun MonthlyBudgetCard(
                         )
                     }
                 }
+                val statusColor = Color(uiState.budgetStatus.colorHex)
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = Color(uiState.budgetStatus.colorHex).copy(alpha = 0.15f),
-                    modifier = Modifier.clickable { showBudgetDialog = true },
+                    onClick = { showBudgetDialog = true },
+                    shape = RoundedCornerShape(50),
+                    color = statusColor.copy(alpha = 0.14f),
+                    border = BorderStroke(0.8.dp, statusColor.copy(alpha = 0.4f)),
                 ) {
                     Text(
-                        text = uiState.budgetStatus.label + " • Đổi",
+                        text = uiState.budgetStatus.label + " · Đổi",
                         fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(uiState.budgetStatus.colorHex),
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        fontWeight = FontWeight.SemiBold,
+                        color = statusColor,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                     )
                 }
             }
