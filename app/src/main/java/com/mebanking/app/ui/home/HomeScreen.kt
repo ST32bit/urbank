@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.os.Build
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
@@ -813,7 +814,7 @@ private fun AccountsContent(
     isCustomer: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val animatorsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
+    val animatorsEnabled = remember { Build.VERSION.SDK_INT < Build.VERSION_CODES.O || ValueAnimator.areAnimatorsEnabled() }
     val entranceProgress = remember { Animatable(if (animatorsEnabled) 0f else 1f) }
     LaunchedEffect(Unit) {
         if (animatorsEnabled) {
@@ -999,7 +1000,7 @@ private fun BalanceCard(
     var isFlipped by remember { mutableStateOf(false) }
     var cvvVisible by remember { mutableStateOf(false) }
 
-    val animatorsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
+    val animatorsEnabled = remember { Build.VERSION.SDK_INT < Build.VERSION_CODES.O || ValueAnimator.areAnimatorsEnabled() }
     val rotation by animateFloatAsState(
         targetValue = if (isFlipped) 180f else 0f,
         animationSpec = tween(
@@ -2224,7 +2225,7 @@ private fun AIFab(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val animatorsEnabled = remember { ValueAnimator.areAnimatorsEnabled() }
+    val animatorsEnabled = remember { Build.VERSION.SDK_INT < Build.VERSION_CODES.O || ValueAnimator.areAnimatorsEnabled() }
     val infiniteTransition = rememberInfiniteTransition(label = "aiBreath")
     val breathScale by infiniteTransition.animateFloat(
         initialValue = 1f,

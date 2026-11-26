@@ -178,20 +178,24 @@ fun BillPaymentContent(
                         Text(
                             text = "Tiện ích & Nạp tiền ĐT",
                             fontWeight = FontWeight.Bold,
-                            fontSize = 18.sp,
-                            color = Color.White,
+                            fontSize = 20.sp,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
                             Icon(
                                 imageVector = Icons.Rounded.Bolt,
                                 contentDescription = null,
-                                tint = MintNeon,
-                                modifier = Modifier.size(13.dp),
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(14.dp),
                             )
                             Text(
                                 text = "Hóa đơn tự động • Nạp ĐT hoàn tiền 5%",
-                                fontSize = 11.sp,
-                                color = MintNeon,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.primary,
                             )
                         }
                     }
@@ -201,12 +205,12 @@ fun BillPaymentContent(
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = "Quay lại",
-                            tint = Color.White,
+                            tint = MaterialTheme.colorScheme.onSurface,
                         )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color(0xFF1B2340),
+                    containerColor = MaterialTheme.colorScheme.surface,
                 ),
             )
         },
@@ -217,16 +221,16 @@ fun BillPaymentContent(
                 .padding(innerPadding)
                 .background(MaterialTheme.colorScheme.background),
         ) {
-            // Luxury Tab Row
+            // Clean, high-contrast Tab Row
             TabRow(
                 selectedTabIndex = uiState.selectedTab.ordinal,
-                containerColor = Color(0xFF1B2340),
-                contentColor = MintNeon,
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.primary,
                 indicator = { tabPositions ->
                     TabRowDefaults.SecondaryIndicator(
                         Modifier.tabIndicatorOffset(tabPositions[uiState.selectedTab.ordinal]),
-                        color = MintNeon,
-                        height = 2.5.dp,
+                        color = MaterialTheme.colorScheme.primary,
+                        height = 3.dp,
                     )
                 },
             ) {
@@ -243,52 +247,52 @@ fun BillPaymentContent(
                         text = {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 Icon(
                                     imageVector = tabIcon,
                                     contentDescription = null,
-                                    tint = if (isSelected) MintNeon else Color(0xFF94A3B8),
-                                    modifier = Modifier.size(15.dp),
+                                    tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(17.dp),
                                 )
                                 Text(
                                     text = tabLabel,
-                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                    fontSize = 12.sp,
-                                    color = if (isSelected) MintNeon else Color(0xFFCBD5E1),
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    fontSize = 14.sp,
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     softWrap = false,
                                 )
                                 if (tab == BillHubTab.UTILITIES && uiState.unpaidBills.isNotEmpty()) {
                                     Surface(
                                         shape = CircleShape,
-                                        color = Color(0xFFEF4444).copy(alpha = 0.22f),
-                                        border = BorderStroke(0.6.dp, Color(0xFFFCA5A5).copy(alpha = 0.5f)),
+                                        color = Color(0xFFEF4444).copy(alpha = 0.16f),
+                                        border = BorderStroke(0.8.dp, Color(0xFFEF4444).copy(alpha = 0.5f)),
                                     ) {
                                         Text(
                                             text = "${uiState.unpaidBills.size}",
-                                            color = Color(0xFFFCA5A5),
-                                            fontSize = 10.sp,
+                                            color = Color(0xFFEF4444),
+                                            fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
                                             maxLines = 1,
                                             softWrap = false,
-                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
                                         )
                                     }
                                 } else if (tab == BillHubTab.TOPUP) {
                                     Surface(
                                         shape = RoundedCornerShape(50),
-                                        color = Color(0xFF10B981).copy(alpha = 0.18f),
-                                        border = BorderStroke(0.6.dp, Color(0xFF34D399).copy(alpha = 0.45f)),
+                                        color = Color(0xFFF59E0B).copy(alpha = 0.18f),
+                                        border = BorderStroke(0.8.dp, Color(0xFFF59E0B).copy(alpha = 0.5f)),
                                     ) {
                                         Text(
                                             text = "-5%",
-                                            color = Color(0xFF34D399),
-                                            fontSize = 9.sp,
-                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFFD97706),
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.ExtraBold,
                                             maxLines = 1,
                                             softWrap = false,
-                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
                                         )
                                     }
                                 }
