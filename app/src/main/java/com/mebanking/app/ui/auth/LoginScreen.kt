@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Lock
@@ -129,11 +130,11 @@ fun LoginContent(
         ThemeMode.LIGHT -> false
     }
 
-    val cardBg = if (isDark) GlassCardBg.copy(alpha = 0.88f) else Color.White.copy(alpha = 0.90f)
-    val cardBorder = if (isDark) MintNeon.copy(alpha = 0.35f) else ForestPrimary.copy(alpha = 0.18f)
-    val accentColor = if (isDark) MintNeon else ForestPrimary
-    val fieldTextColor = if (isDark) Color.White else Color(0xFF06281C)
-    val fieldUnfocusedBorder = if (isDark) Color(0xFF1E3A34) else Color(0xFFCBD5E1)
+    val cardBg = if (isDark) Color(0xE6141B30) else Color.White.copy(alpha = 0.94f)
+    val cardBorder = if (isDark) Color(0xFF2D3856) else Color(0xFFDCDFF5)
+    val accentColor = if (isDark) Color(0xFF64D2FF) else Color(0xFF3D56FB)
+    val fieldTextColor = if (isDark) Color.White else Color(0xFF0F172A)
+    val fieldUnfocusedBorder = if (isDark) Color(0xFF2D3856) else Color(0xFFCBD5E1)
     val labelTextColor = if (isDark) Color(0xFF94A3B8) else Color(0xFF475569)
 
     AppAmbientBackground(isHero = true, modifier = modifier) {
@@ -290,76 +291,83 @@ fun LoginContent(
                         if (uiState.errorMessage != null) {
                             Spacer(Modifier.height(12.dp))
                             Surface(
-                                color = Color(0xFF7F1D1D).copy(alpha = 0.8f),
-                                shape = RoundedCornerShape(10.dp),
+                                color = Color(0xFF7F1D1D).copy(alpha = 0.85f),
+                                shape = RoundedCornerShape(12.dp),
                                 border = BorderStroke(1.dp, Color(0xFFF87171)),
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
-                                Text(
-                                    text = "⚠️ ${uiState.errorMessage}",
-                                    color = Color(0xFFFEE2E2),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.ErrorOutline,
+                                        contentDescription = null,
+                                        tint = Color(0xFFFEE2E2),
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Text(
+                                        text = uiState.errorMessage,
+                                        color = Color(0xFFFEE2E2),
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
+                                }
                             }
                         }
 
                         Spacer(Modifier.height(20.dp))
 
-                        Button(
-                            onClick = onLogin,
-                            enabled = uiState.canSubmit,
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MintNeon,
-                                contentColor = DeepForest,
-                                disabledContainerColor = Color(0xFF232C52),
-                                disabledContentColor = Color(0xFF94A3B8),
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(50.dp),
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            if (uiState.isSubmitting) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(22.dp),
-                                    strokeWidth = 2.dp,
-                                    color = DeepForest,
-                                )
-                            } else {
-                                Text(
-                                    text = "Đăng nhập",
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
+                            Button(
+                                onClick = onLogin,
+                                enabled = uiState.canSubmit,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFF3D56FB),
+                                    contentColor = Color.White,
+                                    disabledContainerColor = Color(0xFF3D56FB).copy(alpha = 0.35f),
+                                    disabledContentColor = Color.White.copy(alpha = 0.65f),
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(52.dp),
+                            ) {
+                                if (uiState.isSubmitting) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(22.dp),
+                                        strokeWidth = 2.dp,
+                                        color = Color.White,
+                                    )
+                                } else {
+                                    Text(
+                                        text = "Đăng nhập",
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
                             }
-                        }
 
-                        Spacer(Modifier.height(12.dp))
-
-                        OutlinedButton(
-                            onClick = onBiometricLogin,
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(0.9.dp, accentColor.copy(alpha = 0.38f)),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = accentColor.copy(alpha = 0.08f),
-                                contentColor = accentColor,
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Fingerprint,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp),
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = "Đăng nhập bằng Face ID / Vân tay",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
+                            Surface(
+                                onClick = onBiometricLogin,
+                                shape = RoundedCornerShape(14.dp),
+                                color = accentColor.copy(alpha = 0.14f),
+                                border = BorderStroke(1.2.dp, accentColor.copy(alpha = 0.55f)),
+                                modifier = Modifier.size(52.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Fingerprint,
+                                        contentDescription = "Đăng nhập bằng vân tay",
+                                        tint = accentColor,
+                                        modifier = Modifier.size(26.dp),
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -388,59 +396,71 @@ private fun BrandHeader(isDark: Boolean = true) {
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        // Logo Crest with Glow & Radial Forest Gradient
+        // Sleek Figma-inspired Royal Blue & Indigo Crest
         Box(
             modifier = Modifier
-                .size(88.dp)
-                .clip(CircleShape)
+                .size(76.dp)
+                .clip(RoundedCornerShape(22.dp))
                 .background(
-                    brush = Brush.radialGradient(
+                    brush = Brush.linearGradient(
                         colors = listOf(
-                            Color(0xFFA855F7).copy(alpha = 0.35f),
-                            Color(0xFF1A1B4B),
-                            Color(0xFF0B1228),
+                            Color(0xFF3D56FB),
+                            Color(0xFF5E5CE6),
+                            Color(0xFF1C2439),
                         )
                     )
                 )
-                .border(2.5.dp, if (isDark) MintNeon else ForestPrimary, CircleShape),
+                .border(
+                    width = 1.5.dp,
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            Color(0xFF64D2FF).copy(alpha = 0.85f),
+                            Color(0xFFBAC3FF).copy(alpha = 0.45f),
+                        )
+                    ),
+                    shape = RoundedCornerShape(22.dp),
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = Icons.Rounded.AccountBalance,
                 contentDescription = "ME Banking",
                 tint = Color.White,
-                modifier = Modifier.size(40.dp),
+                modifier = Modifier.size(36.dp),
             )
         }
 
         Spacer(Modifier.height(14.dp))
 
         Text(
-            text = "M.Ebanking",
-            style = MaterialTheme.typography.headlineMedium,
+            text = "MEbanking",
+            fontSize = 28.sp,
             fontWeight = FontWeight.ExtraBold,
-            color = if (isDark) Color.White else ForestPrimary,
+            color = if (isDark) Color.White else Color(0xFF0F172A),
             letterSpacing = (-0.5).sp,
         )
 
         Spacer(Modifier.height(4.dp))
 
         Text(
-            text = "PRIVATE WEALTH & DIGITAL SUPER BANKING",
+            text = "PRIVATE WEALTH & DIGITAL BANKING",
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
-            letterSpacing = 1.4.sp,
+            letterSpacing = 1.5.sp,
             textAlign = TextAlign.Center,
-            color = if (isDark) MintNeon else Color(0xFF5B5FE9),
+            color = if (isDark) Color(0xFF64D2FF) else Color(0xFF3D56FB),
         )
 
         Spacer(Modifier.height(10.dp))
 
         // Security Status Pill
         Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = if (isDark) Color(0xFF5B5FE9).copy(alpha = 0.45f) else Color.White.copy(alpha = 0.85f),
-            border = BorderStroke(1.dp, (if (isDark) MintNeon else ForestPrimary).copy(alpha = 0.35f)),
+            shape = RoundedCornerShape(50),
+            color = if (isDark) Color(0xFF1C2439).copy(alpha = 0.85f) else Color.White.copy(alpha = 0.92f),
+            border = BorderStroke(
+                1.dp,
+                if (isDark) Color(0xFF3D56FB).copy(alpha = 0.45f) else Color(0xFF3D56FB).copy(alpha = 0.25f),
+            ),
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
@@ -448,16 +468,16 @@ private fun BrandHeader(isDark: Boolean = true) {
             ) {
                 Box(
                     modifier = Modifier
-                        .size(8.dp)
+                        .size(7.dp)
                         .clip(CircleShape)
-                        .background(if (isDark) MintNeon else Color(0xFF059669))
+                        .background(Color(0xFF10B981))
                 )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(7.dp))
                 Text(
-                    text = "Hệ thống Ngoại tuyến 100% • Bảo mật Cấp độ Ngân hàng",
+                    text = "Hệ thống Ngoại tuyến 100% • Bảo mật Ngân hàng",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (isDark) Color(0xFFE2E8F0) else Color(0xFF4338CA),
+                    color = if (isDark) Color(0xFFE2E8F0) else Color(0xFF1E293B),
                 )
             }
         }
