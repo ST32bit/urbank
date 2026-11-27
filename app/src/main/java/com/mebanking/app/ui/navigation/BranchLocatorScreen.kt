@@ -143,6 +143,9 @@ fun BranchLocatorContent(
                     Surface(
                         onClick = {
                             onBranchSelected(item)
+                            onNavigateToBranch(item.branch.id)
+                            zoom = 1.0f
+                            panOffset = Offset.Zero
                             isListView = false
                         },
                         shape = RoundedCornerShape(18.dp),
@@ -224,7 +227,10 @@ fun BranchLocatorContent(
                 branches = uiState.branches,
                 selectedBranch = uiState.selectedBranch,
                 currentRoute = uiState.currentRoute,
-                onBranchClick = onBranchSelected,
+                onBranchClick = { branch ->
+                    onBranchSelected(branch)
+                    onNavigateToBranch(branch.branch.id)
+                },
                 zoom = zoom,
                 panOffset = panOffset,
                 onTransform = { zChange, pChange ->
@@ -251,7 +257,7 @@ fun BranchLocatorContent(
                 .fillMaxWidth(),
         )
 
-        // 3. Floating Map Controls on right (above bottom card)
+        // 3. Floating Map Controls on right (positioned cleanly above bottom card)
         if (!isListView) {
             FloatingMapControls(
                 onZoomIn = {
@@ -267,7 +273,10 @@ fun BranchLocatorContent(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .navigationBarsPadding()
-                    .padding(end = 16.dp, bottom = 250.dp),
+                    .padding(
+                        end = 16.dp,
+                        bottom = if (uiState.selectedBranch != null) 288.dp else 28.dp,
+                    ),
             )
         }
 
