@@ -36,8 +36,9 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -46,8 +47,10 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -55,15 +58,22 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.material3.AlertDialog
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -106,22 +116,35 @@ fun BeneficiaryScreen(
         }
     }
 
+    val isBackdropBlurred = uiState.editingBeneficiary != null
+
     Scaffold(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .then(if (isBackdropBlurred) Modifier.blur(8.dp) else Modifier),
+        containerColor = Color(0xFFF1F5F9),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.White,
+                    titleContentColor = Color(0xFF0F172A),
+                ),
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Danh bạ thụ hưởng", fontWeight = FontWeight.Bold)
+                        Text(
+                            text = "Danh bạ thụ hưởng",
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF0F172A),
+                        )
                         Spacer(Modifier.width(8.dp))
                         Surface(
                             shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primaryContainer,
+                            color = Color(0xFFE2E8F0),
                         ) {
                             Text(
                                 text = "${uiState.allBeneficiaries.size}",
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                color = Color(0xFF334155),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
@@ -134,6 +157,7 @@ fun BeneficiaryScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = "Quay lại",
+                            tint = Color(0xFF0F172A),
                         )
                     }
                 },
@@ -141,26 +165,25 @@ fun BeneficiaryScreen(
                     Surface(
                         onClick = viewModel::openAddDialog,
                         shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                        color = Color(0xFF1E3A8A),
                         modifier = Modifier.padding(end = 12.dp),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.PersonAdd,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(15.dp),
+                                tint = Color.White,
+                                modifier = Modifier.size(14.dp),
                             )
                             Text(
                                 text = "Thêm mới",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.primary,
+                                color = Color.White,
                             )
                         }
                     }
@@ -442,38 +465,151 @@ fun BeneficiaryScreen(
         )
     }
 
-    // Dialog: Edit Nickname
+    // Bottom Sheet: Edit Nickname (Elevated Modern Sheet over Blurred Backdrop)
     uiState.editingBeneficiary?.let { beneficiary ->
-        var newNick by remember { mutableStateOf(beneficiary.nickname) }
+        var newNick by remember(beneficiary.id) { mutableStateOf(beneficiary.nickname) }
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val focusRequester = remember { FocusRequester() }
 
-        AlertDialog(
+        LaunchedEffect(beneficiary.id) {
+            focusRequester.requestFocus()
+        }
+
+        ModalBottomSheet(
             onDismissRequest = viewModel::dismissEditNicknameDialog,
-            title = { Text("Đổi biệt danh gợi nhớ", fontWeight = FontWeight.Bold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Người nhận: ${beneficiary.recipientName}", style = MaterialTheme.typography.bodySmall)
-                    Text("STK: ${beneficiary.accountNumber} • ${beneficiary.bankName}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.height(4.dp))
-                    OutlinedTextField(
-                        value = newNick,
-                        onValueChange = { newNick = it },
-                        label = { Text("Biệt danh mới") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
+            sheetState = sheetState,
+            containerColor = Color.White,
+            scrimColor = Color(0xFF0F172A).copy(alpha = 0.32f),
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            dragHandle = {
+                Box(
+                    modifier = Modifier
+                        .padding(top = 12.dp, bottom = 6.dp)
+                        .width(40.dp)
+                        .height(4.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFCBD5E1)),
+                )
             },
-            confirmButton = {
-                Button(onClick = { viewModel.updateNickname(beneficiary.id, newNick) }) {
-                    Text("Cập nhật")
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 22.dp)
+                    .padding(top = 8.dp, bottom = 28.dp),
+            ) {
+                Text(
+                    text = "Đổi biệt danh gợi nhớ",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color(0xFF0F172A),
+                )
+
+                Spacer(Modifier.height(10.dp))
+
+                Text(
+                    text = "Người nhận: ${beneficiary.recipientName}",
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Normal,
+                    color = Color(0xFF64748B),
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = "STK: ${beneficiary.accountNumber} • ${beneficiary.bankName}",
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Normal,
+                    color = Color(0xFF64748B),
+                )
+
+                Spacer(Modifier.height(18.dp))
+
+                OutlinedTextField(
+                    value = newNick,
+                    onValueChange = { newNick = it },
+                    label = { Text("Biệt danh mới", fontSize = 12.5.sp) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    trailingIcon = {
+                        if (newNick.isNotEmpty()) {
+                            IconButton(
+                                onClick = { newNick = "" },
+                                modifier = Modifier.size(28.dp),
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .size(20.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFFE2E8F0)),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = "Xóa nhanh",
+                                        tint = Color(0xFF475569),
+                                        modifier = Modifier.size(13.dp),
+                                    )
+                                }
+                            }
+                        }
+                    },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Color(0xFF1E3A8A),
+                        unfocusedBorderColor = Color(0xFFCBD5E1),
+                        focusedLabelColor = Color(0xFF1E3A8A),
+                        unfocusedLabelColor = Color(0xFF64748B),
+                        focusedTextColor = Color(0xFF0F172A),
+                        unfocusedTextColor = Color(0xFF0F172A),
+                        cursorColor = Color(0xFF1E3A8A),
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focusRequester),
+                )
+
+                Spacer(Modifier.height(22.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(
+                        onClick = viewModel::dismissEditNicknameDialog,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                    ) {
+                        Text(
+                            text = "Hủy",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF64748B),
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Button(
+                        onClick = { viewModel.updateNickname(beneficiary.id, newNick) },
+                        shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF1E3A8A),
+                            contentColor = Color.White,
+                        ),
+                        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
+                        modifier = Modifier.shadow(
+                            elevation = 8.dp,
+                            shape = RoundedCornerShape(50),
+                            ambientColor = Color(0xFF1E3A8A).copy(alpha = 0.28f),
+                            spotColor = Color(0xFF1E3A8A).copy(alpha = 0.28f),
+                        ),
+                    ) {
+                        Text(
+                            text = "Cập nhật",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                        )
+                    }
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = viewModel::dismissEditNicknameDialog) {
-                    Text("Hủy")
-                }
-            },
-        )
+            }
+        }
     }
 }
 
@@ -507,15 +643,19 @@ private fun BeneficiaryCard(
                         modifier = Modifier
                             .size(42.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
-                            .border(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), CircleShape),
+                            .background(
+                                Brush.linearGradient(
+                                    colors = listOf(Color(0xFFDBEAFE), Color(0xFFC7D2FE))
+                                )
+                            )
+                            .border(0.8.dp, Color(0xFF93C5FD).copy(alpha = 0.7f), CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = initial,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = Color(0xFF1E3A8A),
                         )
                     }
 
