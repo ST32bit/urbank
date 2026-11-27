@@ -1,18 +1,16 @@
 package com.mebanking.app.ui.auth
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -37,7 +35,6 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -46,13 +43,11 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -62,18 +57,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import com.mebanking.app.ui.theme.AppAmbientBackground
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -84,13 +79,17 @@ import com.mebanking.app.ui.theme.MEbankingTheme
 import com.mebanking.app.ui.theme.ThemeManager
 import com.mebanking.app.ui.theme.ThemeMode
 
-// Bioluminescent Peony Color Palette
-private val ForestPrimary = Color(0xFF5B5FE9)
-private val DeepForest = Color(0xFF0B1228)
-private val MintNeon = Color(0xFF7DD3FC)
-private val GoldAccent = Color(0xFFF59E0B)
-private val GlassCardBg = Color(0xFF101730).copy(alpha = 0.95f)
-private val DarkBg = Color(0xFF070B1A)
+// Private-Wealth Light-First Palette
+private val RoyalBlueDark = Color(0xFF1E40AF)
+private val RoyalBlue = Color(0xFF2563EB)
+private val ChampagneGold = Color(0xFFD97706)
+private val MidnightSlate = Color(0xFF0F172A)
+private val CoolGray = Color(0xFF64748B)
+private val IceBlueBottom = Color(0xFFF1F5F9)
+private val CardBorderLight = Color(0xFFE2E8F0)
+private val InputBgLight = Color(0xFFF8FAFC)
+private val InputBorderLight = Color(0xFFCBD5E1)
+private val SelectedRowLight = Color(0xFFEFF6FF)
 
 @Composable
 fun LoginScreen(
@@ -130,14 +129,24 @@ fun LoginContent(
         ThemeMode.LIGHT -> false
     }
 
-    val cardBg = if (isDark) Color(0xE6141B30) else Color.White.copy(alpha = 0.94f)
-    val cardBorder = if (isDark) Color(0xFF2D3856) else Color(0xFFDCDFF5)
-    val accentColor = if (isDark) Color(0xFF64D2FF) else Color(0xFF3D56FB)
-    val fieldTextColor = if (isDark) Color.White else Color(0xFF0F172A)
-    val fieldUnfocusedBorder = if (isDark) Color(0xFF2D3856) else Color(0xFFCBD5E1)
-    val labelTextColor = if (isDark) Color(0xFF94A3B8) else Color(0xFF475569)
+    val bgBrush = if (isDark) {
+        Brush.verticalGradient(listOf(Color(0xFF0B1120), Color(0xFF111827)))
+    } else {
+        Brush.verticalGradient(listOf(Color.White, IceBlueBottom))
+    }
+    val cardBg = if (isDark) Color(0xFF161F33) else Color.White
+    val cardBorder = if (isDark) Color(0xFF28354F) else CardBorderLight
+    val primaryText = if (isDark) Color(0xFFF8FAFC) else MidnightSlate
+    val secondaryText = if (isDark) Color(0xFF94A3B8) else CoolGray
+    val inputBg = if (isDark) Color(0xFF0F172A) else InputBgLight
+    val inputBorder = if (isDark) Color(0xFF334155) else InputBorderLight
+    val accentBlue = if (isDark) Color(0xFF60A5FA) else RoyalBlue
 
-    AppAmbientBackground(isHero = true, modifier = modifier) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(bgBrush),
+    ) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
@@ -147,286 +156,378 @@ fun LoginContent(
                     .fillMaxSize()
                     .padding(innerPadding),
             ) {
-            // Quick Theme Switcher (Dark / Light) in Login Screen
-            Surface(
-                shape = CircleShape,
-                color = if (isDark) MaterialTheme.colorScheme.surface.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.9f),
-                border = BorderStroke(1.dp, accentColor.copy(alpha = 0.35f)),
-                shadowElevation = if (isDark) 0.dp else 2.dp,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(16.dp),
-            ) {
-                IconButton(
-                    onClick = { ThemeManager.toggleTheme(isDark) },
-                    modifier = Modifier.size(40.dp),
-                ) {
-                    Icon(
-                        imageVector = if (isDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
-                        contentDescription = "Đổi giao diện",
-                        tint = if (isDark) Color(0xFFFBBF24) else ForestPrimary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-            }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .imePadding()
-                    .padding(horizontal = 24.dp, vertical = 28.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                // SwiftBank Luxury Brand Header
-                BrandHeader(isDark = isDark)
-
-                Spacer(Modifier.height(28.dp))
-
-                // VIP Credentials Form Card
-                Card(
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = cardBg),
+                // Minimal Circular Theme Toggle Button (Top-Right)
+                Surface(
+                    shape = CircleShape,
+                    color = if (isDark) Color(0xFF1E293B) else Color.White,
                     border = BorderStroke(1.dp, cardBorder),
-                    elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 8.dp else 4.dp),
-                    modifier = Modifier.fillMaxWidth(),
+                    shadowElevation = if (isDark) 0.dp else 2.dp,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 16.dp, end = 20.dp),
                 ) {
-                    Column(
+                    IconButton(
+                        onClick = { ThemeManager.toggleTheme(isDark) },
+                        modifier = Modifier.size(38.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (isDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                            contentDescription = "Đổi giao diện",
+                            tint = if (isDark) Color(0xFFFBBF24) else ChampagneGold,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .imePadding()
+                        .padding(horizontal = 22.dp, vertical = 28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Spacer(Modifier.height(18.dp))
+
+                    // Minimal & Clean Top Brand Header
+                    BrandHeader(
+                        primaryText = primaryText,
+                        isDark = isDark,
+                    )
+
+                    Spacer(Modifier.height(28.dp))
+
+                    // Main Login Card (24dp radius, 1dp #E2E8F0 border, soft ambient shadow)
+                    Card(
+                        shape = RoundedCornerShape(24.dp),
+                        colors = CardDefaults.cardColors(containerColor = cardBg),
+                        border = BorderStroke(1.dp, cardBorder),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(22.dp),
+                            .then(
+                                if (isDark) {
+                                    Modifier
+                                } else {
+                                    Modifier.shadow(
+                                        elevation = 16.dp,
+                                        shape = RoundedCornerShape(24.dp),
+                                        ambientColor = MidnightSlate.copy(alpha = 0.05f),
+                                        spotColor = MidnightSlate.copy(alpha = 0.05f),
+                                    )
+                                }
+                            ),
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(22.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            // Strictly Centered Header
                             Text(
                                 text = "Đăng nhập",
-                                fontSize = 18.sp,
+                                fontSize = 22.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isDark) Color.White else ForestPrimary,
+                                color = primaryText,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth(),
                             )
+                            Spacer(Modifier.height(4.dp))
                             Text(
                                 text = "Truy cập tài khoản MEbanking của bạn",
-                                fontSize = 12.sp,
-                                color = labelTextColor,
-                            )
-                        }
-
-                        Spacer(Modifier.height(16.dp))
-
-                        OutlinedTextField(
-                            value = uiState.username,
-                            onValueChange = onUsernameChanged,
-                            label = { Text("Tên đăng nhập", color = labelTextColor) },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Rounded.Person,
-                                    contentDescription = null,
-                                    tint = accentColor,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            },
-                            singleLine = true,
-                            enabled = !uiState.isSubmitting,
-                            shape = RoundedCornerShape(14.dp),
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Text,
-                                imeAction = ImeAction.Next,
-                            ),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = accentColor,
-                                unfocusedBorderColor = fieldUnfocusedBorder,
-                                focusedTextColor = fieldTextColor,
-                                unfocusedTextColor = fieldTextColor,
-                                cursorColor = accentColor,
-                            ),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-
-                        Spacer(Modifier.height(12.dp))
-
-                        OutlinedTextField(
-                            value = uiState.password,
-                            onValueChange = onPasswordChanged,
-                            label = { Text("Mật khẩu", color = labelTextColor) },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Rounded.Lock,
-                                    contentDescription = null,
-                                    tint = accentColor,
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            },
-                            singleLine = true,
-                            enabled = !uiState.isSubmitting,
-                            shape = RoundedCornerShape(14.dp),
-                            visualTransformation = if (passwordVisible) {
-                                VisualTransformation.None
-                            } else {
-                                PasswordVisualTransformation()
-                            },
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Password,
-                                imeAction = ImeAction.Done,
-                            ),
-                            trailingIcon = {
-                                IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                                    Icon(
-                                        imageVector = if (passwordVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                                        contentDescription = if (passwordVisible) "Ẩn mật khẩu" else "Hiện mật khẩu",
-                                        tint = accentColor,
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                }
-                            },
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = accentColor,
-                                unfocusedBorderColor = fieldUnfocusedBorder,
-                                focusedTextColor = fieldTextColor,
-                                unfocusedTextColor = fieldTextColor,
-                                cursorColor = accentColor,
-                            ),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-
-                        if (uiState.errorMessage != null) {
-                            Spacer(Modifier.height(12.dp))
-                            Surface(
-                                color = Color(0xFF7F1D1D).copy(alpha = 0.85f),
-                                shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, Color(0xFFF87171)),
+                                fontSize = 13.sp,
+                                color = secondaryText,
+                                textAlign = TextAlign.Center,
                                 modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            )
+
+                            Spacer(Modifier.height(22.dp))
+
+                            // Top-aligned Label + Clean Outlined Input: Username
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Text(
+                                    text = "Tên đăng nhập",
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = primaryText,
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                OutlinedTextField(
+                                    value = uiState.username,
+                                    onValueChange = onUsernameChanged,
+                                    placeholder = {
+                                        Text(
+                                            text = "Nhập tên đăng nhập",
+                                            color = secondaryText.copy(alpha = 0.7f),
+                                            fontSize = 14.sp,
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Person,
+                                            contentDescription = null,
+                                            tint = secondaryText,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    },
+                                    singleLine = true,
+                                    enabled = !uiState.isSubmitting,
+                                    shape = RoundedCornerShape(14.dp),
+                                    keyboardOptions = KeyboardOptions(
+                                        keyboardType = KeyboardType.Text,
+                                        imeAction = ImeAction.Next,
+                                    ),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedContainerColor = inputBg,
+                                        unfocusedContainerColor = inputBg,
+                                        disabledContainerColor = inputBg,
+                                        focusedBorderColor = accentBlue,
+                                        unfocusedBorderColor = inputBorder,
+                                        focusedTextColor = primaryText,
+                                        unfocusedTextColor = primaryText,
+                                        cursorColor = accentBlue,
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .defaultMinSize(minHeight = 52.dp),
+                                )
+                            }
+
+                            Spacer(Modifier.height(14.dp))
+
+                            // Top-aligned Label + Clean Outlined Input: Password
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Text(
+                                    text = "Mật khẩu",
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = primaryText,
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                OutlinedTextField(
+                                    value = uiState.password,
+                                    onValueChange = onPasswordChanged,
+                                    placeholder = {
+                                        Text(
+                                            text = "Nhập mật khẩu",
+                                            color = secondaryText.copy(alpha = 0.7f),
+                                            fontSize = 14.sp,
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Lock,
+                                            contentDescription = null,
+                                            tint = secondaryText,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    },
+                                    singleLine = true,
+                                    enabled = !uiState.isSubmitting,
+                                    shape = RoundedCornerShape(14.dp),
+                                    visualTransformation = if (passwordVisible) {
+                                        VisualTransformation.None
+                                    } else {
+                                        PasswordVisualTransformation()
+                                    },
+                                    keyboardOptions = KeyboardOptions(
+                                        keyboardType = KeyboardType.Password,
+                                        imeAction = ImeAction.Done,
+                                    ),
+                                    trailingIcon = {
+                                        IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                                            Icon(
+                                                imageVector = if (passwordVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                                contentDescription = if (passwordVisible) "Ẩn mật khẩu" else "Hiện mật khẩu",
+                                                tint = secondaryText,
+                                                modifier = Modifier.size(20.dp),
+                                            )
+                                        }
+                                    },
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedContainerColor = inputBg,
+                                        unfocusedContainerColor = inputBg,
+                                        disabledContainerColor = inputBg,
+                                        focusedBorderColor = accentBlue,
+                                        unfocusedBorderColor = inputBorder,
+                                        focusedTextColor = primaryText,
+                                        unfocusedTextColor = primaryText,
+                                        cursorColor = accentBlue,
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .defaultMinSize(minHeight = 52.dp),
+                                )
+                            }
+
+                            if (uiState.errorMessage != null) {
+                                Spacer(Modifier.height(12.dp))
+                                Surface(
+                                    color = if (isDark) Color(0xFF7F1D1D).copy(alpha = 0.85f) else Color(0xFFFEF2F2),
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, if (isDark) Color(0xFFF87171) else Color(0xFFFECACA)),
+                                    modifier = Modifier.fillMaxWidth(),
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.ErrorOutline,
-                                        contentDescription = null,
-                                        tint = Color(0xFFFEE2E2),
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                    Text(
-                                        text = uiState.errorMessage,
-                                        color = Color(0xFFFEE2E2),
-                                        style = MaterialTheme.typography.bodySmall,
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(Modifier.height(20.dp))
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Button(
-                                onClick = onLogin,
-                                enabled = uiState.canSubmit,
-                                shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFF3D56FB),
-                                    contentColor = Color.White,
-                                    disabledContainerColor = Color(0xFF3D56FB).copy(alpha = 0.35f),
-                                    disabledContentColor = Color.White.copy(alpha = 0.65f),
-                                ),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(52.dp),
-                            ) {
-                                if (uiState.isSubmitting) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(22.dp),
-                                        strokeWidth = 2.dp,
-                                        color = Color.White,
-                                    )
-                                } else {
-                                    Text(
-                                        text = "Đăng nhập",
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.Bold,
-                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.ErrorOutline,
+                                            contentDescription = null,
+                                            tint = if (isDark) Color(0xFFFEE2E2) else Color(0xFFDC2626),
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        Text(
+                                            text = uiState.errorMessage,
+                                            color = if (isDark) Color(0xFFFEE2E2) else Color(0xFF991B1B),
+                                            style = MaterialTheme.typography.bodySmall,
+                                        )
+                                    }
                                 }
                             }
 
-                            Surface(
-                                onClick = onBiometricLogin,
-                                shape = RoundedCornerShape(14.dp),
-                                color = accentColor.copy(alpha = 0.14f),
-                                border = BorderStroke(1.2.dp, accentColor.copy(alpha = 0.55f)),
-                                modifier = Modifier.size(52.dp),
+                            Spacer(Modifier.height(20.dp))
+
+                            // Action Row: Primary Royal Blue Gradient Button + Square Biometric Fingerprint Button
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Fingerprint,
-                                        contentDescription = "Đăng nhập bằng vân tay",
-                                        tint = accentColor,
-                                        modifier = Modifier.size(26.dp),
-                                    )
+                                Button(
+                                    onClick = onLogin,
+                                    enabled = uiState.canSubmit,
+                                    shape = RoundedCornerShape(14.dp),
+                                    contentPadding = PaddingValues(0.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Color.Transparent,
+                                        contentColor = Color.White,
+                                        disabledContainerColor = RoyalBlue.copy(alpha = 0.35f),
+                                        disabledContentColor = Color.White.copy(alpha = 0.75f),
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(52.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .then(
+                                                if (uiState.canSubmit) {
+                                                    Modifier.background(
+                                                        Brush.horizontalGradient(
+                                                            listOf(RoyalBlueDark, RoyalBlue)
+                                                        )
+                                                    )
+                                                } else {
+                                                    Modifier
+                                                }
+                                            ),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        if (uiState.isSubmitting) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(22.dp),
+                                                strokeWidth = 2.dp,
+                                                color = Color.White,
+                                            )
+                                        } else {
+                                            Text(
+                                                text = "Đăng nhập",
+                                                fontSize = 15.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = Color.White,
+                                            )
+                                        }
+                                    }
+                                }
+
+                                Surface(
+                                    onClick = onBiometricLogin,
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = if (isDark) Color(0xFF1E293B) else Color.White,
+                                    border = BorderStroke(1.dp, inputBorder),
+                                    modifier = Modifier.size(52.dp),
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Fingerprint,
+                                            contentDescription = "Đăng nhập bằng vân tay",
+                                            tint = accentBlue,
+                                            modifier = Modifier.size(25.dp),
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
+
+                    Spacer(Modifier.height(18.dp))
+
+                    // Bottom Card: Quick-Fill Demo Accounts
+                    DemoCredentialsCard(
+                        currentUsername = uiState.username,
+                        isDark = isDark,
+                        cardBg = cardBg,
+                        cardBorder = cardBorder,
+                        primaryText = primaryText,
+                        secondaryText = secondaryText,
+                        onFillDemoCredentials = onFillDemoCredentials,
+                    )
+
+                    Spacer(Modifier.height(16.dp))
                 }
-
-                Spacer(Modifier.height(24.dp))
-
-                // VIP Demo Credentials Card
-                DemoCredentialsCard(
-                    currentUsername = uiState.username,
-                    onFillDemoCredentials = onFillDemoCredentials,
-                )
-
-                Spacer(Modifier.height(24.dp))
-
-                // Footer Quick Info
-                FooterQuickInfo()
             }
         }
-    }
     }
 }
 
 @Composable
-private fun BrandHeader(isDark: Boolean = true) {
+private fun BrandHeader(
+    primaryText: Color,
+    isDark: Boolean,
+) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        // Sleek Figma-inspired Royal Blue & Indigo Crest
+        // Sleek 3D Glassmorphic Bank Emblem in Royal Blue & Champagne Gold (64x64dp)
         Box(
             modifier = Modifier
-                .size(76.dp)
-                .clip(RoundedCornerShape(22.dp))
+                .size(64.dp)
+                .shadow(
+                    elevation = 14.dp,
+                    shape = RoundedCornerShape(18.dp),
+                    ambientColor = RoyalBlueDark.copy(alpha = 0.25f),
+                    spotColor = RoyalBlue.copy(alpha = 0.25f),
+                )
+                .clip(RoundedCornerShape(18.dp))
                 .background(
                     brush = Brush.linearGradient(
-                        colors = listOf(
-                            Color(0xFF3D56FB),
-                            Color(0xFF5E5CE6),
-                            Color(0xFF1C2439),
-                        )
+                        colors = listOf(RoyalBlueDark, RoyalBlue)
                     )
                 )
                 .border(
-                    width = 1.5.dp,
+                    width = 1.4.dp,
                     brush = Brush.linearGradient(
                         colors = listOf(
-                            Color(0xFF64D2FF).copy(alpha = 0.85f),
-                            Color(0xFFBAC3FF).copy(alpha = 0.45f),
+                            Color(0xFFFDE68A).copy(alpha = 0.85f),
+                            ChampagneGold.copy(alpha = 0.45f),
                         )
                     ),
-                    shape = RoundedCornerShape(22.dp),
+                    shape = RoundedCornerShape(18.dp),
                 ),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = Icons.Rounded.AccountBalance,
-                contentDescription = "ME Banking",
+                contentDescription = "MEbanking",
                 tint = Color.White,
-                modifier = Modifier.size(36.dp),
+                modifier = Modifier.size(30.dp),
             )
         }
 
@@ -436,67 +537,55 @@ private fun BrandHeader(isDark: Boolean = true) {
             text = "MEbanking",
             fontSize = 28.sp,
             fontWeight = FontWeight.ExtraBold,
-            color = if (isDark) Color.White else Color(0xFF0F172A),
+            color = primaryText,
             letterSpacing = (-0.5).sp,
+            textAlign = TextAlign.Center,
         )
 
         Spacer(Modifier.height(4.dp))
 
         Text(
             text = "PRIVATE WEALTH & DIGITAL BANKING",
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
             letterSpacing = 1.5.sp,
             textAlign = TextAlign.Center,
-            color = if (isDark) Color(0xFF64D2FF) else Color(0xFF3D56FB),
+            color = if (isDark) Color(0xFFFBBF24).copy(alpha = 0.85f) else Color(0xFFB45309).copy(alpha = 0.85f),
         )
-
-        Spacer(Modifier.height(10.dp))
-
-        // Security Status Pill
-        Surface(
-            shape = RoundedCornerShape(50),
-            color = if (isDark) Color(0xFF1C2439).copy(alpha = 0.85f) else Color.White.copy(alpha = 0.92f),
-            border = BorderStroke(
-                1.dp,
-                if (isDark) Color(0xFF3D56FB).copy(alpha = 0.45f) else Color(0xFF3D56FB).copy(alpha = 0.25f),
-            ),
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(7.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFF10B981))
-                )
-                Spacer(Modifier.width(7.dp))
-                Text(
-                    text = "Hệ thống Ngoại tuyến 100% • Bảo mật Ngân hàng",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (isDark) Color(0xFFE2E8F0) else Color(0xFF1E293B),
-                )
-            }
-        }
     }
 }
 
 @Composable
 private fun DemoCredentialsCard(
     currentUsername: String,
+    isDark: Boolean,
+    cardBg: Color,
+    cardBorder: Color,
+    primaryText: Color,
+    secondaryText: Color,
     onFillDemoCredentials: (String) -> Unit,
 ) {
     Card(
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = GlassCardBg),
-        border = BorderStroke(0.8.dp, Color(0xFF2D3566)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = cardBg),
+        border = BorderStroke(1.dp, cardBorder),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (isDark) {
+                    Modifier
+                } else {
+                    Modifier.shadow(
+                        elevation = 16.dp,
+                        shape = RoundedCornerShape(24.dp),
+                        ambientColor = MidnightSlate.copy(alpha = 0.05f),
+                        spotColor = MidnightSlate.copy(alpha = 0.05f),
+                    )
+                }
+            ),
     ) {
-        Column(Modifier.padding(16.dp)) {
+        Column(Modifier.padding(18.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -506,40 +595,47 @@ private fun DemoCredentialsCard(
                     text = "Tài khoản dùng thử",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color.White,
+                    color = primaryText,
                 )
                 Text(
                     text = "Chạm để điền nhanh",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = Color(0xFF94A3B8),
+                    fontSize = 12.sp,
+                    color = secondaryText,
                 )
             }
 
             Spacer(Modifier.height(12.dp))
 
-            // Customer Demo Profile Card
+            // Account Item 1: Customer
             DemoProfileRow(
                 roleLabel = "Khách hàng cá nhân",
                 username = "customer1",
-                displayName = "Phạm Minh Quân",
+                displayName = "Nguyễn Văn Khách",
                 badgeText = "Khách hàng",
-                badgeColor = MintNeon,
+                badgeTint = if (isDark) Color(0xFF60A5FA) else RoyalBlue,
+                badgeBg = if (isDark) RoyalBlue.copy(alpha = 0.18f) else Color(0xFFDBEAFE),
                 icon = Icons.Rounded.Person,
+                isDark = isDark,
+                primaryText = primaryText,
+                secondaryText = secondaryText,
                 isSelected = currentUsername.equals("customer1", ignoreCase = true),
                 onClick = { onFillDemoCredentials("CUSTOMER") },
             )
 
             Spacer(Modifier.height(10.dp))
 
-            // Officer Demo Profile Card
+            // Account Item 2: Officer
             DemoProfileRow(
                 roleLabel = "Cán bộ quản trị",
                 username = "officer1",
                 displayName = "Trần Thị Cán Bộ",
                 badgeText = "Quản trị",
-                badgeColor = Color(0xFFFBBF24),
+                badgeTint = if (isDark) Color(0xFFFBBF24) else ChampagneGold,
+                badgeBg = if (isDark) ChampagneGold.copy(alpha = 0.18f) else Color(0xFFFEF3C7),
                 icon = Icons.Rounded.AdminPanelSettings,
+                isDark = isDark,
+                primaryText = primaryText,
+                secondaryText = secondaryText,
                 isSelected = currentUsername.equals("officer1", ignoreCase = true),
                 onClick = { onFillDemoCredentials("OFFICER") },
             )
@@ -553,18 +649,35 @@ private fun DemoProfileRow(
     username: String,
     displayName: String,
     badgeText: String,
-    badgeColor: Color,
+    badgeTint: Color,
+    badgeBg: Color,
     icon: ImageVector,
+    isDark: Boolean,
+    primaryText: Color,
+    secondaryText: Color,
     isSelected: Boolean,
     onClick: () -> Unit,
 ) {
+    val activeBlue = if (isDark) Color(0xFF60A5FA) else RoyalBlue
+    val rowBg = when {
+        isSelected && isDark -> Color(0xFF1E293B)
+        isSelected -> SelectedRowLight
+        isDark -> Color(0xFF0F172A)
+        else -> InputBgLight
+    }
+    val rowBorderColor = when {
+        isSelected -> activeBlue
+        isDark -> Color(0xFF334155)
+        else -> CardBorderLight
+    }
+
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
-        color = if (isSelected) Color(0xFF1A1B4B).copy(alpha = 0.72f) else Color(0xFF0E152B),
+        shape = RoundedCornerShape(16.dp),
+        color = rowBg,
         border = BorderStroke(
-            width = if (isSelected) 1.2.dp else 0.8.dp,
-            color = if (isSelected) MintNeon.copy(alpha = 0.7f) else Color(0xFF28305C),
+            width = if (isSelected) 1.5.dp else 1.dp,
+            color = rowBorderColor,
         ),
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -578,18 +691,13 @@ private fun DemoProfileRow(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(CircleShape)
-                    .background(badgeColor.copy(alpha = 0.14f))
-                    .border(
-                        width = 0.8.dp,
-                        color = badgeColor.copy(alpha = 0.35f),
-                        shape = CircleShape,
-                    ),
+                    .background(badgeBg),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = badgeColor,
+                    tint = badgeTint,
                     modifier = Modifier.size(20.dp),
                 )
             }
@@ -598,31 +706,30 @@ private fun DemoProfileRow(
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(
                         text = displayName,
                         fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        color = primaryText,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
                     Surface(
                         shape = RoundedCornerShape(50),
-                        color = badgeColor.copy(alpha = 0.14f),
-                        border = BorderStroke(0.6.dp, badgeColor.copy(alpha = 0.35f)),
+                        color = badgeBg,
                     ) {
                         Text(
                             text = badgeText,
                             fontSize = 10.sp,
-                            color = badgeColor,
-                            fontWeight = FontWeight.Medium,
+                            color = badgeTint,
+                            fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             softWrap = false,
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
@@ -630,9 +737,9 @@ private fun DemoProfileRow(
                     }
                 }
                 Text(
-                    text = "@$username · $roleLabel",
+                    text = "@$username • $roleLabel",
                     fontSize = 12.sp,
-                    color = Color(0xFF94A3B8),
+                    color = secondaryText,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -644,44 +751,21 @@ private fun DemoProfileRow(
                 Icon(
                     imageVector = Icons.Rounded.CheckCircle,
                     contentDescription = "Đã chọn",
-                    tint = MintNeon,
-                    modifier = Modifier.size(20.dp),
+                    tint = activeBlue,
+                    modifier = Modifier.size(22.dp),
                 )
             } else {
                 Box(
                     modifier = Modifier
                         .size(20.dp)
-                        .border(1.5.dp, Color(0xFF475569), CircleShape),
+                        .border(
+                            width = 1.5.dp,
+                            color = if (isDark) Color(0xFF475569) else InputBorderLight,
+                            shape = CircleShape,
+                        ),
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun FooterQuickInfo() {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = "📞 Hotline VIP 1900 8888",
-            style = MaterialTheme.typography.labelSmall,
-            color = Color(0xFF94A3B8),
-        )
-        Text("•", color = Color(0xFF334155))
-        Text(
-            text = "📍 Chi nhánh & ATM SwiftBank",
-            style = MaterialTheme.typography.labelSmall,
-            color = Color(0xFF94A3B8),
-        )
-        Text("•", color = Color(0xFF334155))
-        Text(
-            text = "🛡️ Chuẩn NHNN TT50",
-            style = MaterialTheme.typography.labelSmall,
-            color = Color(0xFF94A3B8),
-        )
     }
 }
 
