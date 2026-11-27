@@ -500,7 +500,7 @@ private fun AuthenticatedApp(
     }
 
         AnimatedVisibility(
-            visible = isCustomer && currentRoute != "chatbot" && currentRoute != "home" && currentRoute != "bills" && currentRoute != "analytics" && currentRoute != "withdraw" && currentRoute != "rewards" && currentRoute != "savings" && currentRoute != "cards" && currentRoute != "loan_calculator" && currentRoute != "split_bill" && currentRoute != "shop" && currentRoute != "my_qr" && currentRoute != "hotels" && currentRoute != "branch_locator" && currentRoute != "notifications",
+            visible = isCustomer && currentRoute != "chatbot" && currentRoute != "home" && currentRoute != "bills" && currentRoute != "analytics" && currentRoute != "withdraw" && currentRoute != "rewards" && currentRoute != "savings" && currentRoute != "cards" && currentRoute != "loan_calculator" && currentRoute != "split_bill" && currentRoute != "shop" && currentRoute != "my_qr" && currentRoute != "hotels" && currentRoute != "branch_locator" && currentRoute != "notifications" && currentRoute != "profile",
             enter = scaleIn(tween(200)) + fadeIn(tween(200)),
             exit = scaleOut(tween(150)) + fadeOut(tween(150)),
             modifier = Modifier
