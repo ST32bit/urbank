@@ -1,36 +1,54 @@
 package com.mebanking.app.ui.navigation
 
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
+import androidx.compose.material.icons.automirrored.rounded.List
+import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.LocalAtm
+import androidx.compose.material.icons.rounded.Map
+import androidx.compose.material.icons.rounded.MyLocation
+import androidx.compose.material.icons.rounded.Navigation
+import androidx.compose.material.icons.rounded.Phone
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SmallFloatingActionButton
-import androidx.compose.material3.Surface
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -40,18 +58,33 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.mebanking.app.domain.model.navigation.BankLocation
 import com.mebanking.app.domain.model.navigation.BranchDistance
 import com.mebanking.app.domain.model.navigation.BranchFilter
-import java.util.Locale
-import kotlin.math.roundToInt
+import com.mebanking.app.domain.model.navigation.toBankLocation
+
+// MEbanking Luxury Light-Mode Tokens
+private val MidnightNavy = Color(0xFF0F172A)
+private val RoyalBlue = Color(0xFF1E3A8A)
+private val EmeraldText = Color(0xFF059669)
+private val EmeraldBg = Color(0xFFECFDF5)
+private val IceSlateBg = Color(0xFFF1F5F9)
+private val SoftBlueTint = Color(0xFFEFF6FF)
+private val CoolGray = Color(0xFF64748B)
+private val BodySlate = Color(0xFF475569)
+private val CardBorder = Color(0xFFE2E8F0)
 
 @Composable
 fun BranchLocatorScreen(
@@ -86,154 +119,358 @@ fun BranchLocatorContent(
 ) {
     var zoom by remember { mutableFloatStateOf(1.0f) }
     var panOffset by remember { mutableStateOf(Offset.Zero) }
+    var isListView by remember { mutableStateOf(false) }
+    val context = LocalContext.current
 
     Box(modifier = modifier.fillMaxSize()) {
-        // 1. Central vector map view
-        OfflineMapView(
-            userLocation = uiState.userLocation,
-            roadGraph = uiState.roadGraph,
-            branches = uiState.branches,
-            selectedBranch = uiState.selectedBranch,
-            currentRoute = uiState.currentRoute,
-            onBranchClick = onBranchSelected,
-            zoom = zoom,
-            panOffset = panOffset,
-            onTransform = { zChange, pChange ->
-                zoom = (zoom * zChange).coerceIn(MapProjection.MIN_ZOOM, MapProjection.MAX_ZOOM)
-                panOffset += pChange
-            },
-            modifier = Modifier.fillMaxSize(),
-        )
+        if (isListView) {
+            // List Mode: Nearest Branches & ATMs
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(IceSlateBg),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = 180.dp,
+                    bottom = 28.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                items(uiState.branches, key = { it.branch.id }) { item ->
+                    val location = item.toBankLocation()
+                    val isSelected = uiState.selectedBranch?.branch?.id == item.branch.id
+                    Surface(
+                        onClick = {
+                            onBranchSelected(item)
+                            isListView = false
+                        },
+                        shape = RoundedCornerShape(18.dp),
+                        color = Color.White,
+                        border = BorderStroke(
+                            width = if (isSelected) 1.5.dp else 1.dp,
+                            color = if (isSelected) RoyalBlue else CardBorder,
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .background(
+                                        if (location.is247) EmeraldBg else SoftBlueTint,
+                                        RoundedCornerShape(12.dp),
+                                    ),
+                            ) {
+                                Icon(
+                                    imageVector = if (location.is247) Icons.Rounded.LocalAtm else Icons.Rounded.AccountBalance,
+                                    contentDescription = null,
+                                    tint = if (location.is247) EmeraldText else RoyalBlue,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = location.name,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MidnightNavy,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = location.address,
+                                    fontSize = 12.sp,
+                                    color = CoolGray,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = "${location.distanceText} • ${location.durationText}",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = RoyalBlue,
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = EmeraldBg,
+                            ) {
+                                Text(
+                                    text = location.badgeText,
+                                    color = EmeraldText,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            // 1. Edge-to-Edge Silver/Light Vector Map
+            OfflineMapView(
+                userLocation = uiState.userLocation,
+                roadGraph = uiState.roadGraph,
+                branches = uiState.branches,
+                selectedBranch = uiState.selectedBranch,
+                currentRoute = uiState.currentRoute,
+                onBranchClick = onBranchSelected,
+                zoom = zoom,
+                panOffset = panOffset,
+                onTransform = { zChange, pChange ->
+                    zoom = (zoom * zChange).coerceIn(MapProjection.MIN_ZOOM, MapProjection.MAX_ZOOM)
+                    panOffset += pChange
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
 
-        // 2. Top search bar and filter chips
-        TopControlsOverlay(
+        // 2. Top Floating Search Card
+        TopFloatingSearchCard(
             searchQuery = uiState.searchQuery,
             onSearchQueryChanged = onSearchQueryChanged,
             currentFilter = uiState.filter,
             onFilterSelected = onFilterSelected,
+            isListView = isListView,
+            onToggleListView = { isListView = !isListView },
             onBack = onBack,
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .padding(16.dp),
+                .statusBarsPadding()
+                .padding(top = 12.dp, start = 16.dp, end = 16.dp)
+                .fillMaxWidth(),
         )
 
-        // 3. Floating map controls (Zoom in, Zoom out, Recenter)
-        FloatingMapControls(
-            onZoomIn = {
-                zoom = (zoom * 1.3f).coerceIn(MapProjection.MIN_ZOOM, MapProjection.MAX_ZOOM)
-            },
-            onZoomOut = {
-                zoom = (zoom / 1.3f).coerceIn(MapProjection.MIN_ZOOM, MapProjection.MAX_ZOOM)
-            },
-            onRecenter = {
-                zoom = 1.0f
-                panOffset = Offset.Zero
-            },
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .padding(end = 16.dp),
-        )
+        // 3. Floating Map Controls on right (above bottom card)
+        if (!isListView) {
+            FloatingMapControls(
+                onZoomIn = {
+                    zoom = (zoom * 1.3f).coerceIn(MapProjection.MIN_ZOOM, MapProjection.MAX_ZOOM)
+                },
+                onZoomOut = {
+                    zoom = (zoom / 1.3f).coerceIn(MapProjection.MIN_ZOOM, MapProjection.MAX_ZOOM)
+                },
+                onRecenter = {
+                    zoom = 1.0f
+                    panOffset = Offset.Zero
+                },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .navigationBarsPadding()
+                    .padding(end = 16.dp, bottom = 250.dp),
+            )
+        }
 
         // 4. Loading indicator overlay
         if (uiState.isLoading) {
             CircularProgressIndicator(
+                color = RoyalBlue,
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .size(48.dp),
+                    .size(44.dp),
             )
         }
 
-        // 5. Selected / Nearest Branch details bottom sheet / card
+        // 5. Bottom Location Card (only in Map view)
         AnimatedVisibility(
-            visible = uiState.selectedBranch != null,
+            visible = !isListView && uiState.selectedBranch != null,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
                 .fillMaxWidth()
                 .padding(16.dp),
         ) {
             uiState.selectedBranch?.let { selected ->
-                BranchDetailsCard(
-                    branchDistance = selected,
-                    onNavigate = { onNavigateToBranch(selected.branch.id) },
-                )
+                AnimatedContent(
+                    targetState = selected.toBankLocation(),
+                    label = "selectedLocation",
+                ) { location ->
+                    BottomLocationCard(
+                        location = location,
+                        onCallClick = {
+                            val dialIntent = Intent(
+                                Intent.ACTION_DIAL,
+                                Uri.parse("tel:${location.phone}"),
+                            )
+                            runCatching { context.startActivity(dialIntent) }
+                        },
+                        onDirectionsClick = {
+                            onNavigateToBranch(location.id)
+                            val mapIntent = Intent(
+                                Intent.ACTION_VIEW,
+                                Uri.parse(location.googleMapsUrl),
+                            )
+                            runCatching { context.startActivity(mapIntent) }
+                        },
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun TopControlsOverlay(
+private fun TopFloatingSearchCard(
     searchQuery: String,
     onSearchQueryChanged: (String) -> Unit,
     currentFilter: BranchFilter,
     onFilterSelected: (BranchFilter) -> Unit,
+    isListView: Boolean,
+    onToggleListView: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val filters = listOf(
+        BranchFilter.ALL to "Tất cả",
+        BranchFilter.BRANCH_ONLY to "Chi nhánh",
+        BranchFilter.ATM_ONLY to "ATM 24/7",
+        BranchFilter.CDM_ONLY to "Nạp tiền CDM",
+    )
+
     Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        tonalElevation = 6.dp,
-        shadowElevation = 8.dp,
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
+        modifier = modifier.shadow(
+            elevation = 6.dp,
+            shape = RoundedCornerShape(22.dp),
+            ambientColor = MidnightNavy.copy(alpha = 0.08f),
+            spotColor = MidnightNavy.copy(alpha = 0.08f),
+        ),
+        shape = RoundedCornerShape(22.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, CardBorder),
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
-            // Search Input Row
+            // Row 1: Back + Search Input + View Mode Toggle
             Row(
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                IconButton(onClick = onBack) {
-                    Icon(imageVector = Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Quay lại")
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier.size(38.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = "Quay lại",
+                        tint = MidnightNavy,
+                    )
                 }
 
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = onSearchQueryChanged,
-                    modifier = Modifier.weight(1f),
-                    placeholder = { Text("Tìm chi nhánh, ATM...") },
-                    singleLine = true,
-                    leadingIcon = {
-                        Text("🔍", style = MaterialTheme.typography.bodyLarge)
-                    },
-                    trailingIcon = {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color(0xFFF8FAFC),
+                    border = BorderStroke(0.8.dp, CardBorder),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(42.dp),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = null,
+                            tint = CoolGray,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier.weight(1f),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            if (searchQuery.isEmpty()) {
+                                Text(
+                                    text = "Tìm chi nhánh, ATM...",
+                                    fontSize = 13.5.sp,
+                                    color = CoolGray,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            BasicTextField(
+                                value = searchQuery,
+                                onValueChange = onSearchQueryChanged,
+                                singleLine = true,
+                                textStyle = TextStyle(
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MidnightNavy,
+                                ),
+                                cursorBrush = SolidColor(RoyalBlue),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                         if (searchQuery.isNotEmpty()) {
-                            IconButton(onClick = { onSearchQueryChanged("") }) {
-                                Text("✕", style = MaterialTheme.typography.bodyMedium)
+                            IconButton(
+                                onClick = { onSearchQueryChanged("") },
+                                modifier = Modifier.size(24.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = "Xóa",
+                                    tint = CoolGray,
+                                    modifier = Modifier.size(16.dp),
+                                )
                             }
                         }
-                    },
+                    }
+                }
+
+                Surface(
+                    onClick = onToggleListView,
                     shape = RoundedCornerShape(12.dp),
-                )
+                    color = IceSlateBg,
+                    modifier = Modifier.size(42.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (isListView) Icons.Rounded.Map else Icons.AutoMirrored.Rounded.List,
+                            contentDescription = if (isListView) "Xem bản đồ" else "Xem danh sách",
+                            tint = MidnightNavy,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
             }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
 
-            // Filter Chips Row
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp),
+            // Row 2: Horizontal Filter Chips
+            LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                FilterChip(
-                    selected = currentFilter == BranchFilter.ALL,
-                    onClick = { onFilterSelected(BranchFilter.ALL) },
-                    label = { Text("Tất cả") },
-                )
-                FilterChip(
-                    selected = currentFilter == BranchFilter.BRANCH_ONLY,
-                    onClick = { onFilterSelected(BranchFilter.BRANCH_ONLY) },
-                    label = { Text("Chi nhánh") },
-                )
-                FilterChip(
-                    selected = currentFilter == BranchFilter.ATM_ONLY,
-                    onClick = { onFilterSelected(BranchFilter.ATM_ONLY) },
-                    label = { Text("ATM") },
-                )
+                items(filters) { (filter, label) ->
+                    val isSelected = currentFilter == filter
+                    Surface(
+                        onClick = { onFilterSelected(filter) },
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (isSelected) MidnightNavy else Color.White,
+                        border = if (isSelected) null else BorderStroke(1.dp, Color(0xFFCBD5E1)),
+                    ) {
+                        Text(
+                            text = label,
+                            fontSize = 12.5.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isSelected) Color.White else BodySlate,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                        )
+                    }
+                }
             }
         }
     }
@@ -251,60 +488,85 @@ private fun FloatingMapControls(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.End,
     ) {
-        SmallFloatingActionButton(
+        Surface(
             onClick = onZoomIn,
-            containerColor = MaterialTheme.colorScheme.surface,
-            contentColor = MaterialTheme.colorScheme.primary,
+            shape = RoundedCornerShape(14.dp),
+            color = Color.White,
+            shadowElevation = 4.dp,
+            border = BorderStroke(0.8.dp, CardBorder),
+            modifier = Modifier.size(44.dp),
         ) {
-            Text("+", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+            Box(contentAlignment = Alignment.Center) {
+                Text("+", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = MidnightNavy)
+            }
         }
 
-        SmallFloatingActionButton(
+        Surface(
             onClick = onZoomOut,
-            containerColor = MaterialTheme.colorScheme.surface,
-            contentColor = MaterialTheme.colorScheme.primary,
+            shape = RoundedCornerShape(14.dp),
+            color = Color.White,
+            shadowElevation = 4.dp,
+            border = BorderStroke(0.8.dp, CardBorder),
+            modifier = Modifier.size(44.dp),
         ) {
-            Text("-", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+            Box(contentAlignment = Alignment.Center) {
+                Text("−", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = MidnightNavy)
+            }
         }
 
-        FloatingActionButton(
+        Surface(
             onClick = onRecenter,
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            shape = CircleShape,
-            modifier = Modifier.size(48.dp),
+            shape = RoundedCornerShape(14.dp),
+            color = SoftBlueTint,
+            shadowElevation = 4.dp,
+            border = BorderStroke(1.dp, Color(0xFFBFDBFE)),
+            modifier = Modifier.size(44.dp),
         ) {
-            Text("📍", style = MaterialTheme.typography.titleMedium)
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Rounded.MyLocation,
+                    contentDescription = "Vị trí của tôi",
+                    tint = RoyalBlue,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun BranchDetailsCard(
-    branchDistance: BranchDistance,
-    onNavigate: () -> Unit,
+private fun BottomLocationCard(
+    location: BankLocation,
+    onCallClick: () -> Unit,
+    onDirectionsClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val b = branchDistance.branch
-    val isAtm = b.name.contains("ATM", ignoreCase = true) || b.type.equals("ATM", ignoreCase = true)
-
     Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        modifier = modifier
+            .fillMaxWidth()
+            .shadow(
+                elevation = 10.dp,
+                shape = RoundedCornerShape(24.dp),
+                ambientColor = MidnightNavy.copy(alpha = 0.10f),
+                spotColor = MidnightNavy.copy(alpha = 0.10f),
+            ),
+        shape = RoundedCornerShape(24.dp),
+        border = BorderStroke(1.dp, CardBorder),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
-            // Header Row: Name & Type Badge
+            // Row 1: Name + Status Pill
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = b.name,
-                    style = MaterialTheme.typography.titleMedium,
+                    text = location.name,
+                    fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
+                    color = MidnightNavy,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
@@ -313,103 +575,165 @@ private fun BranchDetailsCard(
                 Spacer(Modifier.width(8.dp))
 
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = if (isAtm) Color(0xFFE0F2F1) else Color(0xFFFFEBEE),
+                    shape = RoundedCornerShape(10.dp),
+                    color = EmeraldBg,
                 ) {
                     Text(
-                        text = if (isAtm) "ATM 24/7" else "Chi nhánh",
-                        color = if (isAtm) Color(0xFF00796B) else Color(0xFFC62828),
-                        style = MaterialTheme.typography.labelMedium,
+                        text = location.badgeText,
+                        color = EmeraldText,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(4.dp))
+
+            // Row 2: Address
+            Text(
+                text = location.address,
+                fontSize = 13.sp,
+                color = CoolGray,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            Spacer(Modifier.height(12.dp))
+
+            // Row 3: Open Hours & Hotline
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Schedule,
+                        contentDescription = null,
+                        tint = CoolGray,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = location.openHours,
+                        fontSize = 13.sp,
+                        color = BodySlate,
+                    )
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    modifier = Modifier.clickable(onClick = onCallClick),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Phone,
+                        contentDescription = null,
+                        tint = RoyalBlue,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = location.phone,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        color = RoyalBlue,
                     )
                 }
             }
 
             Spacer(Modifier.height(8.dp))
 
-            // Address
-            Text(
-                text = b.address,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-
-            Spacer(Modifier.height(6.dp))
-
-            // Hours & Phone
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = "🕒 ${b.openingHours}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (b.phone.isNotEmpty()) {
-                    Text(
-                        text = "📞 ${b.phone}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(10.dp))
-
-            // Distance & walking minutes
+            // Row 4: Dynamic Distance & Walking Duration
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                val distText = formatDistance(branchDistance.directDistanceMeters)
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.DirectionsWalk,
+                    contentDescription = null,
+                    tint = RoyalBlue,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(Modifier.width(5.dp))
                 Text(
-                    text = "🚶 $distText",
-                    style = MaterialTheme.typography.bodyMedium,
+                    text = location.distanceText,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = RoyalBlue,
                 )
                 Text(
-                    text = "  •  ${branchDistance.estimatedMinutes} phút đi bộ",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = " • ${location.durationText}",
+                    fontSize = 13.sp,
+                    color = CoolGray,
                 )
+            }
 
-                if (branchDistance.routeResult != null) {
+            Spacer(Modifier.height(16.dp))
+
+            // Row 5: Action Buttons (Call 38% + Directions 62%)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Button(
+                    onClick = onCallClick,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = SoftBlueTint,
+                        contentColor = RoyalBlue,
+                    ),
+                    contentPadding = PaddingValues(horizontal = 10.dp),
+                    modifier = Modifier
+                        .weight(0.38f)
+                        .height(48.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Phone,
+                        contentDescription = null,
+                        tint = RoyalBlue,
+                        modifier = Modifier.size(16.dp),
+                    )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = "(Đã tính lộ trình)",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xFFFF6D00),
-                        fontWeight = FontWeight.SemiBold,
+                        text = "Gọi điện",
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = RoyalBlue,
+                    )
+                }
+
+                Spacer(Modifier.width(10.dp))
+
+                Button(
+                    onClick = onDirectionsClick,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = RoyalBlue,
+                        contentColor = Color.White,
+                    ),
+                    contentPadding = PaddingValues(horizontal = 14.dp),
+                    modifier = Modifier
+                        .weight(0.62f)
+                        .height(48.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Navigation,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(17.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "Chỉ đường",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
                     )
                 }
             }
-
-            Spacer(Modifier.height(14.dp))
-
-            // "Đi đến" / Navigate button
-            Button(
-                onClick = onNavigate,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-            ) {
-                Text(
-                    text = if (branchDistance.routeResult != null) "Cập nhật lộ trình" else "Đi đến",
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
         }
-    }
-}
-
-private fun formatDistance(meters: Double): String {
-    return if (meters < 1000.0) {
-        "${meters.roundToInt()} m"
-    } else {
-        String.format(Locale.US, "%.1f km", meters / 1000.0)
     }
 }

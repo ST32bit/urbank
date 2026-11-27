@@ -10,7 +10,7 @@ import com.mebanking.app.domain.model.navigation.RouteResult
  * UI state representing the offline branch & ATM locator map screen.
  */
 data class BranchLocatorUiState(
-    val userLocation: GeoPoint = GeoPoint(10.7725, 106.6980), // Central HCMC (Ben Thanh)
+    val userLocation: GeoPoint = GeoPoint(10.7752, 106.6995), // Nguyen Hue / Le Loi, District 1 HCMC (~350m from Ben Thanh)
     val roadGraph: RoadGraph? = null,
     val branches: List<BranchDistance> = emptyList(),
     val selectedBranch: BranchDistance? = null,

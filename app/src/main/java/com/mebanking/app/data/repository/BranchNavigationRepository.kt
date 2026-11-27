@@ -78,6 +78,8 @@ class BranchNavigationRepository(
                 BranchFilter.ALL -> true
                 BranchFilter.BRANCH_ONLY -> branch.type.equals("BRANCH", ignoreCase = true)
                 BranchFilter.ATM_ONLY -> branch.type.equals("ATM", ignoreCase = true)
+                BranchFilter.CDM_ONLY -> branch.type.equals("CDM", ignoreCase = true) ||
+                    branch.name.contains("CDM", ignoreCase = true)
             }
             val matchesQuery = if (trimmed.isEmpty()) {
                 true

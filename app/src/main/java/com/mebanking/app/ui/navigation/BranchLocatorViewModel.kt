@@ -48,10 +48,11 @@ class BranchLocatorViewModel(
             )
             val userLoc = _uiState.value.userLocation
             val branchDistances = entities.map { b ->
-                val dist = GeoDistanceCalculator.haversineDistanceMeters(
+                val rawMeters = GeoDistanceCalculator.haversineDistanceMeters(
                     userLoc,
                     GeoPoint(b.latitude, b.longitude),
                 )
+                val dist = rawMeters * 1.25
                 BranchDistance(
                     branch = b,
                     directDistanceMeters = dist,
@@ -153,10 +154,11 @@ class BranchLocatorViewModel(
                 filter = currentState.filter,
             )
             val branchDistances = entities.map { b ->
-                val dist = GeoDistanceCalculator.haversineDistanceMeters(
+                val rawMeters = GeoDistanceCalculator.haversineDistanceMeters(
                     currentState.userLocation,
                     GeoPoint(b.latitude, b.longitude),
                 )
+                val dist = rawMeters * 1.25
                 BranchDistance(
                     branch = b,
                     directDistanceMeters = dist,
