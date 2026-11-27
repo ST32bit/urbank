@@ -368,7 +368,14 @@ private fun AuthenticatedApp(
             SavingsScreen(onBack = { navController.popBackStack() })
         }
         composable("analytics") {
-            SpendingAnalyticsScreen(onBack = { navController.popBackStack() })
+            SpendingAnalyticsScreen(
+                onBack = { navController.popBackStack() },
+                onNavigateToSavings = {
+                    navController.navigate("savings") {
+                        launchSingleTop = true
+                    }
+                },
+            )
         }
         composable("rewards") {
             RewardsScreen(onBack = { navController.popBackStack() })
@@ -493,7 +500,7 @@ private fun AuthenticatedApp(
     }
 
         AnimatedVisibility(
-            visible = isCustomer && currentRoute != "chatbot" && currentRoute != "home" && currentRoute != "bills",
+            visible = isCustomer && currentRoute != "chatbot" && currentRoute != "home" && currentRoute != "bills" && currentRoute != "analytics" && currentRoute != "withdraw",
             enter = scaleIn(tween(200)) + fadeIn(tween(200)),
             exit = scaleOut(tween(150)) + fadeOut(tween(150)),
             modifier = Modifier
