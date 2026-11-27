@@ -56,8 +56,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Analytics
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -126,6 +124,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
@@ -300,6 +299,19 @@ fun HomeScreen(
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    // Keep status bar icons light against the deep navy brand header
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        DisposableEffect(isDark) {
+            val window = (view.context as? Activity)?.window
+            val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+            controller?.isAppearanceLightStatusBars = false
+            onDispose {
+                controller?.isAppearanceLightStatusBars = !isDark
+            }
+        }
     }
 
     var showAiSheet by remember { mutableStateOf(false) }
@@ -514,9 +526,14 @@ private fun HeaderBar(
         }
     }
 
-    Surface(
-        color = MaterialTheme.colorScheme.background.copy(alpha = 0.96f),
-        modifier = Modifier.fillMaxWidth(),
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                Brush.verticalGradient(
+                    listOf(MEDesignTokens.HeaderNavyTop, MEDesignTokens.HeaderNavyMid)
+                )
+            ),
     ) {
         Row(
             modifier = Modifier
@@ -549,9 +566,9 @@ private fun HeaderBar(
                             )
                         )
                         .border(
-                            width = 2.dp,
+                            width = 1.8.dp,
                             brush = Brush.linearGradient(
-                                listOf(MEDesignTokens.Brand400, MEDesignTokens.Gold500)
+                                listOf(MEDesignTokens.Brand400, MEDesignTokens.Gold300)
                             ),
                             shape = CircleShape,
                         ),
@@ -573,22 +590,22 @@ private fun HeaderBar(
                     }
                 }
 
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(10.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = greeting,
                             fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = Color.White.copy(alpha = 0.78f),
                             maxLines = 1,
                             softWrap = false,
                         )
                         Spacer(Modifier.width(6.dp))
                         Surface(
                             shape = RoundedCornerShape(6.dp),
-                            color = MEDesignTokens.Gold500.copy(alpha = 0.16f),
-                            border = BorderStroke(0.8.dp, MEDesignTokens.Gold500.copy(alpha = 0.45f)),
+                            color = MEDesignTokens.Gold500.copy(alpha = 0.22f),
+                            border = BorderStroke(0.8.dp, MEDesignTokens.Gold300.copy(alpha = 0.50f)),
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -597,7 +614,7 @@ private fun HeaderBar(
                                 Icon(
                                     imageVector = Icons.Rounded.Diamond,
                                     contentDescription = null,
-                                    tint = MEDesignTokens.Gold500,
+                                    tint = MEDesignTokens.Gold300,
                                     modifier = Modifier.size(10.dp),
                                 )
                                 Spacer(Modifier.width(2.dp))
@@ -607,16 +624,16 @@ private fun HeaderBar(
                                     fontWeight = FontWeight.ExtraBold,
                                     softWrap = false,
                                     maxLines = 1,
-                                    color = if (isDark) MEDesignTokens.Gold300 else MEDesignTokens.Gold700,
+                                    color = MEDesignTokens.Gold300,
                                 )
                             }
                         }
                     }
                     Text(
                         text = "Nguyễn Văn Khách",
-                        fontSize = 14.sp,
+                        fontSize = 14.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = Color.White,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -634,7 +651,7 @@ private fun HeaderBar(
                     Icon(
                         imageVector = if (isDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
                         contentDescription = "Đổi giao diện",
-                        tint = if (isDark) MEDesignTokens.WarningOnDark else MEDesignTokens.Brand700,
+                        tint = if (isDark) MEDesignTokens.WarningOnDark else Color.White,
                         modifier = Modifier.size(18.dp),
                     )
                 }
@@ -646,7 +663,7 @@ private fun HeaderBar(
                         Icon(
                             imageVector = Icons.Rounded.QrCode2,
                             contentDescription = "QR của tôi",
-                            tint = MaterialTheme.colorScheme.onSurface,
+                            tint = Color.White,
                             modifier = Modifier.size(18.dp),
                         )
                     }
@@ -658,7 +675,7 @@ private fun HeaderBar(
                             Icon(
                                 imageVector = Icons.Rounded.Notifications,
                                 contentDescription = "Thông báo",
-                                tint = MaterialTheme.colorScheme.onSurface,
+                                tint = Color.White,
                                 modifier = Modifier.size(18.dp),
                             )
                         }
@@ -666,7 +683,7 @@ private fun HeaderBar(
                             Surface(
                                 color = MEDesignTokens.Error,
                                 shape = CircleShape,
-                                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.background),
+                                border = BorderStroke(1.5.dp, MEDesignTokens.HeaderNavyMid),
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
                                     .offset(x = 3.dp, y = (-2).dp)
@@ -691,7 +708,7 @@ private fun HeaderBar(
                     Icon(
                         imageVector = Icons.Rounded.Settings,
                         contentDescription = "Cài đặt",
-                        tint = MaterialTheme.colorScheme.onSurface,
+                        tint = Color.White,
                         modifier = Modifier.size(18.dp),
                     )
                 }
@@ -709,9 +726,9 @@ private fun HeaderActionPill(
     Surface(
         onClick = onClick,
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
-        shadowElevation = 1.dp,
+        color = Color.White.copy(alpha = 0.13f),
+        border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.22f)),
+        shadowElevation = 0.dp,
         modifier = Modifier
             .size(36.dp)
             .semantics { contentDescription = contentDesc },
@@ -850,48 +867,80 @@ private fun AccountsContent(
         modifier = modifier
             .fillMaxSize()
             .alpha(entranceProgress.value),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
+        contentPadding = PaddingValues(top = 0.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
-            BalanceCardPager(
-                uiState = uiState,
-                isBlurredForPrivacy = isBlurredForPrivacy,
-            )
+            Box(modifier = Modifier.fillMaxWidth()) {
+                // Brand Header Backdrop — Balance Card overlaps half inside, half outside onto #F1F5F9
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(114.dp)
+                        .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(MEDesignTokens.HeaderNavyMid, MEDesignTokens.HeaderNavyBottom)
+                            )
+                        ),
+                ) {
+                    Canvas(modifier = Modifier.matchParentSize()) {
+                        drawCircle(
+                            color = Color(0xFF60A5FA).copy(alpha = 0.14f),
+                            radius = 120.dp.toPx(),
+                            center = Offset(size.width * 0.90f, size.height * 0.10f),
+                        )
+                    }
+                }
+                Box(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp)) {
+                    BalanceCardPager(
+                        uiState = uiState,
+                        isBlurredForPrivacy = isBlurredForPrivacy,
+                    )
+                }
+            }
         }
         item {
             PromoCarousel()
         }
         if (isCustomer) {
             item {
-                QuickActions(
-                    onNavigateToTransfer = onNavigateToTransfer,
-                    onNavigateToMyQr = onNavigateToMyQr,
-                    onNavigateToDeposit = onNavigateToDeposit,
-                    onNavigateToHistory = onNavigateToHistory,
-                )
+                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    QuickActions(
+                        onNavigateToTransfer = onNavigateToTransfer,
+                        onNavigateToMyQr = onNavigateToMyQr,
+                        onNavigateToDeposit = onNavigateToDeposit,
+                        onNavigateToHistory = onNavigateToHistory,
+                    )
+                }
             }
             item {
-                ServiceGrid(
-                    onNavigateToWithdraw = onNavigateToWithdraw,
-                    onNavigateToBills = onNavigateToBills,
-                    onNavigateToSavings = onNavigateToSavings,
-                    onNavigateToCards = onNavigateToCards,
-                    onNavigateToAnalytics = onNavigateToAnalytics,
-                    onNavigateToRewards = onNavigateToRewards,
-                    onNavigateToBeneficiaries = onNavigateToBeneficiaries,
-                    onNavigateToLoanCalculator = onNavigateToLoanCalculator,
-                    onNavigateToFxRates = onNavigateToFxRates,
-                    onNavigateToSplitBill = onNavigateToSplitBill,
-                    onNavigateToScheduledTransfer = onNavigateToScheduledTransfer,
-                    onNavigateToBranchLocator = onNavigateToBranchLocator,
-                )
+                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    ServiceGrid(
+                        onNavigateToWithdraw = onNavigateToWithdraw,
+                        onNavigateToBills = onNavigateToBills,
+                        onNavigateToSavings = onNavigateToSavings,
+                        onNavigateToCards = onNavigateToCards,
+                        onNavigateToAnalytics = onNavigateToAnalytics,
+                        onNavigateToRewards = onNavigateToRewards,
+                        onNavigateToBeneficiaries = onNavigateToBeneficiaries,
+                        onNavigateToLoanCalculator = onNavigateToLoanCalculator,
+                        onNavigateToFxRates = onNavigateToFxRates,
+                        onNavigateToSplitBill = onNavigateToSplitBill,
+                        onNavigateToScheduledTransfer = onNavigateToScheduledTransfer,
+                        onNavigateToBranchLocator = onNavigateToBranchLocator,
+                    )
+                }
             }
             item {
-                MonthlySpendingMiniCard(onClick = onNavigateToAnalytics)
+                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    MonthlySpendingMiniCard(onClick = onNavigateToAnalytics)
+                }
             }
             item {
-                RecentTransactionsSection(onViewAll = onNavigateToHistory)
+                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    RecentTransactionsSection(onViewAll = onNavigateToHistory)
+                }
             }
             item {
                 LifestyleCarouselSection(
@@ -907,7 +956,10 @@ private fun AccountsContent(
             }
         } else {
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
                     OfficerQuickActionCard(
                         icon = Icons.Rounded.SmartToy,
                         title = "Trợ lý ảo",
@@ -932,7 +984,7 @@ private fun AccountsContent(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(top = 4.dp),
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp),
             )
         }
         if (uiState.accounts.isEmpty()) {
@@ -941,15 +993,18 @@ private fun AccountsContent(
                     text = stringResource(R.string.home_empty),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp),
                 )
             }
         } else {
             items(uiState.accounts, key = { it.id }) { account ->
-                AccountRow(
-                    account = account,
-                    isBlurred = isBlurredForPrivacy,
-                    onClick = { account.id.toLongOrNull()?.let(onNavigateToAccountDetail) },
-                )
+                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    AccountRow(
+                        account = account,
+                        isBlurred = isBlurredForPrivacy,
+                        onClick = { account.id.toLongOrNull()?.let(onNavigateToAccountDetail) },
+                    )
+                }
             }
         }
     }
@@ -1053,19 +1108,20 @@ private fun BalanceCard(
                 cameraDistance = 12f * density
             }
             .shadow(
-                elevation = 10.dp,
+                elevation = 14.dp,
                 shape = RoundedCornerShape(24.dp),
-                spotColor = MEDesignTokens.Brand900.copy(alpha = 0.30f),
+                ambientColor = Color(0xFF020617).copy(alpha = 0.28f),
+                spotColor = Color(0xFF020617).copy(alpha = 0.40f),
             )
             .clip(RoundedCornerShape(24.dp))
             .background(Brush.linearGradient(colors = card.gradientColors))
             .border(
-                width = 1.dp,
+                width = 1.2.dp,
                 brush = Brush.linearGradient(
                     listOf(
-                        Color.White.copy(alpha = 0.28f),
-                        MEDesignTokens.Gold300.copy(alpha = 0.24f),
-                        Color.White.copy(alpha = 0.08f),
+                        Color.White.copy(alpha = 0.36f),
+                        MEDesignTokens.Gold300.copy(alpha = 0.32f),
+                        Color.White.copy(alpha = 0.12f),
                     )
                 ),
                 shape = RoundedCornerShape(24.dp),
@@ -1418,15 +1474,19 @@ private fun MetallicEmvChip() {
 
 @Composable
 private fun PromoCarousel() {
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         items(HomeSampleData.promos, key = { it.id }) { promo ->
             Card(
                 shape = RoundedCornerShape(18.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
-                modifier = Modifier.width(305.dp),
+                border = bankingCardBorder(isDark),
+                modifier = Modifier
+                    .width(305.dp)
+                    .bankingCardShadow(RoundedCornerShape(18.dp), isDark),
             ) {
                 Row(
                     modifier = Modifier.padding(14.dp),
@@ -1504,8 +1564,10 @@ private fun MonthlySpendingMiniCard(onClick: () -> Unit) {
         onClick = onClick,
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth(),
+        border = bankingCardBorder(isDark),
+        modifier = Modifier
+            .fillMaxWidth()
+            .bankingCardShadow(RoundedCornerShape(22.dp), isDark),
     ) {
         Column(
             modifier = Modifier
@@ -1579,59 +1641,63 @@ private fun MonthlySpendingMiniCard(onClick: () -> Unit) {
                 }
             }
 
-            // Middle Row: Amount + Smooth Area Sparkline
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = CurrencyFormatter.formatVnd(spent),
-                        style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        text = "Còn lại ${CurrencyFormatter.formatVnd(remaining)} / ${CurrencyFormatter.formatVnd(budget)}",
-                        fontSize = 11.5.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+            // Middle Section: Amount Summary + Full-Width Smooth Area Chart + Time Axis
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = CurrencyFormatter.formatVnd(spent),
+                    style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = "Còn lại ${CurrencyFormatter.formatVnd(remaining)} / ${CurrencyFormatter.formatVnd(budget)}",
+                    fontSize = 11.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
 
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.height(12.dp))
 
-                // Smooth Bezier Sparkline with Gradient Fill & Endpoint Dot
+                // Smooth Bezier Area Chart with Current-Day Marker & Guide Line
+                val surfaceBg = MaterialTheme.colorScheme.surface
                 Canvas(
                     modifier = Modifier
-                        .width(108.dp)
-                        .height(48.dp),
+                        .fillMaxWidth()
+                        .height(74.dp),
                 ) {
                     val points = HomeSampleData.monthlySparkline
                     if (points.size < 2) return@Canvas
 
-                    val padTop = 6.dp.toPx()
+                    val padTop = 8.dp.toPx()
                     val padBottom = 6.dp.toPx()
-                    val padEnd = 6.dp.toPx()
-                    val usableWidth = size.width - padEnd
+                    val padHorizontal = 6.dp.toPx()
+                    val usableWidth = (size.width - padHorizontal * 2f).coerceAtLeast(1f)
                     val usableHeight = (size.height - padTop - padBottom).coerceAtLeast(1f)
                     val stepX = usableWidth / (points.size - 1)
+                    val axisY = size.height - 1.dp.toPx()
 
                     // Subtle dashed mid-reference line
                     drawLine(
-                        color = baselineColor.copy(alpha = 0.7f),
-                        start = Offset(0f, size.height * 0.52f),
-                        end = Offset(usableWidth, size.height * 0.52f),
+                        color = baselineColor.copy(alpha = 0.55f),
+                        start = Offset(padHorizontal, padTop + usableHeight * 0.48f),
+                        end = Offset(size.width - padHorizontal, padTop + usableHeight * 0.48f),
                         strokeWidth = 0.8.dp.toPx(),
                         pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 5f)),
                     )
 
+                    // Muted bottom axis hairline
+                    drawLine(
+                        color = baselineColor.copy(alpha = 0.7f),
+                        start = Offset(padHorizontal, axisY),
+                        end = Offset(size.width - padHorizontal, axisY),
+                        strokeWidth = 0.8.dp.toPx(),
+                    )
+
                     val coords = points.mapIndexed { idx, value ->
                         Offset(
-                            x = idx * stepX,
+                            x = padHorizontal + idx * stepX,
                             y = padTop + usableHeight * (1f - value.coerceIn(0f, 1f)),
                         )
                     }
@@ -1648,20 +1714,22 @@ private fun MonthlySpendingMiniCard(onClick: () -> Unit) {
 
                     val fillPath = Path().apply {
                         addPath(linePath)
-                        lineTo(coords.last().x, size.height)
-                        lineTo(coords.first().x, size.height)
+                        lineTo(coords.last().x, axisY)
+                        lineTo(coords.first().x, axisY)
                         close()
                     }
 
+                    // Soft vertical area gradient under the curve
                     drawPath(
                         path = fillPath,
                         brush = Brush.verticalGradient(
                             colors = listOf(
-                                sparkColor.copy(alpha = if (isDark) 0.28f else 0.18f),
+                                sparkColor.copy(alpha = if (isDark) 0.34f else 0.24f),
+                                sparkColor.copy(alpha = if (isDark) 0.10f else 0.06f),
                                 Color.Transparent,
                             ),
                             startY = padTop,
-                            endY = size.height,
+                            endY = axisY,
                         ),
                     )
 
@@ -1669,29 +1737,64 @@ private fun MonthlySpendingMiniCard(onClick: () -> Unit) {
                         path = linePath,
                         color = sparkColor,
                         style = Stroke(
-                            width = 2.2.dp.toPx(),
+                            width = 2.4.dp.toPx(),
                             cap = StrokeCap.Round,
                             join = StrokeJoin.Round,
                         ),
                     )
 
-                    // End-point marker
+                    // Subtle vertical guide line for current day
                     val last = coords.last()
+                    drawLine(
+                        color = sparkColor.copy(alpha = 0.35f),
+                        start = Offset(last.x, last.y + 4.dp.toPx()),
+                        end = Offset(last.x, axisY),
+                        strokeWidth = 1.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 4f)),
+                    )
+
+                    // Current-day dot marker with soft halo
                     drawCircle(
-                        color = sparkColor.copy(alpha = 0.20f),
-                        radius = 6.dp.toPx(),
+                        color = sparkColor.copy(alpha = 0.22f),
+                        radius = 7.dp.toPx(),
                         center = last,
                     )
                     drawCircle(
-                        color = Color.White,
-                        radius = 3.8.dp.toPx(),
+                        color = surfaceBg,
+                        radius = 4.2.dp.toPx(),
                         center = last,
                     )
                     drawCircle(
                         color = sparkColor,
-                        radius = 2.4.dp.toPx(),
+                        radius = 2.8.dp.toPx(),
                         center = last,
                     )
+                }
+
+                Spacer(Modifier.height(4.dp))
+
+                // Muted X-axis time markers
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val timeLabels = listOf("01/11", "09/11", "18/11", "27/11")
+                    timeLabels.forEachIndexed { idx, label ->
+                        val isToday = idx == timeLabels.lastIndex
+                        Text(
+                            text = label,
+                            fontSize = 10.sp,
+                            fontWeight = if (isToday) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (isToday) {
+                                sparkColor.copy(alpha = 0.90f)
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+                            },
+                        )
+                    }
                 }
             }
 
@@ -1742,11 +1845,14 @@ private fun QuickActions(
     onNavigateToDeposit: () -> Unit,
     onNavigateToHistory: () -> Unit,
 ) {
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth(),
+        border = bankingCardBorder(isDark),
+        modifier = Modifier
+            .fillMaxWidth()
+            .bankingCardShadow(RoundedCornerShape(20.dp), isDark),
     ) {
         Row(
             modifier = Modifier
@@ -1940,11 +2046,14 @@ private fun ServiceGrid(
             }
         }
 
+        val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
-            modifier = Modifier.fillMaxWidth(),
+            border = bankingCardBorder(isDark),
+            modifier = Modifier
+                .fillMaxWidth()
+                .bankingCardShadow(RoundedCornerShape(20.dp), isDark),
         ) {
             Column(
                 modifier = Modifier.padding(vertical = 14.dp, horizontal = 8.dp),
@@ -2147,12 +2256,18 @@ private fun RecentTransactionsSection(onViewAll: () -> Unit) {
         Card(
             shape = RoundedCornerShape(20.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
-            modifier = Modifier.fillMaxWidth(),
+            border = bankingCardBorder(isDark),
+            modifier = Modifier
+                .fillMaxWidth()
+                .bankingCardShadow(RoundedCornerShape(20.dp), isDark),
         ) {
             Column(modifier = Modifier.padding(vertical = 6.dp)) {
                 HomeSampleData.recentTransactions.forEachIndexed { index, tx ->
-                    val amountColor = if (tx.isIncome) MEDesignTokens.Success else MEDesignTokens.Error
+                    val amountColor = if (tx.isIncome) {
+                        if (isDark) Color(0xFF34D399) else MEDesignTokens.Success
+                    } else {
+                        if (isDark) Color(0xFFE2E8F0) else Color(0xFF1E293B)
+                    }
                     val signPrefix = if (tx.isIncome) "+" else "-"
                     val iconTint = when {
                         tx.isIncome -> if (isDark) Color(0xFF2DD4BF) else Color(0xFF0F766E)
@@ -2207,21 +2322,12 @@ private fun RecentTransactionsSection(onViewAll: () -> Unit) {
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = if (tx.isIncome) Icons.Rounded.ArrowDownward else Icons.Rounded.ArrowUpward,
-                                contentDescription = if (tx.isIncome) "Tiền vào" else "Tiền ra",
-                                tint = amountColor,
-                                modifier = Modifier.size(13.dp),
-                            )
-                            Spacer(Modifier.width(2.dp))
-                            Text(
-                                text = "$signPrefix${CurrencyFormatter.formatVnd(tx.amount)}",
-                                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                                fontWeight = FontWeight.Bold,
-                                color = amountColor,
-                            )
-                        }
+                        Text(
+                            text = "$signPrefix${CurrencyFormatter.formatVnd(tx.amount)}",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                            fontWeight = FontWeight.Bold,
+                            color = amountColor,
+                        )
                     }
                     if (index < HomeSampleData.recentTransactions.lastIndex) {
                         HorizontalDivider(
@@ -2261,8 +2367,12 @@ private fun LifestyleCarouselSection(
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(horizontal = 16.dp),
         )
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             item { LifestyleCarouselCard(Icons.Rounded.Diamond, "Đầu tư VIP", "Quỹ & Trái phiếu 14.5%", gold, onNavigateToWealth) }
             item { LifestyleCarouselCard(Icons.Rounded.Security, "Bảo mật VIP", "Panic Freeze & Điểm 100%", teal, onNavigateToSecurityCenter) }
             item { LifestyleCarouselCard(Icons.Rounded.SmartToy, "Trợ lý AI", "Hỏi đáp thông minh", sapphire, onNavigateToChatbot) }
@@ -2294,8 +2404,10 @@ private fun LifestyleCarouselCard(
         onClick = onClick,
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.width(152.dp),
+        border = bankingCardBorder(isDark),
+        modifier = Modifier
+            .width(152.dp)
+            .bankingCardShadow(RoundedCornerShape(18.dp), isDark),
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
@@ -2363,12 +2475,13 @@ private fun OfficerQuickActionCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     Card(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.bankingCardShadow(RoundedCornerShape(16.dp), isDark),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = bankingCardBorder(isDark),
     ) {
         Row(
             modifier = Modifier
@@ -2415,12 +2528,15 @@ private fun AccountRow(
         else -> "Tài khoản thanh toán"
     }
 
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     Card(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .bankingCardShadow(RoundedCornerShape(16.dp), isDark),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = bankingCardBorder(isDark),
     ) {
         Row(
             modifier = Modifier
@@ -2624,6 +2740,26 @@ private fun HomeScreenPreview() {
         )
     }
 }
+
+private fun Modifier.bankingCardShadow(
+    shape: Shape,
+    isDark: Boolean,
+): Modifier = if (isDark) {
+    this
+} else {
+    this.shadow(
+        elevation = 8.dp,
+        shape = shape,
+        ambientColor = Color(0xFF0F172A).copy(alpha = 0.05f),
+        spotColor = Color(0xFF0F172A).copy(alpha = 0.07f),
+    )
+}
+
+@Composable
+private fun bankingCardBorder(isDark: Boolean): BorderStroke = BorderStroke(
+    width = if (isDark) 0.8.dp else 0.6.dp,
+    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 1f else 0.65f),
+)
 
 private fun adaptiveHomeIconTint(accent: Color, isDark: Boolean): Color {
     if (!isDark) return accent
