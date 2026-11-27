@@ -53,6 +53,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.Analytics
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -122,7 +123,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -618,85 +621,100 @@ private fun HeaderBar(
             }
 
             Row(
-                horizontalArrangement = Arrangement.spacedBy(0.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(
+                HeaderActionPill(
                     onClick = onToggleTheme,
-                    modifier = Modifier
-                        .sizeIn(minWidth = 44.dp, minHeight = 44.dp)
-                        .semantics { contentDescription = "Đổi giao diện sáng tối" },
+                    contentDesc = "Đổi giao diện sáng tối",
                 ) {
                     Icon(
                         imageVector = if (isDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
                         contentDescription = "Đổi giao diện",
                         tint = if (isDark) MEDesignTokens.WarningOnDark else MEDesignTokens.Brand700,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
                 if (isCustomer) {
-                    IconButton(
+                    HeaderActionPill(
                         onClick = onNavigateToMyQr,
-                        modifier = Modifier
-                            .sizeIn(minWidth = 44.dp, minHeight = 44.dp)
-                            .semantics { contentDescription = "Mở mã QR của tôi" },
+                        contentDesc = "Mở mã QR của tôi",
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.QrCode2,
                             contentDescription = "QR của tôi",
                             tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(21.dp),
+                            modifier = Modifier.size(18.dp),
                         )
                     }
-                    IconButton(
-                        onClick = onNavigateToNotifications,
-                        modifier = Modifier
-                            .sizeIn(minWidth = 44.dp, minHeight = 44.dp)
-                            .semantics { contentDescription = "Thông báo, $unreadNotifications chưa đọc" },
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
+                    Box(contentAlignment = Alignment.Center) {
+                        HeaderActionPill(
+                            onClick = onNavigateToNotifications,
+                            contentDesc = "Thông báo, $unreadNotifications chưa đọc",
+                        ) {
                             Icon(
                                 imageVector = Icons.Rounded.Notifications,
                                 contentDescription = "Thông báo",
                                 tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(21.dp),
+                                modifier = Modifier.size(18.dp),
                             )
-                            if (unreadNotifications > 0) {
-                                Surface(
-                                    color = MEDesignTokens.Error,
-                                    shape = CircleShape,
-                                    modifier = Modifier
-                                        .align(Alignment.TopEnd)
-                                        .offset(x = 4.dp, y = (-3).dp)
-                                        .sizeIn(minWidth = 16.dp, minHeight = 16.dp),
-                                ) {
-                                    Text(
-                                        text = if (unreadNotifications > 9) "9+" else unreadNotifications.toString(),
-                                        color = Color.White,
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        textAlign = TextAlign.Center,
-                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
-                                    )
-                                }
+                        }
+                        if (unreadNotifications > 0) {
+                            Surface(
+                                color = MEDesignTokens.Error,
+                                shape = CircleShape,
+                                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.background),
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .offset(x = 3.dp, y = (-2).dp)
+                                    .sizeIn(minWidth = 17.dp, minHeight = 17.dp),
+                            ) {
+                                Text(
+                                    text = if (unreadNotifications > 9) "9+" else unreadNotifications.toString(),
+                                    color = Color.White,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+                                )
                             }
                         }
                     }
                 }
-                IconButton(
+                HeaderActionPill(
                     onClick = onNavigateToProfile,
-                    modifier = Modifier
-                        .sizeIn(minWidth = 44.dp, minHeight = 44.dp)
-                        .semantics { contentDescription = "Cài đặt tài khoản" },
+                    contentDesc = "Cài đặt tài khoản",
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Settings,
                         contentDescription = "Cài đặt",
                         tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun HeaderActionPill(
+    onClick: () -> Unit,
+    contentDesc: String,
+    content: @Composable () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
+        shadowElevation = 1.dp,
+        modifier = Modifier
+            .size(36.dp)
+            .semantics { contentDescription = contentDesc },
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            content()
         }
     }
 }
@@ -1031,11 +1049,22 @@ private fun BalanceCard(
                 rotationY = rotation
                 cameraDistance = 12f * density
             }
+            .shadow(
+                elevation = 10.dp,
+                shape = RoundedCornerShape(24.dp),
+                spotColor = MEDesignTokens.Brand900.copy(alpha = 0.30f),
+            )
             .clip(RoundedCornerShape(24.dp))
             .background(Brush.linearGradient(colors = card.gradientColors))
             .border(
                 width = 1.dp,
-                color = Color.White.copy(alpha = 0.16f),
+                brush = Brush.linearGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.28f),
+                        MEDesignTokens.Gold300.copy(alpha = 0.24f),
+                        Color.White.copy(alpha = 0.08f),
+                    )
+                ),
                 shape = RoundedCornerShape(24.dp),
             )
             .clickable {
@@ -1403,10 +1432,26 @@ private fun PromoCarousel() {
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(44.dp)
+                            .size(46.dp)
                             .clip(RoundedCornerShape(14.dp))
-                            .background(promo.accent.copy(alpha = 0.14f))
-                            .border(0.8.dp, promo.accent.copy(alpha = 0.35f), RoundedCornerShape(14.dp)),
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(
+                                        promo.accent.copy(alpha = 0.22f),
+                                        promo.accent.copy(alpha = 0.07f),
+                                    )
+                                )
+                            )
+                            .border(
+                                width = 0.9.dp,
+                                brush = Brush.linearGradient(
+                                    listOf(
+                                        promo.accent.copy(alpha = 0.45f),
+                                        promo.accent.copy(alpha = 0.12f),
+                                    )
+                                ),
+                                shape = RoundedCornerShape(14.dp),
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -1442,60 +1487,241 @@ private fun PromoCarousel() {
 
 @Composable
 private fun MonthlySpendingMiniCard(onClick: () -> Unit) {
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val spent = HomeSampleData.monthlySpentAmount
+    val budget = HomeSampleData.monthlyBudgetAmount
+    val remaining = (budget - spent).coerceAtLeast(0L)
+    val ratio = (spent.toFloat() / budget.toFloat()).coerceIn(0f, 1f)
+    val percent = (ratio * 100).toInt()
+    val sparkColor = if (isDark) Color(0xFF60A5FA) else Color(0xFF1E40AF)
+    val tealColor = if (isDark) Color(0xFF2DD4BF) else Color(0xFF0F766E)
+    val baselineColor = MaterialTheme.colorScheme.outlineVariant
+
     Card(
         onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Chi tiêu tháng 11",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = CurrencyFormatter.formatVnd(HomeSampleData.monthlySpentAmount),
-                    style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = "Ngân sách: ${CurrencyFormatter.formatVnd(HomeSampleData.monthlyBudgetAmount)} (62%)",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
-                )
+            // Top Row: Title + Status Badge + Detail CTA
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.72f else 0.55f)
+                            )
+                            .border(0.8.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(9.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Analytics,
+                            contentDescription = null,
+                            tint = sparkColor,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                    Text(
+                        text = "Chi tiêu tháng 11",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = tealColor.copy(alpha = 0.10f),
+                        border = BorderStroke(0.6.dp, tealColor.copy(alpha = 0.28f)),
+                    ) {
+                        Text(
+                            text = "Trong hạn mức",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = tealColor,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                        )
+                    }
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = "Chi tiết",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = "Xem chi tiết chi tiêu",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
             }
 
-            // Sparkline Canvas
-            val sparkColor = MaterialTheme.colorScheme.primary
-            Canvas(
-                modifier = Modifier
-                    .width(92.dp)
-                    .height(42.dp),
+            // Middle Row: Amount + Smooth Area Sparkline
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                val points = HomeSampleData.monthlySparkline
-                val stepX = size.width / (points.size - 1).coerceAtLeast(1)
-                val path = Path()
-                points.forEachIndexed { idx, value ->
-                    val x = idx * stepX
-                    val y = size.height * (1f - value)
-                    if (idx == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = CurrencyFormatter.formatVnd(spent),
+                        style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        text = "Còn lại ${CurrencyFormatter.formatVnd(remaining)} / ${CurrencyFormatter.formatVnd(budget)}",
+                        fontSize = 11.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
-                drawPath(
-                    path = path,
+
+                Spacer(Modifier.width(12.dp))
+
+                // Smooth Bezier Sparkline with Gradient Fill & Endpoint Dot
+                Canvas(
+                    modifier = Modifier
+                        .width(108.dp)
+                        .height(48.dp),
+                ) {
+                    val points = HomeSampleData.monthlySparkline
+                    if (points.size < 2) return@Canvas
+
+                    val padTop = 6.dp.toPx()
+                    val padBottom = 6.dp.toPx()
+                    val padEnd = 6.dp.toPx()
+                    val usableWidth = size.width - padEnd
+                    val usableHeight = (size.height - padTop - padBottom).coerceAtLeast(1f)
+                    val stepX = usableWidth / (points.size - 1)
+
+                    // Subtle dashed mid-reference line
+                    drawLine(
+                        color = baselineColor.copy(alpha = 0.7f),
+                        start = Offset(0f, size.height * 0.52f),
+                        end = Offset(usableWidth, size.height * 0.52f),
+                        strokeWidth = 0.8.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 5f)),
+                    )
+
+                    val coords = points.mapIndexed { idx, value ->
+                        Offset(
+                            x = idx * stepX,
+                            y = padTop + usableHeight * (1f - value.coerceIn(0f, 1f)),
+                        )
+                    }
+
+                    val linePath = Path().apply {
+                        moveTo(coords.first().x, coords.first().y)
+                        for (i in 0 until coords.lastIndex) {
+                            val p0 = coords[i]
+                            val p1 = coords[i + 1]
+                            val cx = (p0.x + p1.x) / 2f
+                            cubicTo(cx, p0.y, cx, p1.y, p1.x, p1.y)
+                        }
+                    }
+
+                    val fillPath = Path().apply {
+                        addPath(linePath)
+                        lineTo(coords.last().x, size.height)
+                        lineTo(coords.first().x, size.height)
+                        close()
+                    }
+
+                    drawPath(
+                        path = fillPath,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                sparkColor.copy(alpha = if (isDark) 0.28f else 0.18f),
+                                Color.Transparent,
+                            ),
+                            startY = padTop,
+                            endY = size.height,
+                        ),
+                    )
+
+                    drawPath(
+                        path = linePath,
+                        color = sparkColor,
+                        style = Stroke(
+                            width = 2.2.dp.toPx(),
+                            cap = StrokeCap.Round,
+                            join = StrokeJoin.Round,
+                        ),
+                    )
+
+                    // End-point marker
+                    val last = coords.last()
+                    drawCircle(
+                        color = sparkColor.copy(alpha = 0.20f),
+                        radius = 6.dp.toPx(),
+                        center = last,
+                    )
+                    drawCircle(
+                        color = Color.White,
+                        radius = 3.8.dp.toPx(),
+                        center = last,
+                    )
+                    drawCircle(
+                        color = sparkColor,
+                        radius = 2.4.dp.toPx(),
+                        center = last,
+                    )
+                }
+            }
+
+            // Bottom Row: Budget Progress Track + Percentage
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(6.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(ratio)
+                            .height(6.dp)
+                            .clip(CircleShape)
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(sparkColor, tealColor)
+                                )
+                            ),
+                    )
+                }
+                Text(
+                    text = "$percent%",
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                    fontWeight = FontWeight.Bold,
                     color = sparkColor,
-                    style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round),
                 )
             }
         }
@@ -1525,10 +1751,38 @@ private fun QuickActions(
                 .padding(vertical = 14.dp, horizontal = 8.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
-            PrimaryDockItem(Icons.Rounded.SwapHoriz, "Chuyển tiền", onNavigateToTransfer, Modifier.weight(1f))
-            PrimaryDockItem(Icons.Rounded.QrCode2, "QR của tôi", onNavigateToMyQr, Modifier.weight(1f))
-            PrimaryDockItem(Icons.Rounded.SouthWest, "Nạp tiền", onNavigateToDeposit, Modifier.weight(1f))
-            PrimaryDockItem(Icons.AutoMirrored.Rounded.ReceiptLong, "Sao kê", onNavigateToHistory, Modifier.weight(1f))
+            PrimaryDockItem(
+                icon = Icons.Rounded.SwapHoriz,
+                label = "Chuyển tiền",
+                accent = MEDesignTokens.Brand600,
+                isHero = true,
+                onClick = onNavigateToTransfer,
+                modifier = Modifier.weight(1f),
+            )
+            PrimaryDockItem(
+                icon = Icons.Rounded.QrCode2,
+                label = "QR của tôi",
+                accent = Color(0xFF1E40AF),
+                isHero = false,
+                onClick = onNavigateToMyQr,
+                modifier = Modifier.weight(1f),
+            )
+            PrimaryDockItem(
+                icon = Icons.Rounded.SouthWest,
+                label = "Nạp tiền",
+                accent = Color(0xFF0F766E),
+                isHero = false,
+                onClick = onNavigateToDeposit,
+                modifier = Modifier.weight(1f),
+            )
+            PrimaryDockItem(
+                icon = Icons.AutoMirrored.Rounded.ReceiptLong,
+                label = "Sao kê",
+                accent = Color(0xFFB45309),
+                isHero = false,
+                onClick = onNavigateToHistory,
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }
@@ -1537,6 +1791,8 @@ private fun QuickActions(
 private fun PrimaryDockItem(
     icon: ImageVector,
     label: String,
+    accent: Color,
+    isHero: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -1544,11 +1800,11 @@ private fun PrimaryDockItem(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.96f else 1f,
+        targetValue = if (isPressed) 0.95f else 1f,
         animationSpec = tween(MEDesignTokens.DurationFast),
         label = "dockScale",
     )
-    val tint = MaterialTheme.colorScheme.primary
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
 
     Column(
         modifier = modifier
@@ -1564,29 +1820,44 @@ private fun PrimaryDockItem(
                 },
             )
             .sizeIn(minHeight = 44.dp)
-            .padding(vertical = 6.dp, horizontal = 2.dp),
+            .padding(vertical = 4.dp, horizontal = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         Box(
             modifier = Modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .background(tint.copy(alpha = 0.14f))
-                .border(0.8.dp, tint.copy(alpha = 0.30f), CircleShape),
+                .size(50.dp)
+                .then(
+                    if (isHero) {
+                        Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(MEDesignTokens.Brand600)
+                    } else {
+                        Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.72f else 0.55f)
+                            )
+                            .border(
+                                width = 0.8.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant,
+                                shape = RoundedCornerShape(16.dp),
+                            )
+                    }
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = tint,
-                modifier = Modifier.size(22.dp),
+                tint = if (isHero) Color.White else if (isDark) Color(0xFFE2E8F0) else accent,
+                modifier = Modifier.size(23.dp),
             )
         }
         Text(
             text = label,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontSize = 11.5.sp,
+            fontWeight = if (isHero) FontWeight.Bold else FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 2,
             lineHeight = 14.sp,
@@ -1683,6 +1954,7 @@ private fun ServiceGrid(
                                 icon = item.icon,
                                 label = item.label,
                                 badge = item.badge,
+                                accentColor = item.accentColor,
                                 onClick = clickMap[item.id] ?: {},
                                 modifier = Modifier.weight(1f),
                             )
@@ -1743,6 +2015,7 @@ private fun CompactGridAction(
     icon: ImageVector,
     label: String,
     badge: String?,
+    accentColor: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -1750,11 +2023,11 @@ private fun CompactGridAction(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.96f else 1f,
+        targetValue = if (isPressed) 0.95f else 1f,
         animationSpec = tween(MEDesignTokens.DurationFast),
         label = "gridScale",
     )
-    val tint = MaterialTheme.colorScheme.primary
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
 
     Column(
         modifier = modifier
@@ -1777,23 +2050,34 @@ private fun CompactGridAction(
         Box(contentAlignment = Alignment.Center) {
             Box(
                 modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(tint.copy(alpha = 0.12f))
-                    .border(0.8.dp, tint.copy(alpha = 0.25f), RoundedCornerShape(14.dp)),
+                    .size(46.dp)
+                    .clip(RoundedCornerShape(15.dp))
+                    .background(
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.68f else 0.50f)
+                    )
+                    .border(
+                        width = 0.8.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f),
+                        shape = RoundedCornerShape(15.dp),
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = label,
-                    tint = tint,
-                    modifier = Modifier.size(22.dp),
+                    tint = if (isDark) {
+                        if (accentColor == Color(0xFF334155)) Color(0xFFCBD5E1) else accentColor.copy(alpha = 0.92f)
+                    } else {
+                        accentColor
+                    },
+                    modifier = Modifier.size(21.dp),
                 )
             }
             if (badge != null) {
                 Surface(
                     shape = RoundedCornerShape(50),
                     color = if (badge == "Hot") MEDesignTokens.Error else MEDesignTokens.Success,
+                    border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.surface),
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .offset(x = 8.dp, y = (-4).dp),
@@ -1826,6 +2110,8 @@ private fun CompactGridAction(
 
 @Composable
 private fun RecentTransactionsSection(onViewAll: () -> Unit) {
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1838,8 +2124,25 @@ private fun RecentTransactionsSection(onViewAll: () -> Unit) {
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            TextButton(onClick = onViewAll) {
-                Text("Xem tất cả", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(role = Role.Button, onClick = onViewAll)
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    text = "Xem tất cả",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Icon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(16.dp),
+                )
             }
         }
 
@@ -1853,6 +2156,14 @@ private fun RecentTransactionsSection(onViewAll: () -> Unit) {
                 HomeSampleData.recentTransactions.forEachIndexed { index, tx ->
                     val amountColor = if (tx.isIncome) MEDesignTokens.Success else MEDesignTokens.Error
                     val signPrefix = if (tx.isIncome) "+" else "-"
+                    val iconTint = when {
+                        tx.isIncome -> if (isDark) Color(0xFF2DD4BF) else Color(0xFF0F766E)
+                        tx.category.contains("hóa đơn", ignoreCase = true) ->
+                            if (isDark) Color(0xFFFBBF24) else Color(0xFFB45309)
+                        tx.category.contains("Chuyển", ignoreCase = true) ->
+                            if (isDark) Color(0xFF60A5FA) else Color(0xFF1E40AF)
+                        else -> if (isDark) Color(0xFFCBD5E1) else Color(0xFF334155)
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1862,15 +2173,22 @@ private fun RecentTransactionsSection(onViewAll: () -> Unit) {
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                                .size(42.dp)
+                                .clip(RoundedCornerShape(13.dp))
+                                .background(
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.68f else 0.52f)
+                                )
+                                .border(
+                                    width = 0.8.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f),
+                                    shape = RoundedCornerShape(13.dp),
+                                ),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
                                 imageVector = tx.icon,
                                 contentDescription = tx.category,
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = iconTint,
                                 modifier = Modifier.size(20.dp),
                             )
                         }
@@ -1884,9 +2202,11 @@ private fun RecentTransactionsSection(onViewAll: () -> Unit) {
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                text = tx.dateTime,
+                                text = "${tx.category} · ${tx.dateTime}",
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1932,6 +2252,11 @@ private fun LifestyleCarouselSection(
     onNavigateToShop: () -> Unit,
     onNavigateToProfile: () -> Unit,
 ) {
+    val sapphire = Color(0xFF1E40AF)
+    val teal = Color(0xFF0F766E)
+    val gold = Color(0xFFB45309)
+    val slate = Color(0xFF334155)
+
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
             text = "Phong cách sống & Trợ lý AI",
@@ -1940,14 +2265,14 @@ private fun LifestyleCarouselSection(
             color = MaterialTheme.colorScheme.onSurface,
         )
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            item { LifestyleCarouselCard(Icons.Rounded.Diamond, "Đầu tư VIP", "Quỹ & Trái phiếu 14.5%", onNavigateToWealth) }
-            item { LifestyleCarouselCard(Icons.Rounded.Security, "Bảo mật VIP", "Panic Freeze & Điểm 100%", onNavigateToSecurityCenter) }
-            item { LifestyleCarouselCard(Icons.Rounded.SmartToy, "Trợ lý AI", "Hỏi đáp thông minh", onNavigateToChatbot) }
-            item { LifestyleCarouselCard(Icons.Rounded.FlightTakeoff, "Vé máy bay", "Vietnam Airlines, VJ", onNavigateToFlights) }
-            item { LifestyleCarouselCard(Icons.Rounded.Hotel, "Khách sạn", "Resort 5 sao", onNavigateToHotels) }
-            item { LifestyleCarouselCard(Icons.Rounded.Movie, "Vé xem phim", "CGV, Galaxy, BHD", onNavigateToCinema) }
-            item { LifestyleCarouselCard(Icons.Rounded.ShoppingBag, "ME-Shop", "Công nghệ Apple", onNavigateToShop) }
-            item { LifestyleCarouselCard(Icons.Rounded.Settings, "Hồ sơ & PIN", "Bảo mật & Hạn mức", onNavigateToProfile) }
+            item { LifestyleCarouselCard(Icons.Rounded.Diamond, "Đầu tư VIP", "Quỹ & Trái phiếu 14.5%", gold, onNavigateToWealth) }
+            item { LifestyleCarouselCard(Icons.Rounded.Security, "Bảo mật VIP", "Panic Freeze & Điểm 100%", teal, onNavigateToSecurityCenter) }
+            item { LifestyleCarouselCard(Icons.Rounded.SmartToy, "Trợ lý AI", "Hỏi đáp thông minh", sapphire, onNavigateToChatbot) }
+            item { LifestyleCarouselCard(Icons.Rounded.FlightTakeoff, "Vé máy bay", "Vietnam Airlines, VJ", slate, onNavigateToFlights) }
+            item { LifestyleCarouselCard(Icons.Rounded.Hotel, "Khách sạn", "Resort 5 sao", gold, onNavigateToHotels) }
+            item { LifestyleCarouselCard(Icons.Rounded.Movie, "Vé xem phim", "CGV, Galaxy, BHD", slate, onNavigateToCinema) }
+            item { LifestyleCarouselCard(Icons.Rounded.ShoppingBag, "ME-Shop", "Công nghệ Apple", sapphire, onNavigateToShop) }
+            item { LifestyleCarouselCard(Icons.Rounded.Settings, "Hồ sơ & PIN", "Bảo mật & Hạn mức", teal, onNavigateToProfile) }
         }
     }
 }
@@ -1957,32 +2282,58 @@ private fun LifestyleCarouselCard(
     icon: ImageVector,
     title: String,
     subtitle: String,
+    accentColor: Color,
     onClick: () -> Unit,
 ) {
-    val tint = MaterialTheme.colorScheme.primary
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val iconTint = if (isDark) {
+        if (accentColor == Color(0xFF334155)) Color(0xFFCBD5E1) else accentColor.copy(alpha = 0.92f)
+    } else {
+        accentColor
+    }
+
     Card(
         onClick = onClick,
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.width(148.dp),
+        modifier = Modifier.width(152.dp),
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(tint.copy(alpha = 0.14f)),
-                contentAlignment = Alignment.Center,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top,
             ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.68f else 0.52f)
+                        )
+                        .border(
+                            width = 0.8.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f),
+                            shape = RoundedCornerShape(12.dp),
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = title,
+                        tint = iconTint,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
                 Icon(
-                    imageVector = icon,
-                    contentDescription = title,
-                    tint = tint,
-                    modifier = Modifier.size(21.dp),
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                    modifier = Modifier.size(16.dp),
                 )
             }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -2155,22 +2506,22 @@ private fun BottomNav(
                 onCards()
             }
 
-            // Elevated Center QR Button
+            // Center QR Button — clean matte squircle, no heavy gradient or fake shadow
             Surface(
                 onClick = onQr,
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primary,
-                shadowElevation = 6.dp,
+                shape = RoundedCornerShape(15.dp),
+                color = MEDesignTokens.Brand600,
+                shadowElevation = 2.dp,
                 modifier = Modifier
-                    .size(50.dp)
+                    .size(46.dp)
                     .semantics { contentDescription = "Quét hoặc mở mã QR" },
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Rounded.QrCodeScanner,
                         contentDescription = "QR",
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(24.dp),
+                        tint = Color.White,
+                        modifier = Modifier.size(22.dp),
                     )
                 }
             }
@@ -2237,28 +2588,25 @@ private fun AIFab(
         label = "breathScale",
     )
 
-    Box(
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = MEDesignTokens.Brand900,
+        border = BorderStroke(1.dp, MEDesignTokens.Gold300.copy(alpha = 0.45f)),
+        shadowElevation = 4.dp,
         modifier = modifier
             .scale(breathScale)
-            .size(52.dp)
-            .shadow(8.dp, CircleShape)
-            .clip(CircleShape)
-            .background(
-                Brush.linearGradient(
-                    listOf(MEDesignTokens.Brand800, MEDesignTokens.Brand900)
-                )
-            )
-            .border(1.dp, MEDesignTokens.Brand400.copy(alpha = 0.6f), CircleShape)
-            .clickable(role = Role.Button, onClick = onClick)
+            .size(48.dp)
             .semantics { contentDescription = "Mở trợ lý tài chính AI" },
-        contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = Icons.Rounded.AutoAwesome,
-            contentDescription = "Trợ lý AI",
-            tint = MEDesignTokens.Brand300,
-            modifier = Modifier.size(22.dp),
-        )
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = Icons.Rounded.AutoAwesome,
+                contentDescription = "Trợ lý AI",
+                tint = MEDesignTokens.Gold300,
+                modifier = Modifier.size(21.dp),
+            )
+        }
     }
 }
 
