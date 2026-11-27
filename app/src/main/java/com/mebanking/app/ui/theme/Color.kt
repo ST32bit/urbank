@@ -7,28 +7,28 @@ import androidx.compose.ui.graphics.Color
 //  Authentic, high-contrast, calm & luxurious fintech palette
 // ============================================================
 
-// PRIMARY — Royal Sapphire & Banking Emerald
-val ForestPrimary = Color(0xFF1D4ED8)          // Royal Sapphire Blue (main CTA, buttons)
+// PRIMARY — Figma Royal Blue (#3D56FB) & System Indigo (#5E5CE6)
+val ForestPrimary = Color(0xFF3D56FB)          // Figma Royal Blue (main CTA, buttons)
 val ForestDark = Color(0xFF0B1120)             // Deep Obsidian Navy
-val ForestMedium = Color(0xFF1E3A8A)           // Deep Royal Blue
-val EmeraldAccent = Color(0xFF10B981)          // Banking Emerald
-val MintNeon = Color(0xFF60A5FA)               // Crisp Sky-Sapphire (Dark mode primary)
+val ForestMedium = Color(0xFF2642FF)           // Figma Electric Blue
+val EmeraldAccent = Color(0xFF5E5CE6)          // Figma System Indigo
+val MintNeon = Color(0xFF64D2FF)               // Figma System Teal/Sky (Dark mode primary)
 val MintLight = Color(0xFFDBEAFE)              // Soft Ice-Blue container
-val MintSurface = Color(0xFFF1F5F9)            // Clean Slate 100 surface
+val MintSurface = Color(0xFFF2F4F8)            // Figma Soft Slate Surface
 
-// LIGHT THEME FOUNDATIONS
-val ForestBgLight = Color(0xFFF4F6F9)          // Clean Porcelain Cool-Gray
+// LIGHT THEME FOUNDATIONS — Figma BG White Medium (#F5F5FC)
+val ForestBgLight = Color(0xFFF5F5FC)          // Figma BG White Medium
 val ForestCardLight = Color(0xFFFFFFFF)        // Pure White card
 val ForestTextPrimary = Color(0xFF0F172A)      // Midnight Ink text
 val ForestTextSecondary = Color(0xFF475569)    // Cool Slate secondary
 val ForestTextMuted = Color(0xFF94A3B8)        // Muted Silver-Slate
 val ForestBorder = Color(0xFFE2E8F0)           // Crisp Hairline Slate border
-val ForestBorderActive = Color(0xFF2563EB)     // Active Sapphire border
+val ForestBorderActive = Color(0xFF3D56FB)     // Active Figma Royal Blue border
 
-// DARK THEME TOKENS — Deep Obsidian Charcoal & Gunmetal Slate
+// DARK THEME TOKENS — Deep Obsidian & Figma Dark Navy (#1C2439)
 val ForestDarkBg = Color(0xFF0E121A)           // Deep Obsidian Charcoal background
-val ForestDarkSurface = Color(0xFF161C26)      // Elevated Gunmetal Slate card surface
-val ForestDarkSurfaceVariant = Color(0xFF1F2735) // Interactive Graphite surface
+val ForestDarkSurface = Color(0xFF1C2439)      // Elevated Figma Dark Navy card surface
+val ForestDarkSurfaceVariant = Color(0xFF242E47) // Interactive Navy-Slate surface
 val ForestDarkText = Color(0xFFF8FAFC)         // Crisp White-Slate text
 
 // ACCENT — Champagne Gold & Soft Coral

@@ -12,17 +12,27 @@ import androidx.compose.ui.unit.dp
  */
 object MEDesignTokens {
 
-    // ── Brand Scale (50..900) — Fictional ME Banking Royal Sapphire ─────────
-    val Brand50 = Color(0xFFEFF6FF)
-    val Brand100 = Color(0xFFDBEAFE)
-    val Brand200 = Color(0xFFBFDBFE)
-    val Brand300 = Color(0xFF93C5FD)
-    val Brand400 = Color(0xFF60A5FA)
-    val Brand500 = Color(0xFF3B82F6)
-    val Brand600 = Color(0xFF2563EB)
+    // ── Brand Scale (50..900) — Aligned with Figma Banking UI Kit ──────────
+    val Brand50 = Color(0xFFF5F5FC)
+    val Brand100 = Color(0xFFBAC3FF)
+    val Brand200 = Color(0xFF93C5FD)
+    val Brand300 = Color(0xFF60A5FA)
+    val Brand400 = Color(0xFF5E5CE6)
+    val Brand500 = Color(0xFF3D56FB)
+    val Brand600 = Color(0xFF2642FF)
     val Brand700 = Color(0xFF1D4ED8)
-    val Brand800 = Color(0xFF1E3A8A)
+    val Brand800 = Color(0xFF1C2439)
     val Brand900 = Color(0xFF0F172A)
+
+    // ── Figma UI Kit Pastel Tile Gradients (Demo09) ─────────────────────────
+    val TileCoralStart = Color(0xFFFF8787)
+    val TileCoralEnd = Color(0xFFA73131)
+    val TileAmberStart = Color(0xFFFFCF87)
+    val TileAmberEnd = Color(0xFFA27430)
+    val TileCyanStart = Color(0xFF87F0FF)
+    val TileCyanEnd = Color(0xFF298693)
+    val TileLavenderStart = Color(0xFFE09FFF)
+    val TileLavenderEnd = Color(0xFF9137BC)
 
     // ── Champagne Gold Accent (VIP & EMV) ───────────────────────────────────
     val Gold100 = Color(0xFFFEF3C7)
@@ -47,16 +57,16 @@ object MEDesignTokens {
     val InfoLight = Color(0xFFE0F2FE)
     val InfoOnDark = Color(0xFF38BDF8)
 
-    // ── Surface & Outline (Light / Dark) ────────────────────────────────────
-    val BgLight = Color(0xFFF4F6F9)
+    // ── Surface & Outline (Light / Dark) — Figma #F5F5FC & #1C2439 ────────
+    val BgLight = Color(0xFFF5F5FC)
     val SurfaceLight = Color(0xFFFFFFFF)
-    val SurfaceVariantLight = Color(0xFFF1F5F9)
+    val SurfaceVariantLight = Color(0xFFF2F4F8)
     val OutlineLight = Color(0xFFE2E8F0)
 
     val BgDark = Color(0xFF0E121A)
-    val SurfaceDark = Color(0xFF161C26)
-    val SurfaceVariantDark = Color(0xFF1F2735)
-    val OutlineDark = Color(0xFF232B3A)
+    val SurfaceDark = Color(0xFF1C2439)
+    val SurfaceVariantDark = Color(0xFF242E47)
+    val OutlineDark = Color(0xFF2D3856)
 
     // ── 4/8pt Spacing Scale ─────────────────────────────────────────────────
     val Space4: Dp = 4.dp
