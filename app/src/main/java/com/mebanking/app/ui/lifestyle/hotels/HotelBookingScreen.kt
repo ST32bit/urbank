@@ -1,6 +1,7 @@
 package com.mebanking.app.ui.lifestyle.hotels
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,13 +22,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Hotel
 import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.AlertDialog
@@ -36,45 +43,112 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mebanking.app.data.local.entity.lifestyle.HotelEntity
-import com.mebanking.app.ui.theme.ForestDark
-import com.mebanking.app.ui.theme.ForestPrimary
-import com.mebanking.app.ui.theme.MintNeon
+import com.mebanking.app.domain.model.Account
+import com.mebanking.app.domain.model.AccountType
+import com.mebanking.app.ui.common.label
 import java.text.NumberFormat
 import java.util.Locale
+
+// MEbanking Luxury Light-Mode Design Tokens
+private val MidnightNavy = Color(0xFF0F172A)
+private val RoyalBlue = Color(0xFF1E3A8A)
+private val ChampagneGold = Color(0xFFD97706)
+private val ChampagneLight = Color(0xFFFCD34D)
+private val IceSlateBg = Color(0xFFF1F5F9)
+private val GuillocheLine = Color(0xFFE2E8F0)
+private val SoftBlueTint = Color(0xFFEFF6FF)
+private val CoolGray = Color(0xFF64748B)
+private val BodySlate = Color(0xFF475569)
+
+private val luxurySampleHotels = listOf(
+    HotelEntity(
+        id = 1L,
+        name = "Saigon Grand Luxury Hotel",
+        city = "TP. Hồ Chí Minh",
+        address = "Số 8 Đồng Khởi, Quận 1, TP. Hồ Chí Minh",
+        starRating = 5.0,
+        pricePerNight = 2_800_000L,
+        amenities = "Bể bơi vô cực, Buffet sáng 5 sao, Spa & Gym, Wifi tốc độ cao",
+        description = "Khách sạn sang trọng tọa lạc tại trung tâm Quận 1 với tầm nhìn toàn cảnh sông Sài Gòn.",
+    ),
+    HotelEntity(
+        id = 2L,
+        name = "Hanoi Opera Metropole Suites",
+        city = "Hà Nội",
+        address = "15 Ngô Quyền, Quận Hoàn Kiếm, Hà Nội",
+        starRating = 5.0,
+        pricePerNight = 3_500_000L,
+        amenities = "Phục vụ 24/7, Nhà hàng Pháp Michelin, Bể bơi bốn mùa",
+        description = "Biểu tượng khách sạn di sản lâu đời ngay cạnh Nhà hát Lớn và Hồ Hoàn Kiếm.",
+    ),
+    HotelEntity(
+        id = 3L,
+        name = "Dalat Heritage Pine Resort",
+        city = "Đà Lạt",
+        address = "02 Lê Lai, Phường 5, TP. Đà Lạt",
+        starRating = 4.9,
+        pricePerNight = 2_450_000L,
+        amenities = "Đồi thông riêng tư, Lò sưởi cổ điển, Trà chiều VIP, Spa thảo mộc",
+        description = "Khu nghỉ dưỡng biệt thự Pháp cổ ẩn mình giữa rừng thông xanh mát và sương mờ Đà Lạt.",
+    ),
+    HotelEntity(
+        id = 4L,
+        name = "Nha Trang Pearl Bay Villas",
+        city = "Nha Trang",
+        address = "Đảo Hòn Tre, Vĩnh Nguyên, Nha Trang",
+        starRating = 4.9,
+        pricePerNight = 3_200_000L,
+        amenities = "Bãi biển riêng, Villa hồ bơi riêng, Du thuyền vịnh, Buffet hải sản",
+        description = "Quần thể nghỉ dưỡng hướng vịnh biển ngọc với hệ thống villa riêng tư đạt chuẩn 5 sao quốc tế.",
+    ),
+    HotelEntity(
+        id = 5L,
+        name = "Phu Quoc Emerald Ocean Resort",
+        city = "Phú Quốc",
+        address = "Bãi Kem, An Thới, TP. Phú Quốc",
+        starRating = 5.0,
+        pricePerNight = 4_100_000L,
+        amenities = "Bờ cát trắng riêng, Sunset Bar, Đưa đón sân bay VIP, Butler 24/7",
+        description = "Thiên đường nghỉ dưỡng bên bờ biển Bãi Kem với kiến trúc nhiệt đới tinh tế và dịch vụ quản gia riêng.",
+    ),
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -85,135 +159,145 @@ fun HotelBookingScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val currencyFormat = remember { NumberFormat.getNumberInstance(Locale.GERMANY) }
+    val cities = listOf("Tất cả", "TP. Hồ Chí Minh", "Đà Lạt", "Nha Trang", "Hà Nội", "Phú Quốc")
 
-    val cities = listOf("Tất cả", "TP. Hồ Chí Minh", "Đà Lạt", "Nha Trang", "Phú Quốc", "Hà Nội")
+    val displayedHotels = remember(uiState.hotels, uiState.selectedCity, uiState.isLoading) {
+        if (uiState.hotels.isNotEmpty()) {
+            uiState.hotels
+        } else if (!uiState.isLoading) {
+            if (uiState.selectedCity == "Tất cả") {
+                luxurySampleHotels
+            } else {
+                luxurySampleHotels.filter { it.city.contains(uiState.selectedCity, ignoreCase = true) }
+            }
+        } else {
+            emptyList()
+        }
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = Color.Transparent,
-        contentColor = MaterialTheme.colorScheme.onBackground,
+        containerColor = IceSlateBg,
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            text = "Đặt Phòng Khách Sạn",
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                        )
-                        Text(
-                            text = "Luxury Resorts • Ưu đãi hội viên VIP",
-                            fontSize = 11.sp,
-                            color = MintNeon,
-                        )
-                    }
-                },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Quay lại",
-                            tint = Color.White,
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = ForestDark,
-                ),
-            )
+            HotelBookingTopBar(onNavigateBack = onNavigateBack)
         },
     ) { innerPadding ->
-        LazyColumn(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .background(MaterialTheme.colorScheme.background.copy(alpha = 0.92f)),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .background(IceSlateBg),
         ) {
-            item {
-                HotelPromoBanner()
-            }
-
-            item {
-                Text(
-                    text = "Điểm đến phổ biến",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-                Spacer(Modifier.height(8.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(cities) { city ->
-                        val isSelected = uiState.selectedCity == city
-                        FilterChip(
-                            selected = isSelected,
-                            onClick = { viewModel.onCitySelected(city) },
-                            label = { Text(city, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = ForestPrimary,
-                                selectedLabelColor = Color.White,
-                            ),
+            // Subtle Guilloche Security Waves in background
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
+                for (i in 0..7) {
+                    val yBase = h * (0.08f + i * 0.12f)
+                    val wave = Path().apply {
+                        moveTo(0f, yBase)
+                        cubicTo(
+                            w * 0.28f, yBase - 36.dp.toPx(),
+                            w * 0.72f, yBase + 36.dp.toPx(),
+                            w, yBase - 12.dp.toPx(),
                         )
                     }
+                    drawPath(
+                        path = wave,
+                        color = GuillocheLine.copy(alpha = 0.55f),
+                        style = Stroke(width = 1.dp.toPx()),
+                    )
                 }
             }
 
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "Khách sạn & Resort đối tác",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                item {
+                    VipResortBanner()
+                }
+
+                item {
+                    DestinationFilterRow(
+                        cities = cities,
+                        selectedCity = uiState.selectedCity,
+                        onCitySelected = viewModel::onCitySelected,
                     )
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                }
+
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "${uiState.hotels.size} điểm nghỉ",
-                            style = MaterialTheme.typography.labelSmall,
+                            text = "Khách sạn & Resort đối tác",
+                            fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            color = MidnightNavy,
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = SoftBlueTint,
+                        ) {
+                            Text(
+                                text = "${displayedHotels.size} điểm nghỉ",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = RoyalBlue,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            )
+                        }
+                    }
+                }
+
+                if (uiState.isLoading && displayedHotels.isEmpty()) {
+                    item {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(36.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CircularProgressIndicator(color = RoyalBlue)
+                        }
+                    }
+                } else if (displayedHotels.isEmpty()) {
+                    item {
+                        Card(
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            border = BorderStroke(1.dp, GuillocheLine),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                text = "Chưa có khách sạn đối tác tại khu vực này.",
+                                fontSize = 13.sp,
+                                color = CoolGray,
+                                modifier = Modifier.padding(24.dp),
+                            )
+                        }
+                    }
+                } else {
+                    items(displayedHotels, key = { it.id }) { hotel ->
+                        HotelPartnerCard(
+                            hotel = hotel,
+                            currencyFormat = currencyFormat,
+                            onBookClick = { viewModel.onHotelSelected(hotel) },
                         )
                     }
                 }
-            }
 
-            if (uiState.isLoading) {
-                item {
-                    Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
-                    }
-                }
-            } else if (uiState.hotels.isEmpty()) {
-                item {
-                    Text(
-                        text = "Không tìm thấy khách sạn tại khu vực này.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 16.dp),
-                    )
-                }
-            } else {
-                items(uiState.hotels, key = { it.id }) { hotel ->
-                    HotelCard(
-                        hotel = hotel,
-                        currencyFormat = currencyFormat,
-                        onClick = { viewModel.onHotelSelected(hotel) },
-                    )
-                }
+                item { Spacer(Modifier.height(16.dp)) }
             }
-
-            item { Spacer(Modifier.height(24.dp)) }
         }
 
-        // Booking dialog
+        // Booking ModalBottomSheet
         uiState.selectedHotel?.let { hotel ->
-            HotelBookingDialog(
+            HotelBookingBottomSheet(
                 hotel = hotel,
                 uiState = uiState,
                 currencyFormat = currencyFormat,
@@ -230,10 +314,13 @@ fun HotelBookingScreen(
         uiState.errorMessage?.let { error ->
             AlertDialog(
                 onDismissRequest = viewModel::clearError,
-                title = { Text("Thông báo") },
-                text = { Text(error) },
+                containerColor = Color.White,
+                title = { Text("Thông báo", fontWeight = FontWeight.Bold, color = MidnightNavy) },
+                text = { Text(error, color = BodySlate) },
                 confirmButton = {
-                    TextButton(onClick = viewModel::clearError) { Text("Đóng") }
+                    TextButton(onClick = viewModel::clearError) {
+                        Text("Đóng", color = RoyalBlue, fontWeight = FontWeight.Bold)
+                    }
                 },
             )
         }
@@ -242,85 +329,172 @@ fun HotelBookingScreen(
         uiState.successBooking?.let { booking ->
             AlertDialog(
                 onDismissRequest = viewModel::dismissSuccess,
+                containerColor = Color.White,
                 icon = {
                     Icon(
                         imageVector = Icons.Rounded.CheckCircle,
                         contentDescription = null,
-                        tint = Color(0xFF10B981),
+                        tint = Color(0xFF059669),
                         modifier = Modifier.size(44.dp),
                     )
                 },
-                title = { Text("Đặt phòng thành công!", fontWeight = FontWeight.Bold) },
+                title = { Text("Đặt phòng thành công!", fontWeight = FontWeight.Bold, color = MidnightNavy) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Mã đặt phòng: ${booking.bookingCode}", fontWeight = FontWeight.Bold)
-                        Text("Khách hàng: ${booking.guestName}")
-                        Text("Hạng phòng: ${booking.roomType}")
-                        Text("Thời gian lưu trú: ${booking.nights} đêm (${booking.checkInDate} - ${booking.checkOutDate})")
-                        Text("Tổng thanh toán: ${currencyFormat.format(booking.totalAmount)} ₫", fontWeight = FontWeight.SemiBold)
-                        Text("Trạng thái: ĐÃ XÁC NHẬN PHÒNG", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        Text("Mã đặt phòng: ${booking.bookingCode}", fontWeight = FontWeight.Bold, color = RoyalBlue)
+                        Text("Khách hàng: ${booking.guestName}", color = MidnightNavy)
+                        Text("Hạng phòng: ${booking.roomType}", color = BodySlate)
+                        Text("Lưu trú: ${booking.nights} đêm (${booking.checkInDate} - ${booking.checkOutDate})", color = BodySlate)
+                        Text("Tổng thanh toán: ${currencyFormat.format(booking.totalAmount)} ₫", fontWeight = FontWeight.Bold, color = MidnightNavy)
+                        Text("Trạng thái: ĐÃ XÁC NHẬN PHÒNG", color = Color(0xFF059669), fontWeight = FontWeight.Bold)
                     }
                 },
                 confirmButton = {
-                    Button(onClick = viewModel::dismissSuccess) { Text("Hoàn tất") }
+                    Button(
+                        onClick = viewModel::dismissSuccess,
+                        colors = ButtonDefaults.buttonColors(containerColor = RoyalBlue),
+                        shape = RoundedCornerShape(12.dp),
+                    ) {
+                        Text("Hoàn tất", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
                 },
             )
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HotelPromoBanner() {
+private fun HotelBookingTopBar(
+    onNavigateBack: () -> Unit,
+) {
+    TopAppBar(
+        title = {
+            Column {
+                Text(
+                    text = "Đặt Phòng Khách Sạn",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 20.sp,
+                    color = Color.White,
+                )
+                Text(
+                    text = "Luxury Resorts • Ưu đãi hội viên VIP",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Color(0xFF93C5FD),
+                )
+            }
+        },
+        navigationIcon = {
+            IconButton(onClick = onNavigateBack) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "Quay lại",
+                    tint = Color.White,
+                )
+            }
+        },
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = MidnightNavy,
+        ),
+    )
+}
+
+@Composable
+private fun VipResortBanner() {
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
             .background(
                 Brush.linearGradient(
-                    listOf(Color(0xFF0B1228), Color(0xFF1A1B4B), Color(0xFF311B4F))
+                    colors = listOf(MidnightNavy, RoyalBlue)
                 )
             )
             .border(
-                1.dp,
-                Brush.horizontalGradient(
-                    listOf(Color(0xFFA855F7).copy(alpha = 0.5f), Color(0xFFF59E0B).copy(alpha = 0.3f))
-                ),
-                RoundedCornerShape(20.dp),
-            )
-            .padding(18.dp),
+                width = 1.dp,
+                color = ChampagneGold.copy(alpha = 0.6f),
+                shape = RoundedCornerShape(20.dp),
+            ),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        // Subtle frosted glass light sheen
+        Canvas(modifier = Modifier.matchParentSize()) {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color.White.copy(alpha = 0.14f), Color.Transparent),
+                    center = Offset(size.width * 0.88f, size.height * 0.15f),
+                    radius = size.width * 0.45f,
+                ),
+                center = Offset(size.width * 0.88f, size.height * 0.15f),
+                radius = size.width * 0.45f,
+            )
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(46.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0xFFA855F7).copy(alpha = 0.22f)),
-                contentAlignment = Alignment.Center,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Icon(
                     imageVector = Icons.Rounded.WorkspacePremium,
                     contentDescription = null,
-                    tint = Color(0xFFFBBF24),
-                    modifier = Modifier.size(26.dp),
+                    tint = ChampagneLight,
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    text = "ĐẶC QUYỀN NGHỈ DƯỠNG MEBANKING",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp,
+                    color = ChampagneLight,
                 )
             }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Đặc quyền Nghỉ dưỡng MEbanking",
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = "Miễn phí nâng hạng phòng & nhận phòng sớm tại hệ thống đối tác 5 sao",
-                    color = Color(0xFFC4B5FD),
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                )
+            Text(
+                text = "Miễn phí nâng hạng phòng & nhận phòng sớm tại hệ thống đối tác 5 sao",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                lineHeight = 21.sp,
+                color = Color.White,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DestinationFilterRow(
+    cities: List<String>,
+    selectedCity: String,
+    onCitySelected: (String) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            text = "Điểm đến phổ biến",
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            color = MidnightNavy,
+        )
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(cities) { city ->
+                val isSelected = selectedCity == city
+                Surface(
+                    onClick = { onCitySelected(city) },
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (isSelected) MidnightNavy else Color(0xFFF8FAFC),
+                    border = if (isSelected) null else BorderStroke(1.dp, Color(0xFFCBD5E1)),
+                ) {
+                    Text(
+                        text = city,
+                        fontSize = 13.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (isSelected) Color.White else BodySlate,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                }
             }
         }
     }
@@ -328,10 +502,10 @@ private fun HotelPromoBanner() {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun HotelCard(
+private fun HotelPartnerCard(
     hotel: HotelEntity,
     currencyFormat: NumberFormat,
-    onClick: () -> Unit,
+    onBookClick: () -> Unit,
 ) {
     val amenityList = remember(hotel.amenities) {
         hotel.amenities.split(",").map { it.trim() }.filter { it.isNotEmpty() }
@@ -339,62 +513,61 @@ private fun HotelCard(
 
     Card(
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = BorderStroke(1.dp, GuillocheLine),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .shadow(
+                elevation = 4.dp,
+                shape = RoundedCornerShape(20.dp),
+                ambientColor = MidnightNavy.copy(alpha = 0.06f),
+                spotColor = MidnightNavy.copy(alpha = 0.06f),
+            )
+            .clickable(onClick = onBookClick),
     ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            // Row 1: Architectural Thumbnail + Name/Address + Star Badge
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Box(
+                HotelArchitectureThumbnail(
+                    city = hotel.city,
                     modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(13.dp))
-                        .background(
-                            Brush.linearGradient(
-                                listOf(Color(0xFF5B5FE9).copy(alpha = 0.22f), Color(0xFFA855F7).copy(alpha = 0.16f))
-                            )
-                        )
-                        .border(0.8.dp, Color(0xFF5B5FE9).copy(alpha = 0.35f), RoundedCornerShape(13.dp)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Hotel,
-                        contentDescription = null,
-                        tint = Color(0xFF7DD3FC),
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
+                        .size(64.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(GuillocheLine),
+                )
 
-                Column(modifier = Modifier.weight(1f)) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 12.dp, end = 8.dp),
+                ) {
                     Text(
                         text = hotel.name,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.titleMedium,
+                        color = MidnightNavy,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Spacer(Modifier.height(3.dp))
+                    Spacer(Modifier.height(4.dp))
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.LocationOn,
                             contentDescription = null,
-                            tint = Color(0xFFA855F7),
-                            modifier = Modifier.size(14.dp),
+                            tint = CoolGray,
+                            modifier = Modifier.size(13.dp),
                         )
                         Text(
                             text = hotel.address,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 12.sp,
+                            color = CoolGray,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -402,9 +575,9 @@ private fun HotelCard(
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = Color(0xFFF59E0B).copy(alpha = 0.16f),
-                    border = BorderStroke(0.6.dp, Color(0xFFF59E0B).copy(alpha = 0.4f)),
+                    shape = RoundedCornerShape(10.dp),
+                    color = Color(0xFFFEF3C7),
+                    border = BorderStroke(1.dp, Color(0xFFFDE68A)),
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -414,27 +587,34 @@ private fun HotelCard(
                         Icon(
                             imageVector = Icons.Rounded.Star,
                             contentDescription = null,
-                            tint = Color(0xFFFBBF24),
-                            modifier = Modifier.size(14.dp),
+                            tint = Color(0xFFF59E0B),
+                            modifier = Modifier.size(13.dp),
                         )
                         Text(
-                            text = "${hotel.starRating}",
-                            style = MaterialTheme.typography.labelMedium,
+                            text = String.format(Locale.US, "%.1f", hotel.starRating),
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFFFBBF24),
+                            color = Color(0xFFB45309),
                         )
                     }
                 }
             }
 
+            Spacer(Modifier.height(10.dp))
+
+            // Row 2: Short 2-line description
             Text(
                 text = hotel.description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                fontSize = 13.sp,
+                color = BodySlate,
                 lineHeight = 18.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
 
+            // Row 3: FlowRow Amenities
             if (amenityList.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -442,22 +622,23 @@ private fun HotelCard(
                     amenityList.forEach { amenity ->
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
+                            color = SoftBlueTint,
                         ) {
                             Text(
                                 text = amenity,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                color = RoyalBlue,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                             )
                         }
                     }
                 }
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+            Spacer(Modifier.height(14.dp))
 
+            // Row 4: Price + Book Button
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -466,29 +647,34 @@ private fun HotelCard(
                 Column {
                     Text(
                         text = "Giá mỗi đêm",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 11.sp,
+                        color = CoolGray,
                     )
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Text(
-                            text = "${currencyFormat.format(hotel.pricePerNight)} ₫",
-                            style = MaterialTheme.typography.titleLarge,
+                    Text(
+                        text = "${currencyFormat.format(hotel.pricePerNight)} ₫",
+                        style = TextStyle(
+                            fontSize = 20.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
+                            color = MidnightNavy,
+                            fontFeatureSettings = "tnum",
+                        ),
+                    )
                 }
 
                 Button(
-                    onClick = onClick,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = ForestPrimary),
-                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+                    onClick = onBookClick,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = RoyalBlue,
+                        contentColor = Color.White,
+                    ),
+                    contentPadding = PaddingValues(horizontal = 22.dp, vertical = 11.dp),
                 ) {
                     Text(
                         text = "Đặt phòng",
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp,
+                        color = Color.White,
                     )
                 }
             }
@@ -496,131 +682,385 @@ private fun HotelCard(
     }
 }
 
+/**
+ * Offline-ready architectural thumbnail depicting a luxury 5-star hotel silhouette
+ * tailored by destination palette (riverside tower, heritage opera, pine villa, coastal resort).
+ */
+@Composable
+private fun HotelArchitectureThumbnail(
+    city: String,
+    modifier: Modifier = Modifier,
+) {
+    val skyColors = remember(city) {
+        when {
+            city.contains("Hà Nội") -> listOf(Color(0xFF1E293B), Color(0xFF475569))
+            city.contains("Đà Lạt") -> listOf(Color(0xFF0F172A), Color(0xFF0D9488))
+            city.contains("Nha Trang") || city.contains("Phú Quốc") ->
+                listOf(Color(0xFF0F172A), Color(0xFF0284C7))
+            else -> listOf(Color(0xFF0F172A), Color(0xFF1E3A8A))
+        }
+    }
+
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+
+        // Sky backdrop
+        drawRect(
+            brush = Brush.verticalGradient(skyColors),
+            size = size,
+        )
+
+        // Warm champagne moon / ambient glow
+        drawCircle(
+            color = ChampagneLight.copy(alpha = 0.85f),
+            radius = w * 0.10f,
+            center = Offset(w * 0.78f, h * 0.24f),
+        )
+
+        // Left wing building
+        drawRoundRect(
+            color = Color(0xFF1E293B),
+            topLeft = Offset(w * 0.14f, h * 0.42f),
+            size = Size(w * 0.28f, h * 0.46f),
+            cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx()),
+        )
+
+        // Center grand luxury tower
+        drawRoundRect(
+            color = Color(0xFF0F172A),
+            topLeft = Offset(w * 0.34f, h * 0.24f),
+            size = Size(w * 0.34f, h * 0.64f),
+            cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
+        )
+
+        // Right wing building
+        drawRoundRect(
+            color = Color(0xFF334155),
+            topLeft = Offset(w * 0.62f, h * 0.48f),
+            size = Size(w * 0.24f, h * 0.40f),
+            cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx()),
+        )
+
+        // Illuminated golden suite windows on main tower
+        for (row in 0..3) {
+            for (col in 0..1) {
+                drawRoundRect(
+                    color = ChampagneLight.copy(alpha = if ((row + col) % 2 == 0) 0.9f else 0.55f),
+                    topLeft = Offset(w * (0.40f + col * 0.13f), h * (0.31f + row * 0.11f)),
+                    size = Size(w * 0.08f, h * 0.055f),
+                    cornerRadius = CornerRadius(1.dp.toPx(), 1.dp.toPx()),
+                )
+            }
+        }
+
+        // Reflective pool / infinity edge at bottom
+        drawRect(
+            brush = Brush.horizontalGradient(
+                listOf(Color(0xFF38BDF8).copy(alpha = 0.45f), ChampagneLight.copy(alpha = 0.35f))
+            ),
+            topLeft = Offset(0f, h * 0.86f),
+            size = Size(w, h * 0.14f),
+        )
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HotelBookingDialog(
+private fun HotelBookingBottomSheet(
     hotel: HotelEntity,
     uiState: HotelBookingUiState,
     currencyFormat: NumberFormat,
     onGuestNameChanged: (String) -> Unit,
     onNightsChanged: (Int) -> Unit,
     onRoomTypeChanged: (String) -> Unit,
-    onAccountSelected: (com.mebanking.app.domain.model.Account) -> Unit,
+    onAccountSelected: (Account) -> Unit,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val roomTypes = listOf("Deluxe King", "Executive Suite", "Presidential Suite (+30%)")
-    val totalAmount = hotel.pricePerNight * uiState.nights
+    val checkInOptions = listOf("Hôm nay (27/11)", "Ngày mai (28/11)", "Cuối tuần (29/11)")
+    var selectedCheckInIdx by remember { mutableIntStateOf(0) }
 
-    AlertDialog(
+    val eligibleAccounts = remember(uiState.accounts) {
+        val checking = uiState.accounts.filter { it.accountType == AccountType.CHECKING }
+        checking.ifEmpty { uiState.accounts }
+    }
+    val activeAccount = uiState.selectedAccount ?: eligibleAccounts.firstOrNull()
+    val unitPrice = if (uiState.roomType.contains("+30%")) {
+        (hotel.pricePerNight * 1.3).toLong()
+    } else {
+        hotel.pricePerNight
+    }
+    val totalAmount = unitPrice * uiState.nights
+
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        title = { Text("Đặt phòng — ${hotel.name}") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Địa chỉ: ${hotel.address}")
+        sheetState = sheetState,
+        containerColor = Color.White,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text(
+                text = "Đặt phòng • ${hotel.name}",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = MidnightNavy,
+            )
+            Text(
+                text = hotel.address,
+                fontSize = 12.sp,
+                color = CoolGray,
+            )
 
-                OutlinedTextField(
-                    value = uiState.guestName,
-                    onValueChange = onGuestNameChanged,
-                    label = { Text("Họ tên khách lưu trú") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+            // VIP Perk Highlight
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = Color(0xFFFEF3C7),
+                border = BorderStroke(0.8.dp, Color(0xFFFDE68A)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.WorkspacePremium,
+                        contentDescription = null,
+                        tint = ChampagneGold,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        text = "Ưu đãi VIP: Miễn phí nâng hạng phòng & nhận phòng sớm",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFFB45309),
+                    )
+                }
+            }
 
-                // Night Stepper
+            OutlinedTextField(
+                value = uiState.guestName,
+                onValueChange = onGuestNameChanged,
+                label = { Text("Họ tên khách lưu trú") },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = RoyalBlue,
+                    unfocusedBorderColor = GuillocheLine,
+                    focusedTextColor = MidnightNavy,
+                    unfocusedTextColor = MidnightNavy,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            // Check-in Date Pills
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.CalendarMonth,
+                        contentDescription = null,
+                        tint = RoyalBlue,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text("Ngày nhận phòng", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MidnightNavy)
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text("Số đêm lưu trú:", fontWeight = FontWeight.SemiBold)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedButton(onClick = { onNightsChanged(uiState.nights - 1) }) { Text("-") }
-                        Text(" ${uiState.nights} đêm ", fontWeight = FontWeight.Bold)
-                        OutlinedButton(onClick = { onNightsChanged(uiState.nights + 1) }) { Text("+") }
-                    }
-                }
-
-                // Room type picker
-                Text("Hạng phòng:", fontWeight = FontWeight.SemiBold)
-                var roomExpanded by remember { mutableStateOf(false) }
-                ExposedDropdownMenuBox(
-                    expanded = roomExpanded,
-                    onExpandedChange = { roomExpanded = it },
-                ) {
-                    OutlinedTextField(
-                        value = uiState.roomType,
-                        onValueChange = {},
-                        readOnly = true,
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = roomExpanded) },
-                        modifier = Modifier.fillMaxWidth().menuAnchor(),
-                    )
-                    ExposedDropdownMenu(
-                        expanded = roomExpanded,
-                        onDismissRequest = { roomExpanded = false },
-                    ) {
-                        roomTypes.forEach { type ->
-                            DropdownMenuItem(
-                                text = { Text(type) },
-                                onClick = {
-                                    onRoomTypeChanged(type)
-                                    roomExpanded = false
-                                },
+                    checkInOptions.forEachIndexed { idx, label ->
+                        val isSel = selectedCheckInIdx == idx
+                        Surface(
+                            onClick = { selectedCheckInIdx = idx },
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (isSel) MidnightNavy else Color(0xFFF8FAFC),
+                            border = if (isSel) null else BorderStroke(1.dp, GuillocheLine),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(
+                                text = label,
+                                fontSize = 11.5.sp,
+                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSel) Color.White else BodySlate,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
                             )
                         }
                     }
                 }
+            }
 
-                // Account picker
-                if (uiState.accounts.isNotEmpty()) {
-                    Text("Tài khoản thanh toán:", fontWeight = FontWeight.SemiBold)
-                    var accExpanded by remember { mutableStateOf(false) }
-                    ExposedDropdownMenuBox(
-                        expanded = accExpanded,
-                        onExpandedChange = { accExpanded = it },
+            // Nights Stepper
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Số đêm lưu trú", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = MidnightNavy)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Surface(
+                        onClick = { onNightsChanged(uiState.nights - 1) },
+                        shape = CircleShape,
+                        color = SoftBlueTint,
+                        modifier = Modifier.size(32.dp),
                     ) {
-                        OutlinedTextField(
-                            value = uiState.selectedAccount?.let { "${it.accountNumber} (${currencyFormat.format(it.balance)} VND)" } ?: "Chọn tài khoản",
-                            onValueChange = {},
-                            readOnly = true,
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = accExpanded) },
-                            modifier = Modifier.fillMaxWidth().menuAnchor(),
-                        )
-                        ExposedDropdownMenu(
-                            expanded = accExpanded,
-                            onDismissRequest = { accExpanded = false },
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.Remove, contentDescription = "Giảm", tint = RoyalBlue, modifier = Modifier.size(16.dp))
+                        }
+                    }
+                    Text(
+                        text = "${uiState.nights} đêm",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MidnightNavy,
+                    )
+                    Surface(
+                        onClick = { onNightsChanged(uiState.nights + 1) },
+                        shape = CircleShape,
+                        color = SoftBlueTint,
+                        modifier = Modifier.size(32.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.Add, contentDescription = "Tăng", tint = RoyalBlue, modifier = Modifier.size(16.dp))
+                        }
+                    }
+                }
+            }
+
+            // Room Type Selector
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Hạng phòng", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MidnightNavy)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(roomTypes) { type ->
+                        val isSel = uiState.roomType == type
+                        Surface(
+                            onClick = { onRoomTypeChanged(type) },
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isSel) SoftBlueTint else Color(0xFFF8FAFC),
+                            border = BorderStroke(
+                                width = if (isSel) 1.4.dp else 1.dp,
+                                color = if (isSel) RoyalBlue else GuillocheLine,
+                            ),
                         ) {
-                            uiState.accounts.forEach { acc ->
-                                DropdownMenuItem(
-                                    text = { Text("${acc.accountNumber} — ${currencyFormat.format(acc.balance)} VND") },
-                                    onClick = {
-                                        onAccountSelected(acc)
-                                        accExpanded = false
-                                    },
+                            Text(
+                                text = type,
+                                fontSize = 12.sp,
+                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSel) RoyalBlue else BodySlate,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Payment Source Selector
+            if (eligibleAccounts.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Nguồn tiền thanh toán", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MidnightNavy)
+                    eligibleAccounts.forEach { acc ->
+                        val isSel = activeAccount?.id == acc.id
+                        Surface(
+                            onClick = { onAccountSelected(acc) },
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (isSel) SoftBlueTint else Color(0xFFF8FAFC),
+                            border = BorderStroke(
+                                width = if (isSel) 1.4.dp else 1.dp,
+                                color = if (isSel) RoyalBlue else GuillocheLine,
+                            ),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = if (isSel) Icons.Rounded.Check else Icons.Rounded.AccountBalanceWallet,
+                                    contentDescription = null,
+                                    tint = RoyalBlue,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Text(
+                                    text = "${acc.accountType.label()} (••${acc.accountNumber.takeLast(4)})",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MidnightNavy,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    text = "${currencyFormat.format(acc.balance)} ₫",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = RoyalBlue,
                                 )
                             }
                         }
                     }
                 }
+            }
 
+            HorizontalDivider(color = GuillocheLine)
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Tổng thanh toán", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = BodySlate)
                 Text(
-                    "Tổng tiền: ${currencyFormat.format(totalAmount)} VND",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
+                    text = "${currencyFormat.format(totalAmount)} ₫",
+                    style = TextStyle(
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = RoyalBlue,
+                        fontFeatureSettings = "tnum",
+                    ),
                 )
             }
-        },
-        confirmButton = {
+
             Button(
                 onClick = onConfirm,
-                enabled = !uiState.isLoading && uiState.selectedAccount != null && uiState.guestName.isNotBlank(),
+                enabled = !uiState.isLoading && activeAccount != null && uiState.guestName.isNotBlank(),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = RoyalBlue,
+                    contentColor = Color.White,
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp),
             ) {
-                if (uiState.isLoading) CircularProgressIndicator(modifier = Modifier.size(16.dp)) else Text("Xác nhận & Trả tiền")
+                if (uiState.isLoading) {
+                    CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+                } else {
+                    Text(
+                        text = "Xác nhận & Thanh toán",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                    )
+                }
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Hủy") }
-        },
-    )
+        }
+    }
 }
