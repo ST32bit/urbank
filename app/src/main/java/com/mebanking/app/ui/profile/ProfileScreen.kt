@@ -32,11 +32,14 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.BrightnessAuto
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Diamond
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Speed
@@ -89,6 +92,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mebanking.app.MEbankingApplication
 import com.mebanking.app.domain.util.CurrencyFormatter
+import com.mebanking.app.ui.theme.ThemeMode
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -196,7 +200,16 @@ fun ProfileScreen(
                     )
                 }
 
-                // 4. Thiết bị tin cậy
+                // 4. Thẻ "Cài đặt Diện mạo & Giao diện" (Sáng / Tối / Hệ thống)
+                item {
+                    ThemeSettingsCard(
+                        selectedMode = uiState.themeMode,
+                        onSelectMode = viewModel::setThemeMode,
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                }
+
+                // 5. Thiết bị tin cậy
                 item {
                     LuxuryWhiteSectionCard(
                         title = "Thiết bị đăng nhập (${uiState.trustedDevices.size})",
@@ -725,6 +738,77 @@ fun SecurityAuthCard(
             checked = uiState.isPrivacyModeEnabled,
             onCheckedChange = onTogglePrivacy,
         )
+    }
+}
+
+@Composable
+fun ThemeSettingsCard(
+    selectedMode: ThemeMode,
+    onSelectMode: (ThemeMode) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LuxuryWhiteSectionCard(
+        title = "Cài đặt Diện mạo & Giao diện",
+        modifier = modifier,
+    ) {
+        Text(
+            text = "Chế độ hiển thị ứng dụng",
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            color = MidnightNavy,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = "Chọn giao diện sáng, tối hoặc đồng bộ tự động theo hệ điều hành:",
+            fontSize = 12.sp,
+            color = SlateText,
+        )
+        Spacer(Modifier.height(12.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            ThemeMode.entries.forEach { mode ->
+                val isSelected = selectedMode == mode
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (isSelected) Color(0xFFEFF6FF) else Color(0xFFF8FAFC),
+                    border = BorderStroke(
+                        width = if (isSelected) 1.5.dp else 1.dp,
+                        color = if (isSelected) RoyalBlue else CardBorder,
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable { onSelectMode(mode) },
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.padding(vertical = 12.dp, horizontal = 4.dp),
+                    ) {
+                        val modeIcon = when (mode) {
+                            ThemeMode.LIGHT -> Icons.Rounded.LightMode
+                            ThemeMode.DARK -> Icons.Rounded.DarkMode
+                            ThemeMode.SYSTEM -> Icons.Rounded.BrightnessAuto
+                        }
+                        Icon(
+                            imageVector = modeIcon,
+                            contentDescription = mode.displayName,
+                            tint = if (isSelected) RoyalBlue else SlateText,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = mode.displayName,
+                            fontSize = 12.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isSelected) RoyalBlue else MidnightNavy,
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
