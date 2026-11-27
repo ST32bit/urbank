@@ -22,24 +22,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AccountBalance
@@ -47,6 +31,19 @@ import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.ShoppingBag
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -57,8 +54,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -70,9 +70,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mebanking.app.domain.model.AmortizationRow
 import com.mebanking.app.domain.model.LoanInterestMethod
 import com.mebanking.app.domain.util.CurrencyFormatter
-import com.mebanking.app.ui.theme.ForestPrimary
-import com.mebanking.app.ui.theme.MintNeon
 import java.util.Locale
+
+// Light-First Private Banking Palette
+private val IceGrayBg = Color(0xFFF1F5F9)
+private val CardBorder = Color(0xFFE2E8F0)
+private val MidnightNavy = Color(0xFF0F172A)
+private val RoyalBlue = Color(0xFF1E3A8A)
+private val VibrantBlue = Color(0xFF2563EB)
+private val CoolGray = Color(0xFF64748B)
+private val SoftBlueTint = Color(0xFFEFF6FF)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -84,48 +91,57 @@ fun LoanCalculatorScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            text = "Dự toán Khoản vay EMI",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 18.sp,
-                        )
-                        Text(
-                            text = "Tính lãi & Lịch trả nợ hàng tháng",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(imageVector = Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Quay lại")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                ),
-            )
+            Column(modifier = Modifier.background(Color.White)) {
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text(
+                                text = "Dự toán Khoản vay EMI",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 18.sp,
+                                color = MidnightNavy,
+                            )
+                            Text(
+                                text = "Tính lãi & Lịch trả nợ hàng tháng",
+                                fontSize = 12.sp,
+                                color = CoolGray,
+                            )
+                        }
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onNavigateBack) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = "Quay lại",
+                                tint = MidnightNavy,
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.White,
+                    ),
+                )
+                HorizontalDivider(color = CardBorder, thickness = 0.8.dp)
+            }
         },
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = IceGrayBg,
     ) { paddingValues ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues),
+                .padding(paddingValues)
+                .background(IceGrayBg),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            // 1. Presets Row
+            // 1. Presets Row (Smooth Pill Chips)
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         text = "Gói vay tham khảo nhanh",
-                        style = MaterialTheme.typography.titleSmall,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onBackground,
+                        color = MidnightNavy,
                     )
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(uiState.presets, key = { it.id }) { preset ->
@@ -140,10 +156,10 @@ fun LoanCalculatorScreen(
                             Surface(
                                 onClick = { viewModel.onPresetSelected(preset) },
                                 shape = RoundedCornerShape(50),
-                                color = if (selected) ForestPrimary else MaterialTheme.colorScheme.surface,
-                                border = if (selected) null else BorderStroke(
-                                    0.8.dp,
-                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
+                                color = if (selected) RoyalBlue else Color.White,
+                                border = BorderStroke(
+                                    width = 0.8.dp,
+                                    color = if (selected) RoyalBlue else CardBorder,
                                 ),
                             ) {
                                 Row(
@@ -154,14 +170,14 @@ fun LoanCalculatorScreen(
                                     Icon(
                                         imageVector = presetIcon,
                                         contentDescription = null,
-                                        tint = if (selected) Color.White else MaterialTheme.colorScheme.primary,
+                                        tint = if (selected) Color.White else CoolGray,
                                         modifier = Modifier.size(16.dp),
                                     )
                                     Text(
                                         text = preset.title,
                                         fontSize = 13.sp,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+                                        color = if (selected) Color.White else MidnightNavy,
                                     )
                                 }
                             }
@@ -170,7 +186,7 @@ fun LoanCalculatorScreen(
                 }
             }
 
-            // 2. Hero Summary Card with Donut Chart
+            // 2. Hero Summary Card with Deep Waves & Gradient Gauge
             item {
                 LoanSummaryHeroCard(
                     uiState = uiState,
@@ -181,24 +197,26 @@ fun LoanCalculatorScreen(
             // 3. Input Parameters Card
             item {
                 Card(
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    border = BorderStroke(1.dp, CardBorder),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp),
+                            .padding(18.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         Text(
                             text = "Thông số khoản vay",
-                            style = MaterialTheme.typography.titleMedium,
+                            fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
+                            color = MidnightNavy,
                         )
 
                         // Principal Amount Input + Slider
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -206,45 +224,77 @@ fun LoanCalculatorScreen(
                             ) {
                                 Text(
                                     text = "Số tiền cần vay",
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontSize = 13.5.sp,
                                     fontWeight = FontWeight.Medium,
+                                    color = MidnightNavy,
                                 )
                                 Text(
                                     text = CurrencyFormatter.formatVnd(uiState.parsedAmount),
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary,
+                                    color = RoyalBlue,
                                 )
                             }
-                            OutlinedTextField(
-                                value = uiState.amountInput,
-                                onValueChange = viewModel::onAmountChanged,
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                label = { Text("Nhập số tiền (VND)") },
-                                modifier = Modifier.fillMaxWidth(),
+
+                            // Clean light-gray natural input box
+                            Surface(
                                 shape = RoundedCornerShape(12.dp),
-                            )
+                                color = IceGrayBg,
+                                border = BorderStroke(0.8.dp, CardBorder),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(horizontal = 14.dp),
+                                    contentAlignment = Alignment.CenterStart,
+                                ) {
+                                    if (uiState.amountInput.isEmpty()) {
+                                        Text(
+                                            text = "Nhập số tiền (VND)",
+                                            fontSize = 14.sp,
+                                            color = CoolGray,
+                                        )
+                                    }
+                                    BasicTextField(
+                                        value = uiState.amountInput,
+                                        onValueChange = viewModel::onAmountChanged,
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                        textStyle = TextStyle(
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MidnightNavy,
+                                        ),
+                                        cursorBrush = SolidColor(RoyalBlue),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
+                            }
+
                             val amountMillions = (uiState.parsedAmount / 1_000_000L).toFloat().coerceIn(10f, 5_000f)
                             Slider(
                                 value = amountMillions,
                                 onValueChange = viewModel::onAmountSliderChanged,
                                 valueRange = 10f..5_000f,
                                 colors = SliderDefaults.colors(
-                                    thumbColor = MaterialTheme.colorScheme.primary,
-                                    activeTrackColor = MaterialTheme.colorScheme.primary,
+                                    thumbColor = RoyalBlue,
+                                    activeTrackColor = VibrantBlue,
+                                    inactiveTrackColor = CardBorder,
                                 ),
                             )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
-                                Text("10 triệu", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text("5 tỷ VND", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("10 triệu", fontSize = 11.sp, color = CoolGray)
+                                Text("5 tỷ VND", fontSize = 11.sp, color = CoolGray)
                             }
                         }
 
-                        HorizontalDivider()
+                        HorizontalDivider(color = CardBorder)
 
                         // Loan Term Slider
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -254,8 +304,9 @@ fun LoanCalculatorScreen(
                             ) {
                                 Text(
                                     text = "Thời hạn vay",
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontSize = 13.5.sp,
                                     fontWeight = FontWeight.Medium,
+                                    color = MidnightNavy,
                                 )
                                 val years = uiState.termMonths / 12
                                 val remMonths = uiState.termMonths % 12
@@ -269,9 +320,9 @@ fun LoanCalculatorScreen(
                                 }
                                 Text(
                                     text = termText,
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary,
+                                    color = RoyalBlue,
                                 )
                             }
                             Slider(
@@ -279,20 +330,21 @@ fun LoanCalculatorScreen(
                                 onValueChange = { viewModel.onTermMonthsChanged(it.toInt()) },
                                 valueRange = 3f..300f,
                                 colors = SliderDefaults.colors(
-                                    thumbColor = MaterialTheme.colorScheme.primary,
-                                    activeTrackColor = MaterialTheme.colorScheme.primary,
+                                    thumbColor = RoyalBlue,
+                                    activeTrackColor = VibrantBlue,
+                                    inactiveTrackColor = CardBorder,
                                 ),
                             )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
-                                Text("3 tháng", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text("25 năm (300 tháng)", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("3 tháng", fontSize = 11.sp, color = CoolGray)
+                                Text("25 năm (300 tháng)", fontSize = 11.sp, color = CoolGray)
                             }
                         }
 
-                        HorizontalDivider()
+                        HorizontalDivider(color = CardBorder)
 
                         // Interest Rate Slider
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -302,12 +354,13 @@ fun LoanCalculatorScreen(
                             ) {
                                 Text(
                                     text = "Lãi suất ưu đãi",
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontSize = 13.5.sp,
                                     fontWeight = FontWeight.Medium,
+                                    color = MidnightNavy,
                                 )
                                 Text(
                                     text = String.format(Locale.US, "%.1f%%/năm", uiState.annualRatePercent),
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = Color(0xFFD97706),
                                 )
@@ -318,40 +371,42 @@ fun LoanCalculatorScreen(
                                 valueRange = 2.0f..20.0f,
                                 colors = SliderDefaults.colors(
                                     thumbColor = Color(0xFFD97706),
-                                    activeTrackColor = Color(0xFFD97706),
+                                    activeTrackColor = Color(0xFFF59E0B),
+                                    inactiveTrackColor = CardBorder,
                                 ),
                             )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
-                                Text("2.0%/năm", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text("20.0%/năm", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("2.0%/năm", fontSize = 11.sp, color = CoolGray)
+                                Text("20.0%/năm", fontSize = 11.sp, color = CoolGray)
                             }
                         }
 
-                        HorizontalDivider()
+                        HorizontalDivider(color = CardBorder)
 
                         // Method Selector
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
                                 text = "Phương thức tính lãi",
-                                style = MaterialTheme.typography.bodyMedium,
+                                fontSize = 13.5.sp,
                                 fontWeight = FontWeight.Medium,
+                                color = MidnightNavy,
                             )
                             LoanInterestMethod.entries.forEach { method ->
                                 val selected = uiState.method == method
                                 Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = if (selected) SoftBlueTint else Color(0xFFF8FAFC),
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .border(
-                                            width = if (selected) 1.2.dp else 0.8.dp,
-                                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                                            shape = RoundedCornerShape(12.dp),
+                                            width = if (selected) 1.4.dp else 1.dp,
+                                            color = if (selected) RoyalBlue else CardBorder,
+                                            shape = RoundedCornerShape(14.dp),
                                         )
-                                        .clip(RoundedCornerShape(12.dp))
+                                        .clip(RoundedCornerShape(14.dp))
                                         .clickable { viewModel.onMethodSelected(method) },
                                 ) {
                                     Row(
@@ -363,22 +418,19 @@ fun LoanCalculatorScreen(
                                             modifier = Modifier
                                                 .size(18.dp)
                                                 .clip(CircleShape)
-                                                .background(
-                                                    if (selected) MaterialTheme.colorScheme.primary
-                                                    else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
-                                                ),
+                                                .background(if (selected) RoyalBlue else Color(0xFFCBD5E1)),
                                         )
                                         Column {
                                             Text(
                                                 text = method.displayName,
                                                 fontWeight = FontWeight.SemiBold,
                                                 fontSize = 14.sp,
-                                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                                color = if (selected) RoyalBlue else MidnightNavy,
                                             )
                                             Text(
                                                 text = method.subtitle,
                                                 fontSize = 12.sp,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                color = CoolGray,
                                             )
                                         }
                                     }
@@ -389,18 +441,19 @@ fun LoanCalculatorScreen(
                 }
             }
 
-            // 4. Preview First 5 Months Schedule
+            // 4. Preview First 6 Months Schedule
             if (uiState.result.schedule.isNotEmpty()) {
                 item {
                     Card(
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                        shape = RoundedCornerShape(22.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        border = BorderStroke(1.dp, CardBorder),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(16.dp),
+                                .padding(18.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             Row(
@@ -410,21 +463,28 @@ fun LoanCalculatorScreen(
                             ) {
                                 Text(
                                     text = "Lịch trả nợ (6 kỳ đầu tiên)",
-                                    style = MaterialTheme.typography.titleMedium,
+                                    fontSize = 15.5.sp,
                                     fontWeight = FontWeight.Bold,
+                                    color = MidnightNavy,
                                 )
                                 OutlinedButton(
                                     onClick = { viewModel.onShowFullScheduleDialog(true) },
+                                    border = BorderStroke(1.dp, CardBorder),
                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                                 ) {
-                                    Text("Xem tất cả (${uiState.result.schedule.size} kỳ)", fontSize = 12.sp)
+                                    Text(
+                                        text = "Xem tất cả (${uiState.result.schedule.size} kỳ)",
+                                        fontSize = 12.sp,
+                                        color = RoyalBlue,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
                                 }
                             }
 
                             ScheduleTableHeader()
                             uiState.result.schedule.take(6).forEach { row ->
                                 ScheduleTableRow(row)
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                                HorizontalDivider(color = CardBorder.copy(alpha = 0.6f))
                             }
                         }
                     }
@@ -447,8 +507,8 @@ private fun LoanSummaryHeroCard(
     onViewSchedule: () -> Unit,
 ) {
     val result = uiState.result
-    val principalColor = Color(0xFF34D399)
-    val interestColor = Color(0xFFFBBF24)
+    val principalDot = Color(0xFF2DD4BF)
+    val interestDot = Color(0xFFFBBF24)
 
     Box(
         modifier = Modifier
@@ -456,21 +516,36 @@ private fun LoanSummaryHeroCard(
             .clip(RoundedCornerShape(24.dp))
             .background(
                 Brush.linearGradient(
-                    colors = listOf(
-                        Color(0xFF312E81),
-                        Color(0xFF4338CA),
-                        Color(0xFF4F46E5),
-                    )
+                    colors = listOf(MidnightNavy, RoyalBlue)
                 )
-            )
-            .border(
-                width = 1.dp,
-                color = Color.White.copy(alpha = 0.16f),
-                shape = RoundedCornerShape(24.dp),
-            )
-            .padding(20.dp),
+            ),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        // Subtle submerged wave pattern
+        Canvas(modifier = Modifier.matchParentSize()) {
+            val w = size.width
+            val h = size.height
+            for (i in 0..3) {
+                val yBase = h * (0.30f + i * 0.16f)
+                val wave = Path().apply {
+                    moveTo(0f, yBase)
+                    cubicTo(
+                        w * 0.30f, yBase - h * 0.12f,
+                        w * 0.70f, yBase + h * 0.14f,
+                        w, yBase - h * 0.05f,
+                    )
+                }
+                drawPath(
+                    path = wave,
+                    color = Color.White.copy(alpha = 0.06f),
+                    style = Stroke(width = 1.2.dp.toPx()),
+                )
+            }
+        }
+
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -488,40 +563,45 @@ private fun LoanSummaryHeroCard(
                     Text(
                         text = CurrencyFormatter.formatVnd(result.firstMonthPayment),
                         color = Color.White,
-                        fontSize = 26.sp,
+                        fontSize = 27.sp,
                         fontWeight = FontWeight.ExtraBold,
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
                         text = "Kỳ đầu tiên · ${uiState.termMonths} tháng",
-                        color = Color.White.copy(alpha = 0.80f),
+                        color = Color.White.copy(alpha = 0.78f),
                         fontSize = 12.sp,
                     )
                 }
 
-                // Donut Chart
+                // Sleek Thin Gradient Gauge (Emerald -> Blue)
                 Box(
                     modifier = Modifier.size(92.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Canvas(modifier = Modifier.size(84.dp)) {
-                        val strokeWidth = 13.dp.toPx()
-                        val principalSweep = result.principalRatio * 360f
-                        val interestSweep = result.interestRatio * 360f
+                        val strokeWidth = 9.5.dp.toPx()
+                        val principalSweep = (result.principalRatio * 360f).coerceIn(0f, 360f)
 
+                        // Soft track ring
+                        drawCircle(
+                            color = Color.White.copy(alpha = 0.15f),
+                            style = Stroke(width = strokeWidth),
+                        )
+
+                        // Gradient Principal Arc
                         drawArc(
-                            color = principalColor,
+                            brush = Brush.sweepGradient(
+                                colors = listOf(
+                                    Color(0xFF2DD4BF),
+                                    Color(0xFF38BDF8),
+                                    Color(0xFF3B82F6),
+                                )
+                            ),
                             startAngle = -90f,
                             sweepAngle = principalSweep,
                             useCenter = false,
-                            style = Stroke(width = strokeWidth, cap = StrokeCap.Butt),
-                        )
-                        drawArc(
-                            color = interestColor,
-                            startAngle = -90f + principalSweep,
-                            sweepAngle = interestSweep,
-                            useCenter = false,
-                            style = Stroke(width = strokeWidth, cap = StrokeCap.Butt),
+                            style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
                         )
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -529,26 +609,27 @@ private fun LoanSummaryHeroCard(
                             text = "${(result.principalRatio * 100).toInt()}%",
                             color = Color.White,
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = 14.sp,
+                            fontSize = 15.sp,
                         )
                         Text(
                             text = "Gốc",
-                            color = Color.White.copy(alpha = 0.78f),
+                            color = Color.White.copy(alpha = 0.75f),
                             fontSize = 10.sp,
                         )
                     }
                 }
             }
 
+            // Frosted Glass Metric Tiles
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Surface(
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(14.dp),
-                    color = Color.White.copy(alpha = 0.12f),
-                    border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.18f)),
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color.White.copy(alpha = 0.10f),
+                    border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.16f)),
                 ) {
                     Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
                         Row(
@@ -557,9 +638,9 @@ private fun LoanSummaryHeroCard(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(8.dp)
+                                    .size(7.dp)
                                     .clip(CircleShape)
-                                    .background(principalColor)
+                                    .background(principalDot),
                             )
                             Text(
                                 text = "Tiền gốc vay",
@@ -579,9 +660,9 @@ private fun LoanSummaryHeroCard(
                 }
                 Surface(
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(14.dp),
-                    color = Color.White.copy(alpha = 0.12f),
-                    border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.18f)),
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color.White.copy(alpha = 0.10f),
+                    border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.16f)),
                 ) {
                     Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
                         Row(
@@ -590,9 +671,9 @@ private fun LoanSummaryHeroCard(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(8.dp)
+                                    .size(7.dp)
                                     .clip(CircleShape)
-                                    .background(interestColor)
+                                    .background(interestDot),
                             )
                             Text(
                                 text = "Tổng lãi dự kiến",
@@ -612,32 +693,25 @@ private fun LoanSummaryHeroCard(
                 }
             }
 
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = Color.White.copy(alpha = 0.16f),
-                border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.22f)),
+            HorizontalDivider(color = Color.White.copy(alpha = 0.14f), thickness = 0.8.dp)
+
+            Row(
                 modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "Tổng gốc + lãi phải trả",
-                        color = Color.White.copy(alpha = 0.92f),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                    )
-                    Text(
-                        text = CurrencyFormatter.formatVnd(result.totalPayment),
-                        color = Color(0xFF6EE7B7),
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                    )
-                }
+                Text(
+                    text = "Tổng gốc + lãi phải trả",
+                    color = Color.White.copy(alpha = 0.88f),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+                Text(
+                    text = CurrencyFormatter.formatVnd(result.totalPayment),
+                    color = Color.White,
+                    fontSize = 15.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                )
             }
 
             Button(
@@ -647,13 +721,14 @@ private fun LoanSummaryHeroCard(
                     .height(46.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color.White,
-                    contentColor = ForestPrimary,
+                    contentColor = RoyalBlue,
                 ),
                 shape = RoundedCornerShape(50),
             ) {
                 Icon(
                     imageVector = Icons.Rounded.CalendarMonth,
                     contentDescription = null,
+                    tint = RoyalBlue,
                     modifier = Modifier.size(18.dp),
                 )
                 Spacer(Modifier.width(8.dp))
@@ -661,6 +736,7 @@ private fun LoanSummaryHeroCard(
                     text = "Xem bảng lịch trả nợ chi tiết",
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp,
+                    color = RoyalBlue,
                 )
             }
         }
@@ -672,17 +748,14 @@ private fun ScheduleTableHeader() {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(
-                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                RoundedCornerShape(8.dp),
-            )
+            .background(IceGrayBg, RoundedCornerShape(8.dp))
             .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Kỳ", fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.weight(0.6f))
-        Text("Trả gốc", fontWeight = FontWeight.Bold, fontSize = 11.sp, textAlign = TextAlign.End, modifier = Modifier.weight(1.2f))
-        Text("Trả lãi", fontWeight = FontWeight.Bold, fontSize = 11.sp, textAlign = TextAlign.End, modifier = Modifier.weight(1.1f))
-        Text("Dư nợ cuối", fontWeight = FontWeight.Bold, fontSize = 11.sp, textAlign = TextAlign.End, modifier = Modifier.weight(1.3f))
+        Text("Kỳ", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = MidnightNavy, modifier = Modifier.weight(0.6f))
+        Text("Trả gốc", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = MidnightNavy, textAlign = TextAlign.End, modifier = Modifier.weight(1.2f))
+        Text("Trả lãi", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = MidnightNavy, textAlign = TextAlign.End, modifier = Modifier.weight(1.1f))
+        Text("Dư nợ cuối", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = MidnightNavy, textAlign = TextAlign.End, modifier = Modifier.weight(1.3f))
     }
 }
 
@@ -698,12 +771,13 @@ private fun ScheduleTableRow(row: AmortizationRow) {
             text = "T${row.month}",
             fontWeight = FontWeight.SemiBold,
             fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.primary,
+            color = RoyalBlue,
             modifier = Modifier.weight(0.6f),
         )
         Text(
             text = CurrencyFormatter.formatVnd(row.principalPayment).replace(" đ", ""),
             fontSize = 11.sp,
+            color = MidnightNavy,
             textAlign = TextAlign.End,
             modifier = Modifier.weight(1.2f),
         )
@@ -718,6 +792,7 @@ private fun ScheduleTableRow(row: AmortizationRow) {
             text = CurrencyFormatter.formatVnd(row.remainingBalance).replace(" đ", ""),
             fontSize = 11.sp,
             fontWeight = FontWeight.Medium,
+            color = MidnightNavy,
             textAlign = TextAlign.End,
             modifier = Modifier.weight(1.3f),
         )
@@ -738,7 +813,7 @@ private fun FullScheduleDialog(
                 .fillMaxSize()
                 .padding(16.dp),
             shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface,
+            color = Color.White,
         ) {
             Column(
                 modifier = Modifier
@@ -753,17 +828,18 @@ private fun FullScheduleDialog(
                     Column {
                         Text(
                             text = "Lịch trả nợ chi tiết",
-                            style = MaterialTheme.typography.titleLarge,
+                            fontSize = 19.sp,
                             fontWeight = FontWeight.Bold,
+                            color = MidnightNavy,
                         )
                         Text(
                             text = "Đơn vị: VND • Tổng cộng ${schedule.size} kỳ thanh toán",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 12.sp,
+                            color = CoolGray,
                         )
                     }
                     IconButton(onClick = onDismiss) {
-                        Text("✕", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text("✕", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MidnightNavy)
                     }
                 }
 
@@ -776,7 +852,7 @@ private fun FullScheduleDialog(
                 ) {
                     items(schedule, key = { it.month }) { row ->
                         ScheduleTableRow(row)
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                        HorizontalDivider(color = CardBorder.copy(alpha = 0.6f))
                     }
                 }
             }
