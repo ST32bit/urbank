@@ -1,6 +1,9 @@
 package com.mebanking.app.ui.navigation
 
+import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -121,6 +124,9 @@ fun BranchLocatorContent(
     var panOffset by remember { mutableStateOf(Offset.Zero) }
     var isListView by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val realMapController = remember { RealMapController() }
+    val hasInternet = remember(context) { isNetworkAvailable(context) }
+    var useLiveMap by remember(hasInternet) { mutableStateOf(hasInternet) }
 
     Box(modifier = modifier.fillMaxSize()) {
         if (isListView) {
@@ -220,25 +226,40 @@ fun BranchLocatorContent(
                 }
             }
         } else {
-            // 1. Edge-to-Edge Silver/Light Vector Map
-            OfflineMapView(
-                userLocation = uiState.userLocation,
-                roadGraph = uiState.roadGraph,
-                branches = uiState.branches,
-                selectedBranch = uiState.selectedBranch,
-                currentRoute = uiState.currentRoute,
-                onBranchClick = { branch ->
-                    onBranchSelected(branch)
-                    onNavigateToBranch(branch.branch.id)
-                },
-                zoom = zoom,
-                panOffset = panOffset,
-                onTransform = { zChange, pChange ->
-                    zoom = (zoom * zChange).coerceIn(MapProjection.MIN_ZOOM, MapProjection.MAX_ZOOM)
-                    panOffset += pChange
-                },
-                modifier = Modifier.fillMaxSize(),
-            )
+            // 1. Live OpenStreetMap (when online) or Offline Vector Map fallback
+            if (useLiveMap) {
+                RealMapView(
+                    userLocation = uiState.userLocation,
+                    branches = uiState.branches,
+                    selectedBranch = uiState.selectedBranch,
+                    currentRoute = uiState.currentRoute,
+                    onBranchClick = { branch ->
+                        onBranchSelected(branch)
+                        onNavigateToBranch(branch.branch.id)
+                    },
+                    controller = realMapController,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                OfflineMapView(
+                    userLocation = uiState.userLocation,
+                    roadGraph = uiState.roadGraph,
+                    branches = uiState.branches,
+                    selectedBranch = uiState.selectedBranch,
+                    currentRoute = uiState.currentRoute,
+                    onBranchClick = { branch ->
+                        onBranchSelected(branch)
+                        onNavigateToBranch(branch.branch.id)
+                    },
+                    zoom = zoom,
+                    panOffset = panOffset,
+                    onTransform = { zChange, pChange ->
+                        zoom = (zoom * zChange).coerceIn(MapProjection.MIN_ZOOM, MapProjection.MAX_ZOOM)
+                        panOffset += pChange
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
 
         // 2. Top Floating Search Card
@@ -257,18 +278,66 @@ fun BranchLocatorContent(
                 .fillMaxWidth(),
         )
 
+        // 2b. Map Mode Pill (Thực tế OSM / Offline Vector)
+        if (!isListView) {
+            Surface(
+                onClick = { useLiveMap = !useLiveMap },
+                shape = RoundedCornerShape(16.dp),
+                color = Color.White.copy(alpha = 0.94f),
+                border = BorderStroke(1.dp, CardBorder),
+                shadowElevation = 3.dp,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .statusBarsPadding()
+                    .padding(top = 148.dp, start = 16.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .background(
+                                color = if (useLiveMap) EmeraldText else CoolGray,
+                                shape = androidx.compose.foundation.shape.CircleShape,
+                            ),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = if (useLiveMap) "Bản đồ thực tế (OSM)" else "Bản đồ Offline",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MidnightNavy,
+                    )
+                }
+            }
+        }
+
         // 3. Floating Map Controls on right (positioned cleanly above bottom card)
         if (!isListView) {
             FloatingMapControls(
                 onZoomIn = {
-                    zoom = (zoom * 1.3f).coerceIn(MapProjection.MIN_ZOOM, MapProjection.MAX_ZOOM)
+                    if (useLiveMap) {
+                        realMapController.zoomIn()
+                    } else {
+                        zoom = (zoom * 1.3f).coerceIn(MapProjection.MIN_ZOOM, MapProjection.MAX_ZOOM)
+                    }
                 },
                 onZoomOut = {
-                    zoom = (zoom / 1.3f).coerceIn(MapProjection.MIN_ZOOM, MapProjection.MAX_ZOOM)
+                    if (useLiveMap) {
+                        realMapController.zoomOut()
+                    } else {
+                        zoom = (zoom / 1.3f).coerceIn(MapProjection.MIN_ZOOM, MapProjection.MAX_ZOOM)
+                    }
                 },
                 onRecenter = {
-                    zoom = 1.0f
-                    panOffset = Offset.Zero
+                    if (useLiveMap) {
+                        realMapController.recenter(uiState.userLocation)
+                    } else {
+                        zoom = 1.0f
+                        panOffset = Offset.Zero
+                    }
                 },
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
@@ -328,6 +397,13 @@ fun BranchLocatorContent(
             }
         }
     }
+}
+
+private fun isNetworkAvailable(context: Context): Boolean {
+    val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+    val network = cm.activeNetwork ?: return false
+    val caps = cm.getNetworkCapabilities(network) ?: return false
+    return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
 }
 
 @Composable

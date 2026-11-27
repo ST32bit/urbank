@@ -103,6 +103,9 @@ dependencies {
     implementation(libs.google.mlkit.barcode)
     implementation(libs.zxing.core)
 
+    // Real OpenStreetMap (osmdroid) alongside OfflineMapView
+    implementation(libs.osmdroid.android)
+
     // Unit & Room Testing
     testImplementation(libs.junit)
     testImplementation(libs.androidx.test.core)
