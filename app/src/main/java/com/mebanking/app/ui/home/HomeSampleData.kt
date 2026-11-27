@@ -55,6 +55,7 @@ data class ServiceTileConfig(
     val label: String,
     val icon: ImageVector,
     val badge: String? = null,
+    val accentColor: Color = Color(0xFF2563EB),
 )
 
 object HomeSampleData {
@@ -159,19 +160,25 @@ object HomeSampleData {
         ),
     )
 
+    // Vibrant, clean Private Banking jewel tones (automatically brightened on dark mode)
+    private val JewelSapphire = Color(0xFF2563EB)
+    private val JewelTeal = Color(0xFF059669)
+    private val JewelGold = Color(0xFFD97706)
+    private val JewelViolet = Color(0xFF7C3AED)
+
     val defaultServices = listOf(
-        ServiceTileConfig("withdraw", "Rút ATM", Icons.Rounded.LocalAtm),
-        ServiceTileConfig("bills", "Hóa đơn", Icons.Rounded.Bolt),
-        ServiceTileConfig("savings", "Tiết kiệm", Icons.Rounded.Savings, badge = "Hot"),
-        ServiceTileConfig("cards", "Quản lý thẻ", Icons.Rounded.CreditCard),
-        ServiceTileConfig("analytics", "Thống kê", Icons.Rounded.Analytics, badge = "Mới"),
-        ServiceTileConfig("rewards", "ME-Rewards", Icons.Rounded.CardGiftcard, badge = "Hot"),
-        ServiceTileConfig("beneficiaries", "Danh bạ", Icons.Rounded.Contacts),
-        ServiceTileConfig("loan", "Tính lãi vay", Icons.Rounded.Calculate),
-        ServiceTileConfig("fx", "Tỷ giá & Vàng", Icons.Rounded.CurrencyExchange),
-        ServiceTileConfig("split", "Chia bill", Icons.AutoMirrored.Rounded.CallSplit),
-        ServiceTileConfig("scheduled", "Định kỳ", Icons.AutoMirrored.Rounded.ScheduleSend),
-        ServiceTileConfig("branch", "Chi nhánh", Icons.Rounded.LocationOn),
+        ServiceTileConfig("withdraw", "Rút ATM", Icons.Rounded.LocalAtm, accentColor = JewelTeal),
+        ServiceTileConfig("bills", "Hóa đơn", Icons.Rounded.Bolt, accentColor = JewelGold),
+        ServiceTileConfig("savings", "Tiết kiệm", Icons.Rounded.Savings, badge = "Hot", accentColor = JewelSapphire),
+        ServiceTileConfig("cards", "Quản lý thẻ", Icons.Rounded.CreditCard, accentColor = JewelViolet),
+        ServiceTileConfig("analytics", "Thống kê", Icons.Rounded.Analytics, badge = "Mới", accentColor = JewelSapphire),
+        ServiceTileConfig("rewards", "ME-Rewards", Icons.Rounded.CardGiftcard, badge = "Hot", accentColor = JewelGold),
+        ServiceTileConfig("beneficiaries", "Danh bạ", Icons.Rounded.Contacts, accentColor = JewelViolet),
+        ServiceTileConfig("loan", "Tính lãi vay", Icons.Rounded.Calculate, accentColor = JewelTeal),
+        ServiceTileConfig("fx", "Tỷ giá & Vàng", Icons.Rounded.CurrencyExchange, accentColor = JewelGold),
+        ServiceTileConfig("split", "Chia bill", Icons.AutoMirrored.Rounded.CallSplit, accentColor = JewelViolet),
+        ServiceTileConfig("scheduled", "Định kỳ", Icons.AutoMirrored.Rounded.ScheduleSend, accentColor = JewelSapphire),
+        ServiceTileConfig("branch", "Chi nhánh", Icons.Rounded.LocationOn, accentColor = JewelTeal),
     )
 
     val aiSuggestions = listOf(

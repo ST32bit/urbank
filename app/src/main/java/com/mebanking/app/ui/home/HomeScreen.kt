@@ -1,11 +1,13 @@
 package com.mebanking.app.ui.home
 
 import android.animation.ValueAnimator
+import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
 import android.widget.Toast
+import androidx.core.view.WindowCompat
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -136,6 +138,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -1850,7 +1853,7 @@ private fun PrimaryDockItem(
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = if (isHero) Color.White else if (isDark) Color(0xFFE2E8F0) else accent,
+                tint = if (isHero) Color.White else adaptiveHomeIconTint(accent, isDark),
                 modifier = Modifier.size(23.dp),
             )
         }
@@ -2028,6 +2031,7 @@ private fun CompactGridAction(
         label = "gridScale",
     )
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val resolvedTint = adaptiveHomeIconTint(accentColor, isDark)
 
     Column(
         modifier = modifier
@@ -2052,12 +2056,10 @@ private fun CompactGridAction(
                 modifier = Modifier
                     .size(46.dp)
                     .clip(RoundedCornerShape(15.dp))
-                    .background(
-                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.68f else 0.50f)
-                    )
+                    .background(resolvedTint.copy(alpha = if (isDark) 0.14f else 0.10f))
                     .border(
                         width = 0.8.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f),
+                        color = resolvedTint.copy(alpha = if (isDark) 0.30f else 0.22f),
                         shape = RoundedCornerShape(15.dp),
                     ),
                 contentAlignment = Alignment.Center,
@@ -2065,12 +2067,8 @@ private fun CompactGridAction(
                 Icon(
                     imageVector = icon,
                     contentDescription = label,
-                    tint = if (isDark) {
-                        if (accentColor == Color(0xFF334155)) Color(0xFFCBD5E1) else accentColor.copy(alpha = 0.92f)
-                    } else {
-                        accentColor
-                    },
-                    modifier = Modifier.size(21.dp),
+                    tint = resolvedTint,
+                    modifier = Modifier.size(22.dp),
                 )
             }
             if (badge != null) {
@@ -2624,5 +2622,17 @@ private fun HomeScreenPreview() {
             ),
             onRetry = {},
         )
+    }
+}
+
+private fun adaptiveHomeIconTint(accent: Color, isDark: Boolean): Color {
+    if (!isDark) return accent
+    return when (accent) {
+        Color(0xFF2563EB), Color(0xFF1E40AF), Color(0xFF3D56FB) -> Color(0xFF60A5FA)
+        Color(0xFF059669), Color(0xFF0F766E) -> Color(0xFF34D399)
+        Color(0xFFD97706), Color(0xFFB45309) -> Color(0xFFFBBF24)
+        Color(0xFF7C3AED), Color(0xFF5E5CE6) -> Color(0xFFA78BFA)
+        Color(0xFF334155) -> Color(0xFFE2E8F0)
+        else -> accent
     }
 }
