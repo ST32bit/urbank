@@ -49,7 +49,7 @@ object DatabaseSeeder {
                 id = CUSTOMER_ID,
                 username = CUSTOMER_USERNAME,
                 passwordHash = customerPasswordHash,
-                fullName = "Nguyễn Văn Khách",
+                fullName = "Phạm Minh Quân",
                 email = "khach.nguyen@example.com",
                 phone = "0901234567",
                 role = Role.CUSTOMER,

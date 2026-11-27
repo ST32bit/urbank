@@ -254,7 +254,7 @@ class TransferViewModel(
         // 2. Simulated Auto-Lookup via Napas 24/7 or Internal Directory
         val state = _uiState.value
         val name = when {
-            trimmed == "100123456789" -> "NGUYỄN VĂN KHÁCH"
+            trimmed == "100123456789" -> "PHẠM MINH QUÂN"
             trimmed == "200123456789" -> "TRẦN VĂN B"
             trimmed == "999123456789" || trimmed == "9991-CHK" -> "LÊ CÁN BỘ"
             trimmed == "300123456789" || trimmed == "3001-CHK" -> "ME STORE TIỆN ÍCH"

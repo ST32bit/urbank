@@ -1,22 +1,5 @@
 package com.mebanking.app.ui.home
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.CallSplit
-import androidx.compose.material.icons.automirrored.rounded.ScheduleSend
-import androidx.compose.material.icons.rounded.Analytics
-import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.Calculate
-import androidx.compose.material.icons.rounded.CardGiftcard
-import androidx.compose.material.icons.rounded.Coffee
-import androidx.compose.material.icons.rounded.Contacts
-import androidx.compose.material.icons.rounded.CreditCard
-import androidx.compose.material.icons.rounded.CurrencyExchange
-import androidx.compose.material.icons.rounded.DirectionsCar
-import androidx.compose.material.icons.rounded.LocalAtm
-import androidx.compose.material.icons.rounded.LocationOn
-import androidx.compose.material.icons.rounded.Payments
-import androidx.compose.material.icons.rounded.Savings
-import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 
@@ -115,12 +98,12 @@ object HomeSampleData {
     val recentTransactions = listOf(
         RecentTransactionSample(
             id = "tx1",
-            title = "Chuyển khoản • Nguyễn Thị Mai",
+            title = "Chuyển khoản - NGUYEN THI LAN ANH",
             category = "Chuyển tiền nhanh 24/7",
             dateTime = "27/11/2026 · 01:12",
             amount = 2_500_000L,
             isIncome = false,
-            icon = Icons.Rounded.SwapHoriz,
+            icon = MEBankingIcons.Transfer,
         ),
         RecentTransactionSample(
             id = "tx2",
@@ -129,7 +112,7 @@ object HomeSampleData {
             dateTime = "25/11/2026 · 09:00",
             amount = 28_500_000L,
             isIncome = true,
-            icon = Icons.Rounded.Payments,
+            icon = MEBankingIcons.Banknote,
         ),
         RecentTransactionSample(
             id = "tx3",
@@ -138,7 +121,7 @@ object HomeSampleData {
             dateTime = "24/11/2026 · 19:45",
             amount = 847_000L,
             isIncome = false,
-            icon = Icons.Rounded.Bolt,
+            icon = MEBankingIcons.Zap,
         ),
         RecentTransactionSample(
             id = "tx4",
@@ -147,7 +130,7 @@ object HomeSampleData {
             dateTime = "24/11/2026 · 14:20",
             amount = 115_000L,
             isIncome = false,
-            icon = Icons.Rounded.Coffee,
+            icon = MEBankingIcons.Coffee,
         ),
         RecentTransactionSample(
             id = "tx5",
@@ -156,29 +139,28 @@ object HomeSampleData {
             dateTime = "23/11/2026 · 18:05",
             amount = 165_000L,
             isIncome = false,
-            icon = Icons.Rounded.DirectionsCar,
+            icon = MEBankingIcons.Car,
         ),
     )
 
-    // Vibrant, clean Private Banking jewel tones (automatically brightened on dark mode)
-    private val JewelSapphire = Color(0xFF2563EB)
-    private val JewelTeal = Color(0xFF059669)
-    private val JewelGold = Color(0xFFD97706)
-    private val JewelViolet = Color(0xFF7C3AED)
+    // Strictly 2 harmonized brand icon colors: Royal Sapphire (#1D4ED8) & Champagne Gold (#B45309)
+    private val IconSapphire = Color(0xFF1D4ED8)
+    private val IconGold = Color(0xFFB45309)
 
+    // Only 1 subtle badge ("6.8%") on the key wealth feature (Savings); zero loud red/green badges
     val defaultServices = listOf(
-        ServiceTileConfig("withdraw", "Rút ATM", Icons.Rounded.LocalAtm, accentColor = JewelTeal),
-        ServiceTileConfig("bills", "Hóa đơn", Icons.Rounded.Bolt, accentColor = JewelGold),
-        ServiceTileConfig("savings", "Tiết kiệm", Icons.Rounded.Savings, badge = "Hot", accentColor = JewelSapphire),
-        ServiceTileConfig("cards", "Quản lý thẻ", Icons.Rounded.CreditCard, accentColor = JewelViolet),
-        ServiceTileConfig("analytics", "Thống kê", Icons.Rounded.Analytics, badge = "Mới", accentColor = JewelSapphire),
-        ServiceTileConfig("rewards", "ME-Rewards", Icons.Rounded.CardGiftcard, badge = "Hot", accentColor = JewelGold),
-        ServiceTileConfig("beneficiaries", "Danh bạ", Icons.Rounded.Contacts, accentColor = JewelViolet),
-        ServiceTileConfig("loan", "Tính lãi vay", Icons.Rounded.Calculate, accentColor = JewelTeal),
-        ServiceTileConfig("fx", "Tỷ giá & Vàng", Icons.Rounded.CurrencyExchange, accentColor = JewelGold),
-        ServiceTileConfig("split", "Chia bill", Icons.AutoMirrored.Rounded.CallSplit, accentColor = JewelViolet),
-        ServiceTileConfig("scheduled", "Định kỳ", Icons.AutoMirrored.Rounded.ScheduleSend, accentColor = JewelSapphire),
-        ServiceTileConfig("branch", "Chi nhánh", Icons.Rounded.LocationOn, accentColor = JewelTeal),
+        ServiceTileConfig("withdraw", "Rút ATM", MEBankingIcons.Banknote, accentColor = IconSapphire),
+        ServiceTileConfig("bills", "Hóa đơn", MEBankingIcons.Zap, accentColor = IconSapphire),
+        ServiceTileConfig("savings", "Tiết kiệm", MEBankingIcons.Savings, badge = "6.8%", accentColor = IconSapphire),
+        ServiceTileConfig("cards", "Quản lý thẻ", MEBankingIcons.CreditCard, accentColor = IconSapphire),
+        ServiceTileConfig("analytics", "Thống kê", MEBankingIcons.Analytics, accentColor = IconSapphire),
+        ServiceTileConfig("rewards", "ME-Rewards", MEBankingIcons.Gift, accentColor = IconGold),
+        ServiceTileConfig("beneficiaries", "Danh bạ", MEBankingIcons.Users, accentColor = IconSapphire),
+        ServiceTileConfig("loan", "Tính lãi vay", MEBankingIcons.Calculator, accentColor = IconSapphire),
+        ServiceTileConfig("fx", "Tỷ giá & Vàng", MEBankingIcons.CurrencyExchange, accentColor = IconGold),
+        ServiceTileConfig("split", "Chia bill", MEBankingIcons.Split, accentColor = IconSapphire),
+        ServiceTileConfig("scheduled", "Định kỳ", MEBankingIcons.CalendarClock, accentColor = IconSapphire),
+        ServiceTileConfig("branch", "Chi nhánh", MEBankingIcons.MapPin, accentColor = IconSapphire),
     )
 
     val aiSuggestions = listOf(

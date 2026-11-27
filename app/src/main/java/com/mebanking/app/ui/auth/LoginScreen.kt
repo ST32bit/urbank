@@ -522,7 +522,7 @@ private fun DemoCredentialsCard(
             DemoProfileRow(
                 roleLabel = "Khách hàng cá nhân",
                 username = "customer1",
-                displayName = "Nguyễn Văn Khách",
+                displayName = "Phạm Minh Quân",
                 badgeText = "Khách hàng",
                 badgeColor = MintNeon,
                 icon = Icons.Rounded.Person,

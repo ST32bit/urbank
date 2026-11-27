@@ -245,7 +245,7 @@ class SpendingAnalyticsViewModel(
 
         val statement = EStatementData(
             statementCode = "STM-2026-" + (1000..9999).random(),
-            accountHolder = session?.fullName ?: "Nguyễn Văn Khách",
+            accountHolder = session?.fullName ?: "Phạm Minh Quân",
             accountNumber = account?.accountNumber ?: "100123456789",
             periodLabel = state.period.label,
             openingBalance = (account?.balance ?: 50_000_000L) - state.netSavings,
