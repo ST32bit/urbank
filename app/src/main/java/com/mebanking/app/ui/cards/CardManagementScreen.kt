@@ -1,84 +1,94 @@
 package com.mebanking.app.ui.cards
 
-import androidx.compose.animation.AnimatedVisibility
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Analytics
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.CreditCard
-import androidx.compose.material.icons.rounded.Flight
-import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.LockOpen
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Pin
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -87,6 +97,21 @@ import com.mebanking.app.MEbankingApplication
 import com.mebanking.app.domain.model.BankCard
 import com.mebanking.app.domain.model.CardSkin
 import com.mebanking.app.domain.util.CurrencyFormatter
+import com.mebanking.app.ui.home.MEBankingIcons
+import kotlinx.coroutines.launch
+
+private val CosmicBgTop = Color(0xFF0B0F1E)
+private val CosmicBgBottom = Color(0xFF131A2E)
+private val NebulaCopper = Color(0xFFC26D53)
+private val NebulaPurple = Color(0xFF6D3B7E)
+private val RoseBronze = Color(0xFFE08E6D)
+private val SoftGlassSurface = Color(0xFF161E35).copy(alpha = 0.88f)
+private val SoftGlassSolid = Color(0xFF161E35)
+private val SquircleBg = Color(0xFF1E293B)
+private val SwitchActiveTrack = Color(0xFFC87A5B)
+private val DividerSoft = Color.White.copy(alpha = 0.06f)
+private val MutedSlate = Color(0xFF94A3B8)
+private val WarningAmber = Color(0xFFF59E0B)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -100,6 +125,8 @@ fun CardManagementScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
 
     LaunchedEffect(uiState.successMessage, uiState.errorMessage) {
         uiState.successMessage?.let {
@@ -112,358 +139,344 @@ fun CardManagementScreen(
         }
     }
 
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = "Quản lý thẻ",
-                        fontWeight = FontWeight.Bold,
-                    )
-                },
-                navigationIcon = {
-                    TextButton(onClick = onBack) {
-                        Icon(imageVector = Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Quay lại")
-                    }
-                },
-                actions = {
-                    TextButton(onClick = { viewModel.showIssueDialog(true) }) {
-                        Text("+ Thẻ ảo mới", fontWeight = FontWeight.SemiBold)
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                ),
-            )
-        },
-    ) { innerPadding ->
-        if (uiState.isLoading) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-                contentAlignment = Alignment.Center,
-            ) {
-                CircularProgressIndicator()
-            }
-        } else if (uiState.cards.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-                contentAlignment = Alignment.Center,
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        imageVector = Icons.Rounded.CreditCard,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(44.dp),
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = "Chưa có thẻ nào",
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Button(onClick = { viewModel.showIssueDialog(true) }) {
-                        Text("Phát hành thẻ ảo ngay")
-                    }
-                }
-            }
-        } else {
-            val selectedCard = uiState.selectedCard ?: uiState.cards.first()
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                // Card Selector Tabs / Thumbnails
-                if (uiState.cards.size > 1) {
-                    item {
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            itemsIndexed(uiState.cards) { index, card ->
-                                val isSelected = index == uiState.selectedCardIndex
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                                    modifier = Modifier.clickable { viewModel.onSelectCard(index) },
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.CreditCard,
-                                            contentDescription = null,
-                                            tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(16.dp),
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(
-                                            text = if (card.cardType.name.contains("VISA")) "Visa" else if (card.cardType.name.contains("MASTER")) "Mastercard" else "Napas",
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(
-                                            text = "• ${card.cardNumber.takeLast(4)}",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+    Box(modifier = modifier.fillMaxSize()) {
+        SoftCosmicBackdrop(modifier = Modifier.fillMaxSize())
 
-                // Main Visual Credit Card
-                item {
-                    VisualBankCard(
-                        card = selectedCard,
-                        isCardNumberVisible = uiState.isCardNumberVisible,
-                        isCvvVisible = uiState.isCvvVisible,
-                        onToggleCardNumber = viewModel::toggleCardNumberVisibility,
-                        onToggleCvv = viewModel::toggleCvvVisibility,
-                    )
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+            topBar = {
+                SoftNebulaTopBar(
+                    onBack = onBack,
+                    onNewVirtualCard = { viewModel.showIssueDialog(true) },
+                )
+            },
+        ) { innerPadding ->
+            if (uiState.isLoading) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator(color = RoseBronze)
                 }
-
-                // Card Skin Customizer Action Row
-                item {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { viewModel.showSkinPicker(true) },
-                    ) {
-                        Row(
+            } else if (uiState.cards.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
+                                .size(64.dp)
+                                .clip(CircleShape)
+                                .background(SquircleBg)
+                                .border(1.dp, RoseBronze.copy(alpha = 0.35f), CircleShape),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(34.dp)
-                                        .clip(CircleShape)
-                                        .background(
-                                            Brush.linearGradient(
-                                                listOf(
-                                                    Color(selectedCard.startGradientHex),
-                                                    Color(selectedCard.endGradientHex),
-                                                )
-                                            )
-                                        ),
-                                )
-                                Spacer(Modifier.width(12.dp))
-                                Column {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Palette,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(16.dp),
-                                        )
-                                        Text(
-                                            text = "Đổi diện mạo thẻ (Card Skin)",
-                                            fontWeight = FontWeight.Bold,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                        )
-                                    }
-                                    Text(
-                                        text = "Giao diện hiện tại: ${selectedCard.currentSkin.title}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                            ) {
-                                Text(
-                                    text = "Đổi diện mạo",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 12.sp,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                )
-                            }
+                            Icon(
+                                imageVector = MEBankingIcons.CreditCard,
+                                contentDescription = null,
+                                tint = RoseBronze,
+                                modifier = Modifier.size(30.dp),
+                            )
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            text = "Chưa có thẻ nào",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        Button(
+                            onClick = { viewModel.showIssueDialog(true) },
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = RoseBronze),
+                        ) {
+                            Text(
+                                text = "Phát hành thẻ ảo ngay",
+                                color = CosmicBgTop,
+                                fontWeight = FontWeight.Bold,
+                            )
                         }
                     }
                 }
+            } else {
+                val selectedCard = uiState.selectedCard ?: uiState.cards.first()
+                val pagerState = rememberPagerState(
+                    initialPage = uiState.selectedCardIndex.coerceIn(0, (uiState.cards.size - 1).coerceAtLeast(0)),
+                    pageCount = { uiState.cards.size },
+                )
 
-                // Security & Settings Section
-                item {
-                    Text(
-                        text = "Bảo mật & Cài đặt thẻ",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
+                LaunchedEffect(pagerState.currentPage, uiState.cards.size) {
+                    if (pagerState.currentPage in uiState.cards.indices && pagerState.currentPage != uiState.selectedCardIndex) {
+                        viewModel.onSelectCard(pagerState.currentPage)
+                    }
                 }
 
-                // Lock Card Switch
-                item {
-                    Card(
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (selectedCard.isLocked) Color(0xFFEF4444).copy(alpha = 0.12f) else MaterialTheme.colorScheme.surface,
-                        ),
-                        border = BorderStroke(
-                            0.8.dp,
-                            if (selectedCard.isLocked) Color(0xFFEF4444).copy(alpha = 0.45f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                        ),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        val lockTint = if (selectedCard.isLocked) Color(0xFFF87171) else Color(0xFF818CF8)
-                        CardSettingRow(
-                            icon = if (selectedCard.isLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
-                            iconTint = lockTint,
-                            iconBg = lockTint.copy(alpha = 0.14f),
-                            title = if (selectedCard.isLocked) "Thẻ đang tạm khóa" else "Khóa thẻ an toàn",
-                            titleColor = if (selectedCard.isLocked) Color(0xFFF87171) else MaterialTheme.colorScheme.onSurface,
-                            subtitle = if (selectedCard.isLocked) "Chạm để kích hoạt lại thẻ ngay" else "Tạm ngưng mọi giao dịch thanh toán",
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                            trailing = {
-                                Switch(
-                                    checked = selectedCard.isLocked,
-                                    onCheckedChange = { viewModel.toggleCardLock(selectedCard.id) },
-                                    colors = SwitchDefaults.colors(
-                                        checkedThumbColor = Color.White,
-                                        checkedTrackColor = Color(0xFFEF4444),
-                                        uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
-                                        uncheckedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                                    ),
+                LaunchedEffect(uiState.selectedCardIndex, uiState.cards.size) {
+                    if (uiState.selectedCardIndex in uiState.cards.indices && pagerState.currentPage != uiState.selectedCardIndex) {
+                        pagerState.animateScrollToPage(uiState.selectedCardIndex)
+                    }
+                }
+
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .navigationBarsPadding(),
+                    contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    // 1. Hero Card Carousel + Pagination Dots
+                    item {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            HorizontalPager(
+                                state = pagerState,
+                                contentPadding = PaddingValues(
+                                    start = 20.dp,
+                                    end = if (uiState.cards.size > 1) 36.dp else 20.dp,
+                                ),
+                                pageSpacing = 12.dp,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) { page ->
+                                val card = uiState.cards[page]
+                                val isActivePage = page == uiState.selectedCardIndex
+                                VisualBankCard(
+                                    card = card,
+                                    isCardNumberVisible = isActivePage && uiState.isCardNumberVisible,
+                                    isCvvVisible = isActivePage && uiState.isCvvVisible,
+                                    onToggleCardNumber = viewModel::toggleCardNumberVisibility,
+                                    onCopyCardNumber = {
+                                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                        cm.setPrimaryClip(ClipData.newPlainText("card_number", card.cardNumber))
+                                        coroutineScope.launch {
+                                            snackbarHostState.showSnackbar("Đã sao chép số thẻ ${card.maskedNumber}")
+                                        }
+                                    },
+                                    onToggleCvv = viewModel::toggleCvvVisibility,
                                 )
-                            },
+                            }
+
+                            if (uiState.cards.size > 1) {
+                                Spacer(Modifier.height(12.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    uiState.cards.forEachIndexed { index, _ ->
+                                        val isCurrent = index == pagerState.currentPage
+                                        val dotWidth by animateDpAsState(
+                                            targetValue = if (isCurrent) 20.dp else 6.dp,
+                                            label = "cardDotWidth",
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .padding(horizontal = 3.dp)
+                                                .height(6.dp)
+                                                .width(dotWidth)
+                                                .clip(CircleShape)
+                                                .background(if (isCurrent) RoseBronze else Color(0xFF475569))
+                                                .clickable {
+                                                    coroutineScope.launch {
+                                                        pagerState.animateScrollToPage(index)
+                                                    }
+                                                },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 2. Card "Diện mạo thẻ"
+                    item {
+                        SoftNebulaCard(
+                            onClick = { viewModel.showSkinPicker(true) },
+                            padding = 14.dp,
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    // Mini Card Thumbnail (44.dp x 28.dp, rounded 6.dp)
+                                    Box(
+                                        modifier = Modifier
+                                            .size(width = 44.dp, height = 28.dp)
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(
+                                                Brush.linearGradient(
+                                                    listOf(
+                                                        Color(selectedCard.startGradientHex),
+                                                        Color(selectedCard.endGradientHex),
+                                                    ),
+                                                ),
+                                            )
+                                            .border(0.8.dp, RoseBronze.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
+                                            .padding(4.dp),
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(width = 8.dp, height = 5.5.dp)
+                                                .align(Alignment.CenterStart)
+                                                .clip(RoundedCornerShape(1.5.dp))
+                                                .background(Color(0xFFE5BA53)),
+                                        )
+                                    }
+
+                                    Spacer(Modifier.width(12.dp))
+
+                                    Column {
+                                        Text(
+                                            text = "Diện mạo thẻ",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp,
+                                            color = Color.White,
+                                        )
+                                        Text(
+                                            text = selectedCard.currentSkin.title,
+                                            fontSize = 12.sp,
+                                            color = MutedSlate,
+                                        )
+                                    }
+                                }
+
+                                SettingActionLink(label = "Thay đổi", color = RoseBronze)
+                            }
+                        }
+                    }
+
+                    // 3. Nhóm "Bảo mật & Cài đặt thẻ"
+                    item {
+                        Text(
+                            text = "Bảo mật & Cài đặt thẻ",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
                         )
                     }
-                }
 
-                // Online & International Payment Toggles
-                item {
-                    Card(
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surface,
-                        ),
-                        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
-                            val onlineTint = Color(0xFF60A5FA)
+                    // Card 1: 3 công tắc gạt
+                    item {
+                        SoftNebulaCard(
+                            padding = 0.dp,
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                        ) {
                             CardSettingRow(
-                                icon = Icons.Rounded.Language,
-                                iconTint = onlineTint,
-                                iconBg = onlineTint.copy(alpha = 0.14f),
-                                title = "Thanh toán trực tuyến",
-                                subtitle = "E-commerce: Shopee, Lazada, Grab, Netflix",
+                                icon = if (selectedCard.isLocked) MEBankingIcons.Lock else MEBankingIcons.LockOpen,
+                                iconTint = if (selectedCard.isLocked) WarningAmber else RoseBronze,
+                                title = if (selectedCard.isLocked) "Thẻ đang tạm khóa" else "Khóa thẻ an toàn",
+                                titleColor = if (selectedCard.isLocked) WarningAmber else Color.White,
+                                subtitle = if (selectedCard.isLocked) "Chạm để kích hoạt lại thẻ ngay" else "Tạm ngưng mọi giao dịch thanh toán",
+                                subtitleColor = MutedSlate,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                                 trailing = {
-                                    Switch(
-                                        checked = selectedCard.isOnlinePaymentEnabled,
-                                        onCheckedChange = { viewModel.toggleOnlinePayment(selectedCard.id) },
-                                        colors = SwitchDefaults.colors(
-                                            checkedThumbColor = Color.White,
-                                            checkedTrackColor = Color(0xFF6366F1),
-                                            uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
-                                            uncheckedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                                        ),
+                                    CosmicSwitch(
+                                        checked = selectedCard.isLocked,
+                                        onCheckedChange = { viewModel.toggleCardLock(selectedCard.id) },
+                                        activeTrack = WarningAmber,
                                     )
                                 },
                             )
 
                             HorizontalDivider(
-                                modifier = Modifier.padding(vertical = 12.dp),
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                                thickness = 1.dp,
+                                color = DividerSoft,
+                                modifier = Modifier.padding(horizontal = 14.dp),
                             )
 
-                            val intlTint = Color(0xFFA78BFA)
                             CardSettingRow(
-                                icon = Icons.Rounded.Flight,
-                                iconTint = intlTint,
-                                iconBg = intlTint.copy(alpha = 0.14f),
-                                title = "Thanh toán quốc tế",
-                                subtitle = "Chi tiêu POS & online ngoại tệ",
+                                icon = MEBankingIcons.Globe,
+                                iconTint = RoseBronze,
+                                title = "Thanh toán trực tuyến",
+                                titleColor = Color.White,
+                                subtitle = "Chi tiêu trực tuyến trong nước",
+                                subtitleColor = MutedSlate,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                                 trailing = {
-                                    Switch(
+                                    CosmicSwitch(
+                                        checked = selectedCard.isOnlinePaymentEnabled,
+                                        onCheckedChange = { viewModel.toggleOnlinePayment(selectedCard.id) },
+                                    )
+                                },
+                            )
+
+                            HorizontalDivider(
+                                thickness = 1.dp,
+                                color = DividerSoft,
+                                modifier = Modifier.padding(horizontal = 14.dp),
+                            )
+
+                            CardSettingRow(
+                                icon = MEBankingIcons.Plane,
+                                iconTint = RoseBronze,
+                                title = "Thanh toán quốc tế",
+                                titleColor = Color.White,
+                                subtitle = "Chi tiêu POS & online ngoại tệ",
+                                subtitleColor = MutedSlate,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                trailing = {
+                                    CosmicSwitch(
                                         checked = selectedCard.isInternationalPaymentEnabled,
                                         onCheckedChange = { viewModel.toggleInternationalPayment(selectedCard.id) },
-                                        colors = SwitchDefaults.colors(
-                                            checkedThumbColor = Color.White,
-                                            checkedTrackColor = Color(0xFF6366F1),
-                                            uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
-                                            uncheckedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                                        ),
                                     )
                                 },
                             )
                         }
                     }
-                }
 
-                // Limit & PIN Management
-                item {
-                    Card(
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surface,
-                        ),
-                        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
-                            val limitTint = Color(0xFFFBBF24)
+                    // Card 2: Hạn mức chi tiêu ngày & Đổi mã PIN thẻ ATM
+                    item {
+                        SoftNebulaCard(
+                            padding = 0.dp,
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                        ) {
                             CardSettingRow(
-                                icon = Icons.Rounded.Analytics,
-                                iconTint = limitTint,
-                                iconBg = limitTint.copy(alpha = 0.14f),
+                                icon = MEBankingIcons.Sliders,
+                                iconTint = RoseBronze,
                                 title = "Hạn mức chi tiêu ngày",
+                                titleColor = Color.White,
                                 subtitle = CurrencyFormatter.formatVnd(selectedCard.dailyLimit),
-                                subtitleColor = Color(0xFF93C5FD),
+                                subtitleColor = RoseBronze,
                                 subtitleBold = true,
+                                subtitleTabular = true,
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(12.dp))
                                     .clickable { viewModel.showLimitDialog(true) }
-                                    .padding(vertical = 2.dp),
+                                    .padding(horizontal = 14.dp, vertical = 13.dp),
                                 trailing = {
-                                    SettingActionPill(label = "Đổi")
+                                    SettingActionLink(label = "Điều chỉnh", color = RoseBronze)
                                 },
                             )
 
                             HorizontalDivider(
-                                modifier = Modifier.padding(vertical = 12.dp),
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                                thickness = 1.dp,
+                                color = DividerSoft,
+                                modifier = Modifier.padding(horizontal = 14.dp),
                             )
 
-                            val pinTint = Color(0xFF818CF8)
                             CardSettingRow(
-                                icon = Icons.Rounded.Pin,
-                                iconTint = pinTint,
-                                iconBg = pinTint.copy(alpha = 0.14f),
+                                icon = MEBankingIcons.KeyRound,
+                                iconTint = RoseBronze,
                                 title = "Đổi mã PIN thẻ ATM",
+                                titleColor = Color.White,
                                 subtitle = "Thiết lập lại PIN rút tiền tại cây ATM",
+                                subtitleColor = MutedSlate,
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(12.dp))
                                     .clickable { viewModel.showPinDialog(true) }
-                                    .padding(vertical = 2.dp),
+                                    .padding(horizontal = 14.dp, vertical = 13.dp),
                                 trailing = {
-                                    SettingActionPill(label = "Đổi")
+                                    SettingActionLink(label = "Đổi", color = RoseBronze)
                                 },
                             )
                         }
@@ -481,6 +494,9 @@ fun CardManagementScreen(
 
         AlertDialog(
             onDismissRequest = { viewModel.showLimitDialog(false) },
+            containerColor = SoftGlassSolid,
+            titleContentColor = Color.White,
+            textContentColor = MutedSlate,
             title = { Text("Chọn hạn mức chi tiêu ngày", fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -489,17 +505,24 @@ fun CardManagementScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
                                 .clickable { selectedLimit = limit }
                                 .padding(vertical = 4.dp),
                         ) {
                             RadioButton(
                                 selected = selectedLimit == limit,
                                 onClick = { selectedLimit = limit },
+                                colors = RadioButtonDefaults.colors(
+                                    selectedColor = RoseBronze,
+                                    unselectedColor = MutedSlate,
+                                ),
                             )
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 text = CurrencyFormatter.formatVnd(limit),
+                                color = if (selectedLimit == limit) RoseBronze else Color.White,
                                 fontWeight = if (selectedLimit == limit) FontWeight.Bold else FontWeight.Normal,
+                                style = TextStyle(fontFeatureSettings = "tnum"),
                             )
                         }
                     }
@@ -508,13 +531,15 @@ fun CardManagementScreen(
             confirmButton = {
                 Button(
                     onClick = { viewModel.updateDailyLimit(uiState.selectedCard!!.id, selectedLimit) },
+                    colors = ButtonDefaults.buttonColors(containerColor = RoseBronze),
+                    shape = RoundedCornerShape(12.dp),
                 ) {
-                    Text("Xác nhận")
+                    Text("Xác nhận", color = CosmicBgTop, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { viewModel.showLimitDialog(false) }) {
-                    Text("Hủy")
+                    Text("Hủy", color = MutedSlate)
                 }
             },
         )
@@ -526,57 +551,77 @@ fun CardManagementScreen(
         var confirmPin by remember { mutableStateOf("") }
         var pinError by remember { mutableStateOf<String?>(null) }
 
+        val fieldColors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = RoseBronze,
+            unfocusedBorderColor = RoseBronze.copy(alpha = 0.35f),
+            focusedLabelColor = RoseBronze,
+            unfocusedLabelColor = MutedSlate,
+            focusedTextColor = Color.White,
+            unfocusedTextColor = Color.White,
+        )
+
         AlertDialog(
             onDismissRequest = { viewModel.showPinDialog(false) },
+            containerColor = SoftGlassSolid,
+            titleContentColor = Color.White,
+            textContentColor = MutedSlate,
             title = { Text("Đổi mã PIN thẻ ATM", fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
                         text = "Nhập mã PIN 6 chữ số mới cho thẻ ${uiState.selectedCard!!.maskedNumber}:",
-                        style = MaterialTheme.typography.bodyMedium,
+                        fontSize = 13.sp,
+                        color = MutedSlate,
                     )
                     OutlinedTextField(
                         value = pin,
-                        onValueChange = { if (it.length <= 6 && it.all(Char::isDigit)) pin = it },
+                        onValueChange = { if (it.length <= 6 && it.all { ch -> ch.isDigit() }) pin = it },
                         label = { Text("Mã PIN mới (6 số)") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                         visualTransformation = PasswordVisualTransformation(),
-                        modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
+                        colors = fieldColors,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                     OutlinedTextField(
                         value = confirmPin,
-                        onValueChange = { if (it.length <= 6 && it.all(Char::isDigit)) confirmPin = it },
-                        label = { Text("Nhập lại mã PIN") },
+                        onValueChange = { if (it.length <= 6 && it.all { ch -> ch.isDigit() }) confirmPin = it },
+                        label = { Text("Xác nhận mã PIN") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                         visualTransformation = PasswordVisualTransformation(),
-                        modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
+                        colors = fieldColors,
+                        modifier = Modifier.fillMaxWidth(),
                     )
-                    if (pinError != null) {
-                        Text(pinError!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    pinError?.let {
+                        Text(text = it, color = Color(0xFFFCA5A5), fontSize = 12.sp)
                     }
                 }
             },
             confirmButton = {
                 Button(
                     onClick = {
-                        if (pin.length != 6) {
-                            pinError = "Mã PIN phải bao gồm đúng 6 chữ số"
-                        } else if (pin != confirmPin) {
-                            pinError = "Mã PIN nhập lại không khớp"
-                        } else {
-                            viewModel.showPinDialog(false)
-                            viewModel.clearMessages()
+                        when {
+                            pin.length != 6 -> pinError = "Mã PIN phải gồm đúng 6 chữ số"
+                            pin != confirmPin -> pinError = "Xác nhận mã PIN không trùng khớp"
+                            else -> {
+                                pinError = null
+                                viewModel.showPinDialog(false)
+                                coroutineScope.launch {
+                                    snackbarHostState.showSnackbar("Đã đổi mã PIN thẻ ATM thành công")
+                                }
+                            }
                         }
                     },
+                    colors = ButtonDefaults.buttonColors(containerColor = RoseBronze),
+                    shape = RoundedCornerShape(12.dp),
                 ) {
-                    Text("Lưu PIN mới")
+                    Text("Lưu PIN mới", color = CosmicBgTop, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { viewModel.showPinDialog(false) }) {
-                    Text("Hủy")
+                    Text("Hủy", color = MutedSlate)
                 }
             },
         )
@@ -588,24 +633,32 @@ fun CardManagementScreen(
 
         AlertDialog(
             onDismissRequest = { viewModel.showIssueDialog(false) },
+            containerColor = SoftGlassSolid,
+            titleContentColor = Color.White,
+            textContentColor = MutedSlate,
             title = { Text("Phát hành thẻ ảo mới", fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         text = "Thẻ ảo Mastercard Virtual Debit sẽ được kích hoạt tức thì, liên kết trực tiếp vào tài khoản thanh toán để bạn mua sắm trực tuyến an toàn.",
-                        style = MaterialTheme.typography.bodyMedium,
+                        fontSize = 13.sp,
+                        color = MutedSlate,
                     )
                     if (linkedAccount != null) {
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            shape = RoundedCornerShape(12.dp),
+                            color = SquircleBg,
+                            border = BorderStroke(1.dp, RoseBronze.copy(alpha = 0.25f)),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Column(modifier = Modifier.padding(12.dp)) {
-                                Text("Tài khoản nguồn liên kết:", style = MaterialTheme.typography.labelSmall)
+                                Text("Tài khoản nguồn liên kết:", fontSize = 11.sp, color = MutedSlate)
+                                Spacer(Modifier.height(2.dp))
                                 Text(
-                                    "${linkedAccount.accountNumber} • ${CurrencyFormatter.formatVnd(linkedAccount.balance)}",
+                                    text = "${linkedAccount.accountNumber} • ${CurrencyFormatter.formatVnd(linkedAccount.balance)}",
                                     fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    style = TextStyle(fontFeatureSettings = "tnum"),
                                 )
                             }
                         }
@@ -620,152 +673,317 @@ fun CardManagementScreen(
                         }
                     },
                     enabled = !uiState.isIssuingCard && linkedAccount != null,
+                    colors = ButtonDefaults.buttonColors(containerColor = RoseBronze),
+                    shape = RoundedCornerShape(12.dp),
                 ) {
                     if (uiState.isIssuingCard) {
-                        CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.White)
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), color = CosmicBgTop)
                     } else {
-                        Text("Phát hành miễn phí")
+                        Text("Phát hành miễn phí", color = CosmicBgTop, fontWeight = FontWeight.Bold)
                     }
                 }
             },
             dismissButton = {
                 TextButton(onClick = { viewModel.showIssueDialog(false) }) {
-                    Text("Đóng")
+                    Text("Đóng", color = MutedSlate)
                 }
             },
         )
     }
 
-    // Dialog: Card Skin Customizer
+    // ModalBottomSheet: Card Skin Customizer
     if (uiState.showSkinDialog && uiState.selectedCard != null) {
         val currentCard = uiState.selectedCard!!
         var chosenSkin by remember { mutableStateOf(currentCard.currentSkin) }
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-        AlertDialog(
+        ModalBottomSheet(
             onDismissRequest = { viewModel.showSkinPicker(false) },
-            title = {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(
-                        imageVector = Icons.Rounded.Palette,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(22.dp),
-                    )
-                    Text("Tùy chọn diện mạo thẻ", fontWeight = FontWeight.Bold)
-                }
-            },
-            text = {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        text = "Chọn phong cách phối màu kim loại & gradient yêu thích cho thẻ của bạn:",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+            sheetState = sheetState,
+            containerColor = SoftGlassSolid,
+            contentColor = Color.White,
+            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = "Chọn diện mạo thẻ",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                )
+                Text(
+                    text = "Chọn phong cách phối màu kim loại & tinh vân cho thẻ của bạn:",
+                    fontSize = 12.5.sp,
+                    color = MutedSlate,
+                )
 
-                    // Mini live preview
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(105.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(
-                                        Color(chosenSkin.startGradientHex),
-                                        Color(chosenSkin.endGradientHex),
-                                    )
-                                )
-                            )
-                            .padding(12.dp),
+                // Live preview
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(110.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(
+                            Brush.linearGradient(
+                                listOf(
+                                    Color(chosenSkin.startGradientHex),
+                                    Color(chosenSkin.endGradientHex),
+                                ),
+                            ),
+                        )
+                        .border(1.dp, RoseBronze.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+                        .padding(14.dp),
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Column(
-                            modifier = Modifier.fillMaxSize(),
-                            verticalArrangement = Arrangement.SpaceBetween,
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Text("M.E BANK", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp)
-                                Text(currentCard.cardType.badge, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 10.sp)
-                            }
+                            MeBankingWordmark(fontSize = 13)
                             Text(
-                                text = currentCard.maskedNumber,
+                                text = currentCard.cardType.badge,
                                 color = Color.White,
-                                fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
-                            )
-                            Text(
-                                text = chosenSkin.title,
-                                color = Color.White.copy(alpha = 0.9f),
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium,
                             )
                         }
+                        Text(
+                            text = currentCard.maskedNumber,
+                            color = Color.White,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                        )
+                        Text(
+                            text = chosenSkin.title,
+                            color = RoseBronze,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
                     }
+                }
 
-                    // Options list
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        CardSkin.entries.forEach { skin ->
-                            val isSelected = skin == chosenSkin
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                border = if (isSelected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { chosenSkin = skin },
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CardSkin.entries.forEach { skin ->
+                        val isSelected = skin == chosenSkin
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (isSelected) SquircleBg else CosmicBgTop.copy(alpha = 0.55f),
+                            border = BorderStroke(
+                                width = if (isSelected) 1.5.dp else 1.dp,
+                                color = if (isSelected) RoseBronze else DividerSoft,
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable { chosenSkin = skin },
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(10.dp),
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(8.dp),
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(26.dp)
-                                            .clip(CircleShape)
-                                            .background(
-                                                Brush.linearGradient(
-                                                    listOf(Color(skin.startGradientHex), Color(skin.endGradientHex))
-                                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(width = 38.dp, height = 24.dp)
+                                        .clip(RoundedCornerShape(5.dp))
+                                        .background(
+                                            Brush.linearGradient(
+                                                listOf(Color(skin.startGradientHex), Color(skin.endGradientHex)),
                                             ),
-                                    )
-                                    Spacer(Modifier.width(10.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(skin.title, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                        Text(skin.subtitle, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                    if (isSelected) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Check,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(18.dp),
                                         )
-                                    }
+                                        .border(0.6.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(5.dp)),
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = skin.title,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp,
+                                        color = Color.White,
+                                    )
+                                    Text(
+                                        text = skin.subtitle,
+                                        fontSize = 11.sp,
+                                        color = MutedSlate,
+                                    )
+                                }
+                                if (isSelected) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = null,
+                                        tint = RoseBronze,
+                                        modifier = Modifier.size(18.dp),
+                                    )
                                 }
                             }
                         }
                     }
                 }
-            },
-            confirmButton = {
-                Button(
-                    onClick = { viewModel.applyCardSkin(currentCard.id, chosenSkin) },
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text("Áp dụng diện mạo")
+                    OutlinedButton(
+                        onClick = { viewModel.showSkinPicker(false) },
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, RoseBronze.copy(alpha = 0.35f)),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("Hủy", color = Color.White)
+                    }
+                    Button(
+                        onClick = { viewModel.applyCardSkin(currentCard.id, chosenSkin) },
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = RoseBronze),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("Áp dụng", color = CosmicBgTop, fontWeight = FontWeight.Bold)
+                    }
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { viewModel.showSkinPicker(false) }) {
-                    Text("Hủy")
-                }
-            },
+            }
+        }
+    }
+}
+
+@Composable
+private fun SoftCosmicBackdrop(modifier: Modifier = Modifier) {
+    val stars = remember {
+        List(56) { i ->
+            val x = ((i * 83 + 17) % 100) / 100f
+            val y = ((i * 127 + 31) % 100) / 100f
+            val r = 0.7f + (((i * 47 + 11) % 100) / 100f) * 1.1f
+            val a = 0.15f + (((i * 61 + 23) % 100) / 100f) * 0.25f
+            Triple(Offset(x, y), r, a)
+        }
+    }
+
+    Canvas(
+        modifier = modifier
+            .background(Brush.verticalGradient(listOf(CosmicBgTop, CosmicBgBottom))),
+    ) {
+        val w = size.width
+        val h = size.height
+
+        // Subtle Rose-Copper nebula
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(NebulaCopper.copy(alpha = 0.14f), Color.Transparent),
+                center = Offset(w * 0.78f, h * 0.28f),
+                radius = w * 0.75f,
+            ),
+            center = Offset(w * 0.78f, h * 0.28f),
+            radius = w * 0.75f,
         )
+        // Subtle Mist-Purple nebula
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(NebulaPurple.copy(alpha = 0.12f), Color.Transparent),
+                center = Offset(w * 0.18f, h * 0.64f),
+                radius = w * 0.70f,
+            ),
+            center = Offset(w * 0.18f, h * 0.64f),
+            radius = w * 0.70f,
+        )
+
+        // Fine stardust particles
+        for ((posFrac, rDp, alpha) in stars) {
+            drawCircle(
+                color = Color(0xFFFFF7ED).copy(alpha = alpha),
+                radius = rDp.dp.toPx(),
+                center = Offset(posFrac.x * w, posFrac.y * h),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SoftNebulaTopBar(
+    onBack: () -> Unit,
+    onNewVirtualCard: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "Quay lại",
+                    tint = Color.White,
+                )
+            }
+            Spacer(Modifier.width(2.dp))
+            Text(
+                text = "Quản lý thẻ",
+                fontWeight = FontWeight.Bold,
+                fontSize = 20.sp,
+                color = Color.White,
+            )
+        }
+
+        Surface(
+            onClick = onNewVirtualCard,
+            shape = RoundedCornerShape(14.dp),
+            color = SoftGlassSolid,
+            border = BorderStroke(1.dp, RoseBronze.copy(alpha = 0.45f)),
+            modifier = Modifier.padding(end = 8.dp),
+        ) {
+            Text(
+                text = "+ Thẻ ảo mới",
+                color = RoseBronze,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 13.sp,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SoftNebulaCard(
+    modifier: Modifier = Modifier,
+    padding: Dp = 16.dp,
+    onClick: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val shape = RoundedCornerShape(18.dp)
+    val border = BorderStroke(1.dp, RoseBronze.copy(alpha = 0.25f))
+
+    if (onClick != null) {
+        Surface(
+            onClick = onClick,
+            shape = shape,
+            color = SoftGlassSurface,
+            border = border,
+            modifier = modifier.fillMaxWidth(),
+        ) {
+            Column(modifier = Modifier.padding(padding), content = content)
+        }
+    } else {
+        Surface(
+            shape = shape,
+            color = SoftGlassSurface,
+            border = border,
+            modifier = modifier.fillMaxWidth(),
+        ) {
+            Column(modifier = Modifier.padding(padding), content = content)
+        }
     }
 }
 
@@ -775,177 +993,212 @@ private fun VisualBankCard(
     isCardNumberVisible: Boolean,
     isCvvVisible: Boolean,
     onToggleCardNumber: () -> Unit,
+    onCopyCardNumber: () -> Unit,
     onToggleCvv: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
-    Box(
-        modifier = modifier
+    val isDefaultIndigo = card.currentSkin == CardSkin.EMERALD
+    val cardBrush = if (isDefaultIndigo) {
+        Brush.linearGradient(
+            colors = listOf(
+                Color(0xFF172554),
+                Color(0xFF2E1065),
+                Color(0xFF9A4D38).copy(alpha = 0.65f),
+            ),
+        )
+    } else {
+        Brush.linearGradient(
+            colors = listOf(
+                Color(card.startGradientHex),
+                Color(card.endGradientHex),
+            ),
+        )
+    }
+
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = Color.Transparent,
+        border = BorderStroke(1.dp, RoseBronze.copy(alpha = 0.40f)),
+        shadowElevation = 8.dp,
+        modifier = Modifier
             .fillMaxWidth()
-            .height(210.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        Color(card.startGradientHex),
-                        Color(card.endGradientHex),
-                    )
-                )
-            )
-            .padding(20.dp),
+            .aspectRatio(1.586f),
     ) {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.SpaceBetween,
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(cardBrush),
         ) {
-            // Header Row: Bank Logo & Contactless Symbol
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "M.E BANK",
-                    color = Color.White,
-                    fontWeight = FontWeight.Black,
-                    fontSize = 18.sp,
-                    letterSpacing = 2.sp,
+            // Ultra-thin orbital curves (alpha = 0.12f)
+            Canvas(modifier = Modifier.matchParentSize()) {
+                val w = size.width
+                val h = size.height
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.12f),
+                    radius = w * 0.42f,
+                    center = Offset(w * 0.85f, h * 0.22f),
+                    style = Stroke(width = 1.dp.toPx()),
                 )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(")))", color = Color.White.copy(alpha = 0.8f), fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        text = card.cardType.badge,
-                        color = Color.White,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 13.sp,
-                    )
-                }
+                drawCircle(
+                    color = RoseBronze.copy(alpha = 0.12f),
+                    radius = w * 0.58f,
+                    center = Offset(w * 0.92f, h * 0.30f),
+                    style = Stroke(width = 1.dp.toPx()),
+                )
             }
 
-            // Chip & Card Number
-            Column {
-                // Gold Chip Graphic
-                Box(
-                    modifier = Modifier
-                        .size(36.dp, 28.dp)
-                        .clip(RoundedCornerShape(5.dp))
-                        .background(Color(0xFFE2B93B))
-                        .border(1.dp, Color(0xFFC59B27), RoundedCornerShape(5.dp)),
-                )
-
-                Spacer(Modifier.height(14.dp))
-
-                // Card Number with Reveal
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 20.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                // Top row: MEbanking logo + Contactless + NAPAS
                 Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = if (isCardNumberVisible) card.cardNumber else card.maskedNumber,
-                        color = Color.White,
-                        fontSize = 18.sp,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 2.sp,
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    IconButton(
-                        onClick = onToggleCardNumber,
-                        modifier = Modifier.size(28.dp),
+                    MeBankingWordmark(fontSize = 18)
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Icon(
-                            imageVector = if (isCardNumberVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                            contentDescription = if (isCardNumberVisible) "Ẩn số thẻ" else "Hiện số thẻ",
+                            imageVector = Icons.Rounded.Wifi,
+                            contentDescription = null,
                             tint = Color.White.copy(alpha = 0.85f),
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = card.cardType.badge,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            letterSpacing = 0.6.sp,
                         )
                     }
                 }
-            }
 
-            // Footer: Cardholder, Expiry, CVV
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                Column {
-                    Text(
-                        text = "CHỦ THẺ",
-                        color = Color.White.copy(alpha = 0.6f),
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Medium,
-                    )
-                    Text(
-                        text = card.cardHolderName,
-                        color = Color.White,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
+                // Middle: Brushed Gold EMV Chip + Card Number + Eye icon
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    EmvChipGraphic()
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        val numberDisplay = if (isCardNumberVisible) {
+                            card.cardNumber.chunked(4).joinToString("  ")
+                        } else {
+                            card.maskedNumber.replace(" ", "  ")
+                        }
+                        Text(
+                            text = numberDisplay,
+                            color = Color.White,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            style = TextStyle(fontFeatureSettings = "tnum"),
+                            modifier = Modifier.clickable { onCopyCardNumber() },
+                        )
+                        Icon(
+                            imageVector = if (isCardNumberVisible) MEBankingIcons.EyeOff else MEBankingIcons.Eye,
+                            contentDescription = "Ẩn/Hiện số thẻ",
+                            tint = Color.White.copy(alpha = 0.85f),
+                            modifier = Modifier
+                                .size(19.dp)
+                                .clickable {
+                                    onToggleCardNumber()
+                                    onToggleCvv()
+                                },
+                        )
+                    }
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                // Bottom row: Cardholder + Expiry + CVV
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom,
+                ) {
                     Column {
                         Text(
-                            text = "HẾT HẠN",
-                            color = Color.White.copy(alpha = 0.6f),
+                            text = "CHỦ THẺ",
+                            color = Color.White.copy(alpha = 0.62f),
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Medium,
+                            letterSpacing = 0.6.sp,
                         )
+                        Spacer(Modifier.height(1.dp))
                         Text(
-                            text = card.expiryDate,
+                            text = card.cardHolderName,
                             color = Color.White,
-                            fontSize = 13.sp,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.5.sp,
                         )
                     }
 
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(
-                            text = "CVV",
-                            color = Color.White.copy(alpha = 0.6f),
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Medium,
-                        )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.clickable { onToggleCvv() },
-                        ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                        Column {
+                            Text(
+                                text = "HẾT HẠN",
+                                color = Color.White.copy(alpha = 0.62f),
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
+                            Text(
+                                text = card.expiryDate,
+                                color = Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                style = TextStyle(fontFeatureSettings = "tnum"),
+                            )
+                        }
+
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(
+                                text = "CVV",
+                                color = Color.White.copy(alpha = 0.62f),
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
                             Text(
                                 text = if (isCvvVisible) card.cvv else "•••",
                                 color = Color.White,
-                                fontSize = 13.sp,
-                                fontFamily = FontFamily.Monospace,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
+                                style = TextStyle(fontFeatureSettings = "tnum"),
+                                modifier = Modifier.clickable { onToggleCvv() },
                             )
                         }
                     }
                 }
             }
-        }
 
-        // Locked Overly
-        if (card.isLocked) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.72f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        imageVector = Icons.Rounded.Lock,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(32.dp),
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = "THẺ ĐANG TẠM KHÓA",
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp,
-                    )
+            if (card.isLocked) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.72f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(
+                            imageVector = MEBankingIcons.Lock,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(30.dp),
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = "THẺ ĐANG TẠM KHÓA",
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            letterSpacing = 1.sp,
+                        )
+                    }
                 }
             }
         }
@@ -953,16 +1206,87 @@ private fun VisualBankCard(
 }
 
 @Composable
+private fun MeBankingWordmark(fontSize: Int) {
+    Text(
+        text = buildAnnotatedString {
+            withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold)) { append("ME") }
+            withStyle(SpanStyle(fontWeight = FontWeight.Light)) { append("banking") }
+        },
+        color = Color.White,
+        fontSize = fontSize.sp,
+    )
+}
+
+@Composable
+private fun EmvChipGraphic() {
+    Canvas(
+        modifier = Modifier
+            .size(width = 42.dp, height = 32.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        Color(0xFFFDE68A),
+                        Color(0xFFE0B44A),
+                        Color(0xFFB4821E),
+                    ),
+                ),
+            )
+            .border(0.8.dp, Color(0xFF92610A).copy(alpha = 0.7f), RoundedCornerShape(6.dp)),
+    ) {
+        val w = size.width
+        val h = size.height
+        val traceColor = Color(0xFF785108).copy(alpha = 0.58f)
+        val stroke = 1.dp.toPx()
+
+        drawLine(traceColor, Offset(0f, h * 0.34f), Offset(w * 0.32f, h * 0.34f), strokeWidth = stroke)
+        drawLine(traceColor, Offset(w * 0.68f, h * 0.34f), Offset(w, h * 0.34f), strokeWidth = stroke)
+        drawLine(traceColor, Offset(0f, h * 0.66f), Offset(w * 0.32f, h * 0.66f), strokeWidth = stroke)
+        drawLine(traceColor, Offset(w * 0.68f, h * 0.66f), Offset(w, h * 0.66f), strokeWidth = stroke)
+        drawLine(traceColor, Offset(w * 0.32f, 0f), Offset(w * 0.32f, h), strokeWidth = stroke)
+        drawLine(traceColor, Offset(w * 0.68f, 0f), Offset(w * 0.68f, h), strokeWidth = stroke)
+
+        drawRoundRect(
+            color = traceColor,
+            topLeft = Offset(w * 0.32f, h * 0.24f),
+            size = Size(w * 0.36f, h * 0.52f),
+            cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx()),
+            style = Stroke(width = stroke),
+        )
+    }
+}
+
+@Composable
+private fun CosmicSwitch(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    activeTrack: Color = SwitchActiveTrack,
+) {
+    Switch(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        colors = SwitchDefaults.colors(
+            checkedThumbColor = Color.White,
+            checkedTrackColor = activeTrack,
+            checkedBorderColor = activeTrack,
+            uncheckedThumbColor = Color.White,
+            uncheckedTrackColor = SquircleBg,
+            uncheckedBorderColor = RoseBronze.copy(alpha = 0.20f),
+        ),
+    )
+}
+
+@Composable
 private fun CardSettingRow(
     icon: ImageVector,
     iconTint: Color,
-    iconBg: Color,
     title: String,
     subtitle: String,
     modifier: Modifier = Modifier,
-    titleColor: Color = MaterialTheme.colorScheme.onSurface,
-    subtitleColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    titleColor: Color = Color.White,
+    subtitleColor: Color = MutedSlate,
     subtitleBold: Boolean = false,
+    subtitleTabular: Boolean = false,
     trailing: @Composable () -> Unit,
 ) {
     Row(
@@ -971,20 +1295,20 @@ private fun CardSettingRow(
     ) {
         Box(
             modifier = Modifier
-                .size(42.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(iconBg)
-                .border(0.8.dp, iconTint.copy(alpha = 0.28f), RoundedCornerShape(14.dp)),
+                .size(40.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(SquircleBg)
+                .border(1.dp, RoseBronze.copy(alpha = 0.25f), RoundedCornerShape(12.dp)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = iconTint,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(19.dp),
             )
         }
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(12.dp))
         Column(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -992,47 +1316,46 @@ private fun CardSettingRow(
             Text(
                 text = title,
                 fontWeight = FontWeight.SemiBold,
+                fontSize = 14.sp,
                 color = titleColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
+                fontSize = if (subtitleBold) 13.sp else 12.sp,
                 color = subtitleColor,
                 fontWeight = if (subtitleBold) FontWeight.Bold else FontWeight.Normal,
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                style = if (subtitleTabular) TextStyle(fontFeatureSettings = "tnum") else TextStyle.Default,
             )
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(10.dp))
         trailing()
     }
 }
 
 @Composable
-private fun SettingActionPill(label: String) {
-    Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+private fun SettingActionLink(
+    label: String,
+    color: Color,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Spacer(Modifier.width(2.dp))
-            Icon(
-                imageVector = Icons.Rounded.ChevronRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(16.dp),
-            )
-        }
+        Text(
+            text = label,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = color,
+        )
+        Icon(
+            imageVector = MEBankingIcons.ChevronRight,
+            contentDescription = null,
+            tint = color,
+            modifier = Modifier.size(16.dp),
+        )
     }
 }
