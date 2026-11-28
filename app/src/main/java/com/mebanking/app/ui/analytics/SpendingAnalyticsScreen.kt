@@ -137,9 +137,9 @@ fun SpendingAnalyticsScreen(
             .fillMaxSize()
             .background(
                 if (isDark) {
-                    Brush.verticalGradient(listOf(Color(0xFF0B1120), Color(0xFF0F172A)))
+                    Color(0xFF090E1A)
                 } else {
-                    Brush.verticalGradient(listOf(PearlTop, SoftSapphireMid, IceGrayBg))
+                    Color(0xFFF8FAFC)
                 },
             ),
     ) {
@@ -273,21 +273,20 @@ fun SpendingAnalyticsScreen(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    // 1. Net Cash Flow Card (Midnight Navy -> Royal Blue with subtle wave curves)
+                    // 1. Net Cash Flow Card (Quiet Luxury / Private Wealth Light Mode)
                     item {
-                        FinancialOverviewCard(uiState = uiState)
+                        NetCashFlowCard(
+                            uiState = uiState,
+                            isDark = isDark,
+                        )
                     }
 
-                    // 2. Unified Spending Structure (Sleek Teal-Sapphire Donut + Detail List summing to 100%)
+                    // 2. Spending Breakdown Card (Deep Sapphire & Champagne Gold Donut + Clean Divider List)
                     item {
-                        SpendingStructureCard(
+                        SpendingBreakdownCard(
                             categories = uiState.categories,
                             totalExpense = uiState.totalExpense,
                             isDark = isDark,
-                            cardBg = cardBg,
-                            cardBorder = cardBorder,
-                            primaryInk = primaryInk,
-                            secondaryInk = secondaryInk,
                         )
                     }
 
@@ -334,7 +333,10 @@ fun SpendingAnalyticsScreen(
 }
 
 @Composable
-private fun FinancialOverviewCard(uiState: SpendingAnalyticsUiState) {
+fun NetCashFlowCard(
+    uiState: SpendingAnalyticsUiState,
+    isDark: Boolean = false,
+) {
     val netSavings = uiState.netSavings
     val statusLabel = when {
         netSavings > 0L -> "TIẾT KIỆM TỐT"
@@ -343,19 +345,19 @@ private fun FinancialOverviewCard(uiState: SpendingAnalyticsUiState) {
     }
     val (badgeBg, badgeBorder, badgeText) = when {
         netSavings > 0L -> Triple(
-            EmeraldBright.copy(alpha = 0.18f),
-            EmeraldBright.copy(alpha = 0.65f),
-            Color(0xFF6EE7B7),
+            if (isDark) Color(0xFF172554) else Color(0xFFEFF6FF),
+            if (isDark) Color(0xFF1E3A8A) else Color(0xFFBFDBFE),
+            if (isDark) Color(0xFF93C5FD) else Color(0xFF1E3A8A),
         )
         netSavings < 0L -> Triple(
-            Color(0xFFF59E0B).copy(alpha = 0.16f),
-            Color(0xFFF59E0B),
-            Color(0xFFFCD34D),
+            if (isDark) Color(0xFF422006) else Color(0xFFFDF8EE),
+            if (isDark) Color(0xFF92400E) else Color(0xFFF3E8D2),
+            if (isDark) Color(0xFFFCD34D) else Color(0xFF92400E),
         )
         else -> Triple(
-            Color.White.copy(alpha = 0.14f),
-            Color.White.copy(alpha = 0.35f),
-            Color(0xFFE2E8F0),
+            if (isDark) Color(0xFF1E293B) else Color(0xFFF8FAFC),
+            if (isDark) Color(0xFF334155) else Color(0xFFE2E8F0),
+            if (isDark) Color(0xFFCBD5E1) else Color(0xFF64748B),
         )
     }
     val formattedNet = when {
@@ -364,160 +366,142 @@ private fun FinancialOverviewCard(uiState: SpendingAnalyticsUiState) {
         else -> CurrencyFormatter.formatVnd(0L)
     }
 
+    val cardBg = if (isDark) Color(0xFF111827) else Color.White
+    val cardBorder = if (isDark) Color(0xFF1E293B) else Color(0xFFE2E8F0)
+    val primaryInk = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    val labelInk = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+    val tileBg = if (isDark) Color(0xFF0F172A) else Color(0xFFF8FAFC)
+    val sapphireInk = if (isDark) Color(0xFF60A5FA) else Color(0xFF1E3A8A)
+    val expenseArrowInk = if (isDark) Color(0xFF94A3B8) else Color(0xFF475569)
+
     Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = Color.Transparent,
-        shadowElevation = 6.dp,
+        shape = RoundedCornerShape(24.dp),
+        color = cardBg,
+        border = BorderStroke(1.dp, cardBorder),
+        shadowElevation = if (isDark) 0.dp else 2.dp,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(22.dp))
-                .background(
-                    brush = Brush.linearGradient(
-                        colors = listOf(MidnightNavy, Color(0xFF172554), RoyalBlue),
-                    ),
-                ),
-        ) {
-            // Artistic sunken wave curves matching Home & Savings cards
-            Canvas(modifier = Modifier.matchParentSize()) {
-                val w = size.width
-                val h = size.height
-
-                val primaryWave = Path().apply {
-                    moveTo(0f, h * 0.72f)
-                    cubicTo(w * 0.28f, h * 0.40f, w * 0.62f, h * 0.96f, w, h * 0.45f)
-                    lineTo(w, h)
-                    lineTo(0f, h)
-                    close()
-                }
-                drawPath(path = primaryWave, color = Color.White.copy(alpha = 0.055f))
-
-                val secondaryWave = Path().apply {
-                    moveTo(w * 0.10f, h * 0.25f)
-                    cubicTo(w * 0.45f, h * 0.04f, w * 0.70f, h * 0.48f, w, h * 0.18f)
-                }
-                drawPath(
-                    path = secondaryWave,
-                    color = Color.White.copy(alpha = 0.07f),
-                    style = Stroke(width = 1.4.dp.toPx(), cap = StrokeCap.Round),
+        Column(modifier = Modifier.padding(20.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "DÒNG TIỀN RÒNG",
+                    fontSize = 11.sp,
+                    color = labelInk,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp,
                 )
-            }
-
-            Column(modifier = Modifier.padding(20.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                Surface(
+                    color = badgeBg,
+                    shape = RoundedCornerShape(50),
+                    border = BorderStroke(1.dp, badgeBorder),
                 ) {
                     Text(
-                        text = "DÒNG TIỀN RÒNG",
-                        fontSize = 11.5.sp,
-                        color = Color.White.copy(alpha = 0.78f),
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.8.sp,
+                        text = statusLabel,
+                        fontSize = 11.sp,
+                        color = badgeText,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                     )
-                    Surface(
-                        color = badgeBg,
-                        shape = RoundedCornerShape(50),
-                        border = BorderStroke(1.dp, badgeBorder),
-                    ) {
-                        Text(
-                            text = statusLabel,
-                            fontSize = 10.sp,
-                            color = badgeText,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        )
-                    }
                 }
+            }
 
-                Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(8.dp))
 
-                Text(
-                    text = formattedNet,
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color.White,
-                    style = TextStyle(fontFeatureSettings = "tnum"),
+            Text(
+                text = formattedNet,
+                fontSize = 30.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = primaryInk,
+                style = TextStyle(fontFeatureSettings = "tnum"),
+            )
+
+            Spacer(Modifier.height(18.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                QuietCashFlowTile(
+                    label = "Tổng thu vào",
+                    amount = "+" + CurrencyFormatter.formatVnd(uiState.totalIncome),
+                    amountColor = sapphireInk,
+                    tileBg = tileBg,
+                    tileBorder = cardBorder,
+                    labelColor = labelInk,
+                    circleBg = cardBg,
+                    isIncome = true,
+                    arrowColor = sapphireInk,
+                    modifier = Modifier.weight(1f),
                 )
-
-                Spacer(Modifier.height(18.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    CashFlowMetricTile(
-                        label = "Tổng thu vào",
-                        amount = "+" + CurrencyFormatter.formatVnd(uiState.totalIncome),
-                        amountColor = EmeraldBright,
-                        icon = Icons.Rounded.SouthWest,
-                        iconTint = EmeraldBright,
-                        iconBg = EmeraldBright.copy(alpha = 0.18f),
-                        modifier = Modifier.weight(1f),
-                    )
-                    CashFlowMetricTile(
-                        label = "Tổng chi ra",
-                        amount = "-" + CurrencyFormatter.formatVnd(uiState.totalExpense),
-                        amountColor = Color.White,
-                        icon = Icons.Rounded.NorthEast,
-                        iconTint = Color(0xFFFCA5A5),
-                        iconBg = Color(0xFFEF4444).copy(alpha = 0.20f),
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+                QuietCashFlowTile(
+                    label = "Tổng chi ra",
+                    amount = "-" + CurrencyFormatter.formatVnd(uiState.totalExpense),
+                    amountColor = primaryInk,
+                    tileBg = tileBg,
+                    tileBorder = cardBorder,
+                    labelColor = labelInk,
+                    circleBg = cardBg,
+                    isIncome = false,
+                    arrowColor = expenseArrowInk,
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
     }
 }
 
 @Composable
-private fun CashFlowMetricTile(
+private fun QuietCashFlowTile(
     label: String,
     amount: String,
     amountColor: Color,
-    icon: ImageVector,
-    iconTint: Color,
-    iconBg: Color,
+    tileBg: Color,
+    tileBorder: Color,
+    labelColor: Color,
+    circleBg: Color,
+    isIncome: Boolean,
+    arrowColor: Color,
     modifier: Modifier = Modifier,
 ) {
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(16.dp),
-        color = Color.White.copy(alpha = 0.09f),
-        border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.16f)),
+        color = tileBg,
+        border = BorderStroke(1.dp, tileBorder),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(CircleShape)
-                    .background(iconBg),
-                contentAlignment = Alignment.Center,
+            Surface(
+                shape = CircleShape,
+                color = circleBg,
+                border = BorderStroke(1.dp, tileBorder),
+                modifier = Modifier.size(36.dp),
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = iconTint,
-                    modifier = Modifier.size(17.dp),
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    ThinDiagonalArrowIcon(
+                        isDownLeft = isIncome,
+                        tint = arrowColor,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
             }
             Column {
                 Text(
                     text = label,
                     fontSize = 11.sp,
-                    color = Color.White.copy(alpha = 0.78f),
+                    color = labelColor,
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = amount,
-                    fontSize = 13.5.sp,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     color = amountColor,
                     maxLines = 1,
@@ -528,36 +512,169 @@ private fun CashFlowMetricTile(
     }
 }
 
-/**
- * Unified Donut Chart + Detailed Category List inside one clean card,
- * with percentages rounded cleanly so they always sum to 100%.
- */
 @Composable
-private fun SpendingStructureCard(
-    categories: List<SpendingCategory>,
-    totalExpense: Long,
-    isDark: Boolean,
-    cardBg: Color,
-    cardBorder: Color,
-    primaryInk: Color,
-    secondaryInk: Color,
+private fun ThinDiagonalArrowIcon(
+    isDownLeft: Boolean,
+    tint: Color,
+    modifier: Modifier = Modifier,
 ) {
-    val financialPalette = remember {
-        listOf(
-            Color(0xFF2563EB),  // Royal Sapphire (bright & regal)
-            Color(0xFFD97706),  // Champagne Gold
-            Color(0xFF7C3AED),  // Imperial Amethyst
-            Color(0xFF10B981),  // Emerald Mint
-            Color(0xFFE11D48),  // Royal Rose
+    Canvas(modifier = modifier) {
+        val stroke = 1.5.dp.toPx()
+        val pad = size.minDimension * 0.22f
+        val left = pad
+        val top = pad
+        val right = size.width - pad
+        val bottom = size.height - pad
+        val headLen = size.minDimension * 0.30f
+
+        if (isDownLeft) {
+            // Diagonal arrow pointing down-left (income)
+            drawLine(
+                color = tint,
+                start = Offset(right, top),
+                end = Offset(left, bottom),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round,
+            )
+            drawLine(
+                color = tint,
+                start = Offset(left, bottom - headLen),
+                end = Offset(left, bottom),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round,
+            )
+            drawLine(
+                color = tint,
+                start = Offset(left + headLen, bottom),
+                end = Offset(left, bottom),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round,
+            )
+        } else {
+            // Diagonal arrow pointing up-right (expense)
+            drawLine(
+                color = tint,
+                start = Offset(left, bottom),
+                end = Offset(right, top),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round,
+            )
+            drawLine(
+                color = tint,
+                start = Offset(right - headLen, top),
+                end = Offset(right, top),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round,
+            )
+            drawLine(
+                color = tint,
+                start = Offset(right, top + headLen),
+                end = Offset(right, top),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ThinLightningIcon(
+    tint: Color,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val path = Path().apply {
+            moveTo(w * 0.56f, h * 0.12f)
+            lineTo(w * 0.24f, h * 0.54f)
+            lineTo(w * 0.50f, h * 0.54f)
+            lineTo(w * 0.44f, h * 0.88f)
+            lineTo(w * 0.76f, h * 0.46f)
+            lineTo(w * 0.50f, h * 0.46f)
+            close()
+        }
+        drawPath(
+            path = path,
+            color = tint,
+            style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round),
         )
     }
-    val gradientPairs = remember {
+}
+
+@Composable
+private fun ThinWalletCardIcon(
+    tint: Color,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier) {
+        val stroke = 1.5.dp.toPx()
+        val w = size.width
+        val h = size.height
+        // Outer card/wallet rectangle
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(w * 0.14f, h * 0.24f),
+            size = Size(w * 0.72f, h * 0.52f),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx(), 3.dp.toPx()),
+            style = Stroke(width = stroke),
+        )
+        // Top horizontal card stripe
+        drawLine(
+            color = tint,
+            start = Offset(w * 0.14f, h * 0.40f),
+            end = Offset(w * 0.86f, h * 0.40f),
+            strokeWidth = stroke,
+        )
+        // Small chip/clasp line
+        drawLine(
+            color = tint,
+            start = Offset(w * 0.60f, h * 0.58f),
+            end = Offset(w * 0.74f, h * 0.58f),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round,
+        )
+    }
+}
+
+/**
+ * Unified Donut Chart + Detailed Category List inside one clean Quiet Luxury card.
+ */
+@Composable
+fun SpendingBreakdownCard(
+    categories: List<SpendingCategory>,
+    totalExpense: Long,
+    isDark: Boolean = false,
+) {
+    val quietLuxuryDonutColors = remember(isDark) {
         listOf(
-            Color(0xFF2563EB) to Color(0xFF60A5FA),  // Royal Sapphire -> Sky Azure
-            Color(0xFFD97706) to Color(0xFFFBBF24),  // Champagne Gold -> Luminous Gold
-            Color(0xFF7C3AED) to Color(0xFFA78BFA),  // Imperial Amethyst -> Soft Lavender
-            Color(0xFF059669) to Color(0xFF34D399),  // Emerald -> Mint
-            Color(0xFFE11D48) to Color(0xFFFB7185),  // Rose -> Coral
+            if (isDark) Color(0xFF3B82F6) else Color(0xFF1E3A8A), // Deep Sapphire
+            Color(0xFFC59B27),                                   // Brushed Champagne Gold
+            if (isDark) Color(0xFF64748B) else Color(0xFF475569), // Slate Navy
+            Color(0xFF92400E),                                   // Bronze Gold
+            Color(0xFF94A3B8),                                   // Cool Slate
+        )
+    }
+    val quietLuxuryRowStyles = remember(isDark) {
+        listOf(
+            // Hóa đơn & Tiện ích: #EFF6FF squircle + #1E3A8A
+            Triple(
+                if (isDark) Color(0xFF172554) else Color(0xFFEFF6FF),
+                if (isDark) Color(0xFF60A5FA) else Color(0xFF1E3A8A),
+                if (isDark) Color(0xFF60A5FA) else Color(0xFF1E3A8A),
+            ),
+            // Rút tiền mặt: #FDF8EE squircle + #92400E
+            Triple(
+                if (isDark) Color(0xFF422006) else Color(0xFFFDF8EE),
+                if (isDark) Color(0xFFFCD34D) else Color(0xFF92400E),
+                if (isDark) Color(0xFFFCD34D) else Color(0xFF92400E),
+            ),
+            // Fallback categories (monochrome Slate)
+            Triple(
+                if (isDark) Color(0xFF1E293B) else Color(0xFFF8FAFC),
+                if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569),
+                if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569),
+            ),
         )
     }
 
@@ -565,22 +682,18 @@ private fun SpendingStructureCard(
         computeExactRoundedPercents(categories.map { it.percentage })
     }
 
-    Card(
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = cardBg),
+    val cardBg = if (isDark) Color(0xFF111827) else Color.White
+    val cardBorder = if (isDark) Color(0xFF1E293B) else Color(0xFFE2E8F0)
+    val primaryInk = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    val secondaryInk = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+    val dividerColor = if (isDark) Color(0xFF1E293B) else Color(0xFFF1F5F9)
+
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = cardBg,
         border = BorderStroke(1.dp, cardBorder),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(
-                if (isDark) Modifier
-                else Modifier.shadow(
-                    elevation = 12.dp,
-                    shape = RoundedCornerShape(22.dp),
-                    ambientColor = MidnightNavy.copy(alpha = 0.06f),
-                    spotColor = MidnightNavy.copy(alpha = 0.06f),
-                ),
-            ),
+        shadowElevation = if (isDark) 0.dp else 2.dp,
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
             modifier = Modifier.padding(20.dp),
@@ -609,40 +722,35 @@ private fun SpendingStructureCard(
 
             Spacer(Modifier.height(18.dp))
 
-            // Sleek Thinner Canvas Donut Chart (18dp ring, Teal -> Sapphire tones)
+            // Quiet Luxury Donut Chart (185.dp, strokeWidth = 16.dp, 6f white gap)
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier.size(184.dp),
+                modifier = Modifier.size(185.dp),
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    val strokeWidthPx = 18.dp.toPx()
+                    val strokeWidthPx = 16.dp.toPx()
                     val diameter = size.minDimension - strokeWidthPx
                     val radius = diameter / 2f
                     val topLeft = Offset((size.width - diameter) / 2f, (size.height - diameter) / 2f)
                     val arcSize = Size(diameter, diameter)
 
-                    // Subtle base track circle
                     drawCircle(
-                        color = if (isDark) Color(0xFF334155) else Color(0xFFF1F5F9),
+                        color = dividerColor,
                         radius = radius,
                         style = Stroke(width = strokeWidthPx),
                     )
 
                     if (categories.isNotEmpty()) {
                         var startAngle = -90f
+                        val gapAngle = if (categories.size > 1) 6f else 0f
                         categories.forEachIndexed { idx, cat ->
                             val sweep = 360f * cat.percentage
                             if (sweep > 0f) {
-                                val (cStart, cEnd) = gradientPairs[idx % gradientPairs.size]
-                                val sliceBrush = Brush.linearGradient(
-                                    colors = listOf(cStart, cEnd),
-                                    start = Offset.Zero,
-                                    end = Offset(size.width, size.height),
-                                )
+                                val sliceColor = quietLuxuryDonutColors[idx % quietLuxuryDonutColors.size]
                                 drawArc(
-                                    brush = sliceBrush,
-                                    startAngle = startAngle,
-                                    sweepAngle = (sweep - 3f).coerceAtLeast(1f),
+                                    color = sliceColor,
+                                    startAngle = startAngle + gapAngle / 2f,
+                                    sweepAngle = (sweep - gapAngle).coerceAtLeast(1f),
                                     useCenter = false,
                                     topLeft = topLeft,
                                     size = arcSize,
@@ -654,7 +762,6 @@ private fun SpendingStructureCard(
                     }
                 }
 
-                // Inner Center Text
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = "TỔNG CHI TIÊU",
@@ -666,7 +773,7 @@ private fun SpendingStructureCard(
                     Spacer(Modifier.height(3.dp))
                     Text(
                         text = CurrencyFormatter.formatVnd(totalExpense),
-                        fontSize = 16.sp,
+                        fontSize = 20.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = primaryInk,
                         style = TextStyle(fontFeatureSettings = "tnum"),
@@ -677,86 +784,74 @@ private fun SpendingStructureCard(
             if (categories.isNotEmpty()) {
                 Spacer(Modifier.height(18.dp))
 
-                // Encapsulated Detail Rows matching the sleek UI mockup
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
                     categories.forEachIndexed { idx, cat ->
-                        val sliceColor = financialPalette[idx % financialPalette.size]
+                        val (squircleBg, iconTint, pctColor) = quietLuxuryRowStyles[idx.coerceAtMost(quietLuxuryRowStyles.lastIndex)]
                         val pct = roundedPercents.getOrElse(idx) { (cat.percentage * 100f).roundToInt() }
 
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = if (isDark) Color(0xFF0F172A).copy(alpha = 0.6f) else Color(0xFFF8FAFC),
-                            border = BorderStroke(
-                                0.8.dp,
-                                if (isDark) Color(0xFF334155) else Color(0xFFF1F5F9),
-                            ),
-                            modifier = Modifier.fillMaxWidth(),
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Row(
+                            Box(
+                                contentAlignment = Alignment.Center,
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
+                                    .size(44.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(squircleBg),
                             ) {
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(sliceColor.copy(alpha = 0.10f)),
-                                ) {
-                                    Icon(
-                                        imageVector = categoryVectorIcon(cat.id),
-                                        contentDescription = null,
-                                        tint = sliceColor,
-                                        modifier = Modifier.size(18.dp),
+                                if (idx == 0) {
+                                    ThinLightningIcon(
+                                        tint = iconTint,
+                                        modifier = Modifier.size(20.dp),
                                     )
-                                }
-                                Spacer(Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(7.dp)
-                                                .clip(CircleShape)
-                                                .background(sliceColor),
-                                        )
-                                        Text(
-                                            text = cat.name,
-                                            fontSize = 13.5.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = primaryInk,
-                                        )
-                                    }
-                                    Spacer(Modifier.height(2.dp))
-                                    Text(
-                                        text = "${cat.transactionCount} giao dịch • $pct% tổng chi",
-                                        fontSize = 11.5.sp,
-                                        color = secondaryInk,
-                                    )
-                                }
-                                Column(horizontalAlignment = Alignment.End) {
-                                    Text(
-                                        text = CurrencyFormatter.formatVnd(cat.totalAmount),
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = primaryInk,
-                                        style = TextStyle(fontFeatureSettings = "tnum"),
-                                    )
-                                    Text(
-                                        text = "$pct%",
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = sliceColor,
+                                } else {
+                                    ThinWalletCardIcon(
+                                        tint = iconTint,
+                                        modifier = Modifier.size(20.dp),
                                     )
                                 }
                             }
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = cat.name,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = primaryInk,
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = "${cat.transactionCount} giao dịch • $pct% tổng chi",
+                                    fontSize = 12.sp,
+                                    color = secondaryInk,
+                                )
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(
+                                    text = CurrencyFormatter.formatVnd(cat.totalAmount),
+                                    fontSize = 14.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = primaryInk,
+                                    style = TextStyle(fontFeatureSettings = "tnum"),
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = "$pct%",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = pctColor,
+                                )
+                            }
+                        }
+
+                        if (idx < categories.lastIndex) {
+                            HorizontalDivider(
+                                thickness = 1.dp,
+                                color = dividerColor,
+                            )
                         }
                     }
                 }
