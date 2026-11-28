@@ -159,6 +159,8 @@ import com.mebanking.app.MEbankingApplication
 import com.mebanking.app.R
 import com.mebanking.app.data.model.Account
 import com.mebanking.app.domain.util.CurrencyFormatter
+import com.mebanking.app.domain.util.VietQrPayload
+import com.mebanking.app.ui.common.QrScannerDialog
 import com.mebanking.app.ui.profile.AvatarManager
 import com.mebanking.app.ui.theme.MEDesignTokens
 import com.mebanking.app.ui.theme.MEbankingTheme
@@ -175,6 +177,7 @@ fun HomeScreen(
     ),
     onNavigateToBranchLocator: () -> Unit = {},
     onNavigateToTransfer: () -> Unit = {},
+    onNavigateToTransferWithQr: (accountNumber: String, amount: Long?, note: String?, bankBin: String?, merchantName: String?) -> Unit = { _, _, _, _, _ -> },
     onNavigateToDeposit: () -> Unit = {},
     onNavigateToWithdraw: () -> Unit = {},
     onNavigateToHistory: () -> Unit = {},
@@ -209,6 +212,7 @@ fun HomeScreen(
         onRetry = viewModel::refresh,
         onNavigateToBranchLocator = onNavigateToBranchLocator,
         onNavigateToTransfer = onNavigateToTransfer,
+        onNavigateToTransferWithQr = onNavigateToTransferWithQr,
         onNavigateToDeposit = onNavigateToDeposit,
         onNavigateToWithdraw = onNavigateToWithdraw,
         onNavigateToHistory = onNavigateToHistory,
@@ -247,6 +251,7 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
     onNavigateToBranchLocator: () -> Unit = {},
     onNavigateToTransfer: () -> Unit = {},
+    onNavigateToTransferWithQr: (accountNumber: String, amount: Long?, note: String?, bankBin: String?, merchantName: String?) -> Unit = { _, _, _, _, _ -> },
     onNavigateToDeposit: () -> Unit = {},
     onNavigateToWithdraw: () -> Unit = {},
     onNavigateToHistory: () -> Unit = {},
@@ -317,41 +322,80 @@ fun HomeScreen(
 
     var showAiSheet by remember { mutableStateOf(false) }
     var showSearchSheet by remember { mutableStateOf(false) }
+    var showQrScanner by remember { mutableStateOf(false) }
     var isRefreshing by remember { mutableStateOf(false) }
     LaunchedEffect(uiState.isLoading) {
         if (!uiState.isLoading) isRefreshing = false
     }
 
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = Color.Transparent,
-        topBar = {
-            DashboardGreetingHeader(
-                avatarBitmap = avatarBitmap,
-                isCustomer = isCustomer,
-                hasUnreadNotifications = true,
-                onNavigateToQr = onNavigateToMyQr,
-                onNavigateToNotifications = onNavigateToNotifications,
-                onNavigateToProfile = onNavigateToProfile,
-            )
-        },
-        bottomBar = {
-            if (isCustomer) {
-                BottomNav(
-                    onHome = {},
-                    onCards = onNavigateToCards,
-                    onQr = onNavigateToMyQr,
-                    onRewards = onNavigateToRewards,
-                    onProfile = onNavigateToProfile,
-                )
-            }
-        },
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-        ) {
+    Box(modifier = modifier.fillMaxSize()) {
+        if (isDark) {
+            CosmicNebulaBackdrop(modifier = Modifier.fillMaxSize())
+        }
+
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = Color.Transparent,
+            topBar = {
+                if (isDark) {
+                    CosmicGreetingHeader(
+                        avatarBitmap = avatarBitmap,
+                        isCustomer = isCustomer,
+                        hasUnreadNotifications = true,
+                        onNavigateToQr = {
+                            if (isCustomer) {
+                                showQrScanner = true
+                            } else {
+                                onNavigateToMyQr()
+                            }
+                        },
+                        onNavigateToNotifications = onNavigateToNotifications,
+                        onNavigateToProfile = onNavigateToProfile,
+                    )
+                } else {
+                    DashboardGreetingHeader(
+                        avatarBitmap = avatarBitmap,
+                        isCustomer = isCustomer,
+                        hasUnreadNotifications = true,
+                        onNavigateToQr = {
+                            if (isCustomer) {
+                                showQrScanner = true
+                            } else {
+                                onNavigateToMyQr()
+                            }
+                        },
+                        onNavigateToNotifications = onNavigateToNotifications,
+                        onNavigateToProfile = onNavigateToProfile,
+                    )
+                }
+            },
+            bottomBar = {
+                if (isCustomer) {
+                    if (isDark) {
+                        CosmicBottomNav(
+                            onHome = {},
+                            onCards = onNavigateToCards,
+                            onQr = { showQrScanner = true },
+                            onRewards = onNavigateToRewards,
+                            onProfile = onNavigateToProfile,
+                        )
+                    } else {
+                        BottomNav(
+                            onHome = {},
+                            onCards = onNavigateToCards,
+                            onQr = { showQrScanner = true },
+                            onRewards = onNavigateToRewards,
+                            onProfile = onNavigateToProfile,
+                        )
+                    }
+                }
+            },
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+            ) {
             PullToRefreshBox(
                 isRefreshing = isRefreshing,
                 onRefresh = {
@@ -400,6 +444,7 @@ fun HomeScreen(
                 }
             }
         }
+    }
     }
 
     if (showAiSheet) {
@@ -588,9 +633,33 @@ fun HomeScreen(
             }
         }
     }
+    if (showQrScanner && isCustomer) {
+        QrScannerDialog(
+            onDismiss = { showQrScanner = false },
+            onOpenMyQr = {
+                showQrScanner = false
+                onNavigateToMyQr()
+            },
+            onScanned = { raw ->
+                val parsed = VietQrPayload.parseTransferQr(raw)
+                if (parsed != null) {
+                    showQrScanner = false
+                    onNavigateToTransferWithQr(
+                        parsed.accountNumber,
+                        parsed.amount,
+                        parsed.note,
+                        parsed.bankBin,
+                        parsed.merchantName,
+                    )
+                    null
+                } else {
+                    "Mã QR không thuộc chuẩn VietQR hợp lệ hoặc không chứa số tài khoản (6–19 chữ số)."
+                }
+            },
+        )
+    }
 }
 
-// ═════════════════════════════════════════════════════════════════════════════
 // ═════════════════════════════════════════════════════════════════════════════
 // 1. DASHBOARD GREETING HEADER (Luxury Private Wealth)
 // ═════════════════════════════════════════════════════════════════════════════
@@ -1029,24 +1098,27 @@ private fun AccountsContent(
     ) {
         item {
             Box(modifier = Modifier.fillMaxWidth()) {
-                // Brand Header Backdrop — #0F172A -> #1E293B with 24dp bottom corners
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(108.dp)
-                        .clip(RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp))
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(MEDesignTokens.HeaderNavyMid, MEDesignTokens.HeaderNavyBottom)
+                // Brand Header Backdrop — only in Light Mode; in Dark Mode let CosmicNebulaBackdrop shine through
+                val isDarkCard = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+                if (!isDarkCard) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(108.dp)
+                            .clip(RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp))
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(MEDesignTokens.HeaderNavyMid, MEDesignTokens.HeaderNavyBottom)
+                                )
+                            ),
+                    ) {
+                        Canvas(modifier = Modifier.matchParentSize()) {
+                            drawCircle(
+                                color = Color(0xFF60A5FA).copy(alpha = 0.12f),
+                                radius = 120.dp.toPx(),
+                                center = Offset(size.width * 0.90f, size.height * 0.10f),
                             )
-                        ),
-                ) {
-                    Canvas(modifier = Modifier.matchParentSize()) {
-                        drawCircle(
-                            color = Color(0xFF60A5FA).copy(alpha = 0.12f),
-                            radius = 120.dp.toPx(),
-                            center = Offset(size.width * 0.90f, size.height * 0.10f),
-                        )
+                        }
                     }
                 }
                 Box(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp)) {
@@ -1596,6 +1668,10 @@ private fun PromoCarousel() {
 @Composable
 private fun MonthlySpendingMiniCard(onClick: () -> Unit) {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    if (isDark) {
+        CosmicSpendingCard(onClick = onClick)
+        return
+    }
     val spent = HomeSampleData.monthlySpentAmount
     val budget = HomeSampleData.monthlyBudgetAmount
     val ratio = (spent.toFloat() / budget.toFloat()).coerceIn(0f, 1f)
@@ -1961,6 +2037,10 @@ private fun CompactGridAction(
 @Composable
 private fun RecentTransactionsSection(onViewAll: () -> Unit) {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    if (isDark) {
+        CosmicRecentTransactionsSection(onViewAll = onViewAll)
+        return
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
@@ -2095,6 +2175,10 @@ private fun RecentTransactionsSection(onViewAll: () -> Unit) {
 @Composable
 private fun MeAiSlimBanner(onClick: () -> Unit) {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    if (isDark) {
+        CosmicMeAiCard(onClick = onClick)
+        return
+    }
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(16.dp),
@@ -2436,23 +2520,37 @@ private fun BottomNav(
                 onCards()
             }
 
-            // Center QR Button — #1E3A8A matching active Trang chủ tab, with 4dp white ring border
+            // Center QR Scan Button — Midnight Navy to Royal Blue luxury dock pill with 4dp ring
+            val haptic = LocalHapticFeedback.current
+            val qrButtonBrush = if (isDark) {
+                Brush.linearGradient(listOf(Color(0xFF3B82F6), Color(0xFF60A5FA)))
+            } else {
+                Brush.linearGradient(listOf(Color(0xFF0F172A), Color(0xFF1E3A8A)))
+            }
             Surface(
-                onClick = onQr,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onQr()
+                },
                 shape = CircleShape,
-                color = activeNavy,
+                color = Color.Transparent,
                 border = BorderStroke(4.dp, MaterialTheme.colorScheme.surface),
-                shadowElevation = 4.dp,
+                shadowElevation = 6.dp,
                 modifier = Modifier
-                    .size(54.dp)
-                    .semantics { contentDescription = "Quét hoặc mở mã QR" },
+                    .size(56.dp)
+                    .semantics { contentDescription = "Quét mã QR" },
             ) {
-                Box(contentAlignment = Alignment.Center) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(qrButtonBrush),
+                ) {
                     Icon(
-                        imageVector = MEBankingIcons.QrCode,
-                        contentDescription = "QR",
+                        imageVector = MEBankingIcons.QrCodeScan,
+                        contentDescription = "Quét mã QR",
                         tint = if (isDark) Color(0xFF0F172A) else Color.White,
-                        modifier = Modifier.size(22.dp),
+                        modifier = Modifier.size(23.dp),
                     )
                 }
             }
@@ -2539,10 +2637,20 @@ private fun Modifier.bankingCardShadow(
 }
 
 @Composable
-private fun bankingCardBorder(isDark: Boolean): BorderStroke = BorderStroke(
-    width = if (isDark) 0.8.dp else 1.dp,
-    color = if (isDark) MaterialTheme.colorScheme.outlineVariant else Color(0xFFE2E8F0),
-)
+private fun bankingCardBorder(isDark: Boolean): BorderStroke = if (isDark) {
+    BorderStroke(
+        width = 1.dp,
+        brush = Brush.linearGradient(
+            colors = listOf(
+                Color(0xFFE08E6D).copy(alpha = 0.30f),
+                Color(0xFF8B5CF6).copy(alpha = 0.20f),
+                Color(0xFF3B82F6).copy(alpha = 0.26f),
+            ),
+        ),
+    )
+} else {
+    BorderStroke(width = 1.dp, color = Color(0xFFE2E8F0))
+}
 
 private fun adaptiveHomeIconTint(accent: Color, isDark: Boolean): Color {
     if (!isDark) return accent
