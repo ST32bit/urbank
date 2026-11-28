@@ -89,6 +89,26 @@ import com.mebanking.app.MEbankingApplication
 import com.mebanking.app.domain.model.AccountType
 import com.mebanking.app.domain.util.CurrencyFormatter
 import com.mebanking.app.ui.common.label
+import com.mebanking.app.ui.theme.ChampagneMetallicEnd
+import com.mebanking.app.ui.theme.ChampagneMetallicGradient
+import com.mebanking.app.ui.theme.ChampagneMetallicStart
+import com.mebanking.app.ui.theme.ChampagneRose
+import com.mebanking.app.ui.theme.CosmicActionBlue
+import com.mebanking.app.ui.theme.CosmicActionCopper
+import com.mebanking.app.ui.theme.CosmicActionGradient
+import com.mebanking.app.ui.theme.CosmicBorderSubtle
+import com.mebanking.app.ui.theme.CosmicCardSolid
+import com.mebanking.app.ui.theme.CosmicCardSurface
+import com.mebanking.app.ui.theme.CosmicControlBg
+import com.mebanking.app.ui.theme.CosmicEmeraldBg
+import com.mebanking.app.ui.theme.CosmicEmeraldText
+import com.mebanking.app.ui.theme.CosmicNebulaBackground
+import com.mebanking.app.ui.theme.CosmicTopBar
+import com.mebanking.app.ui.theme.TextOnChampagne
+import com.mebanking.app.ui.theme.TextPlaceholderDark
+import com.mebanking.app.ui.theme.TextPrimaryDark
+import com.mebanking.app.ui.theme.TextSecondaryDark
+import com.mebanking.app.ui.theme.rememberIsDarkTheme
 
 // Light-First Modern & Luxury Fintech Palette
 private val MidnightNavy = Color(0xFF0F172A)
@@ -132,6 +152,7 @@ fun MyQrContent(
 ) {
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
+    val isDark = rememberIsDarkTheme()
 
     LaunchedEffect(uiState.copiedMessage) {
         uiState.copiedMessage?.let {
@@ -148,83 +169,107 @@ fun MyQrContent(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = IceSlateBg,
+        containerColor = if (isDark) Color.Transparent else IceSlateBg,
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
         if (uiState.isLoading) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .then(if (isDark) Modifier else Modifier.background(IceSlateBg))
                     .padding(innerPadding),
                 contentAlignment = Alignment.Center,
             ) {
-                CircularProgressIndicator(color = RoyalBlue)
+                if (isDark) CosmicNebulaBackground(modifier = Modifier.fillMaxSize())
+                CircularProgressIndicator(color = if (isDark) ChampagneRose else RoyalBlue)
             }
         } else {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(IceSlateBg),
+                    .then(if (isDark) Modifier else Modifier.background(IceSlateBg)),
             ) {
-                // Top Gradient Backdrop (#0F172A -> #1E3A8A, 220.dp, bottom radius 28.dp)
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(220.dp)
-                        .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(MidnightNavy, RoyalBlue)
-                            )
-                        ),
-                )
+                if (isDark) {
+                    CosmicNebulaBackground(modifier = Modifier.fillMaxSize())
+                } else {
+                    // Top Gradient Backdrop (#0F172A -> #1E3A8A, 220.dp, bottom radius 28.dp)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(220.dp)
+                            .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(MidnightNavy, RoyalBlue),
+                                ),
+                            ),
+                    )
+                }
 
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
-                        .statusBarsPadding()
                         .padding(bottom = innerPadding.calculateBottomPadding() + 24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    // Custom Transparent Header over Gradient
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        IconButton(onClick = onBack) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = "Quay lại",
-                                tint = Color.White,
+                    if (isDark) {
+                        CosmicTopBar(
+                            title = "Mã QR của tôi",
+                            subtitle = "Nhận chuyển khoản nhanh VietQR",
+                            onBack = onBack,
+                        )
+                    } else {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .statusBarsPadding()
+                                .padding(horizontal = 8.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            IconButton(onClick = onBack) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    contentDescription = "Quay lại",
+                                    tint = Color.White,
+                                )
+                            }
+                            Text(
+                                text = "Mã QR của tôi",
+                                fontSize = 19.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
                             )
                         }
-                        Text(
-                            text = "Mã QR của tôi",
-                            fontSize = 19.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                        )
                     }
 
                     Spacer(Modifier.height(6.dp))
 
-                    // Overlapping White VietQR Card
+                    // VietQR Card (SoftNebulaCard in Dark Mode, White Floating Card in Light Mode)
                     Card(
                         shape = RoundedCornerShape(24.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        border = BorderStroke(1.dp, CardBorder),
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (isDark) CosmicCardSurface else Color.White,
+                        ),
+                        border = BorderStroke(
+                            1.dp,
+                            if (isDark) CosmicBorderSubtle else CardBorder,
+                        ),
                         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 20.dp)
-                            .shadow(
-                                elevation = 8.dp,
-                                shape = RoundedCornerShape(24.dp),
-                                ambientColor = MidnightNavy.copy(alpha = 0.08f),
-                                spotColor = MidnightNavy.copy(alpha = 0.08f),
+                            .then(
+                                if (isDark) {
+                                    Modifier
+                                } else {
+                                    Modifier.shadow(
+                                        elevation = 8.dp,
+                                        shape = RoundedCornerShape(24.dp),
+                                        ambientColor = MidnightNavy.copy(alpha = 0.08f),
+                                        spotColor = MidnightNavy.copy(alpha = 0.08f),
+                                    )
+                                },
                             ),
                     ) {
                         Box(modifier = Modifier.fillMaxWidth()) {
@@ -244,7 +289,9 @@ fun MyQrContent(
                                     }
                                     drawPath(
                                         path = wave,
-                                        color = if (i % 2 == 0) {
+                                        color = if (isDark) {
+                                            ChampagneRose.copy(alpha = if (i % 2 == 0) 0.08f else 0.04f)
+                                        } else if (i % 2 == 0) {
                                             Color(0xFF94A3B8).copy(alpha = 0.14f)
                                         } else {
                                             ChampagneGold.copy(alpha = 0.10f)
@@ -268,10 +315,20 @@ fun MyQrContent(
                                 ) {
                                     Text(
                                         text = buildAnnotatedString {
-                                            withStyle(SpanStyle(color = RoyalBlue, fontWeight = FontWeight.ExtraBold)) {
+                                            withStyle(
+                                                SpanStyle(
+                                                    color = if (isDark) ChampagneRose else RoyalBlue,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                ),
+                                            ) {
                                                 append("ME")
                                             }
-                                            withStyle(SpanStyle(color = MidnightNavy, fontWeight = FontWeight.SemiBold)) {
+                                            withStyle(
+                                                SpanStyle(
+                                                    color = if (isDark) TextPrimaryDark else MidnightNavy,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                ),
+                                            ) {
                                                 append("banking")
                                             }
                                         },
@@ -280,11 +337,12 @@ fun MyQrContent(
 
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
-                                        color = SoftBlueTint,
+                                        color = if (isDark) CosmicControlBg else SoftBlueTint,
+                                        border = if (isDark) BorderStroke(1.dp, CosmicBorderSubtle) else null,
                                     ) {
                                         Text(
                                             text = "NAPAS 247 • VIETQR",
-                                            color = RoyalBlue,
+                                            color = if (isDark) ChampagneMetallicStart else RoyalBlue,
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold,
                                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
@@ -294,7 +352,8 @@ fun MyQrContent(
 
                                 Spacer(Modifier.height(16.dp))
 
-                                // Center QR Frame with 4 Royal Blue Corner Brackets & Champagne Gold Center Badge
+                                // Center QR Frame with Corner Brackets & Center Emblem (QR box always white for scannability)
+                                val bracketColor = if (isDark) ChampagneRose else RoyalBlue
                                 Box(
                                     modifier = Modifier.size(216.dp),
                                     contentAlignment = Alignment.Center,
@@ -317,7 +376,7 @@ fun MyQrContent(
                                                 lineTo(strokeW / 2f, strokeW / 2f)
                                                 lineTo(cornerLen, strokeW / 2f)
                                             },
-                                            color = RoyalBlue,
+                                            color = bracketColor,
                                             style = bracketStyle,
                                         )
                                         // Top-Right
@@ -327,7 +386,7 @@ fun MyQrContent(
                                                 lineTo(w - strokeW / 2f, strokeW / 2f)
                                                 lineTo(w - strokeW / 2f, cornerLen)
                                             },
-                                            color = RoyalBlue,
+                                            color = bracketColor,
                                             style = bracketStyle,
                                         )
                                         // Bottom-Left
@@ -337,7 +396,7 @@ fun MyQrContent(
                                                 lineTo(strokeW / 2f, h - strokeW / 2f)
                                                 lineTo(cornerLen, h - strokeW / 2f)
                                             },
-                                            color = RoyalBlue,
+                                            color = bracketColor,
                                             style = bracketStyle,
                                         )
                                         // Bottom-Right
@@ -347,7 +406,7 @@ fun MyQrContent(
                                                 lineTo(w - strokeW / 2f, h - strokeW / 2f)
                                                 lineTo(w - strokeW / 2f, h - cornerLen)
                                             },
-                                            color = RoyalBlue,
+                                            color = bracketColor,
                                             style = bracketStyle,
                                         )
                                     }
@@ -355,8 +414,9 @@ fun MyQrContent(
                                     Box(
                                         modifier = Modifier
                                             .size(192.dp)
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(Color.White),
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(Color.White)
+                                            .padding(4.dp),
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         VietQrImage(
@@ -364,11 +424,13 @@ fun MyQrContent(
                                             modifier = Modifier.fillMaxSize(),
                                         )
 
-                                        // Center Bank Emblem Badge with Champagne Gold Border
                                         Surface(
                                             shape = CircleShape,
                                             color = Color.White,
-                                            border = BorderStroke(2.dp, ChampagneGold),
+                                            border = BorderStroke(
+                                                2.dp,
+                                                if (isDark) ChampagneRose else ChampagneGold,
+                                            ),
                                             shadowElevation = 2.dp,
                                             modifier = Modifier.size(38.dp),
                                         ) {
@@ -391,7 +453,7 @@ fun MyQrContent(
                                     text = displayName,
                                     fontSize = 17.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = MidnightNavy,
+                                    color = if (isDark) TextPrimaryDark else MidnightNavy,
                                     letterSpacing = 0.4.sp,
                                 )
 
@@ -407,7 +469,8 @@ fun MyQrContent(
                                             text = "STK: $formattedNumber",
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.Medium,
-                                            color = Color(0xFF475569),
+                                            color = if (isDark) TextSecondaryDark else Color(0xFF475569),
+                                            style = TextStyle(fontFeatureSettings = "tnum"),
                                         )
                                         Surface(
                                             onClick = {
@@ -415,11 +478,12 @@ fun MyQrContent(
                                                 onCopied("Đã sao chép số tài khoản: ${acc.accountNumber}")
                                             },
                                             shape = RoundedCornerShape(50),
-                                            color = SoftBlueTint,
+                                            color = if (isDark) ChampagneRose.copy(alpha = 0.18f) else SoftBlueTint,
+                                            border = if (isDark) BorderStroke(0.8.dp, ChampagneRose.copy(alpha = 0.4f)) else null,
                                         ) {
                                             Text(
                                                 text = "Sao chép",
-                                                color = RoyalBlue,
+                                                color = if (isDark) ChampagneRose else RoyalBlue,
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -433,14 +497,18 @@ fun MyQrContent(
                                     Spacer(Modifier.height(10.dp))
                                     Surface(
                                         shape = RoundedCornerShape(50),
-                                        color = SoftBlueTint,
-                                        border = BorderStroke(0.8.dp, RoyalBlue.copy(alpha = 0.25f)),
+                                        color = if (isDark) CosmicEmeraldBg else SoftBlueTint,
+                                        border = BorderStroke(
+                                            0.8.dp,
+                                            if (isDark) CosmicEmeraldText.copy(alpha = 0.45f) else RoyalBlue.copy(alpha = 0.25f),
+                                        ),
                                     ) {
                                         Text(
                                             text = "Số tiền: ${CurrencyFormatter.formatVnd(amt)}",
                                             fontSize = 12.5.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = RoyalBlue,
+                                            color = if (isDark) CosmicEmeraldText else RoyalBlue,
+                                            style = TextStyle(fontFeatureSettings = "tnum"),
                                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                                         )
                                     }
@@ -463,7 +531,7 @@ fun MyQrContent(
                                 text = "Chọn tài khoản nhận:",
                                 fontSize = 13.5.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MidnightNavy,
+                                color = if (isDark) TextPrimaryDark else MidnightNavy,
                             )
 
                             Row(
@@ -482,16 +550,33 @@ fun MyQrContent(
                                     Surface(
                                         onClick = { onSelectAccount(account.id) },
                                         shape = RoundedCornerShape(50),
-                                        color = if (isSelected) MidnightNavy else Color.White,
+                                        color = when {
+                                            isDark && isSelected -> Color.Transparent
+                                            isDark -> CosmicCardSolid
+                                            isSelected -> MidnightNavy
+                                            else -> Color.White
+                                        },
                                         border = BorderStroke(
                                             width = 1.dp,
-                                            color = if (isSelected) MidnightNavy else CardBorder,
+                                            color = when {
+                                                isDark && isSelected -> ChampagneMetallicStart
+                                                isDark -> CosmicBorderSubtle
+                                                isSelected -> MidnightNavy
+                                                else -> CardBorder
+                                            },
                                         ),
                                         modifier = Modifier.weight(1f),
                                     ) {
                                         Box(
                                             modifier = Modifier
                                                 .fillMaxWidth()
+                                                .then(
+                                                    if (isDark && isSelected) {
+                                                        Modifier.background(ChampagneMetallicGradient)
+                                                    } else {
+                                                        Modifier
+                                                    },
+                                                )
                                                 .padding(vertical = 10.dp, horizontal = 10.dp),
                                             contentAlignment = Alignment.Center,
                                         ) {
@@ -499,7 +584,13 @@ fun MyQrContent(
                                                 text = "$labelPrefix (••${account.accountNumber.takeLast(4)})",
                                                 fontSize = 12.5.sp,
                                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                                color = if (isSelected) Color.White else Color(0xFF475569),
+                                                color = when {
+                                                    isDark && isSelected -> TextOnChampagne
+                                                    isDark -> TextSecondaryDark
+                                                    isSelected -> Color.White
+                                                    else -> Color(0xFF475569)
+                                                },
+                                                style = TextStyle(fontFeatureSettings = "tnum"),
                                                 maxLines = 1,
                                                 softWrap = false,
                                                 overflow = TextOverflow.Ellipsis,
@@ -510,11 +601,11 @@ fun MyQrContent(
                             }
                         }
 
-                        // Optional Dynamic Amount Field (White, 16.dp radius, #E2E8F0 border, VND suffix)
+                        // Optional Dynamic Amount Field
                         Surface(
                             shape = RoundedCornerShape(16.dp),
-                            color = Color.White,
-                            border = BorderStroke(1.dp, CardBorder),
+                            color = if (isDark) CosmicCardSurface else Color.White,
+                            border = BorderStroke(1.dp, if (isDark) ChampagneRose.copy(alpha = 0.25f) else CardBorder),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(52.dp),
@@ -533,7 +624,7 @@ fun MyQrContent(
                                         Text(
                                             text = "Số tiền muốn nhận (Tùy chọn)",
                                             fontSize = 13.5.sp,
-                                            color = CoolGray,
+                                            color = if (isDark) TextPlaceholderDark else CoolGray,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
@@ -546,9 +637,10 @@ fun MyQrContent(
                                         textStyle = TextStyle(
                                             fontSize = 14.5.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = MidnightNavy,
+                                            color = if (isDark) TextPrimaryDark else MidnightNavy,
+                                            fontFeatureSettings = "tnum",
                                         ),
-                                        cursorBrush = SolidColor(RoyalBlue),
+                                        cursorBrush = SolidColor(if (isDark) ChampagneMetallicStart else RoyalBlue),
                                         modifier = Modifier.fillMaxWidth(),
                                     )
                                 }
@@ -556,13 +648,13 @@ fun MyQrContent(
                                     modifier = Modifier
                                         .height(22.dp)
                                         .padding(horizontal = 12.dp),
-                                    color = CardBorder,
+                                    color = if (isDark) CosmicBorderSubtle else CardBorder,
                                 )
                                 Text(
                                     text = "VND",
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = CoolGray,
+                                    color = if (isDark) ChampagneRose else CoolGray,
                                 )
                             }
                         }
@@ -583,57 +675,77 @@ fun MyQrContent(
                                         onCopied("Không thể lưu ảnh mã QR lúc này.")
                                     }
                                 },
-                                shape = RoundedCornerShape(14.dp),
-                                border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
+                                shape = RoundedCornerShape(16.dp),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isDark) CosmicBorderSubtle else Color(0xFFCBD5E1),
+                                ),
                                 colors = ButtonDefaults.outlinedButtonColors(
-                                    containerColor = Color.White,
-                                    contentColor = MidnightNavy,
+                                    containerColor = if (isDark) CosmicControlBg.copy(alpha = 0.75f) else Color.White,
+                                    contentColor = if (isDark) TextPrimaryDark else MidnightNavy,
                                 ),
                                 contentPadding = PaddingValues(horizontal = 12.dp),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(50.dp),
+                                    .height(52.dp),
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Download,
                                     contentDescription = null,
-                                    tint = MidnightNavy,
+                                    tint = if (isDark) ChampagneRose else MidnightNavy,
                                     modifier = Modifier.size(18.dp),
                                 )
                                 Spacer(Modifier.width(7.dp))
                                 Text(
                                     text = "Lưu ảnh QR",
-                                    fontSize = 13.5.sp,
+                                    fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = MidnightNavy,
+                                    color = if (isDark) TextPrimaryDark else MidnightNavy,
                                 )
                             }
 
                             Button(
                                 onClick = { shareQrInfo(context, uiState) },
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(16.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = RoyalBlue,
+                                    containerColor = if (isDark) Color.Transparent else RoyalBlue,
                                     contentColor = Color.White,
                                 ),
-                                contentPadding = PaddingValues(horizontal = 12.dp),
+                                contentPadding = PaddingValues(0.dp),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(50.dp),
+                                    .height(52.dp),
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Share,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Spacer(Modifier.width(7.dp))
-                                Text(
-                                    text = "Chia sẻ QR",
-                                    fontSize = 13.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White,
-                                )
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .then(
+                                            if (isDark) {
+                                                Modifier.background(CosmicActionGradient)
+                                            } else {
+                                                Modifier.background(RoyalBlue)
+                                            },
+                                        )
+                                        .padding(horizontal = 12.dp),
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Share,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                        Spacer(Modifier.width(7.dp))
+                                        Text(
+                                            text = "Chia sẻ QR",
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White,
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

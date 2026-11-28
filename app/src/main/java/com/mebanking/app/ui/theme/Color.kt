@@ -1,56 +1,135 @@
 package com.mebanking.app.ui.theme
 
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
 // ============================================================
-//  Obsidian & Royal Sapphire — Private Banking Palette
-//  Authentic, high-contrast, calm & luxurious fintech palette
+//  Universe Deep Blue – Amber & Violet (Dark Mode)
+//  & Royal Sapphire / Cool Slate (Light Mode)
 // ============================================================
 
-// PRIMARY — Figma Royal Blue (#3D56FB) & System Indigo (#5E5CE6)
-val ForestPrimary = Color(0xFF3D56FB)          // Figma Royal Blue (main CTA, buttons)
-val ForestDark = Color(0xFF0B1120)             // Deep Obsidian Navy
-val ForestMedium = Color(0xFF2642FF)           // Figma Electric Blue
-val EmeraldAccent = Color(0xFF5E5CE6)          // Figma System Indigo
-val MintNeon = Color(0xFF64D2FF)               // Figma System Teal/Sky (Dark mode primary)
-val MintLight = Color(0xFFDBEAFE)              // Soft Ice-Blue container
-val MintSurface = Color(0xFFF2F4F8)            // Figma Soft Slate Surface
+// ── Universe Deep Blue – Amber & Violet Tokens (Dark Mode) ───
+val SpaceNavyTop = Color(0xFF060B19)
+val SpaceBlueBottom = Color(0xFF0C1631)
 
-// LIGHT THEME FOUNDATIONS — Figma BG White Medium (#F5F5FC)
-val ForestBgLight = Color(0xFFF5F5FC)          // Figma BG White Medium
-val ForestCardLight = Color(0xFFFFFFFF)        // Pure White card
-val ForestTextPrimary = Color(0xFF0F172A)      // Midnight Ink text
-val ForestTextSecondary = Color(0xFF475569)    // Cool Slate secondary
-val ForestTextMuted = Color(0xFF94A3B8)        // Muted Silver-Slate
-val ForestBorder = Color(0xFFE2E8F0)           // Crisp Hairline Slate border
-val ForestBorderActive = Color(0xFF3D56FB)     // Active Figma Royal Blue border
+val NebulaViolet = Color(0xFF7C3AED)
+val NebulaAmber = Color(0xFFF59E0B)
 
-// DARK THEME TOKENS — Deep Obsidian & Figma Dark Navy (#1C2439)
-val ForestDarkBg = Color(0xFF0E121A)           // Deep Obsidian Charcoal background
-val ForestDarkSurface = Color(0xFF1C2439)      // Elevated Figma Dark Navy card surface
-val ForestDarkSurfaceVariant = Color(0xFF242E47) // Interactive Navy-Slate surface
-val ForestDarkText = Color(0xFFF8FAFC)         // Crisp White-Slate text
+val CosmicCardSolid = Color(0xFF111C38)
+val CosmicCardSurface = CosmicCardSolid.copy(alpha = 0.82f)
+val CosmicControlBg = Color(0xFF172547)
+val CosmicCardElevated = CosmicControlBg.copy(alpha = 0.85f)
+val CosmicInputBg = Color(0xFF0C1631).copy(alpha = 0.78f)
+val CosmicNavBarSurface = Color(0xFF070D1F).copy(alpha = 0.94f)
 
-// ACCENT — Champagne Gold & Soft Coral
-val GoldLuxury = Color(0xFFD97706)             // Warm Champagne Gold
-val GoldLight = Color(0xFFFEF3C7)              // Light Gold container
-val RoseGlow = Color(0xFFF43F5E)               // Crisp Coral-Rose
+val StellarAmber = Color(0xFFF59E0B)
+val SunsetGlow = Color(0xFFFB923C)
+val CosmicViolet = Color(0xFF8B5CF6)
+
+val NebulaAccentGradient = Brush.horizontalGradient(
+    colors = listOf(CosmicViolet, StellarAmber),
+)
+val PrimaryCtaGradient = Brush.linearGradient(
+    colors = listOf(Color(0xFF1E3A8A), Color(0xFF6D28D9), Color(0xFFD97706)),
+)
+
+val TextPrimary = Color(0xFFFFFFFF)
+val TextSecondary = Color(0xFF94A3B8)
+val IncomeEmerald = Color(0xFF34D399)
+
+val HairlineBorder = Brush.linearGradient(
+    colors = listOf(
+        CosmicViolet.copy(alpha = 0.30f),
+        StellarAmber.copy(alpha = 0.22f),
+        Color(0xFF38BDF8).copy(alpha = 0.12f),
+    ),
+)
+val HairlineBorderSelected = Brush.linearGradient(
+    colors = listOf(
+        CosmicViolet.copy(alpha = 0.75f),
+        StellarAmber.copy(alpha = 0.75f),
+        Color(0xFF38BDF8).copy(alpha = 0.45f),
+    ),
+)
+
+// ── Compatibility & Semantic Aliases Across Sub-screens ──────
+val CosmicTwilightTop = SpaceNavyTop
+val CosmicTwilightBottom = SpaceBlueBottom
+
+val NebulaRoseCopper = NebulaAmber
+val NebulaDustyViolet = NebulaViolet
+val NebulaCelestialBlue = Color(0xFF1E3A8A)
+
+val ChampagneRose = StellarAmber
+val ChampagneMetallicStart = Color(0xFFFDE68A)
+val ChampagneMetallicEnd = StellarAmber
+val CosmicActionBlue = Color(0xFF1E3A8A)
+val CosmicActionCopper = Color(0xFFD97706)
+
+val CosmicActionGradient = PrimaryCtaGradient
+val ChampagneMetallicGradient = Brush.horizontalGradient(
+    colors = listOf(ChampagneMetallicStart, ChampagneMetallicEnd),
+)
+
+val CosmicEmeraldText = IncomeEmerald
+val CosmicEmeraldBg = Color(0xFF064E3B).copy(alpha = 0.35f)
+val CosmicAmberGold = StellarAmber
+val CosmicCrimsonAlert = Color(0xFFEF4444)
+
+val TextPrimaryDark = TextPrimary
+val TextSecondaryDark = TextSecondary
+val TextPlaceholderDark = Color(0xFF64748B)
+val TextOnChampagne = SpaceNavyTop
+
+val CosmicBorderSubtle = CosmicViolet.copy(alpha = 0.22f)
+val CosmicBorderActive = StellarAmber.copy(alpha = 0.75f)
+val CosmicSwitchOffTrack = CosmicControlBg
+val CosmicSwitchOnTrack = StellarAmber
+
+// PRIMARY — Royal Sapphire Light Foundations
+val ForestPrimary = Color(0xFF1E3A8A)
+val ForestDark = SpaceNavyTop
+val ForestMedium = Color(0xFF2642FF)
+val EmeraldAccent = Color(0xFF5E5CE6)
+val MintNeon = StellarAmber
+val MintLight = Color(0xFFDBEAFE)
+val MintSurface = Color(0xFFF2F4F8)
+
+// LIGHT THEME FOUNDATIONS — Cool Slate 100 (#F1F5F9) vs Pure White Cards (#FFFFFF)
+val ForestBgLight = Color(0xFFF1F5F9)
+val ForestCardLight = Color(0xFFFFFFFF)
+val ForestTextPrimary = Color(0xFF0F172A)
+val ForestTextSecondary = Color(0xFF64748B)
+val ForestTextMuted = Color(0xFF94A3B8)
+val ForestBorder = Color(0xFFE2E8F0)
+val ForestBorderActive = StellarAmber
+
+// DARK THEME FOUNDATIONS — Universe Deep Blue
+val ForestDarkBg = SpaceNavyTop
+val ForestDarkSurface = CosmicCardSolid
+val ForestDarkSurfaceVariant = CosmicControlBg
+val ForestDarkText = TextPrimary
+
+// ACCENT — Champagne Gold & Sunset
+val GoldLuxury = Color(0xFFD97706)
+val GoldLight = Color(0xFFFEF3C7)
+val RoseGlow = SunsetGlow
 
 // FEEDBACK
-val ErrorRed = Color(0xFFEF4444)
+val ErrorRed = CosmicCrimsonAlert
 val ErrorContainer = Color(0xFFFEE2E2)
 
 // ── Extra banking surface tokens ──────────────────────────────
-val DeepForest = Color(0xFF111827)             // Dark Slate 900
-val DarkBg = Color(0xFF090D14)                 // Deepest Obsidian tile
-val GlassCardBg = Color(0xCC161C26)            // Semi-transparent slate card
+val DeepForest = Color(0xFF0A1228)
+val DarkBg = Color(0xFF070D1F)
+val GlassCardBg = CosmicCardSurface
 
-// ── Legacy compatibility aliases (keep names, change values) ──
+// ── Legacy compatibility aliases ──
 val Teal10 = ForestDark
-val Teal20 = Color(0xFF162042)
-val Teal30 = Color(0xFF243063)
+val Teal20 = CosmicCardSolid
+val Teal30 = Color(0xFF1E3A8A)
 val Teal40 = ForestPrimary
-val Teal80 = MintNeon
+val Teal80 = StellarAmber
 val Teal90 = MintLight
 
 val Sand10 = ForestTextPrimary
@@ -69,11 +148,8 @@ val Error90 = Color(0xFFFFDAD6)
 val NavyPrimary = ForestDark
 val NavySecondary = ForestPrimary
 val NavyAccent = ForestMedium
-val EmeraldSuccess = Color(0xFF10B981)         // Keep emerald for positive/success indicators
+val EmeraldSuccess = IncomeEmerald
 val EmeraldLight = MintLight
 val GoldPremium = GoldLuxury
 val SlateBackground = ForestBgLight
 val SlateCard = ForestCardLight
-val SlateTextPrimary = ForestTextPrimary
-val SlateTextSecondary = ForestTextSecondary
-val SlateTextMuted = ForestTextMuted

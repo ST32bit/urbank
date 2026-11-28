@@ -38,36 +38,46 @@ private val LightColorScheme = lightColorScheme(
 )
 
 private val DarkColorScheme = darkColorScheme(
-    primary = MintNeon,
-    onPrimary = ForestDark,
-    primaryContainer = ForestDarkSurfaceVariant,
-    onPrimaryContainer = MintLight,
-    secondary = EmeraldAccent,
-    onSecondary = Color.White,
-    background = ForestDarkBg,
-    onBackground = ForestDarkText,
-    surface = ForestDarkSurface,
-    onSurface = ForestDarkText,
-    surfaceVariant = ForestDarkSurfaceVariant,
-    onSurfaceVariant = Color(0xFF94A3B8),
-    outline = Color(0xFF2D3748),
-    outlineVariant = Color(0xFF232B3A),
-    error = ErrorRed,
+    primary = StellarAmber,
+    onPrimary = SpaceNavyTop,
+    primaryContainer = CosmicViolet.copy(alpha = 0.22f),
+    onPrimaryContainer = ChampagneMetallicStart,
+    secondary = CosmicViolet,
+    onSecondary = TextPrimary,
+    secondaryContainer = CosmicControlBg,
+    onSecondaryContainer = TextPrimary,
+    tertiary = SunsetGlow,
+    onTertiary = SpaceNavyTop,
+    background = SpaceNavyTop,
+    onBackground = TextPrimary,
+    surface = CosmicCardSolid,
+    onSurface = TextPrimary,
+    surfaceVariant = CosmicControlBg,
+    onSurfaceVariant = TextSecondary,
+    outline = CosmicViolet.copy(alpha = 0.30f),
+    outlineVariant = Color.White.copy(alpha = 0.08f),
+    error = CosmicCrimsonAlert,
     onError = Color.White,
-    errorContainer = Color(0xFF7F1D1D),
-    onErrorContainer = Color(0xFFFECACA),
+    errorContainer = Color(0xFF450A0A),
+    onErrorContainer = Color(0xFFFCA5A5),
 )
 
-/**
- * Brand theme for MEbanking — Bioluminescent Lotus: midnight teal-navy, cyan glow, warm gold bokeh.
- */
 @Composable
-fun MEbankingTheme(
-    darkTheme: Boolean = when (ThemeManager.themeMode.collectAsState().value) {
+fun rememberIsDarkTheme(): Boolean {
+    val mode = ThemeManager.themeMode.collectAsState().value
+    return when (mode) {
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
         ThemeMode.DARK -> true
         ThemeMode.LIGHT -> false
-    },
+    }
+}
+
+/**
+ * Brand theme for MEbanking — Light Private Wealth Slate & Dark Universe Deep Blue (Amber & Violet).
+ */
+@Composable
+fun MEbankingTheme(
+    darkTheme: Boolean = rememberIsDarkTheme(),
     dynamicColor: Boolean = false,
     content: @Composable () -> Unit,
 ) {

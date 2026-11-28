@@ -272,6 +272,38 @@ class TransferViewModelTest {
     }
 
     @Test
+    fun onApplyQrCode_withExternalAndInternalBin_switchesTransferModeCorrectly() = runTest {
+        val viewModel = TransferViewModel(
+            transactionService = FakeTransactionService(),
+            accountRepository = FakeAccountRepository(accounts),
+            sessionManager = FakeSessionManager(session),
+        )
+        advanceUntilIdle()
+
+        viewModel.onApplyQrCode(
+            accountNumber = "9876543210",
+            amount = 500_000L,
+            purpose = "Coffee Vietcombank",
+            bankBin = "970436",
+            merchantName = "THE COFFEE HOUSE",
+        )
+        val interbank = viewModel.uiState.value
+        assertTrue(interbank.isInterbankMode)
+        assertEquals("VCB", interbank.selectedBankCode)
+        assertEquals("THE COFFEE HOUSE", interbank.beneficiaryName)
+        assertEquals("500000", interbank.amountInput)
+
+        viewModel.onApplyQrCode(
+            accountNumber = "200123456789",
+            amount = 100_000L,
+            bankBin = "970999",
+        )
+        val internal = viewModel.uiState.value
+        assertFalse(internal.isInterbankMode)
+        assertEquals("TRẦN VĂN B", internal.beneficiaryName)
+    }
+
+    @Test
     fun setInterbankMode_and_onBankSelected_updatesStateAndLookup() = runTest {
         val viewModel = TransferViewModel(
             transactionService = FakeTransactionService(),

@@ -33,6 +33,11 @@ import com.mebanking.app.domain.model.navigation.BranchDistance
 import com.mebanking.app.domain.model.navigation.GeoPoint
 import com.mebanking.app.domain.model.navigation.RoadGraph
 import com.mebanking.app.domain.model.navigation.RouteResult
+import com.mebanking.app.ui.theme.ChampagneRose
+import com.mebanking.app.ui.theme.CosmicCardSurface
+import com.mebanking.app.ui.theme.CosmicEmeraldText
+import com.mebanking.app.ui.theme.SpaceNavyTop
+import com.mebanking.app.ui.theme.rememberIsDarkTheme
 
 private val SilverMapBg = Color(0xFFEEF2F6)
 private val CityBlockBg = Color(0xFFE4E9F0)
@@ -97,6 +102,23 @@ fun OfflineMapView(
     var internalZoom by remember { mutableFloatStateOf(zoom) }
     var internalPanOffset by remember { mutableStateOf(panOffset) }
     val textMeasurer = rememberTextMeasurer()
+    val isDark = rememberIsDarkTheme()
+
+    val mapSurfaceColor = if (isDark) SpaceNavyTop else SilverMapBg
+    val blockColor = if (isDark) Color(0xFF131B30) else CityBlockBg
+    val riverColor = if (isDark) Color(0xFF17223B) else RiverBlueTint
+    val riverLabelCol = if (isDark) Color(0xFF93C5FD) else RiverLabelColor
+    val parkColor = if (isDark) Color(0xFF132A27) else ParkGreenTint
+    val parkLabelCol = if (isDark) CosmicEmeraldText else ParkLabelColor
+    val streetCasingColor = if (isDark) Color(0xFF1E293B) else StreetCasing
+    val streetFillColor = if (isDark) Color(0xFF28354F) else StreetFill
+    val streetLabelCol = if (isDark) Color(0xFF94A3B8) else StreetLabelColor
+    val labelPillBg = if (isDark) Color(0xFF0F172A).copy(alpha = 0.86f) else Color.White.copy(alpha = 0.72f)
+    val routeCasingCol = if (isDark) ChampagneRose.copy(alpha = 0.28f) else RoyalBluePin.copy(alpha = 0.28f)
+    val routeMainCol = if (isDark) ChampagneRose else ActiveRouteBlue
+    val selectedPinColor = if (isDark) ChampagneRose else MidnightNavyPin
+    val branchPinColor = if (isDark) Color(0xFF3B82F6) else RoyalBluePin
+    val atmPinColor = if (isDark) CosmicEmeraldText else EmeraldPin
 
     val effectiveZoom = if (onTransform != null) zoom else internalZoom
     val effectivePanOffset = if (onTransform != null) panOffset else internalPanOffset
@@ -169,8 +191,8 @@ fun OfflineMapView(
             panOffset = effectivePanOffset,
         )
 
-        // 1. Silver/Light Map Surface
-        drawRect(color = SilverMapBg)
+        // 1. Map Surface
+        drawRect(color = mapSurfaceColor)
 
         // 2. Saigon River (eastern edge of District 1)
         val riverTopLeft = projection.toScreen(10.7830, 106.7062)
@@ -187,7 +209,7 @@ fun OfflineMapView(
             lineTo(riverRightTop.x, riverRightTop.y)
             close()
         }
-        drawPath(path = riverPath, color = RiverBlueTint)
+        drawPath(path = riverPath, color = riverColor)
 
         // 3. District 1 Parks (Công viên 23/9 & Công viên Lam Sơn)
         drawParkArea(
@@ -195,6 +217,9 @@ fun OfflineMapView(
             topLeft = GeoPoint(10.7718, 106.6932),
             bottomRight = GeoPoint(10.7686, 106.6972),
             label = "Công viên 23/9",
+            parkColor = parkColor,
+            labelColor = parkLabelCol,
+            labelBg = labelPillBg,
             textMeasurer = textMeasurer,
         )
         drawParkArea(
@@ -202,6 +227,9 @@ fun OfflineMapView(
             topLeft = GeoPoint(10.7782, 106.7022),
             bottomRight = GeoPoint(10.7758, 106.7046),
             label = "Công viên Lam Sơn",
+            parkColor = parkColor,
+            labelColor = parkLabelCol,
+            labelBg = labelPillBg,
             textMeasurer = textMeasurer,
         )
 
@@ -221,7 +249,7 @@ fun OfflineMapView(
             val bh = kotlin.math.abs(p2.y - p1.y)
             if (bw > 8f && bh > 8f) {
                 drawRoundRect(
-                    color = CityBlockBg,
+                    color = blockColor,
                     topLeft = Offset(left, top),
                     size = Size(bw, bh),
                     cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
@@ -239,14 +267,14 @@ fun OfflineMapView(
                     val p1 = projection.toScreen(fromNode.latitude, fromNode.longitude)
                     val p2 = projection.toScreen(toNode.latitude, toNode.longitude)
                     drawLine(
-                        color = StreetCasing.copy(alpha = 0.55f),
+                        color = streetCasingColor.copy(alpha = 0.55f),
                         start = p1,
                         end = p2,
                         strokeWidth = graphStroke + 2.dp.toPx(),
                         cap = StrokeCap.Round,
                     )
                     drawLine(
-                        color = StreetFill.copy(alpha = 0.85f),
+                        color = streetFillColor.copy(alpha = 0.85f),
                         start = p1,
                         end = p2,
                         strokeWidth = graphStroke,
@@ -256,21 +284,21 @@ fun OfflineMapView(
             }
         }
 
-        // 6. Named District 1 Vector Streets (casing + white fill)
+        // 6. Named District 1 Vector Streets
         val zoomFactor = effectiveZoom.coerceIn(0.8f, 2.0f)
         for (street in DISTRICT_1_STREETS) {
             val p1 = projection.toScreen(street.start)
             val p2 = projection.toScreen(street.end)
             val fillW = (if (street.isMajor) 8.dp.toPx() else 5.dp.toPx()) * zoomFactor
             drawLine(
-                color = StreetCasing,
+                color = streetCasingColor,
                 start = p1,
                 end = p2,
                 strokeWidth = fillW + 2.4.dp.toPx(),
                 cap = StrokeCap.Round,
             )
             drawLine(
-                color = StreetFill,
+                color = streetFillColor,
                 start = p1,
                 end = p2,
                 strokeWidth = fillW,
@@ -287,7 +315,8 @@ fun OfflineMapView(
                 drawStreetLabel(
                     text = street.name,
                     center = mid,
-                    color = StreetLabelColor,
+                    color = streetLabelCol,
+                    bgColor = labelPillBg,
                     textMeasurer = textMeasurer,
                 )
             }
@@ -297,12 +326,13 @@ fun OfflineMapView(
             drawStreetLabel(
                 text = "Sông Sài Gòn",
                 center = riverLabelPos,
-                color = RiverLabelColor,
+                color = riverLabelCol,
+                bgColor = labelPillBg,
                 textMeasurer = textMeasurer,
             )
         }
 
-        // 7. Highlighted Walking Route Polyline (actual A* route or clean street fallback)
+        // 7. Highlighted Walking Route Polyline
         val routePoints: List<Offset> = when {
             currentRoute != null && currentRoute.nodes.size >= 2 -> {
                 currentRoute.nodes.map { projection.toScreen(it.latitude, it.longitude) }
@@ -323,27 +353,24 @@ fun OfflineMapView(
                     lineTo(routePoints[i].x, routePoints[i].y)
                 }
             }
-            // Outer Royal Blue casing
             drawPath(
                 path = routePath,
-                color = RoyalBluePin.copy(alpha = 0.28f),
+                color = routeCasingCol,
                 style = Stroke(
                     width = 10.dp.toPx(),
                     cap = StrokeCap.Round,
                     join = StrokeJoin.Round,
                 ),
             )
-            // Main Sapphire route line
             drawPath(
                 path = routePath,
-                color = ActiveRouteBlue,
+                color = routeMainCol,
                 style = Stroke(
                     width = 5.dp.toPx(),
                     cap = StrokeCap.Round,
                     join = StrokeJoin.Round,
                 ),
             )
-            // Crisp white dashed direction center
             drawPath(
                 path = routePath,
                 color = Color.White.copy(alpha = 0.85f),
@@ -355,7 +382,7 @@ fun OfflineMapView(
             )
         }
 
-        // 8. User GPS Location Marker (#2563EB + white rim + soft radius)
+        // 8. User GPS Location Marker
         val userPos = projection.toScreen(userLocation.latitude, userLocation.longitude)
         drawCircle(
             color = UserGpsBlue.copy(alpha = 0.16f),
@@ -387,33 +414,35 @@ fun OfflineMapView(
 
             if (isSelected) {
                 drawCircle(
-                    color = Color(0xFF3B82F6).copy(alpha = 0.22f),
+                    color = (if (isDark) ChampagneRose else Color(0xFF3B82F6)).copy(alpha = 0.22f),
                     radius = 32.dp.toPx(),
                     center = Offset(pinPos.x, pinPos.y - 16.dp.toPx()),
                 )
                 drawTeardropPin(
                     tip = pinPos,
                     radius = 18.dp.toPx(),
-                    pinColor = MidnightNavyPin,
+                    pinColor = selectedPinColor,
                     isAtm = isAtm,
                 )
                 drawPinLabelPill(
                     text = b.name,
                     anchorAbove = Offset(pinPos.x, pinPos.y - 44.dp.toPx()),
                     isSelected = true,
+                    isDark = isDark,
                     textMeasurer = textMeasurer,
                 )
             } else {
                 drawTeardropPin(
                     tip = pinPos,
                     radius = 14.dp.toPx(),
-                    pinColor = if (isAtm) EmeraldPin else RoyalBluePin,
+                    pinColor = if (isAtm) atmPinColor else branchPinColor,
                     isAtm = isAtm,
                 )
                 drawPinLabelPill(
                     text = b.name,
                     anchorAbove = Offset(pinPos.x, pinPos.y - 34.dp.toPx()),
                     isSelected = false,
+                    isDark = isDark,
                     textMeasurer = textMeasurer,
                 )
             }
@@ -426,6 +455,9 @@ private fun DrawScope.drawParkArea(
     topLeft: GeoPoint,
     bottomRight: GeoPoint,
     label: String,
+    parkColor: Color,
+    labelColor: Color,
+    labelBg: Color,
     textMeasurer: TextMeasurer,
 ) {
     val p1 = projection.toScreen(topLeft)
@@ -437,7 +469,7 @@ private fun DrawScope.drawParkArea(
     if (w < 12f || h < 12f) return
 
     drawRoundRect(
-        color = ParkGreenTint,
+        color = parkColor,
         topLeft = Offset(left, top),
         size = Size(w, h),
         cornerRadius = CornerRadius(14.dp.toPx(), 14.dp.toPx()),
@@ -445,7 +477,8 @@ private fun DrawScope.drawParkArea(
     drawStreetLabel(
         text = label,
         center = Offset(left + w / 2f, top + h / 2f),
-        color = ParkLabelColor,
+        color = labelColor,
+        bgColor = labelBg,
         textMeasurer = textMeasurer,
     )
 }
@@ -454,6 +487,7 @@ private fun DrawScope.drawStreetLabel(
     text: String,
     center: Offset,
     color: Color,
+    bgColor: Color,
     textMeasurer: TextMeasurer,
 ) {
     val measured = textMeasurer.measure(
@@ -469,7 +503,7 @@ private fun DrawScope.drawStreetLabel(
         y = (center.y - measured.size.height / 2f).coerceIn(8f, size.height - measured.size.height - 8f),
     )
     drawRoundRect(
-        color = Color.White.copy(alpha = 0.72f),
+        color = bgColor,
         topLeft = Offset(tl.x - 4.dp.toPx(), tl.y - 1.5.dp.toPx()),
         size = Size(measured.size.width + 8.dp.toPx(), measured.size.height + 3.dp.toPx()),
         cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
@@ -481,6 +515,7 @@ private fun DrawScope.drawPinLabelPill(
     text: String,
     anchorAbove: Offset,
     isSelected: Boolean,
+    isDark: Boolean,
     textMeasurer: TextMeasurer,
 ) {
     val measured = textMeasurer.measure(
@@ -488,7 +523,12 @@ private fun DrawScope.drawPinLabelPill(
         style = TextStyle(
             fontSize = if (isSelected) 11.sp else 9.5.sp,
             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-            color = if (isSelected) Color.White else MidnightNavyPin,
+            color = when {
+                isSelected && isDark -> SpaceNavyTop
+                isSelected -> Color.White
+                isDark -> Color(0xFFF8FAFC)
+                else -> MidnightNavyPin
+            },
         ),
     )
     val padH = 8.dp.toPx()
@@ -500,14 +540,19 @@ private fun DrawScope.drawPinLabelPill(
         y = (anchorAbove.y - boxH).coerceIn(8f, size.height - boxH - 8f),
     )
     drawRoundRect(
-        color = if (isSelected) MidnightNavyPin else Color.White.copy(alpha = 0.94f),
+        color = when {
+            isSelected && isDark -> ChampagneRose
+            isSelected -> MidnightNavyPin
+            isDark -> CosmicCardSurface
+            else -> Color.White.copy(alpha = 0.94f)
+        },
         topLeft = tl,
         size = Size(boxW, boxH),
         cornerRadius = CornerRadius(boxH / 2f, boxH / 2f),
     )
     if (!isSelected) {
         drawRoundRect(
-            color = StreetCasing,
+            color = if (isDark) ChampagneRose.copy(alpha = 0.35f) else StreetCasing,
             topLeft = tl,
             size = Size(boxW, boxH),
             cornerRadius = CornerRadius(boxH / 2f, boxH / 2f),

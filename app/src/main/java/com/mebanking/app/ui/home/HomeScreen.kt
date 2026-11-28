@@ -162,8 +162,13 @@ import com.mebanking.app.domain.util.CurrencyFormatter
 import com.mebanking.app.domain.util.VietQrPayload
 import com.mebanking.app.ui.common.QrScannerDialog
 import com.mebanking.app.ui.profile.AvatarManager
+import com.mebanking.app.ui.theme.CosmicCardSurface
+import com.mebanking.app.ui.theme.CosmicControlBg
+import com.mebanking.app.ui.theme.CosmicViolet
+import com.mebanking.app.ui.theme.HairlineBorder
 import com.mebanking.app.ui.theme.MEDesignTokens
 import com.mebanking.app.ui.theme.MEbankingTheme
+import com.mebanking.app.ui.theme.StellarAmber
 import com.mebanking.app.ui.theme.ThemeManager
 import com.mebanking.app.ui.theme.ThemeMode
 import java.util.Calendar
@@ -1301,7 +1306,7 @@ private fun BalanceCardPager(
                         .clip(CircleShape)
                         .background(
                             when {
-                                active && isDarkDots -> Color(0xFFE08E6D)
+                                active && isDarkDots -> StellarAmber
                                 active -> Color(0xFF1E3A8A)
                                 else -> MaterialTheme.colorScheme.outlineVariant
                             },
@@ -1346,7 +1351,7 @@ private fun HeroAccountCard(
     Card(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (isDark) Color(0xFF0B0F1D).copy(alpha = 0.78f) else MaterialTheme.colorScheme.surface,
+            containerColor = if (isDark) CosmicCardSurface else MaterialTheme.colorScheme.surface,
         ),
         border = bankingCardBorder(isDark),
         modifier = Modifier
@@ -1415,12 +1420,12 @@ private fun HeroAccountCard(
                             text = if (isPrimaryAccount) "Lịch sử" else "Chi tiết thẻ",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (isDark) Color(0xFFE08E6D) else Color(0xFF1E3A8A),
+                            color = if (isDark) StellarAmber else Color(0xFF1E3A8A),
                         )
                         Icon(
                             imageVector = Icons.Rounded.ChevronRight,
                             contentDescription = null,
-                            tint = if (isDark) Color(0xFFE08E6D) else Color(0xFF1E3A8A),
+                            tint = if (isDark) StellarAmber else Color(0xFF1E3A8A),
                             modifier = Modifier.size(15.dp),
                         )
                     }
@@ -1448,9 +1453,9 @@ private fun HeroAccountCard(
                         if (showAmount) {
                             Text(
                                 text = CurrencyFormatter.formatVnd(displayedBalance),
-                                fontSize = 27.sp,
-                                lineHeight = 32.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontSize = if (isDark) 30.sp else 27.sp,
+                                lineHeight = if (isDark) 35.sp else 32.sp,
+                                fontWeight = if (isDark) FontWeight.ExtraBold else FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
                                 modifier = if (isBlurredForPrivacy) Modifier.blur(8.dp) else Modifier,
@@ -1458,9 +1463,9 @@ private fun HeroAccountCard(
                         } else {
                             Text(
                                 text = "•••••••• ₫",
-                                fontSize = 27.sp,
-                                lineHeight = 32.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontSize = if (isDark) 30.sp else 27.sp,
+                                lineHeight = if (isDark) 35.sp else 32.sp,
+                                fontWeight = if (isDark) FontWeight.ExtraBold else FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 style = MaterialTheme.typography.headlineMedium,
                             )
@@ -1472,13 +1477,13 @@ private fun HeroAccountCard(
                             .size(30.dp)
                             .clip(CircleShape)
                             .background(
-                                if (isDark) Color(0xFF1E263D) else Color(0xFFF1F5F9),
+                                if (isDark) CosmicControlBg else Color(0xFFF1F5F9),
                             )
                             .then(
                                 if (isDark) {
                                     Modifier.border(
                                         width = 1.dp,
-                                        color = Color(0xFFE08E6D).copy(alpha = 0.22f),
+                                        color = CosmicViolet.copy(alpha = 0.22f),
                                         shape = CircleShape,
                                     )
                                 } else {
@@ -1490,7 +1495,7 @@ private fun HeroAccountCard(
                         Icon(
                             imageVector = if (balanceVisible) MEBankingIcons.EyeOff else MEBankingIcons.Eye,
                             contentDescription = if (balanceVisible) "Ẩn số dư" else "Hiện số dư",
-                            tint = if (isDark) Color(0xFFE08E6D) else MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = if (isDark) StellarAmber else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(16.dp),
                         )
                     }
@@ -1555,8 +1560,8 @@ private fun HeroCoreActionItem(
         label = "heroActionScale",
     )
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val circleBg = if (isDark) Color(0xFF1E263D) else Color(0xFFEFF6FF)
-    val iconTint = if (isDark) Color(0xFFE08E6D) else Color(0xFF1E3A8A)
+    val circleBg = if (isDark) CosmicControlBg else Color(0xFFEFF6FF)
+    val iconTint = if (isDark) StellarAmber else Color(0xFF1E3A8A)
 
     Column(
         modifier = modifier
@@ -1578,15 +1583,15 @@ private fun HeroCoreActionItem(
     ) {
         Box(
             modifier = Modifier
-                .size(42.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .size(if (isDark) 44.dp else 42.dp)
+                .clip(RoundedCornerShape(if (isDark) 14.dp else 12.dp))
                 .background(circleBg)
                 .then(
                     if (isDark) {
                         Modifier.border(
                             width = 1.dp,
-                            color = Color(0xFFE08E6D).copy(alpha = 0.22f),
-                            shape = RoundedCornerShape(12.dp),
+                            color = CosmicViolet.copy(alpha = 0.22f),
+                            shape = RoundedCornerShape(14.dp),
                         )
                     } else {
                         Modifier
@@ -1628,7 +1633,7 @@ private fun PromoCarousel() {
             Card(
                 shape = RoundedCornerShape(22.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = if (isDark) Color(0xFF0B0F1D).copy(alpha = 0.78f) else MaterialTheme.colorScheme.surface,
+                    containerColor = if (isDark) CosmicCardSurface else MaterialTheme.colorScheme.surface,
                 ),
                 border = bankingCardBorder(isDark),
                 modifier = Modifier
@@ -1642,11 +1647,11 @@ private fun PromoCarousel() {
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(42.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .size(if (isDark) 44.dp else 42.dp)
+                            .clip(RoundedCornerShape(if (isDark) 14.dp else 12.dp))
                             .background(
                                 if (isDark) {
-                                    Brush.linearGradient(listOf(Color(0xFF1E263D), Color(0xFF1E263D)))
+                                    Brush.linearGradient(listOf(CosmicControlBg, CosmicControlBg))
                                 } else {
                                     Brush.linearGradient(
                                         listOf(
@@ -1658,15 +1663,15 @@ private fun PromoCarousel() {
                             )
                             .border(
                                 width = 1.dp,
-                                color = if (isDark) Color(0xFFE08E6D).copy(alpha = 0.22f) else promo.accent.copy(alpha = 0.30f),
-                                shape = RoundedCornerShape(12.dp),
+                                color = if (isDark) CosmicViolet.copy(alpha = 0.22f) else promo.accent.copy(alpha = 0.30f),
+                                shape = RoundedCornerShape(if (isDark) 14.dp else 12.dp),
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.CardGiftcard,
                             contentDescription = null,
-                            tint = if (isDark) Color(0xFFE08E6D) else promo.accent,
+                            tint = if (isDark) StellarAmber else promo.accent,
                             modifier = Modifier.size(20.dp),
                         )
                     }
@@ -1921,7 +1926,7 @@ private fun ServiceGrid(
         val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
         Surface(
             shape = RoundedCornerShape(22.dp),
-            color = if (isDark) Color(0xFF0B0F1D).copy(alpha = 0.78f) else MaterialTheme.colorScheme.surface,
+            color = if (isDark) CosmicCardSurface else MaterialTheme.colorScheme.surface,
             border = bankingCardBorder(isDark),
             modifier = Modifier
                 .fillMaxWidth()
@@ -2006,9 +2011,9 @@ private fun CompactGridAction(
         label = "gridScale",
     )
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val resolvedTint = if (isDark) Color(0xFFE08E6D) else accentColor
-    val containerBg = if (isDark) Color(0xFF1E263D) else Color(0xFFEFF6FF)
-    val containerBorder = if (isDark) Color(0xFFE08E6D).copy(alpha = 0.22f) else Color(0xFFDBEAFE)
+    val resolvedTint = if (isDark) StellarAmber else accentColor
+    val containerBg = if (isDark) CosmicControlBg else Color(0xFFEFF6FF)
+    val containerBorder = if (isDark) CosmicViolet.copy(alpha = 0.22f) else Color(0xFFDBEAFE)
 
     Column(
         modifier = modifier
@@ -2030,13 +2035,13 @@ private fun CompactGridAction(
     ) {
         Box(
             modifier = Modifier
-                .size(42.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .size(if (isDark) 44.dp else 42.dp)
+                .clip(RoundedCornerShape(if (isDark) 14.dp else 12.dp))
                 .background(containerBg)
                 .border(
                     width = 1.dp,
                     color = containerBorder,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(if (isDark) 14.dp else 12.dp),
                 ),
             contentAlignment = Alignment.Center,
         ) {
@@ -2315,14 +2320,14 @@ private fun LifestyleCarouselCard(
 ) {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val isGold = accentColor == Color(0xFFB45309)
-    val iconTint = if (isDark) Color(0xFFE08E6D) else adaptiveHomeIconTint(accentColor, false)
+    val iconTint = if (isDark) StellarAmber else adaptiveHomeIconTint(accentColor, false)
     val containerBg = when {
-        isDark -> Color(0xFF1E263D)
+        isDark -> CosmicControlBg
         isGold -> Color(0xFFFFFBEB)
         else -> Color(0xFFEFF6FF)
     }
     val containerBorder = when {
-        isDark -> Color(0xFFE08E6D).copy(alpha = 0.22f)
+        isDark -> CosmicViolet.copy(alpha = 0.22f)
         isGold -> Color(0xFFFDE68A)
         else -> Color(0xFFDBEAFE)
     }
@@ -2331,7 +2336,7 @@ private fun LifestyleCarouselCard(
         onClick = onClick,
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (isDark) Color(0xFF0B0F1D).copy(alpha = 0.78f) else MaterialTheme.colorScheme.surface,
+            containerColor = if (isDark) CosmicCardSurface else MaterialTheme.colorScheme.surface,
         ),
         border = bankingCardBorder(isDark),
         modifier = Modifier
@@ -2349,13 +2354,13 @@ private fun LifestyleCarouselCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(42.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .size(if (isDark) 44.dp else 42.dp)
+                        .clip(RoundedCornerShape(if (isDark) 14.dp else 12.dp))
                         .background(containerBg)
                         .border(
                             width = 1.dp,
                             color = containerBorder,
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(if (isDark) 14.dp else 12.dp),
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -2463,7 +2468,7 @@ private fun AccountRow(
             .bankingCardShadow(RoundedCornerShape(20.dp), isDark),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (isDark) Color(0xFF0B0F1D).copy(alpha = 0.78f) else MaterialTheme.colorScheme.surface,
+            containerColor = if (isDark) CosmicCardSurface else MaterialTheme.colorScheme.surface,
         ),
         border = bankingCardBorder(isDark),
     ) {
@@ -2475,15 +2480,15 @@ private fun AccountRow(
         ) {
             Box(
                 modifier = Modifier
-                    .size(42.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (isDark) Color(0xFF1E263D) else lightIconTint.copy(alpha = 0.14f))
+                    .size(if (isDark) 44.dp else 42.dp)
+                    .clip(RoundedCornerShape(if (isDark) 14.dp else 12.dp))
+                    .background(if (isDark) CosmicControlBg else lightIconTint.copy(alpha = 0.14f))
                     .then(
                         if (isDark) {
                             Modifier.border(
                                 width = 1.dp,
-                                color = Color(0xFFE08E6D).copy(alpha = 0.22f),
-                                shape = RoundedCornerShape(12.dp),
+                                color = CosmicViolet.copy(alpha = 0.22f),
+                                shape = RoundedCornerShape(14.dp),
                             )
                         } else {
                             Modifier
@@ -2494,7 +2499,7 @@ private fun AccountRow(
                 Icon(
                     imageVector = iconVector,
                     contentDescription = typeLabel,
-                    tint = if (isDark) Color(0xFFE08E6D) else lightIconTint,
+                    tint = if (isDark) StellarAmber else lightIconTint,
                     modifier = Modifier.size(20.dp),
                 )
             }
@@ -2686,16 +2691,7 @@ private fun Modifier.bankingCardShadow(
 
 @Composable
 private fun bankingCardBorder(isDark: Boolean): BorderStroke = if (isDark) {
-    BorderStroke(
-        width = 1.dp,
-        brush = Brush.linearGradient(
-            colors = listOf(
-                Color(0xFFE08E6D).copy(alpha = 0.30f),
-                Color(0xFF8B5CF6).copy(alpha = 0.20f),
-                Color(0xFF3B82F6).copy(alpha = 0.26f),
-            ),
-        ),
-    )
+    BorderStroke(width = 1.dp, brush = HairlineBorder)
 } else {
     BorderStroke(width = 1.dp, color = Color(0xFFE2E8F0))
 }

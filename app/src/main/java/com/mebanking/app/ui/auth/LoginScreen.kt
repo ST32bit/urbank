@@ -1,8 +1,12 @@
 package com.mebanking.app.ui.auth
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,7 +29,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountBalance
-import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.ErrorOutline
@@ -37,8 +40,6 @@ import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -58,10 +59,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -75,21 +81,26 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mebanking.app.MEbankingApplication
+import com.mebanking.app.ui.home.MEBankingIcons
 import com.mebanking.app.ui.theme.MEbankingTheme
 import com.mebanking.app.ui.theme.ThemeManager
 import com.mebanking.app.ui.theme.ThemeMode
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
-// Private-Wealth Light-First Palette
-private val RoyalBlueDark = Color(0xFF1E40AF)
-private val RoyalBlue = Color(0xFF2563EB)
+// Luxury Pearl, Sapphire & Champagne Gold Palette
+private val SapphireDeep = Color(0xFF1E3A8A)
+private val SapphireRoyal = Color(0xFF2563EB)
+private val IndigoVibrant = Color(0xFF4338CA)
 private val ChampagneGold = Color(0xFFD97706)
+private val ChampagneGoldLight = Color(0xFFFDE68A)
 private val MidnightSlate = Color(0xFF0F172A)
 private val CoolGray = Color(0xFF64748B)
-private val IceBlueBottom = Color(0xFFF1F5F9)
-private val CardBorderLight = Color(0xFFE2E8F0)
-private val InputBgLight = Color(0xFFF8FAFC)
+private val PearlWhite = Color(0xFFFCFCFA)
+private val SoftSapphireMist = Color(0xFFEAF1FF)
+private val ChampagneCream = Color(0xFFFDF3DE)
 private val InputBorderLight = Color(0xFFCBD5E1)
-private val SelectedRowLight = Color(0xFFEFF6FF)
 
 @Composable
 fun LoginScreen(
@@ -129,24 +140,17 @@ fun LoginContent(
         ThemeMode.LIGHT -> false
     }
 
-    val bgBrush = if (isDark) {
-        Brush.verticalGradient(listOf(Color(0xFF0B1120), Color(0xFF111827)))
-    } else {
-        Brush.verticalGradient(listOf(Color.White, IceBlueBottom))
-    }
-    val cardBg = if (isDark) Color(0xFF161F33) else Color.White
-    val cardBorder = if (isDark) Color(0xFF28354F) else CardBorderLight
     val primaryText = if (isDark) Color(0xFFF8FAFC) else MidnightSlate
     val secondaryText = if (isDark) Color(0xFF94A3B8) else CoolGray
-    val inputBg = if (isDark) Color(0xFF0F172A) else InputBgLight
-    val inputBorder = if (isDark) Color(0xFF334155) else InputBorderLight
-    val accentBlue = if (isDark) Color(0xFF60A5FA) else RoyalBlue
+    val accentBlue = if (isDark) Color(0xFF60A5FA) else SapphireRoyal
+    val frostedCardBg = if (isDark) Color(0xFF111A2E).copy(alpha = 0.86f) else Color.White.copy(alpha = 0.82f)
+    val frostedInputBg = if (isDark) Color(0xFF0B1222).copy(alpha = 0.88f) else Color.White.copy(alpha = 0.90f)
+    val unfocusedBorderColor = if (isDark) Color(0xFF334155) else InputBorderLight
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(bgBrush),
-    ) {
+    Box(modifier = modifier.fillMaxSize()) {
+        // 1. Luxury Pearl -> Sapphire -> Champagne Gold Backdrop + Ultra-thin Guilloche Curves
+        PearlSapphireGoldBackdrop(isDark = isDark)
+
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
@@ -156,15 +160,23 @@ fun LoginContent(
                     .fillMaxSize()
                     .padding(innerPadding),
             ) {
-                // Minimal Circular Theme Toggle Button (Top-Right)
+                // Minimal Frosted Theme Toggle Button (Top-Right)
                 Surface(
                     shape = CircleShape,
-                    color = if (isDark) Color(0xFF1E293B) else Color.White,
-                    border = BorderStroke(1.dp, cardBorder),
-                    shadowElevation = if (isDark) 0.dp else 2.dp,
+                    color = if (isDark) Color(0xFF1E293B).copy(alpha = 0.82f) else Color.White.copy(alpha = 0.82f),
+                    border = BorderStroke(
+                        1.dp,
+                        Brush.linearGradient(
+                            listOf(
+                                ChampagneGoldLight.copy(alpha = 0.7f),
+                                if (isDark) Color(0xFF3B82F6).copy(alpha = 0.4f) else Color(0xFFBFDBFE),
+                            ),
+                        ),
+                    ),
+                    shadowElevation = if (isDark) 0.dp else 4.dp,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(top = 16.dp, end = 20.dp),
+                        .padding(top = 14.dp, end = 20.dp),
                 ) {
                     IconButton(
                         onClick = { ThemeManager.toggleTheme(isDark) },
@@ -173,7 +185,7 @@ fun LoginContent(
                         Icon(
                             imageVector = if (isDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
                             contentDescription = "Đổi giao diện",
-                            tint = if (isDark) Color(0xFFFBBF24) else ChampagneGold,
+                            tint = if (isDark) Color(0xFFFBBF24) else SapphireDeep,
                             modifier = Modifier.size(18.dp),
                         )
                     }
@@ -184,186 +196,115 @@ fun LoginContent(
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
                         .imePadding()
-                        .padding(horizontal = 22.dp, vertical = 28.dp),
+                        .padding(horizontal = 20.dp, vertical = 18.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(10.dp))
 
-                    // Minimal & Clean Top Brand Header
+                    // 2. Royal Brand Header: 3D Sapphire Glass Shield + Gold/Sapphire Subtitle + Frosted Offline Badge
                     BrandHeader(
                         primaryText = primaryText,
                         isDark = isDark,
                     )
 
-                    Spacer(Modifier.height(28.dp))
+                    Spacer(Modifier.height(18.dp))
 
-                    // Main Login Card (24dp radius, 1dp #E2E8F0 border, soft ambient shadow)
-                    Card(
+                    // 3. Frosted Glass Login Form Card
+                    Surface(
                         shape = RoundedCornerShape(24.dp),
-                        colors = CardDefaults.cardColors(containerColor = cardBg),
-                        border = BorderStroke(1.dp, cardBorder),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                        color = frostedCardBg,
+                        border = BorderStroke(
+                            width = 1.2.dp,
+                            brush = Brush.linearGradient(
+                                listOf(
+                                    Color.White.copy(alpha = if (isDark) 0.22f else 0.95f),
+                                    Color(0xFFBFDBFE).copy(alpha = if (isDark) 0.30f else 0.75f),
+                                    ChampagneGoldLight.copy(alpha = if (isDark) 0.35f else 0.80f),
+                                    Color.White.copy(alpha = if (isDark) 0.18f else 0.90f),
+                                ),
+                            ),
+                        ),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .then(
-                                if (isDark) {
-                                    Modifier
-                                } else {
-                                    Modifier.shadow(
-                                        elevation = 16.dp,
-                                        shape = RoundedCornerShape(24.dp),
-                                        ambientColor = MidnightSlate.copy(alpha = 0.05f),
-                                        spotColor = MidnightSlate.copy(alpha = 0.05f),
-                                    )
-                                }
+                            .shadow(
+                                elevation = if (isDark) 12.dp else 20.dp,
+                                shape = RoundedCornerShape(24.dp),
+                                ambientColor = SapphireDeep.copy(alpha = 0.10f),
+                                spotColor = ChampagneGold.copy(alpha = 0.08f),
                             ),
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(22.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
+                                .padding(horizontal = 20.dp, vertical = 18.dp),
                         ) {
-                            // Strictly Centered Header
                             Text(
                                 text = "Đăng nhập",
-                                fontSize = 22.sp,
+                                fontSize = 21.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = primaryText,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth(),
+                                color = if (isDark) Color(0xFFF8FAFC) else SapphireDeep,
                             )
-                            Spacer(Modifier.height(4.dp))
+                            Spacer(Modifier.height(3.dp))
                             Text(
                                 text = "Truy cập tài khoản MEbanking của bạn",
-                                fontSize = 13.sp,
+                                fontSize = 12.5.sp,
                                 color = secondaryText,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth(),
                             )
 
-                            Spacer(Modifier.height(22.dp))
+                            Spacer(Modifier.height(16.dp))
 
-                            // Top-aligned Label + Clean Outlined Input: Username
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                Text(
-                                    text = "Tên đăng nhập",
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = primaryText,
-                                )
-                                Spacer(Modifier.height(6.dp))
-                                OutlinedTextField(
-                                    value = uiState.username,
-                                    onValueChange = onUsernameChanged,
-                                    placeholder = {
-                                        Text(
-                                            text = "Nhập tên đăng nhập",
-                                            color = secondaryText.copy(alpha = 0.7f),
-                                            fontSize = 14.sp,
-                                        )
-                                    },
-                                    leadingIcon = {
+                            // Input 1: Username (16dp rounded, Sapphire-Gold focused gradient border)
+                            LuxuryGlassInputField(
+                                label = "Tên đăng nhập",
+                                value = uiState.username,
+                                onValueChange = onUsernameChanged,
+                                placeholder = "Nhập tên đăng nhập",
+                                leadingIcon = Icons.Rounded.Person,
+                                enabled = !uiState.isSubmitting,
+                                keyboardType = KeyboardType.Text,
+                                imeAction = ImeAction.Next,
+                                isDark = isDark,
+                                containerBg = frostedInputBg,
+                                unfocusedBorderColor = unfocusedBorderColor,
+                                primaryText = primaryText,
+                                secondaryText = secondaryText,
+                                accentBlue = accentBlue,
+                            )
+
+                            Spacer(Modifier.height(12.dp))
+
+                            // Input 2: Password
+                            LuxuryGlassInputField(
+                                label = "Mật khẩu",
+                                value = uiState.password,
+                                onValueChange = onPasswordChanged,
+                                placeholder = "Nhập mật khẩu",
+                                leadingIcon = Icons.Rounded.Lock,
+                                enabled = !uiState.isSubmitting,
+                                keyboardType = KeyboardType.Password,
+                                imeAction = ImeAction.Done,
+                                visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                                trailingIcon = {
+                                    IconButton(onClick = { passwordVisible = !passwordVisible }) {
                                         Icon(
-                                            imageVector = Icons.Rounded.Person,
-                                            contentDescription = null,
-                                            tint = secondaryText,
-                                            modifier = Modifier.size(20.dp),
+                                            imageVector = if (passwordVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                            contentDescription = if (passwordVisible) "Ẩn mật khẩu" else "Hiện mật khẩu",
+                                            tint = accentBlue,
+                                            modifier = Modifier.size(19.dp),
                                         )
-                                    },
-                                    singleLine = true,
-                                    enabled = !uiState.isSubmitting,
-                                    shape = RoundedCornerShape(14.dp),
-                                    keyboardOptions = KeyboardOptions(
-                                        keyboardType = KeyboardType.Text,
-                                        imeAction = ImeAction.Next,
-                                    ),
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedContainerColor = inputBg,
-                                        unfocusedContainerColor = inputBg,
-                                        disabledContainerColor = inputBg,
-                                        focusedBorderColor = accentBlue,
-                                        unfocusedBorderColor = inputBorder,
-                                        focusedTextColor = primaryText,
-                                        unfocusedTextColor = primaryText,
-                                        cursorColor = accentBlue,
-                                    ),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .defaultMinSize(minHeight = 52.dp),
-                                )
-                            }
-
-                            Spacer(Modifier.height(14.dp))
-
-                            // Top-aligned Label + Clean Outlined Input: Password
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                Text(
-                                    text = "Mật khẩu",
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = primaryText,
-                                )
-                                Spacer(Modifier.height(6.dp))
-                                OutlinedTextField(
-                                    value = uiState.password,
-                                    onValueChange = onPasswordChanged,
-                                    placeholder = {
-                                        Text(
-                                            text = "Nhập mật khẩu",
-                                            color = secondaryText.copy(alpha = 0.7f),
-                                            fontSize = 14.sp,
-                                        )
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Lock,
-                                            contentDescription = null,
-                                            tint = secondaryText,
-                                            modifier = Modifier.size(20.dp),
-                                        )
-                                    },
-                                    singleLine = true,
-                                    enabled = !uiState.isSubmitting,
-                                    shape = RoundedCornerShape(14.dp),
-                                    visualTransformation = if (passwordVisible) {
-                                        VisualTransformation.None
-                                    } else {
-                                        PasswordVisualTransformation()
-                                    },
-                                    keyboardOptions = KeyboardOptions(
-                                        keyboardType = KeyboardType.Password,
-                                        imeAction = ImeAction.Done,
-                                    ),
-                                    trailingIcon = {
-                                        IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                                            Icon(
-                                                imageVector = if (passwordVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                                                contentDescription = if (passwordVisible) "Ẩn mật khẩu" else "Hiện mật khẩu",
-                                                tint = secondaryText,
-                                                modifier = Modifier.size(20.dp),
-                                            )
-                                        }
-                                    },
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedContainerColor = inputBg,
-                                        unfocusedContainerColor = inputBg,
-                                        disabledContainerColor = inputBg,
-                                        focusedBorderColor = accentBlue,
-                                        unfocusedBorderColor = inputBorder,
-                                        focusedTextColor = primaryText,
-                                        unfocusedTextColor = primaryText,
-                                        cursorColor = accentBlue,
-                                    ),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .defaultMinSize(minHeight = 52.dp),
-                                )
-                            }
+                                    }
+                                },
+                                isDark = isDark,
+                                containerBg = frostedInputBg,
+                                unfocusedBorderColor = unfocusedBorderColor,
+                                primaryText = primaryText,
+                                secondaryText = secondaryText,
+                                accentBlue = accentBlue,
+                            )
 
                             if (uiState.errorMessage != null) {
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(10.dp))
                                 Surface(
                                     color = if (isDark) Color(0xFF7F1D1D).copy(alpha = 0.85f) else Color(0xFFFEF2F2),
                                     shape = RoundedCornerShape(12.dp),
@@ -373,13 +314,13 @@ fun LoginContent(
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.ErrorOutline,
                                             contentDescription = null,
                                             tint = if (isDark) Color(0xFFFEE2E2) else Color(0xFFDC2626),
-                                            modifier = Modifier.size(18.dp),
+                                            modifier = Modifier.size(17.dp),
                                         )
                                         Text(
                                             text = uiState.errorMessage,
@@ -390,9 +331,9 @@ fun LoginContent(
                                 }
                             }
 
-                            Spacer(Modifier.height(20.dp))
+                            Spacer(Modifier.height(16.dp))
 
-                            // Action Row: Primary Royal Blue Gradient Button + Square Biometric Fingerprint Button
+                            // Action Row: Vibrant Sapphire/Indigo Gradient CTA + Frosted Glass Biometric Button
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -401,17 +342,29 @@ fun LoginContent(
                                 Button(
                                     onClick = onLogin,
                                     enabled = uiState.canSubmit,
-                                    shape = RoundedCornerShape(14.dp),
+                                    shape = RoundedCornerShape(16.dp),
                                     contentPadding = PaddingValues(0.dp),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = Color.Transparent,
                                         contentColor = Color.White,
-                                        disabledContainerColor = RoyalBlue.copy(alpha = 0.35f),
-                                        disabledContentColor = Color.White.copy(alpha = 0.75f),
+                                        disabledContainerColor = SapphireRoyal.copy(alpha = 0.35f),
+                                        disabledContentColor = Color.White.copy(alpha = 0.85f),
                                     ),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(52.dp),
+                                        .height(50.dp)
+                                        .then(
+                                            if (uiState.canSubmit) {
+                                                Modifier.shadow(
+                                                    elevation = 10.dp,
+                                                    shape = RoundedCornerShape(16.dp),
+                                                    ambientColor = SapphireRoyal.copy(alpha = 0.35f),
+                                                    spotColor = IndigoVibrant.copy(alpha = 0.35f),
+                                                )
+                                            } else {
+                                                Modifier
+                                            },
+                                        ),
                                 ) {
                                     Box(
                                         modifier = Modifier
@@ -420,18 +373,18 @@ fun LoginContent(
                                                 if (uiState.canSubmit) {
                                                     Modifier.background(
                                                         Brush.horizontalGradient(
-                                                            listOf(RoyalBlueDark, RoyalBlue)
-                                                        )
+                                                            listOf(SapphireDeep, SapphireRoyal, IndigoVibrant),
+                                                        ),
                                                     )
                                                 } else {
                                                     Modifier
-                                                }
+                                                },
                                             ),
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         if (uiState.isSubmitting) {
                                             CircularProgressIndicator(
-                                                modifier = Modifier.size(22.dp),
+                                                modifier = Modifier.size(21.dp),
                                                 strokeWidth = 2.dp,
                                                 color = Color.White,
                                             )
@@ -446,19 +399,29 @@ fun LoginContent(
                                     }
                                 }
 
+                                // Frosted Glass Fingerprint Button
                                 Surface(
                                     onClick = onBiometricLogin,
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = if (isDark) Color(0xFF1E293B) else Color.White,
-                                    border = BorderStroke(1.dp, inputBorder),
-                                    modifier = Modifier.size(52.dp),
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = if (isDark) Color(0xFF1E293B).copy(alpha = 0.82f) else Color.White.copy(alpha = 0.85f),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        Brush.linearGradient(
+                                            listOf(
+                                                accentBlue.copy(alpha = 0.55f),
+                                                ChampagneGold.copy(alpha = 0.45f),
+                                            ),
+                                        ),
+                                    ),
+                                    shadowElevation = if (isDark) 0.dp else 4.dp,
+                                    modifier = Modifier.size(50.dp),
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
                                             imageVector = Icons.Rounded.Fingerprint,
                                             contentDescription = "Đăng nhập bằng vân tay",
                                             tint = accentBlue,
-                                            modifier = Modifier.size(25.dp),
+                                            modifier = Modifier.size(24.dp),
                                         )
                                     }
                                 }
@@ -466,21 +429,107 @@ fun LoginContent(
                         }
                     }
 
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(16.dp))
 
-                    // Bottom Card: Quick-Fill Demo Accounts
-                    DemoCredentialsCard(
+                    // 4. Dark Glassmorphism "Tài khoản dùng thử" Card
+                    DarkGlassDemoCredentialsCard(
                         currentUsername = uiState.username,
-                        isDark = isDark,
-                        cardBg = cardBg,
-                        cardBorder = cardBorder,
-                        primaryText = primaryText,
-                        secondaryText = secondaryText,
                         onFillDemoCredentials = onFillDemoCredentials,
                     )
 
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(14.dp))
+
+                    // 5. Refined Balanced VIP Footer (never wraps awkwardly)
+                    LoginFooter(isDark = isDark)
+
+                    Spacer(Modifier.height(6.dp))
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PearlSapphireGoldBackdrop(isDark: Boolean) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                brush = if (isDark) {
+                    Brush.linearGradient(
+                        colors = listOf(Color(0xFF060A17), Color(0xFF0D152C), Color(0xFF151E38)),
+                        start = Offset(0f, 0f),
+                        end = Offset(1000f, 2200f),
+                    )
+                } else {
+                    Brush.linearGradient(
+                        colors = listOf(PearlWhite, SoftSapphireMist, ChampagneCream),
+                        start = Offset(0f, 0f),
+                        end = Offset(1000f, 2200f),
+                    )
+                },
+            ),
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+
+            // Soft Sapphire & Champagne Gold ambient glows
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFF3B82F6).copy(alpha = if (isDark) 0.16f else 0.14f),
+                        Color.Transparent,
+                    ),
+                    center = Offset(w * 0.18f, h * 0.14f),
+                    radius = w * 0.72f,
+                ),
+                center = Offset(w * 0.18f, h * 0.14f),
+                radius = w * 0.72f,
+            )
+
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFFF59E0B).copy(alpha = if (isDark) 0.10f else 0.13f),
+                        Color.Transparent,
+                    ),
+                    center = Offset(w * 0.86f, h * 0.78f),
+                    radius = w * 0.75f,
+                ),
+                center = Offset(w * 0.86f, h * 0.78f),
+                radius = w * 0.75f,
+            )
+
+            // Ultra-thin layered Guilloche security wave lines (Navy & Champagne Gold)
+            val navyStroke = Stroke(width = 0.85.dp.toPx(), cap = StrokeCap.Round)
+            val goldStroke = Stroke(width = 0.75.dp.toPx(), cap = StrokeCap.Round)
+
+            for (i in 0 until 7) {
+                val baseY = h * (0.12f + i * 0.125f)
+                val amp = h * (0.028f + (i % 3) * 0.008f)
+                val phase = i * 0.65f
+                val path = Path()
+                val steps = 48
+                for (s in 0..steps) {
+                    val t = s.toFloat() / steps
+                    val x = w * t
+                    val y = baseY +
+                        sin(t * 2f * PI.toFloat() + phase) * amp +
+                        cos(t * 4f * PI.toFloat() - phase * 0.5f) * (amp * 0.35f)
+                    if (s == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                }
+
+                val isGoldLine = i % 2 == 1
+                drawPath(
+                    path = path,
+                    color = if (isGoldLine) {
+                        ChampagneGold.copy(alpha = if (isDark) 0.13f else 0.11f)
+                    } else {
+                        SapphireDeep.copy(alpha = if (isDark) 0.18f else 0.075f)
+                    },
+                    style = if (isGoldLine) goldStroke else navyStroke,
+                )
             }
         }
     }
@@ -495,97 +544,318 @@ private fun BrandHeader(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        // Sleek 3D Glassmorphic Bank Emblem in Royal Blue & Champagne Gold (64x64dp)
+        // 3D Bank Building inside a Sapphire Glassmorphism Shield with Gold Sparkling Rim
         Box(
-            modifier = Modifier
-                .size(64.dp)
-                .shadow(
-                    elevation = 14.dp,
-                    shape = RoundedCornerShape(18.dp),
-                    ambientColor = RoyalBlueDark.copy(alpha = 0.25f),
-                    spotColor = RoyalBlue.copy(alpha = 0.25f),
-                )
-                .clip(RoundedCornerShape(18.dp))
-                .background(
-                    brush = Brush.linearGradient(
-                        colors = listOf(RoyalBlueDark, RoyalBlue)
-                    )
-                )
-                .border(
-                    width = 1.4.dp,
-                    brush = Brush.linearGradient(
-                        colors = listOf(
-                            Color(0xFFFDE68A).copy(alpha = 0.85f),
-                            ChampagneGold.copy(alpha = 0.45f),
-                        )
-                    ),
-                    shape = RoundedCornerShape(18.dp),
-                ),
+            modifier = Modifier.size(width = 66.dp, height = 74.dp),
             contentAlignment = Alignment.Center,
         ) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .shadow(
+                        elevation = 16.dp,
+                        shape = RoundedCornerShape(20.dp),
+                        ambientColor = SapphireDeep.copy(alpha = 0.35f),
+                        spotColor = ChampagneGold.copy(alpha = 0.25f),
+                    ),
+            ) {
+                val w = size.width
+                val h = size.height
+
+                val shieldPath = Path().apply {
+                    moveTo(w * 0.5f, h * 0.04f)
+                    cubicTo(w * 0.72f, h * 0.04f, w * 0.89f, h * 0.10f, w * 0.94f, h * 0.15f)
+                    lineTo(w * 0.94f, h * 0.52f)
+                    cubicTo(w * 0.94f, h * 0.74f, w * 0.70f, h * 0.90f, w * 0.50f, h * 0.96f)
+                    cubicTo(w * 0.30f, h * 0.90f, w * 0.06f, h * 0.74f, w * 0.06f, h * 0.52f)
+                    lineTo(w * 0.06f, h * 0.15f)
+                    cubicTo(w * 0.11f, h * 0.10f, w * 0.28f, h * 0.04f, w * 0.50f, h * 0.04f)
+                    close()
+                }
+
+                // Sapphire frosted glass fill
+                drawPath(
+                    path = shieldPath,
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            Color(0xFF1E3A8A),
+                            Color(0xFF2563EB).copy(alpha = 0.94f),
+                            Color(0xFF172554),
+                        ),
+                        start = Offset(0f, 0f),
+                        end = Offset(w, h),
+                    ),
+                )
+
+                // Diagonal light reflection across glass shield
+                drawPath(
+                    path = shieldPath,
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.32f),
+                            Color.White.copy(alpha = 0.06f),
+                            Color.Transparent,
+                        ),
+                        start = Offset(0f, 0f),
+                        end = Offset(w * 0.75f, h * 0.65f),
+                    ),
+                )
+
+                // Champagne Gold sparkling border
+                drawPath(
+                    path = shieldPath,
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            ChampagneGoldLight,
+                            ChampagneGold,
+                            Color(0xFFFEF3C7),
+                        ),
+                        start = Offset(0f, 0f),
+                        end = Offset(w, h),
+                    ),
+                    style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round),
+                )
+            }
+
+            // 3D depth shadow behind bank emblem
+            Icon(
+                imageVector = Icons.Rounded.AccountBalance,
+                contentDescription = null,
+                tint = Color(0xFF0B1120).copy(alpha = 0.35f),
+                modifier = Modifier
+                    .padding(top = 3.dp, start = 2.dp)
+                    .size(30.dp),
+            )
             Icon(
                 imageVector = Icons.Rounded.AccountBalance,
                 contentDescription = "MEbanking",
                 tint = Color.White,
-                modifier = Modifier.size(30.dp),
+                modifier = Modifier
+                    .padding(bottom = 2.dp)
+                    .size(30.dp),
             )
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(10.dp))
 
         Text(
             text = "MEbanking",
-            fontSize = 28.sp,
+            fontSize = 27.sp,
             fontWeight = FontWeight.ExtraBold,
             color = primaryText,
             letterSpacing = (-0.5).sp,
             textAlign = TextAlign.Center,
         )
 
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(2.dp))
 
         Text(
             text = "PRIVATE WEALTH & DIGITAL BANKING",
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 1.5.sp,
+            style = TextStyle(
+                brush = Brush.horizontalGradient(
+                    colors = if (isDark) {
+                        listOf(Color(0xFF93C5FD), Color(0xFFFDE68A), Color(0xFFFBBF24))
+                    } else {
+                        listOf(SapphireDeep, SapphireRoyal, ChampagneGold)
+                    },
+                ),
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.6.sp,
+            ),
             textAlign = TextAlign.Center,
-            color = if (isDark) Color(0xFFFBBF24).copy(alpha = 0.85f) else Color(0xFFB45309).copy(alpha = 0.85f),
         )
+
+        Spacer(Modifier.height(10.dp))
+
+        // Frosted Glass Offline Security Badge with Gold Rim & Glowing Dot
+        Surface(
+            shape = RoundedCornerShape(999.dp),
+            color = if (isDark) Color(0xFF1E293B).copy(alpha = 0.78f) else Color.White.copy(alpha = 0.78f),
+            border = BorderStroke(
+                1.dp,
+                Brush.horizontalGradient(
+                    listOf(
+                        ChampagneGold.copy(alpha = 0.55f),
+                        ChampagneGoldLight.copy(alpha = 0.75f),
+                    ),
+                ),
+            ),
+            shadowElevation = if (isDark) 0.dp else 2.dp,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier
+                            .size(12.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF10B981).copy(alpha = 0.25f)),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF10B981)),
+                    )
+                }
+                Text(
+                    text = "Hệ thống Ngoại tuyến 100% • Bảo mật Ngân hàng",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = if (isDark) Color(0xFFE2E8F0) else MidnightSlate,
+                    maxLines = 1,
+                )
+            }
+        }
     }
 }
 
 @Composable
-private fun DemoCredentialsCard(
-    currentUsername: String,
+private fun LuxuryGlassInputField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    leadingIcon: ImageVector,
+    enabled: Boolean,
+    keyboardType: KeyboardType,
+    imeAction: ImeAction,
     isDark: Boolean,
-    cardBg: Color,
-    cardBorder: Color,
+    containerBg: Color,
+    unfocusedBorderColor: Color,
     primaryText: Color,
     secondaryText: Color,
+    accentBlue: Color,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    trailingIcon: (@Composable () -> Unit)? = null,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    val iconColor by animateColorAsState(
+        targetValue = if (isFocused) accentBlue else secondaryText,
+        label = "inputIconTint",
+    )
+
+    val borderModifier = if (isFocused) {
+        Modifier.border(
+            width = 1.5.dp,
+            brush = Brush.horizontalGradient(
+                listOf(SapphireRoyal, ChampagneGold),
+            ),
+            shape = RoundedCornerShape(16.dp),
+        )
+    } else {
+        Modifier.border(
+            width = 1.dp,
+            color = unfocusedBorderColor,
+            shape = RoundedCornerShape(16.dp),
+        )
+    }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = label,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = primaryText,
+        )
+        Spacer(Modifier.height(5.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(containerBg)
+                .then(borderModifier),
+        ) {
+            OutlinedTextField(
+                value = value,
+                onValueChange = onValueChange,
+                interactionSource = interactionSource,
+                placeholder = {
+                    Text(
+                        text = placeholder,
+                        color = secondaryText.copy(alpha = 0.7f),
+                        fontSize = 14.sp,
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = leadingIcon,
+                        contentDescription = null,
+                        tint = iconColor,
+                        modifier = Modifier.size(19.dp),
+                    )
+                },
+                trailingIcon = trailingIcon,
+                singleLine = true,
+                enabled = enabled,
+                shape = RoundedCornerShape(16.dp),
+                visualTransformation = visualTransformation,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = keyboardType,
+                    imeAction = imeAction,
+                ),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent,
+                    disabledContainerColor = Color.Transparent,
+                    focusedBorderColor = Color.Transparent,
+                    unfocusedBorderColor = Color.Transparent,
+                    disabledBorderColor = Color.Transparent,
+                    focusedTextColor = primaryText,
+                    unfocusedTextColor = primaryText,
+                    cursorColor = accentBlue,
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 50.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun DarkGlassDemoCredentialsCard(
+    currentUsername: String,
     onFillDemoCredentials: (String) -> Unit,
 ) {
-    Card(
+    Surface(
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = cardBg),
-        border = BorderStroke(1.dp, cardBorder),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        color = Color.Transparent,
+        border = BorderStroke(
+            width = 1.2.dp,
+            brush = Brush.linearGradient(
+                listOf(
+                    ChampagneGold.copy(alpha = 0.65f),
+                    SapphireRoyal.copy(alpha = 0.55f),
+                    ChampagneGoldLight.copy(alpha = 0.60f),
+                ),
+            ),
+        ),
         modifier = Modifier
             .fillMaxWidth()
-            .then(
-                if (isDark) {
-                    Modifier
-                } else {
-                    Modifier.shadow(
-                        elevation = 16.dp,
-                        shape = RoundedCornerShape(24.dp),
-                        ambientColor = MidnightSlate.copy(alpha = 0.05f),
-                        spotColor = MidnightSlate.copy(alpha = 0.05f),
-                    )
-                }
+            .shadow(
+                elevation = 16.dp,
+                shape = RoundedCornerShape(24.dp),
+                ambientColor = Color(0xFF020617).copy(alpha = 0.35f),
+                spotColor = SapphireDeep.copy(alpha = 0.30f),
+            )
+            .clip(RoundedCornerShape(24.dp))
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(
+                        Color(0xFF0A1022).copy(alpha = 0.94f),
+                        Color(0xFF141E3B).copy(alpha = 0.92f),
+                        Color(0xFF0F172A).copy(alpha = 0.96f),
+                    ),
+                ),
             ),
     ) {
-        Column(Modifier.padding(18.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -594,129 +864,105 @@ private fun DemoCredentialsCard(
                 Text(
                     text = "Tài khoản dùng thử",
                     fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = primaryText,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
                 )
                 Text(
                     text = "Chạm để điền nhanh",
-                    fontSize = 12.sp,
-                    color = secondaryText,
+                    fontSize = 11.5.sp,
+                    color = Color(0xFF94A3B8),
                 )
             }
 
-            Spacer(Modifier.height(12.dp))
-
-            // Account Item 1: Customer
-            DemoProfileRow(
-                roleLabel = "Khách hàng cá nhân",
-                username = "customer1",
-                displayName = "Nguyễn Văn Khách",
-                badgeText = "Khách hàng",
-                badgeTint = if (isDark) Color(0xFF60A5FA) else RoyalBlue,
-                badgeBg = if (isDark) RoyalBlue.copy(alpha = 0.18f) else Color(0xFFDBEAFE),
-                icon = Icons.Rounded.Person,
-                isDark = isDark,
-                primaryText = primaryText,
-                secondaryText = secondaryText,
-                isSelected = currentUsername.equals("customer1", ignoreCase = true),
-                onClick = { onFillDemoCredentials("CUSTOMER") },
-            )
-
             Spacer(Modifier.height(10.dp))
 
-            // Account Item 2: Officer
-            DemoProfileRow(
+            // Account 1: Phạm Minh Quân (Portrait Avatar)
+            DarkDemoProfileRow(
+                roleLabel = "Khách hàng cá nhân",
+                username = "customer1",
+                displayName = "Phạm Minh Quân",
+                badgeText = "Khách hàng",
+                badgeTint = Color(0xFF93C5FD),
+                badgeBg = SapphireRoyal.copy(alpha = 0.24f),
+                badgeBorder = Color(0xFF60A5FA).copy(alpha = 0.45f),
+                isSelected = currentUsername.equals("customer1", ignoreCase = true),
+                onClick = { onFillDemoCredentials("CUSTOMER") },
+                avatar = { PortraitAvatarBadge() },
+            )
+
+            Spacer(Modifier.height(9.dp))
+
+            // Account 2: Trần Thị Cán Bộ (Metallic Gold Shield Avatar)
+            DarkDemoProfileRow(
                 roleLabel = "Cán bộ quản trị",
                 username = "officer1",
                 displayName = "Trần Thị Cán Bộ",
                 badgeText = "Quản trị",
-                badgeTint = if (isDark) Color(0xFFFBBF24) else ChampagneGold,
-                badgeBg = if (isDark) ChampagneGold.copy(alpha = 0.18f) else Color(0xFFFEF3C7),
-                icon = Icons.Rounded.AdminPanelSettings,
-                isDark = isDark,
-                primaryText = primaryText,
-                secondaryText = secondaryText,
+                badgeTint = ChampagneGoldLight,
+                badgeBg = ChampagneGold.copy(alpha = 0.24f),
+                badgeBorder = ChampagneGold.copy(alpha = 0.55f),
                 isSelected = currentUsername.equals("officer1", ignoreCase = true),
                 onClick = { onFillDemoCredentials("OFFICER") },
+                avatar = { GoldShieldAvatarBadge() },
             )
         }
     }
 }
 
 @Composable
-private fun DemoProfileRow(
+private fun DarkDemoProfileRow(
     roleLabel: String,
     username: String,
     displayName: String,
     badgeText: String,
     badgeTint: Color,
     badgeBg: Color,
-    icon: ImageVector,
-    isDark: Boolean,
-    primaryText: Color,
-    secondaryText: Color,
+    badgeBorder: Color,
     isSelected: Boolean,
     onClick: () -> Unit,
+    avatar: @Composable () -> Unit,
 ) {
-    val activeBlue = if (isDark) Color(0xFF60A5FA) else RoyalBlue
-    val rowBg = when {
-        isSelected && isDark -> Color(0xFF1E293B)
-        isSelected -> SelectedRowLight
-        isDark -> Color(0xFF0F172A)
-        else -> InputBgLight
+    val rowBg = if (isSelected) {
+        Color(0xFF1E3A8A).copy(alpha = 0.42f)
+    } else {
+        Color.White.copy(alpha = 0.05f)
     }
-    val rowBorderColor = when {
-        isSelected -> activeBlue
-        isDark -> Color(0xFF334155)
-        else -> CardBorderLight
+    val rowBorder = if (isSelected) {
+        Brush.horizontalGradient(listOf(Color(0xFF60A5FA), ChampagneGoldLight.copy(alpha = 0.8f)))
+    } else {
+        Brush.horizontalGradient(listOf(Color.White.copy(alpha = 0.14f), Color.White.copy(alpha = 0.08f)))
     }
 
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(16.dp),
         color = rowBg,
-        border = BorderStroke(
-            width = if (isSelected) 1.5.dp else 1.dp,
-            color = rowBorderColor,
-        ),
+        border = BorderStroke(if (isSelected) 1.4.dp else 1.dp, rowBorder),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(badgeBg),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = badgeTint,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
+            avatar()
 
             Spacer(Modifier.width(12.dp))
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
                     Text(
                         text = displayName,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
-                        color = primaryText,
+                        color = Color.White,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
@@ -724,6 +970,7 @@ private fun DemoProfileRow(
                     Surface(
                         shape = RoundedCornerShape(50),
                         color = badgeBg,
+                        border = BorderStroke(0.8.dp, badgeBorder),
                     ) {
                         Text(
                             text = badgeText,
@@ -738,8 +985,8 @@ private fun DemoProfileRow(
                 }
                 Text(
                     text = "@$username • $roleLabel",
-                    fontSize = 12.sp,
-                    color = secondaryText,
+                    fontSize = 11.5.sp,
+                    color = Color(0xFFCBD5E1),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -751,20 +998,205 @@ private fun DemoProfileRow(
                 Icon(
                     imageVector = Icons.Rounded.CheckCircle,
                     contentDescription = "Đã chọn",
-                    tint = activeBlue,
-                    modifier = Modifier.size(22.dp),
+                    tint = Color(0xFF60A5FA),
+                    modifier = Modifier.size(21.dp),
                 )
             } else {
                 Box(
                     modifier = Modifier
                         .size(20.dp)
                         .border(
-                            width = 1.5.dp,
-                            color = if (isDark) Color(0xFF475569) else InputBorderLight,
+                            width = 1.4.dp,
+                            color = Color.White.copy(alpha = 0.28f),
                             shape = CircleShape,
                         ),
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun PortraitAvatarBadge() {
+    Canvas(
+        modifier = Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(
+                Brush.linearGradient(
+                    listOf(Color(0xFF1E3A8A), Color(0xFF3B82F6)),
+                ),
+            )
+            .border(
+                width = 1.2.dp,
+                brush = Brush.linearGradient(listOf(Color(0xFF93C5FD), ChampagneGoldLight)),
+                shape = CircleShape,
+            ),
+    ) {
+        val w = size.width
+        val h = size.height
+
+        // Tailored dark navy suit shoulders
+        val shoulders = Path().apply {
+            moveTo(w * 0.14f, h * 1.02f)
+            cubicTo(w * 0.18f, h * 0.72f, w * 0.34f, h * 0.65f, w * 0.50f, h * 0.65f)
+            cubicTo(w * 0.66f, h * 0.65f, w * 0.82f, h * 0.72f, w * 0.86f, h * 1.02f)
+            close()
+        }
+        drawPath(shoulders, color = Color(0xFF0F172A))
+
+        // Crisp white shirt collar V
+        val collar = Path().apply {
+            moveTo(w * 0.40f, h * 0.66f)
+            lineTo(w * 0.50f, h * 0.84f)
+            lineTo(w * 0.60f, h * 0.66f)
+            close()
+        }
+        drawPath(collar, color = Color.White.copy(alpha = 0.92f))
+
+        // Realistic warm portrait head & subtle highlight
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xFFF6D5BE), Color(0xFFD9A382)),
+                center = Offset(w * 0.46f, h * 0.36f),
+                radius = w * 0.22f,
+            ),
+            radius = w * 0.175f,
+            center = Offset(w * 0.50f, h * 0.40f),
+        )
+
+        // Hair cap
+        val hair = Path().apply {
+            moveTo(w * 0.32f, h * 0.38f)
+            cubicTo(w * 0.32f, h * 0.21f, w * 0.68f, h * 0.21f, w * 0.68f, h * 0.38f)
+            cubicTo(w * 0.62f, h * 0.30f, w * 0.42f, h * 0.28f, w * 0.32f, h * 0.38f)
+            close()
+        }
+        drawPath(hair, color = Color(0xFF1E293B))
+    }
+}
+
+@Composable
+private fun GoldShieldAvatarBadge() {
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(
+                Brush.linearGradient(
+                    listOf(Color(0xFF78350F).copy(alpha = 0.55f), Color(0xFFB45309).copy(alpha = 0.35f)),
+                ),
+            )
+            .border(
+                width = 1.2.dp,
+                brush = Brush.linearGradient(listOf(ChampagneGoldLight, ChampagneGold)),
+                shape = CircleShape,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.size(22.dp)) {
+            val w = size.width
+            val h = size.height
+            val shield = Path().apply {
+                moveTo(w * 0.50f, h * 0.06f)
+                lineTo(w * 0.88f, h * 0.22f)
+                lineTo(w * 0.88f, h * 0.52f)
+                cubicTo(w * 0.88f, h * 0.74f, w * 0.68f, h * 0.89f, w * 0.50f, h * 0.95f)
+                cubicTo(w * 0.32f, h * 0.89f, w * 0.12f, h * 0.74f, w * 0.12f, h * 0.52f)
+                lineTo(w * 0.12f, h * 0.22f)
+                close()
+            }
+            drawPath(
+                path = shield,
+                brush = Brush.linearGradient(
+                    listOf(ChampagneGoldLight, Color(0xFFF59E0B), Color(0xFFB45309)),
+                ),
+            )
+            // Inner crisp check/star emblem
+            val star = Path().apply {
+                moveTo(w * 0.36f, h * 0.52f)
+                lineTo(w * 0.46f, h * 0.62f)
+                lineTo(w * 0.66f, h * 0.40f)
+            }
+            drawPath(
+                path = star,
+                color = Color(0xFF451A03),
+                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round),
+            )
+        }
+    }
+}
+
+@Composable
+private fun LoginFooter(isDark: Boolean) {
+    val textColor = if (isDark) Color(0xFF94A3B8) else Color(0xFF475569)
+    val goldIcon = if (isDark) ChampagneGoldLight else ChampagneGold
+    val sapphireIcon = if (isDark) Color(0xFF60A5FA) else SapphireDeep
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Icon(
+                    imageVector = MEBankingIcons.Phone,
+                    contentDescription = null,
+                    tint = goldIcon,
+                    modifier = Modifier.size(12.dp),
+                )
+                Text(
+                    text = "Hotline VIP 1900 8888",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = textColor,
+                )
+            }
+
+            Text(text = "•", fontSize = 11.sp, color = textColor.copy(alpha = 0.6f))
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Icon(
+                    imageVector = MEBankingIcons.MapPin,
+                    contentDescription = null,
+                    tint = sapphireIcon,
+                    modifier = Modifier.size(12.dp),
+                )
+                Text(
+                    text = "Chi nhánh & ATM MEbanking",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = textColor,
+                )
+            }
+        }
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Icon(
+                imageVector = MEBankingIcons.ShieldCheck,
+                contentDescription = null,
+                tint = goldIcon,
+                modifier = Modifier.size(12.dp),
+            )
+            Text(
+                text = "Bảo mật chuẩn NHNN TT50",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                color = textColor,
+            )
         }
     }
 }

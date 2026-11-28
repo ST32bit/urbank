@@ -39,7 +39,11 @@ import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.BusinessCenter
+import androidx.compose.material.icons.rounded.Diamond
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -53,6 +57,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -63,12 +68,31 @@ import com.mebanking.app.MEbankingApplication
 import com.mebanking.app.domain.model.WealthHolding
 import com.mebanking.app.domain.model.WealthProduct
 import com.mebanking.app.domain.util.CurrencyFormatter
-import com.mebanking.app.ui.theme.ForestDark
-import com.mebanking.app.ui.theme.ForestPrimary
-import com.mebanking.app.ui.theme.MintNeon
+import com.mebanking.app.ui.theme.ChampagneMetallicEnd
+import com.mebanking.app.ui.theme.ChampagneMetallicStart
+import com.mebanking.app.ui.theme.ChampagneRose
+import com.mebanking.app.ui.theme.CosmicActionGradient
+import com.mebanking.app.ui.theme.CosmicAmberGold
+import com.mebanking.app.ui.theme.CosmicBorderSubtle
+import com.mebanking.app.ui.theme.CosmicCardSolid
+import com.mebanking.app.ui.theme.CosmicCardSurface
+import com.mebanking.app.ui.theme.CosmicControlBg
+import com.mebanking.app.ui.theme.CosmicCrimsonAlert
+import com.mebanking.app.ui.theme.CosmicEmeraldBg
+import com.mebanking.app.ui.theme.CosmicEmeraldText
+import com.mebanking.app.ui.theme.CosmicNebulaBackground
+import com.mebanking.app.ui.theme.CosmicTopBar
+import com.mebanking.app.ui.theme.TextOnChampagne
+import com.mebanking.app.ui.theme.TextPrimaryDark
+import com.mebanking.app.ui.theme.TextSecondaryDark
+import com.mebanking.app.ui.theme.cosmicOutlinedTextFieldColors
+import com.mebanking.app.ui.theme.rememberIsDarkTheme
 
-private val DeepBg = Color(0xFF070B1A)
-private val CardBg = Color(0xFF101730)
+private val LightBg = Color(0xFFF1F5F9)
+private val LightBorder = Color(0xFFE2E8F0)
+private val LightInk = Color(0xFF0F172A)
+private val LightRoyal = Color(0xFF1E3A8A)
+private val LightSub = Color(0xFF64748B)
 private val GoldVip = Color(0xFFF59E0B)
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -99,142 +123,187 @@ fun WealthScreen(
         }
     }
 
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = DeepBg,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            text = "ME-Wealth & Đầu Tư VIP",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 18.sp,
-                            color = Color.White,
-                        )
-                        Text(
-                            text = "💎 Private Wealth • Quản lý tài sản 24/7",
-                            fontSize = 11.sp,
-                            color = GoldVip,
-                            fontWeight = FontWeight.Medium,
-                        )
-                    }
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(imageVector = Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Quay lại", tint = Color.White)
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = ForestDark),
-            )
-        },
-    ) { innerPadding ->
-        if (uiState.isLoading) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-                contentAlignment = Alignment.Center,
-            ) {
-                CircularProgressIndicator(color = MintNeon)
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                item {
-                    NetWorthHeroCard(uiState = uiState)
-                }
+    val isDark = rememberIsDarkTheme()
 
-                item {
-                    WealthTabSwitcher(
-                        selectedTab = uiState.selectedTab,
-                        onSelectTab = viewModel::selectTab,
+    Box(modifier = modifier.fillMaxSize()) {
+        if (isDark) {
+            CosmicNebulaBackground()
+        }
+
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = if (isDark) Color.Transparent else LightBg,
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+            topBar = {
+                if (isDark) {
+                    CosmicTopBar(
+                        title = "ME-Wealth & Đầu Tư VIP",
+                        subtitle = "Private Wealth • Quản lý tài sản 24/7",
+                        onBack = onBack,
                     )
-                }
-
-                when (uiState.selectedTab) {
-                    WealthTab.PORTFOLIO -> {
-                        if (uiState.holdings.isEmpty()) {
-                            item {
-                                Card(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(18.dp),
-                                    colors = CardDefaults.cardColors(containerColor = CardBg),
-                                    border = BorderStroke(1.dp, Color(0xFF1E4D3B)),
-                                ) {
-                                    Column(
-                                        modifier = Modifier.padding(24.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        Text("💼", fontSize = 32.sp)
-                                        Text(
-                                            text = "Danh mục đầu tư đang trống",
-                                            color = Color.White,
-                                            fontWeight = FontWeight.Bold,
-                                        )
-                                        Text(
-                                            text = "Chuyển sang tab Thị trường VIP để chọn quỹ hoặc trái phiếu sinh lời.",
-                                            color = Color(0xFF94A3B8),
-                                            fontSize = 12.sp,
-                                        )
-                                    }
-                                }
-                            }
-                        } else {
-                            items(uiState.holdings, key = { it.id }) { holding ->
-                                HoldingCard(
-                                    holding = holding,
-                                    isSubmitting = uiState.isSubmitting,
-                                    onRedeem = { viewModel.redeemHolding(holding) },
+                } else {
+                    TopAppBar(
+                        title = {
+                            Column {
+                                Text(
+                                    text = "ME-Wealth & Đầu Tư VIP",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 18.sp,
+                                    color = LightInk,
+                                )
+                                Text(
+                                    text = "Private Wealth • Quản lý tài sản 24/7",
+                                    fontSize = 11.sp,
+                                    color = Color(0xFFD97706),
+                                    fontWeight = FontWeight.Medium,
                                 )
                             }
-                        }
+                        },
+                        navigationIcon = {
+                            IconButton(onClick = onBack) {
+                                Icon(imageVector = Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Quay lại", tint = LightInk)
+                            }
+                        },
+                        colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White),
+                    )
+                }
+            },
+        ) { innerPadding ->
+            if (uiState.isLoading) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator(color = if (isDark) ChampagneRose else LightRoyal)
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    item {
+                        NetWorthHeroCard(uiState = uiState, isDark = isDark)
                     }
 
-                    WealthTab.MARKET -> {
-                        items(uiState.products, key = { it.id }) { product ->
-                            WealthProductCard(
-                                product = product,
-                                onInvestClick = { viewModel.openInvestDialog(product) },
-                            )
+                    item {
+                        WealthTabSwitcher(
+                            selectedTab = uiState.selectedTab,
+                            onSelectTab = viewModel::selectTab,
+                            isDark = isDark,
+                        )
+                    }
+
+                    when (uiState.selectedTab) {
+                        WealthTab.PORTFOLIO -> {
+                            if (uiState.holdings.isEmpty()) {
+                                item {
+                                    Card(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(18.dp),
+                                        colors = CardDefaults.cardColors(
+                                            containerColor = if (isDark) CosmicCardSurface else Color.White,
+                                        ),
+                                        border = BorderStroke(1.dp, if (isDark) CosmicBorderSubtle else LightBorder),
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(24.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(56.dp)
+                                                    .clip(RoundedCornerShape(16.dp))
+                                                    .background(if (isDark) CosmicControlBg else LightBg),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.BusinessCenter,
+                                                    contentDescription = null,
+                                                    tint = if (isDark) ChampagneRose else LightRoyal,
+                                                    modifier = Modifier.size(28.dp),
+                                                )
+                                            }
+                                            Text(
+                                                text = "Danh mục đầu tư đang trống",
+                                                color = if (isDark) TextPrimaryDark else LightInk,
+                                                fontWeight = FontWeight.Bold,
+                                            )
+                                            Text(
+                                                text = "Chuyển sang tab Thị trường VIP để chọn quỹ hoặc trái phiếu sinh lời.",
+                                                color = if (isDark) TextSecondaryDark else LightSub,
+                                                fontSize = 12.sp,
+                                            )
+                                        }
+                                    }
+                                }
+                            } else {
+                                items(uiState.holdings, key = { it.id }) { holding ->
+                                    HoldingCard(
+                                        holding = holding,
+                                        isSubmitting = uiState.isSubmitting,
+                                        isDark = isDark,
+                                        onRedeem = { viewModel.redeemHolding(holding) },
+                                    )
+                                }
+                            }
+                        }
+
+                        WealthTab.MARKET -> {
+                            items(uiState.products, key = { it.id }) { product ->
+                                WealthProductCard(
+                                    product = product,
+                                    isDark = isDark,
+                                    onInvestClick = { viewModel.openInvestDialog(product) },
+                                )
+                            }
                         }
                     }
                 }
             }
         }
-    }
 
-    uiState.selectedProductForInvest?.let { product ->
-        InvestDialog(
-            product = product,
-            checkingBalance = uiState.checkingAccount?.balance ?: 0L,
-            amountInput = uiState.investAmountInput,
-            isSubmitting = uiState.isSubmitting,
-            errorMessage = uiState.errorMessage,
-            onAmountChanged = viewModel::onInvestAmountChanged,
-            onDismiss = viewModel::dismissInvestDialog,
-            onConfirm = viewModel::confirmInvest,
-        )
+        uiState.selectedProductForInvest?.let { product ->
+            InvestDialog(
+                product = product,
+                checkingBalance = uiState.checkingAccount?.balance ?: 0L,
+                amountInput = uiState.investAmountInput,
+                isSubmitting = uiState.isSubmitting,
+                errorMessage = uiState.errorMessage,
+                isDark = isDark,
+                onAmountChanged = viewModel::onInvestAmountChanged,
+                onDismiss = viewModel::dismissInvestDialog,
+                onConfirm = viewModel::confirmInvest,
+            )
+        }
     }
 }
 
 @Composable
-private fun NetWorthHeroCard(uiState: WealthUiState) {
+private fun NetWorthHeroCard(uiState: WealthUiState, isDark: Boolean) {
     Surface(
         shape = RoundedCornerShape(22.dp),
         color = Color.Transparent,
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.dp, GoldVip.copy(alpha = 0.5f), RoundedCornerShape(22.dp))
+            .border(
+                1.dp,
+                if (isDark) ChampagneRose.copy(alpha = 0.45f) else GoldVip.copy(alpha = 0.5f),
+                RoundedCornerShape(22.dp),
+            )
             .background(
-                Brush.linearGradient(listOf(ForestPrimary, ForestDark, Color(0xFF0A1F18))),
+                Brush.linearGradient(
+                    if (isDark) {
+                        listOf(Color(0xFF1A223D), Color(0xFF281D37))
+                    } else {
+                        listOf(Color(0xFF0F172A), Color(0xFF1E3A8A))
+                    },
+                ),
                 RoundedCornerShape(22.dp),
             ),
     ) {
@@ -251,17 +320,20 @@ private fun NetWorthHeroCard(uiState: WealthUiState) {
                     text = "TỔNG TÀI SẢN RÒNG (NET WORTH)",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
-                    color = GoldVip,
+                    color = if (isDark) ChampagneRose else Color(0xFFFCD34D),
                 )
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = MintNeon.copy(alpha = 0.18f),
+                    color = CosmicEmeraldBg,
                 ) {
                     Text(
                         text = "+${CurrencyFormatter.formatVnd(uiState.totalProfit)}",
-                        color = MintNeon,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        style = TextStyle(
+                            color = CosmicEmeraldText,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontFeatureSettings = "tnum",
+                        ),
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                     )
                 }
@@ -269,12 +341,15 @@ private fun NetWorthHeroCard(uiState: WealthUiState) {
 
             Text(
                 text = CurrencyFormatter.formatVnd(uiState.totalNetWorth),
-                fontSize = 26.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = Color.White,
+                style = TextStyle(
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White,
+                    fontFeatureSettings = "tnum",
+                ),
             )
 
-            HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
+            HorizontalDivider(color = if (isDark) CosmicBorderSubtle else Color.White.copy(alpha = 0.14f))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -284,18 +359,24 @@ private fun NetWorthHeroCard(uiState: WealthUiState) {
                     Text("Tiền gửi & Tiết kiệm", fontSize = 11.sp, color = Color(0xFF94A3B8))
                     Text(
                         text = CurrencyFormatter.formatVnd(uiState.totalCashAndSavings),
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
+                        style = TextStyle(
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            fontFeatureSettings = "tnum",
+                        ),
                     )
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text("Danh mục Đầu tư", fontSize = 11.sp, color = Color(0xFF94A3B8))
                     Text(
                         text = CurrencyFormatter.formatVnd(uiState.totalPortfolioValue),
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MintNeon,
+                        style = TextStyle(
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isDark) ChampagneRose else Color(0xFFFDE68A),
+                            fontFeatureSettings = "tnum",
+                        ),
                     )
                 }
             }
@@ -307,12 +388,17 @@ private fun NetWorthHeroCard(uiState: WealthUiState) {
 private fun WealthTabSwitcher(
     selectedTab: WealthTab,
     onSelectTab: (WealthTab) -> Unit,
+    isDark: Boolean,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(CardBg)
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (isDark) CosmicCardSurface else Color(0xFFE2E8F0))
+            .then(
+                if (isDark) Modifier.border(1.dp, CosmicBorderSubtle, RoundedCornerShape(16.dp))
+                else Modifier
+            )
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -322,16 +408,29 @@ private fun WealthTabSwitcher(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (selected) MintNeon else Color.Transparent)
+                    .clip(RoundedCornerShape(12.dp))
+                    .then(
+                        when {
+                            isDark && selected -> Modifier.background(
+                                Brush.horizontalGradient(listOf(ChampagneMetallicStart, ChampagneMetallicEnd)),
+                            )
+                            selected -> Modifier.background(Color.White)
+                            else -> Modifier
+                        }
+                    )
                     .clickable { onSelectTab(tab) }
                     .padding(vertical = 10.dp),
             ) {
                 Text(
                     text = tab.title,
                     fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (selected) ForestDark else Color(0xFFCBD5E1),
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    color = when {
+                        isDark && selected -> TextOnChampagne
+                        isDark -> TextSecondaryDark
+                        selected -> LightInk
+                        else -> LightSub
+                    },
                 )
             }
         }
@@ -342,13 +441,14 @@ private fun WealthTabSwitcher(
 private fun HoldingCard(
     holding: WealthHolding,
     isSubmitting: Boolean,
+    isDark: Boolean,
     onRedeem: () -> Unit,
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = CardBg),
-        border = BorderStroke(1.dp, Color(0xFF1E4D3B)),
+        colors = CardDefaults.cardColors(containerColor = if (isDark) CosmicCardSurface else Color.White),
+        border = BorderStroke(1.dp, if (isDark) CosmicBorderSubtle else LightBorder),
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -368,56 +468,70 @@ private fun HoldingCard(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .size(40.dp)
-                            .clip(CircleShape)
-                            .background(ForestPrimary),
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (isDark) CosmicControlBg else LightBg),
                     ) {
-                        Text(holding.category.icon, fontSize = 18.sp)
+                        Icon(
+                            imageVector = Icons.Rounded.AccountBalanceWallet,
+                            contentDescription = null,
+                            tint = if (isDark) ChampagneRose else LightRoyal,
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
                     Column {
                         Text(
                             text = holding.ticker,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = MintNeon,
+                            color = if (isDark) ChampagneRose else LightRoyal,
                         )
                         Text(
                             text = holding.productName,
                             fontSize = 12.sp,
-                            color = Color.White,
+                            color = if (isDark) TextPrimaryDark else LightInk,
                             fontWeight = FontWeight.Medium,
                         )
                     }
                 }
                 Text(
                     text = "+${String.format("%.1f", holding.profitPercent)}%",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = MintNeon,
+                    style = TextStyle(
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (isDark) CosmicEmeraldText else Color(0xFF059669),
+                        fontFeatureSettings = "tnum",
+                    ),
                 )
             }
 
-            HorizontalDivider(color = Color(0xFF163C2F))
+            HorizontalDivider(color = if (isDark) CosmicBorderSubtle else LightBorder)
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Column {
-                    Text("Vốn gốc", fontSize = 11.sp, color = Color(0xFF94A3B8))
+                    Text("Vốn gốc", fontSize = 11.sp, color = if (isDark) TextSecondaryDark else LightSub)
                     Text(
                         text = CurrencyFormatter.formatVnd(holding.investedAmount),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White,
+                        style = TextStyle(
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isDark) TextPrimaryDark else LightInk,
+                            fontFeatureSettings = "tnum",
+                        ),
                     )
                 }
                 Column(horizontalAlignment = Alignment.End) {
-                    Text("Giá trị hiện tại", fontSize = 11.sp, color = Color(0xFF94A3B8))
+                    Text("Giá trị hiện tại", fontSize = 11.sp, color = if (isDark) TextSecondaryDark else LightSub)
                     Text(
                         text = CurrencyFormatter.formatVnd(holding.currentValue),
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MintNeon,
+                        style = TextStyle(
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (isDark) CosmicEmeraldText else Color(0xFF059669),
+                            fontFeatureSettings = "tnum",
+                        ),
                     )
                 }
             }
@@ -425,11 +539,15 @@ private fun HoldingCard(
             OutlinedButton(
                 onClick = onRedeem,
                 enabled = !isSubmitting,
-                border = BorderStroke(1.dp, GoldVip),
-                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, if (isDark) ChampagneRose else LightRoyal),
+                shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text("💎 Tất toán & Rút vốn", color = GoldVip, fontWeight = FontWeight.Bold)
+                Text(
+                    "Tất toán & Rút vốn",
+                    color = if (isDark) ChampagneRose else LightRoyal,
+                    fontWeight = FontWeight.Bold,
+                )
             }
         }
     }
@@ -438,13 +556,14 @@ private fun HoldingCard(
 @Composable
 private fun WealthProductCard(
     product: WealthProduct,
+    isDark: Boolean,
     onInvestClick: () -> Unit,
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = CardBg),
-        border = BorderStroke(1.dp, Color(0xFF1E4D3B)),
+        colors = CardDefaults.cardColors(containerColor = if (isDark) CosmicCardSurface else Color.White),
+        border = BorderStroke(1.dp, if (isDark) CosmicBorderSubtle else LightBorder),
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -464,35 +583,43 @@ private fun WealthProductCard(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .size(42.dp)
-                            .clip(CircleShape)
-                            .background(ForestPrimary),
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (isDark) CosmicControlBg else LightBg),
                     ) {
-                        Text(product.category.icon, fontSize = 20.sp)
+                        Icon(
+                            imageVector = Icons.Rounded.Diamond,
+                            contentDescription = null,
+                            tint = if (isDark) ChampagneRose else LightRoyal,
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
                     Column {
                         Text(
                             text = "${product.ticker} • ${product.category.label}",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = GoldVip,
+                            color = if (isDark) ChampagneRose else Color(0xFFD97706),
                         )
                         Text(
                             text = product.name,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White,
+                            color = if (isDark) TextPrimaryDark else LightInk,
                         )
                     }
                 }
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = MintNeon.copy(alpha = 0.16f),
+                    color = CosmicEmeraldBg,
                 ) {
                     Text(
                         text = "+${product.expectedAnnualReturn}%/năm",
-                        color = MintNeon,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        style = TextStyle(
+                            color = CosmicEmeraldText,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontFeatureSettings = "tnum",
+                        ),
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                     )
                 }
@@ -501,7 +628,7 @@ private fun WealthProductCard(
             Text(
                 text = product.description,
                 fontSize = 12.sp,
-                color = Color(0xFFCBD5E1),
+                color = if (isDark) Color(0xFFCBD5E1) else LightSub,
             )
 
             Row(
@@ -511,15 +638,34 @@ private fun WealthProductCard(
             ) {
                 Text(
                     text = "Tối thiểu: ${CurrencyFormatter.formatVnd(product.minInvestment)} • ${product.riskLevel.label}",
-                    fontSize = 11.sp,
-                    color = Color(0xFF94A3B8),
+                    style = TextStyle(
+                        fontSize = 11.sp,
+                        color = if (isDark) TextSecondaryDark else LightSub,
+                        fontFeatureSettings = "tnum",
+                    ),
                 )
-                Button(
-                    onClick = onInvestClick,
-                    colors = ButtonDefaults.buttonColors(containerColor = MintNeon, contentColor = ForestDark),
-                    shape = RoundedCornerShape(10.dp),
-                ) {
-                    Text("Đầu tư ngay", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+                if (isDark) {
+                    Surface(
+                        onClick = onInvestClick,
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color.Transparent,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .background(CosmicActionGradient)
+                                .padding(horizontal = 14.dp, vertical = 9.dp),
+                        ) {
+                            Text("Đầu tư ngay", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color.White)
+                        }
+                    }
+                } else {
+                    Button(
+                        onClick = onInvestClick,
+                        colors = ButtonDefaults.buttonColors(containerColor = LightRoyal, contentColor = Color.White),
+                        shape = RoundedCornerShape(10.dp),
+                    ) {
+                        Text("Đầu tư ngay", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
                 }
             }
         }
@@ -533,6 +679,7 @@ private fun InvestDialog(
     amountInput: String,
     isSubmitting: Boolean,
     errorMessage: String?,
+    isDark: Boolean,
     onAmountChanged: (String) -> Unit,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
@@ -542,17 +689,24 @@ private fun InvestDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = CardBg,
+        containerColor = if (isDark) CosmicCardSolid else Color.White,
         title = {
-            Text("Đặt lệnh Đầu tư ${product.ticker}", fontWeight = FontWeight.Bold, color = Color.White)
+            Text(
+                text = "Đặt lệnh Đầu tư ${product.ticker}",
+                fontWeight = FontWeight.Bold,
+                color = if (isDark) TextPrimaryDark else LightInk,
+            )
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     text = "Số dư thanh toán: ${CurrencyFormatter.formatVnd(checkingBalance)}",
-                    fontSize = 12.sp,
-                    color = MintNeon,
-                    fontWeight = FontWeight.SemiBold,
+                    style = TextStyle(
+                        fontSize = 12.sp,
+                        color = if (isDark) CosmicEmeraldText else Color(0xFF059669),
+                        fontWeight = FontWeight.SemiBold,
+                        fontFeatureSettings = "tnum",
+                    ),
                 )
                 OutlinedTextField(
                     value = amountInput,
@@ -560,41 +714,79 @@ private fun InvestDialog(
                     label = { Text("Số tiền đầu tư (VND)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = if (isDark) cosmicOutlinedTextFieldColors() else OutlinedTextFieldDefaults.colors(),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(listOf(1_000_000L, 5_000_000L, 10_000_000L)) { amt ->
                         SuggestionChip(
                             onClick = { onAmountChanged(amt.toString()) },
-                            label = { Text(CurrencyFormatter.formatVnd(amt), fontSize = 11.sp) },
+                            label = {
+                                Text(
+                                    CurrencyFormatter.formatVnd(amt),
+                                    style = TextStyle(fontSize = 11.sp, fontFeatureSettings = "tnum"),
+                                )
+                            },
                         )
                     }
                 }
                 if (parsed > 0L) {
                     Text(
                         text = "Lợi nhuận dự kiến 1 năm (+${product.expectedAnnualReturn}%): +${CurrencyFormatter.formatVnd(expected1YearProfit)}",
-                        fontSize = 12.sp,
-                        color = GoldVip,
-                        fontWeight = FontWeight.Medium,
+                        style = TextStyle(
+                            fontSize = 12.sp,
+                            color = if (isDark) CosmicAmberGold else GoldVip,
+                            fontWeight = FontWeight.Medium,
+                            fontFeatureSettings = "tnum",
+                        ),
                     )
                 }
                 if (errorMessage != null) {
-                    Text(text = errorMessage, color = Color(0xFFEF4444), fontSize = 12.sp)
+                    Text(
+                        text = errorMessage,
+                        color = if (isDark) CosmicCrimsonAlert else Color(0xFFEF4444),
+                        fontSize = 12.sp,
+                    )
                 }
             }
         },
         confirmButton = {
-            Button(
-                onClick = onConfirm,
-                enabled = !isSubmitting && parsed >= product.minInvestment,
-                colors = ButtonDefaults.buttonColors(containerColor = MintNeon, contentColor = ForestDark),
-            ) {
-                Text(if (isSubmitting) "Đang xử lý..." else "Xác nhận đầu tư", fontWeight = FontWeight.Bold)
+            if (isDark) {
+                Surface(
+                    onClick = {
+                        if (!isSubmitting && parsed >= product.minInvestment) onConfirm()
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color.Transparent,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .background(
+                                Brush.horizontalGradient(listOf(ChampagneMetallicStart, ChampagneMetallicEnd)),
+                            )
+                            .padding(horizontal = 16.dp, vertical = 9.dp),
+                    ) {
+                        Text(
+                            if (isSubmitting) "Đang xử lý..." else "Xác nhận đầu tư",
+                            fontWeight = FontWeight.Bold,
+                            color = TextOnChampagne,
+                        )
+                    }
+                }
+            } else {
+                Button(
+                    onClick = onConfirm,
+                    enabled = !isSubmitting && parsed >= product.minInvestment,
+                    colors = ButtonDefaults.buttonColors(containerColor = LightRoyal, contentColor = Color.White),
+                ) {
+                    Text(if (isSubmitting) "Đang xử lý..." else "Xác nhận đầu tư", fontWeight = FontWeight.Bold)
+                }
             }
         },
         dismissButton = {
             OutlinedButton(onClick = onDismiss) {
-                Text("Hủy", color = Color.White)
+                Text("Hủy", color = if (isDark) TextSecondaryDark else LightInk)
             }
         },
     )

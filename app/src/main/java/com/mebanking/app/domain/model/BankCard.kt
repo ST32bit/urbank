@@ -14,9 +14,9 @@ enum class CardSkin(
 ) {
     EMERALD(
         title = "Peony Indigo",
-        subtitle = "Tím Indigo phát sáng MEbanking",
-        startGradientHex = 0xFF0B1228L,
-        endGradientHex = 0xFF5B5FE9L,
+        subtitle = "Midnight Navy kết hợp Royal Blue sang trọng",
+        startGradientHex = 0xFF0F172AL,
+        endGradientHex = 0xFF1E3A8AL,
     ),
     OBSIDIAN(
         title = "Obsidian Midnight",
@@ -70,8 +70,8 @@ data class BankCard(
     val isOnlinePaymentEnabled: Boolean = true,
     val isInternationalPaymentEnabled: Boolean = true,
     val dailyLimit: Long = 50_000_000L,
-    val startGradientHex: Long = 0xFF1E3A8AL,
-    val endGradientHex: Long = 0xFF0D9488L,
+    val startGradientHex: Long = 0xFF0F172AL,
+    val endGradientHex: Long = 0xFF1E3A8AL,
 ) {
     val currentSkin: CardSkin
         get() = CardSkin.fromGradients(startGradientHex, endGradientHex)

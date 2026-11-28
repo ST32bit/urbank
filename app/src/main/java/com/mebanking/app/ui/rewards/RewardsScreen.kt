@@ -124,6 +124,10 @@ import com.mebanking.app.ui.theme.CosmicEmeraldBg
 import com.mebanking.app.ui.theme.CosmicEmeraldText
 import com.mebanking.app.ui.theme.CosmicNebulaBackground
 import com.mebanking.app.ui.theme.CosmicTopBar
+import com.mebanking.app.ui.theme.CosmicViolet
+import com.mebanking.app.ui.theme.SpaceBlueBottom
+import com.mebanking.app.ui.theme.SpaceNavyTop
+import com.mebanking.app.ui.theme.StellarAmber
 import com.mebanking.app.ui.theme.TextOnChampagne
 import com.mebanking.app.ui.theme.TextPrimaryDark
 import com.mebanking.app.ui.theme.TextSecondaryDark
@@ -346,7 +350,7 @@ private fun MembershipCard(
 ) {
     val gradientBrush = if (isDark) {
         when (profile.tier) {
-            LoyaltyTier.STANDARD -> Brush.linearGradient(listOf(Color(0xFF161E35), Color(0xFF201D38)))
+            LoyaltyTier.STANDARD -> Brush.linearGradient(listOf(SpaceNavyTop, CosmicCardSolid, SpaceBlueBottom))
             LoyaltyTier.SILVER -> Brush.linearGradient(listOf(Color(0xFF17203A), Color(0xFF251E3E)))
             LoyaltyTier.GOLD -> Brush.linearGradient(listOf(Color(0xFF231828), Color(0xFF3A241E), Color(0xFF281D37)))
             LoyaltyTier.DIAMOND -> Brush.linearGradient(listOf(Color(0xFF1A223D), Color(0xFF2B1C3A), Color(0xFF17203A)))
@@ -732,15 +736,15 @@ private fun VoucherItemCard(
             val catColor = rewardCategoryColor(voucher.category, isDark)
             Box(
                 modifier = Modifier
-                    .size(if (isDark) 42.dp else 48.dp)
-                    .clip(RoundedCornerShape(if (isDark) 12.dp else 13.dp))
-                    .background(if (isDark) Color(0xFF1E263D) else catColor.copy(alpha = 0.12f))
+                    .size(if (isDark) 44.dp else 48.dp)
+                    .clip(RoundedCornerShape(if (isDark) 14.dp else 13.dp))
+                    .background(if (isDark) CosmicControlBg else catColor.copy(alpha = 0.12f))
                     .then(
                         if (isDark) {
                             Modifier.border(
                                 width = 1.dp,
-                                color = ChampagneRose.copy(alpha = 0.22f),
-                                shape = RoundedCornerShape(12.dp),
+                                color = CosmicViolet.copy(alpha = 0.22f),
+                                shape = RoundedCornerShape(14.dp),
                             )
                         } else {
                             Modifier
@@ -751,7 +755,7 @@ private fun VoucherItemCard(
                 Icon(
                     imageVector = rewardCategoryIcon(voucher.category),
                     contentDescription = null,
-                    tint = if (isDark) ChampagneRose else catColor,
+                    tint = if (isDark) StellarAmber else catColor,
                     modifier = Modifier.size(if (isDark) 20.dp else 22.dp),
                 )
             }

@@ -77,6 +77,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -86,9 +87,21 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mebanking.app.MEbankingApplication
 import com.mebanking.app.domain.model.Beneficiary
-import com.mebanking.app.ui.theme.ForestDark
-import com.mebanking.app.ui.theme.ForestPrimary
-import com.mebanking.app.ui.theme.MintNeon
+import com.mebanking.app.ui.theme.ChampagneMetallicEnd
+import com.mebanking.app.ui.theme.ChampagneMetallicStart
+import com.mebanking.app.ui.theme.ChampagneRose
+import com.mebanking.app.ui.theme.CosmicActionGradient
+import com.mebanking.app.ui.theme.CosmicBorderSubtle
+import com.mebanking.app.ui.theme.CosmicCardSolid
+import com.mebanking.app.ui.theme.CosmicCardSurface
+import com.mebanking.app.ui.theme.CosmicControlBg
+import com.mebanking.app.ui.theme.CosmicNebulaBackground
+import com.mebanking.app.ui.theme.CosmicTopBar
+import com.mebanking.app.ui.theme.TextOnChampagne
+import com.mebanking.app.ui.theme.TextPrimaryDark
+import com.mebanking.app.ui.theme.TextSecondaryDark
+import com.mebanking.app.ui.theme.cosmicOutlinedTextFieldColors
+import com.mebanking.app.ui.theme.rememberIsDarkTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -104,6 +117,7 @@ fun BeneficiaryScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
+    val isDark = rememberIsDarkTheme()
 
     LaunchedEffect(uiState.successMessage, uiState.errorMessage) {
         uiState.successMessage?.let {
@@ -118,494 +132,642 @@ fun BeneficiaryScreen(
 
     val isBackdropBlurred = uiState.editingBeneficiary != null
 
-    Scaffold(
+    Box(
         modifier = modifier
             .fillMaxSize()
             .then(if (isBackdropBlurred) Modifier.blur(8.dp) else Modifier),
-        containerColor = Color(0xFFF1F5F9),
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.White,
-                    titleContentColor = Color(0xFF0F172A),
-                ),
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "Danh bạ thụ hưởng",
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF0F172A),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Surface(
-                            shape = CircleShape,
-                            color = Color(0xFFE2E8F0),
-                        ) {
-                            Text(
-                                text = "${uiState.allBeneficiaries.size}",
-                                color = Color(0xFF334155),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                            )
-                        }
-                    }
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Quay lại",
-                            tint = Color(0xFF0F172A),
-                        )
-                    }
-                },
-                actions = {
-                    Surface(
-                        onClick = viewModel::openAddDialog,
-                        shape = RoundedCornerShape(50),
-                        color = Color(0xFF1E3A8A),
-                        modifier = Modifier.padding(end = 12.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.PersonAdd,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(14.dp),
-                            )
-                            Text(
-                                text = "Thêm mới",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color.White,
-                            )
-                        }
-                    }
-                },
-            )
-        },
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-        ) {
-            // Live Search Bar
-            OutlinedTextField(
-                value = uiState.searchQuery,
-                onValueChange = viewModel::onSearchQueryChanged,
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Rounded.Search,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp),
-                    )
-                },
-                placeholder = {
-                    Text(
-                        text = "Tìm tên, biệt danh, số tài khoản...",
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                trailingIcon = {
-                    if (uiState.searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { viewModel.onSearchQueryChanged("") }) {
-                            Icon(
-                                imageVector = Icons.Rounded.Close,
-                                contentDescription = "Xóa tìm kiếm",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    }
-                },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-            )
+    ) {
+        if (isDark) {
+            CosmicNebulaBackground()
+        }
 
-            when {
-                uiState.isLoading -> {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
-                    }
-                }
-
-                uiState.filteredBeneficiaries.isEmpty() -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(24.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(
-                                modifier = Modifier
-                                    .size(72.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
-                                    .border(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), CircleShape),
-                                contentAlignment = Alignment.Center,
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = if (isDark) Color.Transparent else Color(0xFFF1F5F9),
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+            topBar = {
+                if (isDark) {
+                    CosmicTopBar(
+                        title = "Danh bạ thụ hưởng",
+                        subtitle = "${uiState.allBeneficiaries.size} người nhận đã lưu",
+                        onBack = onBack,
+                        actions = {
+                            Surface(
+                                onClick = viewModel::openAddDialog,
+                                shape = RoundedCornerShape(50),
+                                color = Color.Transparent,
                             ) {
+                                Row(
+                                    modifier = Modifier
+                                        .background(
+                                            Brush.horizontalGradient(
+                                                listOf(ChampagneMetallicStart, ChampagneMetallicEnd),
+                                            ),
+                                        )
+                                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.PersonAdd,
+                                        contentDescription = null,
+                                        tint = TextOnChampagne,
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                    Text(
+                                        text = "Thêm mới",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = TextOnChampagne,
+                                    )
+                                }
+                            }
+                        },
+                    )
+                } else {
+                    TopAppBar(
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = Color.White,
+                            titleContentColor = Color(0xFF0F172A),
+                        ),
+                        title = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "Danh bạ thụ hưởng",
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF0F172A),
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Surface(
+                                    shape = CircleShape,
+                                    color = Color(0xFFE2E8F0),
+                                ) {
+                                    Text(
+                                        text = "${uiState.allBeneficiaries.size}",
+                                        color = Color(0xFF334155),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                    )
+                                }
+                            }
+                        },
+                        navigationIcon = {
+                            IconButton(onClick = onBack) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Contacts,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(32.dp),
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    contentDescription = "Quay lại",
+                                    tint = Color(0xFF0F172A),
                                 )
                             }
-                            Spacer(Modifier.height(12.dp))
-                            Text(
-                                text = if (uiState.searchQuery.isNotBlank()) "Không tìm thấy người nhận nào phù hợp" else "Chưa có người nhận nào trong danh bạ",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Spacer(Modifier.height(16.dp))
-                            Button(onClick = viewModel::openAddDialog) {
-                                Text("+ Thêm người thụ hưởng đầu tiên")
+                        },
+                        actions = {
+                            Surface(
+                                onClick = viewModel::openAddDialog,
+                                shape = RoundedCornerShape(50),
+                                color = Color(0xFF1E3A8A),
+                                modifier = Modifier.padding(end = 12.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.PersonAdd,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                    Text(
+                                        text = "Thêm mới",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color.White,
+                                    )
+                                }
                             }
-                        }
-                    }
-                }
-
-                else -> {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        items(uiState.filteredBeneficiaries, key = { it.id }) { beneficiary ->
-                            BeneficiaryCard(
-                                beneficiary = beneficiary,
-                                onTransferClick = { onNavigateToTransfer(beneficiary.accountNumber) },
-                                onCopyAccount = {
-                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    val clip = ClipData.newPlainText("Account Number", beneficiary.accountNumber)
-                                    clipboard.setPrimaryClip(clip)
-                                    Toast.makeText(context, "Đã sao chép STK: ${beneficiary.accountNumber}", Toast.LENGTH_SHORT).show()
-                                },
-                                onEditNickname = { viewModel.openEditNicknameDialog(beneficiary) },
-                                onDelete = { viewModel.deleteBeneficiary(beneficiary.id) },
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // Dialog: Add Beneficiary
-    if (uiState.showAddDialog) {
-        var accNum by remember { mutableStateOf("") }
-        var name by remember { mutableStateOf("") }
-        var nick by remember { mutableStateOf("") }
-        var bank by remember { mutableStateOf("MEbanking Nội bộ") }
-        var formError by remember { mutableStateOf<String?>(null) }
-        val bankOptions = listOf("MEbanking Nội bộ", "Vietcombank", "Techcombank", "MBBank", "BIDV", "VietinBank")
-
-        AlertDialog(
-            onDismissRequest = viewModel::dismissAddDialog,
-            containerColor = MaterialTheme.colorScheme.surface,
-            shape = RoundedCornerShape(24.dp),
-            title = {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
-                            .border(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.PersonAdd,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                    Text(
-                        text = "Thêm người thụ hưởng",
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        },
                     )
                 }
             },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
-                        value = accNum,
-                        onValueChange = { accNum = it },
-                        label = { Text("Số tài khoản *") },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Rounded.CreditCard,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        },
-                        singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    OutlinedTextField(
-                        value = name,
-                        onValueChange = { name = it },
-                        label = { Text("Tên người nhận *") },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Rounded.Person,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        },
-                        singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    OutlinedTextField(
-                        value = nick,
-                        onValueChange = { nick = it },
-                        label = { Text("Biệt danh gợi nhớ") },
-                        placeholder = { Text("Ví dụ: Bạn thân, Tiền nhà...") },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Rounded.Edit,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        },
-                        singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = "Ngân hàng thụ hưởng",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        bankOptions.chunked(3).forEach { rowBanks ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                rowBanks.forEach { b ->
-                                    val isSelected = bank == b
-                                    Surface(
-                                        onClick = { bank = b },
-                                        shape = RoundedCornerShape(50),
-                                        color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                                        border = BorderStroke(
-                                            width = if (isSelected) 1.dp else 0.7.dp,
-                                            color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                                        ),
-                                        modifier = Modifier.weight(1f),
-                                    ) {
-                                        Text(
-                                            text = b.replace(" Nội bộ", ""),
-                                            fontSize = 11.sp,
-                                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+        ) { innerPadding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+            ) {
+                // Live Search Bar
+                OutlinedTextField(
+                    value = uiState.searchQuery,
+                    onValueChange = viewModel::onSearchQueryChanged,
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = null,
+                            tint = if (isDark) ChampagneRose else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    },
+                    placeholder = {
+                        Text(
+                            text = "Tìm tên, biệt danh, số tài khoản...",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    trailingIcon = {
+                        if (uiState.searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { viewModel.onSearchQueryChanged("") }) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = "Xóa tìm kiếm",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = if (isDark) cosmicOutlinedTextFieldColors() else OutlinedTextFieldDefaults.colors(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+
+                when {
+                    uiState.isLoading -> {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(color = if (isDark) ChampagneRose else MaterialTheme.colorScheme.primary)
+                        }
+                    }
+
+                    uiState.filteredBeneficiaries.isEmpty() -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(24.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(72.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (isDark) CosmicControlBg
+                                            else MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
                                         )
+                                        .border(
+                                            0.8.dp,
+                                            if (isDark) CosmicBorderSubtle
+                                            else MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                                            CircleShape,
+                                        ),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Contacts,
+                                        contentDescription = null,
+                                        tint = if (isDark) ChampagneRose else MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(32.dp),
+                                    )
+                                }
+                                Spacer(Modifier.height(12.dp))
+                                Text(
+                                    text = if (uiState.searchQuery.isNotBlank()) "Không tìm thấy người nhận nào phù hợp" else "Chưa có người nhận nào trong danh bạ",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = if (isDark) TextSecondaryDark else MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Spacer(Modifier.height(16.dp))
+                                if (isDark) {
+                                    Surface(
+                                        onClick = viewModel::openAddDialog,
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = Color.Transparent,
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .background(CosmicActionGradient)
+                                                .padding(horizontal = 18.dp, vertical = 12.dp),
+                                        ) {
+                                            Text("+ Thêm người thụ hưởng đầu tiên", color = Color.White, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                } else {
+                                    Button(onClick = viewModel::openAddDialog) {
+                                        Text("+ Thêm người thụ hưởng đầu tiên")
                                     }
                                 }
                             }
                         }
                     }
 
-                    if (formError != null) {
-                        Text(formError!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    else -> {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            items(uiState.filteredBeneficiaries, key = { it.id }) { beneficiary ->
+                                BeneficiaryCard(
+                                    beneficiary = beneficiary,
+                                    isDark = isDark,
+                                    onTransferClick = { onNavigateToTransfer(beneficiary.accountNumber) },
+                                    onCopyAccount = {
+                                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                        val clip = ClipData.newPlainText("Account Number", beneficiary.accountNumber)
+                                        clipboard.setPrimaryClip(clip)
+                                        Toast.makeText(context, "Đã sao chép STK: ${beneficiary.accountNumber}", Toast.LENGTH_SHORT).show()
+                                    },
+                                    onEditNickname = { viewModel.openEditNicknameDialog(beneficiary) },
+                                    onDelete = { viewModel.deleteBeneficiary(beneficiary.id) },
+                                )
+                            }
+                        }
                     }
                 }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        if (accNum.isBlank() || name.isBlank()) {
-                            formError = "Vui lòng nhập số tài khoản và tên người nhận"
-                        } else {
-                            viewModel.addBeneficiary(accNum, name, nick, bank)
-                        }
-                    },
-                    shape = RoundedCornerShape(50),
-                ) {
-                    Text("Lưu danh bạ", fontWeight = FontWeight.SemiBold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = viewModel::dismissAddDialog) {
-                    Text("Hủy")
-                }
-            },
-        )
-    }
-
-    // Bottom Sheet: Edit Nickname (Elevated Modern Sheet over Blurred Backdrop)
-    uiState.editingBeneficiary?.let { beneficiary ->
-        var newNick by remember(beneficiary.id) { mutableStateOf(beneficiary.nickname) }
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        val focusRequester = remember { FocusRequester() }
-
-        LaunchedEffect(beneficiary.id) {
-            focusRequester.requestFocus()
+            }
         }
 
-        ModalBottomSheet(
-            onDismissRequest = viewModel::dismissEditNicknameDialog,
-            sheetState = sheetState,
-            containerColor = Color.White,
-            scrimColor = Color(0xFF0F172A).copy(alpha = 0.32f),
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-            dragHandle = {
-                Box(
-                    modifier = Modifier
-                        .padding(top = 12.dp, bottom = 6.dp)
-                        .width(40.dp)
-                        .height(4.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFFCBD5E1)),
-                )
-            },
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 22.dp)
-                    .padding(top = 8.dp, bottom = 28.dp),
-            ) {
-                Text(
-                    text = "Đổi biệt danh gợi nhớ",
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFF0F172A),
-                )
+        // Dialog: Add Beneficiary
+        if (uiState.showAddDialog) {
+            var accNum by remember { mutableStateOf("") }
+            var name by remember { mutableStateOf("") }
+            var nick by remember { mutableStateOf("") }
+            var bank by remember { mutableStateOf("MEbanking Nội bộ") }
+            var formError by remember { mutableStateOf<String?>(null) }
+            val bankOptions = listOf("MEbanking Nội bộ", "Vietcombank", "Techcombank", "MBBank", "BIDV", "VietinBank")
 
-                Spacer(Modifier.height(10.dp))
-
-                Text(
-                    text = "Người nhận: ${beneficiary.recipientName}",
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Normal,
-                    color = Color(0xFF64748B),
-                )
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    text = "STK: ${beneficiary.accountNumber} • ${beneficiary.bankName}",
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Normal,
-                    color = Color(0xFF64748B),
-                )
-
-                Spacer(Modifier.height(18.dp))
-
-                OutlinedTextField(
-                    value = newNick,
-                    onValueChange = { newNick = it },
-                    label = { Text("Biệt danh mới", fontSize = 12.5.sp) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    trailingIcon = {
-                        if (newNick.isNotEmpty()) {
-                            IconButton(
-                                onClick = { newNick = "" },
-                                modifier = Modifier.size(28.dp),
-                            ) {
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier
-                                        .size(20.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(0xFFE2E8F0)),
+            AlertDialog(
+                onDismissRequest = viewModel::dismissAddDialog,
+                containerColor = if (isDark) CosmicCardSolid else MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(24.dp),
+                title = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (isDark) CosmicControlBg
+                                    else MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                )
+                                .border(
+                                    0.8.dp,
+                                    if (isDark) CosmicBorderSubtle
+                                    else MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                                    CircleShape,
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.PersonAdd,
+                                contentDescription = null,
+                                tint = if (isDark) ChampagneRose else MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                        Text(
+                            text = "Thêm người thụ hưởng",
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isDark) TextPrimaryDark else MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(
+                            value = accNum,
+                            onValueChange = { accNum = it },
+                            label = { Text("Số tài khoản *") },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.CreditCard,
+                                    contentDescription = null,
+                                    tint = if (isDark) ChampagneRose else MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            },
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = if (isDark) cosmicOutlinedTextFieldColors() else OutlinedTextFieldDefaults.colors(),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        OutlinedTextField(
+                            value = name,
+                            onValueChange = { name = it },
+                            label = { Text("Tên người nhận *") },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.Person,
+                                    contentDescription = null,
+                                    tint = if (isDark) ChampagneRose else MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            },
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = if (isDark) cosmicOutlinedTextFieldColors() else OutlinedTextFieldDefaults.colors(),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        OutlinedTextField(
+                            value = nick,
+                            onValueChange = { nick = it },
+                            label = { Text("Biệt danh gợi nhớ") },
+                            placeholder = { Text("Ví dụ: Bạn thân, Tiền nhà...") },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.Edit,
+                                    contentDescription = null,
+                                    tint = if (isDark) TextSecondaryDark else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            },
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = if (isDark) cosmicOutlinedTextFieldColors() else OutlinedTextFieldDefaults.colors(),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "Ngân hàng thụ hưởng",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isDark) TextSecondaryDark else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            bankOptions.chunked(3).forEach { rowBanks ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Close,
-                                        contentDescription = "Xóa nhanh",
-                                        tint = Color(0xFF475569),
-                                        modifier = Modifier.size(13.dp),
-                                    )
+                                    rowBanks.forEach { b ->
+                                        val isSelected = bank == b
+                                        Surface(
+                                            onClick = { bank = b },
+                                            shape = RoundedCornerShape(50),
+                                            color = when {
+                                                isDark && isSelected -> ChampagneRose.copy(alpha = 0.18f)
+                                                isDark -> CosmicControlBg
+                                                isSelected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                                                else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                                            },
+                                            border = BorderStroke(
+                                                width = if (isSelected) 1.dp else 0.7.dp,
+                                                color = when {
+                                                    isDark && isSelected -> ChampagneRose
+                                                    isDark -> CosmicBorderSubtle
+                                                    isSelected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                                                    else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                                },
+                                            ),
+                                            modifier = Modifier.weight(1f),
+                                        ) {
+                                            Text(
+                                                text = b.replace(" Nội bộ", ""),
+                                                fontSize = 11.sp,
+                                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                                color = when {
+                                                    isDark && isSelected -> ChampagneRose
+                                                    isDark -> TextSecondaryDark
+                                                    isSelected -> MaterialTheme.colorScheme.primary
+                                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                                },
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                                modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
-                    },
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Color(0xFF1E3A8A),
-                        unfocusedBorderColor = Color(0xFFCBD5E1),
-                        focusedLabelColor = Color(0xFF1E3A8A),
-                        unfocusedLabelColor = Color(0xFF64748B),
-                        focusedTextColor = Color(0xFF0F172A),
-                        unfocusedTextColor = Color(0xFF0F172A),
-                        cursorColor = Color(0xFF1E3A8A),
-                    ),
+
+                        if (formError != null) {
+                            Text(formError!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                },
+                confirmButton = {
+                    if (isDark) {
+                        Surface(
+                            onClick = {
+                                if (accNum.isBlank() || name.isBlank()) {
+                                    formError = "Vui lòng nhập số tài khoản và tên người nhận"
+                                } else {
+                                    viewModel.addBeneficiary(accNum, name, nick, bank)
+                                }
+                            },
+                            shape = RoundedCornerShape(50),
+                            color = Color.Transparent,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .background(Brush.horizontalGradient(listOf(ChampagneMetallicStart, ChampagneMetallicEnd)))
+                                    .padding(horizontal = 18.dp, vertical = 9.dp),
+                            ) {
+                                Text("Lưu danh bạ", color = TextOnChampagne, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    } else {
+                        Button(
+                            onClick = {
+                                if (accNum.isBlank() || name.isBlank()) {
+                                    formError = "Vui lòng nhập số tài khoản và tên người nhận"
+                                } else {
+                                    viewModel.addBeneficiary(accNum, name, nick, bank)
+                                }
+                            },
+                            shape = RoundedCornerShape(50),
+                        ) {
+                            Text("Lưu danh bạ", fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = viewModel::dismissAddDialog) {
+                        Text("Hủy", color = if (isDark) TextSecondaryDark else MaterialTheme.colorScheme.primary)
+                    }
+                },
+            )
+        }
+
+        // Bottom Sheet: Edit Nickname
+        uiState.editingBeneficiary?.let { beneficiary ->
+            var newNick by remember(beneficiary.id) { mutableStateOf(beneficiary.nickname) }
+            val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            val focusRequester = remember { FocusRequester() }
+
+            LaunchedEffect(beneficiary.id) {
+                focusRequester.requestFocus()
+            }
+
+            ModalBottomSheet(
+                onDismissRequest = viewModel::dismissEditNicknameDialog,
+                sheetState = sheetState,
+                containerColor = if (isDark) CosmicCardSolid else Color.White,
+                scrimColor = Color(0xFF0F172A).copy(alpha = if (isDark) 0.56f else 0.32f),
+                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                dragHandle = {
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 12.dp, bottom = 6.dp)
+                            .width(40.dp)
+                            .height(4.dp)
+                            .clip(CircleShape)
+                            .background(if (isDark) Color(0xFF475569) else Color(0xFFCBD5E1)),
+                    )
+                },
+            ) {
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .focusRequester(focusRequester),
-                )
-
-                Spacer(Modifier.height(22.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
+                        .padding(horizontal = 22.dp)
+                        .padding(top = 8.dp, bottom = 28.dp),
                 ) {
-                    TextButton(
-                        onClick = viewModel::dismissEditNicknameDialog,
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                    Text(
+                        text = "Đổi biệt danh gợi nhớ",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (isDark) TextPrimaryDark else Color(0xFF0F172A),
+                    )
+
+                    Spacer(Modifier.height(10.dp))
+
+                    Text(
+                        text = "Người nhận: ${beneficiary.recipientName}",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Normal,
+                        color = if (isDark) TextSecondaryDark else Color(0xFF64748B),
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        text = "STK: ${beneficiary.accountNumber} • ${beneficiary.bankName}",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Normal,
+                        color = if (isDark) TextSecondaryDark else Color(0xFF64748B),
+                    )
+
+                    Spacer(Modifier.height(18.dp))
+
+                    OutlinedTextField(
+                        value = newNick,
+                        onValueChange = { newNick = it },
+                        label = { Text("Biệt danh mới", fontSize = 12.5.sp) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        trailingIcon = {
+                            if (newNick.isNotEmpty()) {
+                                IconButton(
+                                    onClick = { newNick = "" },
+                                    modifier = Modifier.size(28.dp),
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .size(20.dp)
+                                            .clip(CircleShape)
+                                            .background(if (isDark) CosmicControlBg else Color(0xFFE2E8F0)),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Close,
+                                            contentDescription = "Xóa nhanh",
+                                            tint = if (isDark) TextSecondaryDark else Color(0xFF475569),
+                                            modifier = Modifier.size(13.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        },
+                        colors = if (isDark) {
+                            cosmicOutlinedTextFieldColors()
+                        } else {
+                            OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = Color(0xFF1E3A8A),
+                                unfocusedBorderColor = Color(0xFFCBD5E1),
+                                focusedLabelColor = Color(0xFF1E3A8A),
+                                unfocusedLabelColor = Color(0xFF64748B),
+                                focusedTextColor = Color(0xFF0F172A),
+                                unfocusedTextColor = Color(0xFF0F172A),
+                                cursorColor = Color(0xFF1E3A8A),
+                            )
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(focusRequester),
+                    )
+
+                    Spacer(Modifier.height(22.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = "Hủy",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF64748B),
-                        )
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    Button(
-                        onClick = { viewModel.updateNickname(beneficiary.id, newNick) },
-                        shape = RoundedCornerShape(50),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF1E3A8A),
-                            contentColor = Color.White,
-                        ),
-                        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
-                        modifier = Modifier.shadow(
-                            elevation = 8.dp,
-                            shape = RoundedCornerShape(50),
-                            ambientColor = Color(0xFF1E3A8A).copy(alpha = 0.28f),
-                            spotColor = Color(0xFF1E3A8A).copy(alpha = 0.28f),
-                        ),
-                    ) {
-                        Text(
-                            text = "Cập nhật",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                        )
+                        TextButton(
+                            onClick = viewModel::dismissEditNicknameDialog,
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                        ) {
+                            Text(
+                                text = "Hủy",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isDark) TextSecondaryDark else Color(0xFF64748B),
+                            )
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        if (isDark) {
+                            Surface(
+                                onClick = { viewModel.updateNickname(beneficiary.id, newNick) },
+                                shape = RoundedCornerShape(50),
+                                color = Color.Transparent,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .background(CosmicActionGradient)
+                                        .padding(horizontal = 24.dp, vertical = 12.dp),
+                                ) {
+                                    Text(
+                                        text = "Cập nhật",
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White,
+                                    )
+                                }
+                            }
+                        } else {
+                            Button(
+                                onClick = { viewModel.updateNickname(beneficiary.id, newNick) },
+                                shape = RoundedCornerShape(50),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFF1E3A8A),
+                                    contentColor = Color.White,
+                                ),
+                                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
+                                modifier = Modifier.shadow(
+                                    elevation = 8.dp,
+                                    shape = RoundedCornerShape(50),
+                                    ambientColor = Color(0xFF1E3A8A).copy(alpha = 0.28f),
+                                    spotColor = Color(0xFF1E3A8A).copy(alpha = 0.28f),
+                                ),
+                            ) {
+                                Text(
+                                    text = "Cập nhật",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -616,6 +778,7 @@ fun BeneficiaryScreen(
 @Composable
 private fun BeneficiaryCard(
     beneficiary: Beneficiary,
+    isDark: Boolean,
     onTransferClick: () -> Unit,
     onCopyAccount: () -> Unit,
     onEditNickname: () -> Unit,
@@ -624,9 +787,14 @@ private fun BeneficiaryCard(
     val initial = beneficiary.recipientName.trim().split(" ").lastOrNull()?.take(1)?.uppercase() ?: "?"
 
     Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (isDark) CosmicCardSurface else MaterialTheme.colorScheme.surface,
+        ),
+        border = BorderStroke(
+            if (isDark) 1.dp else 0.8.dp,
+            if (isDark) CosmicBorderSubtle else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+        ),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
@@ -645,17 +813,25 @@ private fun BeneficiaryCard(
                             .clip(CircleShape)
                             .background(
                                 Brush.linearGradient(
-                                    colors = listOf(Color(0xFFDBEAFE), Color(0xFFC7D2FE))
-                                )
+                                    colors = if (isDark) {
+                                        listOf(ChampagneMetallicStart, ChampagneMetallicEnd)
+                                    } else {
+                                        listOf(Color(0xFFDBEAFE), Color(0xFFC7D2FE))
+                                    },
+                                ),
                             )
-                            .border(0.8.dp, Color(0xFF93C5FD).copy(alpha = 0.7f), CircleShape),
+                            .border(
+                                0.8.dp,
+                                if (isDark) ChampagneRose.copy(alpha = 0.5f) else Color(0xFF93C5FD).copy(alpha = 0.7f),
+                                CircleShape,
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = initial,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF1E3A8A),
+                            color = if (isDark) TextOnChampagne else Color(0xFF1E3A8A),
                         )
                     }
 
@@ -666,7 +842,7 @@ private fun BeneficiaryCard(
                             text = beneficiary.nickname,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 14.sp,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = if (isDark) TextPrimaryDark else MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -677,14 +853,17 @@ private fun BeneficiaryCard(
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
-                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                                border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
+                                color = if (isDark) ChampagneRose.copy(alpha = 0.16f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                                border = BorderStroke(
+                                    0.6.dp,
+                                    if (isDark) CosmicBorderSubtle else MaterialTheme.colorScheme.primary.copy(alpha = 0.3f),
+                                ),
                             ) {
                                 Text(
                                     text = beneficiary.bankName.replace(" Nội bộ", ""),
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.primary,
+                                    color = if (isDark) ChampagneRose else MaterialTheme.colorScheme.primary,
                                     maxLines = 1,
                                     softWrap = false,
                                     modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
@@ -693,7 +872,7 @@ private fun BeneficiaryCard(
                             Text(
                                 text = beneficiary.recipientName,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = if (isDark) TextSecondaryDark else MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontWeight = FontWeight.Medium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -708,7 +887,7 @@ private fun BeneficiaryCard(
                         Icon(
                             imageVector = Icons.Rounded.Edit,
                             contentDescription = "Sửa biệt danh",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = if (isDark) TextSecondaryDark else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(17.dp),
                         )
                     }
@@ -716,7 +895,7 @@ private fun BeneficiaryCard(
                         Icon(
                             imageVector = Icons.Rounded.DeleteOutline,
                             contentDescription = "Xóa",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = if (isDark) TextSecondaryDark else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(17.dp),
                         )
                     }
@@ -730,7 +909,7 @@ private fun BeneficiaryCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                    .background(if (isDark) CosmicControlBg else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
                     .padding(horizontal = 12.dp, vertical = 7.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
@@ -742,15 +921,18 @@ private fun BeneficiaryCard(
                 ) {
                     Text(
                         text = beneficiary.accountNumber,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        style = TextStyle(
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.sp,
+                            color = if (isDark) TextPrimaryDark else MaterialTheme.colorScheme.onSurface,
+                            fontFeatureSettings = "tnum",
+                        ),
                     )
                     Icon(
                         imageVector = Icons.Rounded.ContentCopy,
                         contentDescription = "Sao chép số tài khoản",
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = if (isDark) ChampagneRose else MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(14.dp),
                     )
                 }
@@ -758,8 +940,11 @@ private fun BeneficiaryCard(
                 Surface(
                     onClick = onTransferClick,
                     shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-                    border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
+                    color = if (isDark) ChampagneRose.copy(alpha = 0.16f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                    border = BorderStroke(
+                        0.8.dp,
+                        if (isDark) ChampagneRose.copy(alpha = 0.45f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
+                    ),
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -769,14 +954,14 @@ private fun BeneficiaryCard(
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.Send,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = if (isDark) ChampagneRose else MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(13.dp),
                         )
                         Text(
                             text = "Chuyển tiền",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = if (isDark) ChampagneRose else MaterialTheme.colorScheme.primary,
                         )
                     }
                 }

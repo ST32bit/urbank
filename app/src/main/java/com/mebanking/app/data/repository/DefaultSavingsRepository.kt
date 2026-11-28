@@ -192,7 +192,7 @@ class DefaultSavingsRepository(
         notificationRepository.addNotification(
             BankNotification(
                 userId = userId,
-                title = "Mở Sổ tiết kiệm Online 📈",
+                title = "Mở Sổ tiết kiệm Online",
                 message = "Mở thành công sổ $depositNumber ($termMonths tháng, ${rate}%/năm) số tiền ${CurrencyFormatter.formatVnd(principalAmount)}",
                 amountChange = -principalAmount,
                 type = NotificationType.BALANCE_FLUCTUATION,
@@ -257,7 +257,7 @@ class DefaultSavingsRepository(
             SavingsGoal(
                 id = "goal-iphone",
                 userId = 1L,
-                name = "Đổi iPhone 16 Pro Max",
+                name = "Đổi iPhone 18 Pro Max",
                 targetAmount = 35_000_000L,
                 currentAmount = 28_000_000L,
                 categoryIcon = "📱",

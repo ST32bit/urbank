@@ -37,6 +37,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -67,6 +68,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -75,6 +77,28 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mebanking.app.domain.model.SplitBillGroup
 import com.mebanking.app.domain.model.SplitParticipant
 import com.mebanking.app.domain.util.CurrencyFormatter
+import com.mebanking.app.ui.theme.ChampagneMetallicEnd
+import com.mebanking.app.ui.theme.ChampagneMetallicStart
+import com.mebanking.app.ui.theme.ChampagneRose
+import com.mebanking.app.ui.theme.CosmicActionBlue
+import com.mebanking.app.ui.theme.CosmicActionGradient
+import com.mebanking.app.ui.theme.CosmicAmberGold
+import com.mebanking.app.ui.theme.CosmicBorderSubtle
+import com.mebanking.app.ui.theme.CosmicCardSolid
+import com.mebanking.app.ui.theme.CosmicCardSurface
+import com.mebanking.app.ui.theme.CosmicControlBg
+import com.mebanking.app.ui.theme.CosmicCrimsonAlert
+import com.mebanking.app.ui.theme.CosmicEmeraldBg
+import com.mebanking.app.ui.theme.CosmicEmeraldText
+import com.mebanking.app.ui.theme.CosmicNavBarSurface
+import com.mebanking.app.ui.theme.CosmicNebulaBackground
+import com.mebanking.app.ui.theme.CosmicTopBar
+import com.mebanking.app.ui.theme.NebulaRoseCopper
+import com.mebanking.app.ui.theme.TextOnChampagne
+import com.mebanking.app.ui.theme.TextPrimaryDark
+import com.mebanking.app.ui.theme.TextSecondaryDark
+import com.mebanking.app.ui.theme.cosmicOutlinedTextFieldColors
+import com.mebanking.app.ui.theme.rememberIsDarkTheme
 
 // Light-First Luxury Layering Palette
 private val IceSlateBg = Color(0xFFF1F5F9)
@@ -93,178 +117,256 @@ fun SplitBillScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val isDark = rememberIsDarkTheme()
 
-    Scaffold(
-        topBar = {
-            Column(modifier = Modifier.background(Color.White)) {
-                TopAppBar(
-                    title = {
-                        Column {
-                            Text(
-                                text = "Chia hóa đơn nhóm",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 18.sp,
-                                color = MidnightNavy,
-                            )
-                            Text(
-                                text = "Tách tiền & Nhắc thanh toán bạn bè",
-                                fontSize = 12.sp,
-                                color = CoolGray,
-                            )
-                        }
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = onNavigateBack) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = "Quay lại",
-                                tint = MidnightNavy,
-                            )
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.White,
-                    ),
-                )
-                HorizontalDivider(color = CardBorder, thickness = 0.8.dp)
-            }
-        },
-        bottomBar = {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(Color.Transparent, IceSlateBg.copy(alpha = 0.92f), IceSlateBg)
-                        )
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (isDark) {
+            CosmicNebulaBackground()
+        }
+
+        Scaffold(
+            topBar = {
+                if (isDark) {
+                    CosmicTopBar(
+                        title = "Chia hóa đơn nhóm",
+                        subtitle = "Tách tiền & Nhắc thanh toán bạn bè",
+                        onBack = onNavigateBack,
                     )
-                    .navigationBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Button(
-                    onClick = { viewModel.onShowCreateDialog(true) },
-                    shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = RoyalNavy,
-                        contentColor = Color.White,
-                    ),
-                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
+                } else {
+                    Column(modifier = Modifier.background(Color.White)) {
+                        TopAppBar(
+                            title = {
+                                Column {
+                                    Text(
+                                        text = "Chia hóa đơn nhóm",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 18.sp,
+                                        color = MidnightNavy,
+                                    )
+                                    Text(
+                                        text = "Tách tiền & Nhắc thanh toán bạn bè",
+                                        fontSize = 12.sp,
+                                        color = CoolGray,
+                                    )
+                                }
+                            },
+                            navigationIcon = {
+                                IconButton(onClick = onNavigateBack) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                        contentDescription = "Quay lại",
+                                        tint = MidnightNavy,
+                                    )
+                                }
+                            },
+                            colors = TopAppBarDefaults.topAppBarColors(
+                                containerColor = Color.White,
+                            ),
+                        )
+                        HorizontalDivider(color = CardBorder, thickness = 0.8.dp)
+                    }
+                }
+            },
+            bottomBar = {
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(52.dp)
-                        .shadow(
-                            elevation = 10.dp,
-                            shape = RoundedCornerShape(50),
-                            ambientColor = RoyalNavy.copy(alpha = 0.28f),
-                            spotColor = RoyalNavy.copy(alpha = 0.28f),
-                        ),
+                        .background(
+                            if (isDark) {
+                                Brush.verticalGradient(
+                                    listOf(Color.Transparent, CosmicNavBarSurface.copy(alpha = 0.92f), CosmicNavBarSurface),
+                                )
+                            } else {
+                                Brush.verticalGradient(
+                                    listOf(Color.Transparent, IceSlateBg.copy(alpha = 0.92f), IceSlateBg),
+                                )
+                            },
+                        )
+                        .navigationBarsPadding()
+                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = "Chia hóa đơn mới",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                    )
-                }
-            }
-        },
-        containerColor = IceSlateBg,
-    ) { paddingValues ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(IceSlateBg, IceBlueTint.copy(alpha = 0.55f), IceSlateBg)
-                    )
-                )
-                .padding(paddingValues),
-        ) {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                item {
-                    SplitBillSummaryBanner(
-                        pendingAmount = uiState.totalPendingToCollectVnd,
-                        activeCount = uiState.activeBillsCount,
-                    )
-                }
-
-                if (uiState.bills.isEmpty()) {
-                    item {
-                        Card(
-                            shape = RoundedCornerShape(20.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
-                            border = BorderStroke(0.8.dp, CardBorder),
+                    if (isDark) {
+                        Surface(
+                            onClick = { viewModel.onShowCreateDialog(true) },
+                            shape = RoundedCornerShape(16.dp),
+                            color = Color.Transparent,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .shadow(
-                                    elevation = 8.dp,
-                                    shape = RoundedCornerShape(20.dp),
-                                    ambientColor = MidnightNavy.copy(alpha = 0.05f),
-                                    spotColor = MidnightNavy.copy(alpha = 0.05f),
-                                ),
+                                .height(52.dp),
                         ) {
-                            Column(
+                            Row(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(32.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    .fillMaxSize()
+                                    .background(CosmicActionGradient),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
                             ) {
-                                Text("Chưa có hóa đơn nhóm nào", fontWeight = FontWeight.Bold, color = MidnightNavy)
+                                Icon(
+                                    imageVector = Icons.Rounded.Add,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Spacer(Modifier.width(8.dp))
                                 Text(
-                                    "Nhấn \"+ Chia hóa đơn mới\" bên dưới để tách tiền cùng bạn bè.",
-                                    fontSize = 13.sp,
-                                    color = CoolGray,
+                                    text = "Chia hóa đơn mới",
+                                    fontSize = 15.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
                                 )
                             }
                         }
+                    } else {
+                        Button(
+                            onClick = { viewModel.onShowCreateDialog(true) },
+                            shape = RoundedCornerShape(50),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = RoyalNavy,
+                                contentColor = Color.White,
+                            ),
+                            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(52.dp)
+                                .shadow(
+                                    elevation = 10.dp,
+                                    shape = RoundedCornerShape(50),
+                                    ambientColor = RoyalNavy.copy(alpha = 0.28f),
+                                    spotColor = RoyalNavy.copy(alpha = 0.28f),
+                                ),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Add,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "Chia hóa đơn mới",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                            )
+                        }
                     }
-                } else {
-                    items(uiState.bills, key = { it.id }) { bill ->
-                        SplitBillGroupCard(
-                            bill = bill,
-                            onTogglePaid = { participantId ->
-                                viewModel.toggleParticipantPaid(bill.id, participantId)
-                            },
-                            onShareReminder = { participant ->
-                                val text = buildReminderText(bill, participant)
-                                val intent = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_SUBJECT, "Nhắc thanh toán: ${bill.title}")
-                                    putExtra(Intent.EXTRA_TEXT, text)
-                                }
-                                context.startActivity(Intent.createChooser(intent, "Gửi nhắc thanh toán"))
-                            },
-                            onDelete = { viewModel.deleteBill(bill.id) },
+                }
+            },
+            containerColor = if (isDark) Color.Transparent else IceSlateBg,
+        ) { paddingValues ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(
+                        if (isDark) {
+                            Modifier
+                        } else {
+                            Modifier.background(
+                                Brush.verticalGradient(
+                                    listOf(IceSlateBg, IceBlueTint.copy(alpha = 0.55f), IceSlateBg),
+                                ),
+                            )
+                        },
+                    )
+                    .padding(paddingValues),
+            ) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    item {
+                        SplitBillSummaryBanner(
+                            pendingAmount = uiState.totalPendingToCollectVnd,
+                            activeCount = uiState.activeBillsCount,
+                            isDark = isDark,
                         )
+                    }
+
+                    if (uiState.bills.isEmpty()) {
+                        item {
+                            Card(
+                                shape = RoundedCornerShape(20.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = if (isDark) CosmicCardSurface else Color.White,
+                                ),
+                                border = BorderStroke(
+                                    if (isDark) 1.dp else 0.8.dp,
+                                    if (isDark) CosmicBorderSubtle else CardBorder,
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .then(
+                                        if (isDark) {
+                                            Modifier
+                                        } else {
+                                            Modifier.shadow(
+                                                elevation = 8.dp,
+                                                shape = RoundedCornerShape(20.dp),
+                                                ambientColor = MidnightNavy.copy(alpha = 0.05f),
+                                                spotColor = MidnightNavy.copy(alpha = 0.05f),
+                                            )
+                                        },
+                                    ),
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(32.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(
+                                        text = "Chưa có hóa đơn nhóm nào",
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isDark) TextPrimaryDark else MidnightNavy,
+                                    )
+                                    Text(
+                                        text = "Nhấn \"+ Chia hóa đơn mới\" bên dưới để tách tiền cùng bạn bè.",
+                                        fontSize = 13.sp,
+                                        color = if (isDark) TextSecondaryDark else CoolGray,
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        items(uiState.bills, key = { it.id }) { bill ->
+                            SplitBillGroupCard(
+                                bill = bill,
+                                onTogglePaid = { participantId ->
+                                    viewModel.toggleParticipantPaid(bill.id, participantId)
+                                },
+                                onShareReminder = { participant ->
+                                    val text = buildReminderText(bill, participant)
+                                    val intent = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(Intent.EXTRA_SUBJECT, "Nhắc thanh toán: ${bill.title}")
+                                        putExtra(Intent.EXTRA_TEXT, text)
+                                    }
+                                    context.startActivity(Intent.createChooser(intent, "Gửi nhắc thanh toán"))
+                                },
+                                onDelete = { viewModel.deleteBill(bill.id) },
+                                isDark = isDark,
+                            )
+                        }
                     }
                 }
             }
         }
-    }
 
-    if (uiState.showCreateDialog) {
-        CreateSplitBillDialog(
-            uiState = uiState,
-            onDismiss = { viewModel.onShowCreateDialog(false) },
-            onTitleChanged = viewModel::onDraftTitleChanged,
-            onAmountChanged = viewModel::onDraftAmountChanged,
-            onToggleIncludeSelf = viewModel::onToggleIncludeSelf,
-            onToggleBeneficiary = viewModel::onToggleBeneficiarySelection,
-            onConfirm = viewModel::createSplitBill,
-        )
+        if (uiState.showCreateDialog) {
+            CreateSplitBillDialog(
+                uiState = uiState,
+                onDismiss = { viewModel.onShowCreateDialog(false) },
+                onTitleChanged = viewModel::onDraftTitleChanged,
+                onAmountChanged = viewModel::onDraftAmountChanged,
+                onToggleIncludeSelf = viewModel::onToggleIncludeSelf,
+                onToggleBeneficiary = viewModel::onToggleBeneficiarySelection,
+                onConfirm = viewModel::createSplitBill,
+                isDark = isDark,
+            )
+        }
     }
 }
 
@@ -272,17 +374,25 @@ fun SplitBillScreen(
 private fun SplitBillSummaryBanner(
     pendingAmount: Long,
     activeCount: Int,
+    isDark: Boolean,
 ) {
     Card(
         shape = RoundedCornerShape(24.dp),
+        border = if (isDark) BorderStroke(1.dp, ChampagneRose.copy(alpha = 0.42f)) else null,
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(
-                elevation = 12.dp,
-                shape = RoundedCornerShape(24.dp),
-                ambientColor = MidnightNavy.copy(alpha = 0.22f),
-                spotColor = MidnightNavy.copy(alpha = 0.22f),
+            .then(
+                if (isDark) {
+                    Modifier
+                } else {
+                    Modifier.shadow(
+                        elevation = 12.dp,
+                        shape = RoundedCornerShape(24.dp),
+                        ambientColor = MidnightNavy.copy(alpha = 0.22f),
+                        spotColor = MidnightNavy.copy(alpha = 0.22f),
+                    )
+                },
             ),
     ) {
         Box(
@@ -290,7 +400,11 @@ private fun SplitBillSummaryBanner(
                 .fillMaxWidth()
                 .background(
                     Brush.linearGradient(
-                        colors = listOf(MidnightNavy, RoyalNavy, Color(0xFF1D4ED8)),
+                        colors = if (isDark) {
+                            listOf(Color(0xFF1A223D), Color(0xFF281D38))
+                        } else {
+                            listOf(MidnightNavy, RoyalNavy, Color(0xFF1D4ED8))
+                        },
                     )
                 ),
         ) {
@@ -299,12 +413,21 @@ private fun SplitBillSummaryBanner(
                 val w = size.width
                 val h = size.height
                 val waveBrush = Brush.horizontalGradient(
-                    colors = listOf(
-                        Color.Transparent,
-                        Color(0xFFFDE68A).copy(alpha = 0.16f),
-                        Color.White.copy(alpha = 0.10f),
-                        Color.Transparent,
-                    )
+                    colors = if (isDark) {
+                        listOf(
+                            Color.Transparent,
+                            NebulaRoseCopper.copy(alpha = 0.22f),
+                            ChampagneRose.copy(alpha = 0.14f),
+                            Color.Transparent,
+                        )
+                    } else {
+                        listOf(
+                            Color.Transparent,
+                            Color(0xFFFDE68A).copy(alpha = 0.16f),
+                            Color.White.copy(alpha = 0.10f),
+                            Color.Transparent,
+                        )
+                    },
                 )
                 for (i in 0..3) {
                     val yBase = h * (0.24f + i * 0.18f)
@@ -330,20 +453,23 @@ private fun SplitBillSummaryBanner(
             ) {
                 Text(
                     text = "TỔNG TIỀN CẦN THU",
-                    color = Color(0xFFBFDBFE),
+                    color = if (isDark) ChampagneRose else Color(0xFFBFDBFE),
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 1.sp,
                 )
                 Text(
                     text = CurrencyFormatter.formatVnd(pendingAmount),
-                    color = Color.White,
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    style = TextStyle(
+                        color = Color.White,
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontFeatureSettings = "tnum",
+                    ),
                 )
                 Text(
                     text = if (activeCount > 0) "$activeCount hóa đơn đang chờ tất toán" else "Tất cả hóa đơn đã tất toán xong",
-                    color = Color.White.copy(alpha = 0.82f),
+                    color = if (isDark) TextSecondaryDark else Color.White.copy(alpha = 0.82f),
                     fontSize = 12.5.sp,
                 )
             }
@@ -357,6 +483,7 @@ private fun SplitBillGroupCard(
     onTogglePaid: (String) -> Unit,
     onShareReminder: (SplitParticipant) -> Unit,
     onDelete: () -> Unit,
+    isDark: Boolean,
 ) {
     val progress = if (bill.totalAmountVnd > 0L) {
         (bill.totalSettledVnd.toFloat() / bill.totalAmountVnd.toFloat()).coerceIn(0f, 1f)
@@ -365,16 +492,24 @@ private fun SplitBillGroupCard(
 
     Card(
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(0.8.dp, CardBorder),
+        colors = CardDefaults.cardColors(
+            containerColor = if (isDark) CosmicCardSurface else Color.White,
+        ),
+        border = BorderStroke(if (isDark) 1.dp else 0.8.dp, if (isDark) CosmicBorderSubtle else CardBorder),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(
-                elevation = 8.dp,
-                shape = RoundedCornerShape(20.dp),
-                ambientColor = MidnightNavy.copy(alpha = 0.05f),
-                spotColor = MidnightNavy.copy(alpha = 0.06f),
+            .then(
+                if (isDark) {
+                    Modifier
+                } else {
+                    Modifier.shadow(
+                        elevation = 8.dp,
+                        shape = RoundedCornerShape(20.dp),
+                        ambientColor = MidnightNavy.copy(alpha = 0.05f),
+                        spotColor = MidnightNavy.copy(alpha = 0.06f),
+                    )
+                },
             ),
     ) {
         Column(
@@ -393,13 +528,16 @@ private fun SplitBillGroupCard(
                         text = bill.title,
                         fontWeight = FontWeight.Bold,
                         fontSize = 16.sp,
-                        color = MidnightNavy,
+                        color = if (isDark) TextPrimaryDark else MidnightNavy,
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
                         text = "Tổng bill: ${CurrencyFormatter.formatVnd(bill.totalAmountVnd)} • ${bill.paidCount}/${bill.participants.size} đã trả",
-                        fontSize = 12.sp,
-                        color = CoolGray,
+                        style = TextStyle(
+                            fontSize = 12.sp,
+                            color = if (isDark) TextSecondaryDark else CoolGray,
+                            fontFeatureSettings = "tnum",
+                        ),
                     )
                 }
 
@@ -407,8 +545,18 @@ private fun SplitBillGroupCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    val statusBg = if (bill.isFullySettled) Color(0xFFDCFCE7) else Color(0xFFFEF3C7)
-                    val statusFg = if (bill.isFullySettled) Color(0xFF15803D) else Color(0xFFB45309)
+                    val statusBg = when {
+                        bill.isFullySettled && isDark -> CosmicEmeraldBg
+                        bill.isFullySettled -> Color(0xFFDCFCE7)
+                        isDark -> CosmicAmberGold.copy(alpha = 0.16f)
+                        else -> Color(0xFFFEF3C7)
+                    }
+                    val statusFg = when {
+                        bill.isFullySettled && isDark -> CosmicEmeraldText
+                        bill.isFullySettled -> Color(0xFF15803D)
+                        isDark -> CosmicAmberGold
+                        else -> Color(0xFFB45309)
+                    }
                     Surface(
                         shape = RoundedCornerShape(50),
                         color = statusBg,
@@ -422,7 +570,6 @@ private fun SplitBillGroupCard(
                         )
                     }
 
-                    // Compact 3-dot overflow menu replacing bulky bottom Delete button
                     Box {
                         IconButton(
                             onClick = { showMenu = true },
@@ -431,20 +578,21 @@ private fun SplitBillGroupCard(
                             Icon(
                                 imageVector = Icons.Rounded.MoreHoriz,
                                 contentDescription = "Tùy chọn hóa đơn",
-                                tint = CoolGray,
+                                tint = if (isDark) TextSecondaryDark else CoolGray,
                                 modifier = Modifier.size(18.dp),
                             )
                         }
                         DropdownMenu(
                             expanded = showMenu,
                             onDismissRequest = { showMenu = false },
-                            containerColor = Color.White,
+                            containerColor = if (isDark) CosmicCardSolid else Color.White,
                         ) {
+                            val delColor = if (isDark) CosmicCrimsonAlert else Color(0xFFDC2626)
                             DropdownMenuItem(
                                 text = {
                                     Text(
                                         text = "Xóa hóa đơn",
-                                        color = Color(0xFFDC2626),
+                                        color = delColor,
                                         fontWeight = FontWeight.Medium,
                                         fontSize = 13.5.sp,
                                     )
@@ -453,7 +601,7 @@ private fun SplitBillGroupCard(
                                     Icon(
                                         imageVector = Icons.Rounded.DeleteOutline,
                                         contentDescription = null,
-                                        tint = Color(0xFFDC2626),
+                                        tint = delColor,
                                         modifier = Modifier.size(18.dp),
                                     )
                                 },
@@ -478,7 +626,7 @@ private fun SplitBillGroupCard(
                 val corner = CornerRadius(trackHeight / 2f, trackHeight / 2f)
 
                 drawRoundRect(
-                    color = Color(0xFFE2E8F0),
+                    color = if (isDark) CosmicControlBg else Color(0xFFE2E8F0),
                     topLeft = Offset(0f, topY),
                     size = Size(size.width, trackHeight),
                     cornerRadius = corner,
@@ -488,16 +636,19 @@ private fun SplitBillGroupCard(
                 if (fillWidth > 0f) {
                     drawRoundRect(
                         brush = Brush.horizontalGradient(
-                            colors = listOf(RoyalNavy, SapphireBlue, Color(0xFF38BDF8))
+                            colors = if (isDark) {
+                                listOf(CosmicActionBlue, ChampagneRose, CosmicAmberGold)
+                            } else {
+                                listOf(RoyalNavy, SapphireBlue, Color(0xFF38BDF8))
+                            },
                         ),
                         topLeft = Offset(0f, topY),
                         size = Size(fillWidth, trackHeight),
                         cornerRadius = corner,
                     )
-                    // Small crisp marker dot at the end of progress
                     val dotX = fillWidth.coerceIn(trackHeight / 2f, size.width - trackHeight / 2f)
                     drawCircle(
-                        color = Color(0xFF38BDF8),
+                        color = if (isDark) ChampagneRose else Color(0xFF38BDF8),
                         radius = 4.5.dp.toPx(),
                         center = Offset(dotX, size.height / 2f),
                     )
@@ -509,7 +660,7 @@ private fun SplitBillGroupCard(
                 }
             }
 
-            HorizontalDivider(color = CardBorder.copy(alpha = 0.7f))
+            HorizontalDivider(color = if (isDark) CosmicBorderSubtle else CardBorder.copy(alpha = 0.7f))
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 bill.participants.forEach { participant ->
@@ -517,8 +668,12 @@ private fun SplitBillGroupCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
-                            .background(Color(0xFFF8FAFC))
-                            .border(0.6.dp, CardBorder.copy(alpha = 0.7f), RoundedCornerShape(14.dp))
+                            .background(if (isDark) CosmicControlBg else Color(0xFFF8FAFC))
+                            .border(
+                                0.6.dp,
+                                if (isDark) CosmicBorderSubtle else CardBorder.copy(alpha = 0.7f),
+                                RoundedCornerShape(14.dp),
+                            )
                             .clickable(enabled = !participant.isCurrentUser) {
                                 onTogglePaid(participant.id)
                             }
@@ -531,15 +686,21 @@ private fun SplitBillGroupCard(
                         Box(
                             modifier = Modifier
                                 .size(38.dp)
-                                .shadow(
-                                    elevation = 3.dp,
-                                    shape = CircleShape,
-                                    ambientColor = MidnightNavy.copy(alpha = 0.12f),
-                                    spotColor = MidnightNavy.copy(alpha = 0.12f),
+                                .then(
+                                    if (isDark) {
+                                        Modifier
+                                    } else {
+                                        Modifier.shadow(
+                                            elevation = 3.dp,
+                                            shape = CircleShape,
+                                            ambientColor = MidnightNavy.copy(alpha = 0.12f),
+                                            spotColor = MidnightNavy.copy(alpha = 0.12f),
+                                        )
+                                    },
                                 )
                                 .clip(CircleShape)
                                 .background(avatarGrad)
-                                .border(1.dp, Color.White.copy(alpha = 0.6f), CircleShape),
+                                .border(1.dp, Color.White.copy(alpha = 0.45f), CircleShape),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
@@ -555,13 +716,16 @@ private fun SplitBillGroupCard(
                                 text = participant.name,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 13.5.sp,
-                                color = MidnightNavy,
+                                color = if (isDark) TextPrimaryDark else MidnightNavy,
                             )
                             Text(
                                 text = CurrencyFormatter.formatVnd(participant.amountVnd),
-                                fontSize = 12.sp,
-                                color = RoyalNavy,
-                                fontWeight = FontWeight.Bold,
+                                style = TextStyle(
+                                    fontSize = 12.sp,
+                                    color = if (isDark) ChampagneRose else RoyalNavy,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFeatureSettings = "tnum",
+                                ),
                             )
                         }
 
@@ -569,7 +733,7 @@ private fun SplitBillGroupCard(
                             Surface(
                                 onClick = { onShareReminder(participant) },
                                 shape = RoundedCornerShape(50),
-                                color = IceBlueTint,
+                                color = if (isDark) ChampagneRose.copy(alpha = 0.16f) else IceBlueTint,
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
@@ -579,21 +743,31 @@ private fun SplitBillGroupCard(
                                     Icon(
                                         imageVector = Icons.Rounded.NotificationsActive,
                                         contentDescription = "Nhắc trả",
-                                        tint = RoyalNavy,
+                                        tint = if (isDark) ChampagneRose else RoyalNavy,
                                         modifier = Modifier.size(12.dp),
                                     )
                                     Text(
                                         text = "Nhắc",
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = RoyalNavy,
+                                        color = if (isDark) ChampagneRose else RoyalNavy,
                                     )
                                 }
                             }
                         }
 
-                        val paidBg = if (participant.isPaid) Color(0xFFDCFCE7) else Color(0xFFFEE2E2)
-                        val paidFg = if (participant.isPaid) Color(0xFF15803D) else Color(0xFFDC2626)
+                        val paidBg = when {
+                            participant.isPaid && isDark -> CosmicEmeraldBg
+                            participant.isPaid -> Color(0xFFDCFCE7)
+                            isDark -> CosmicCrimsonAlert.copy(alpha = 0.16f)
+                            else -> Color(0xFFFEE2E2)
+                        }
+                        val paidFg = when {
+                            participant.isPaid && isDark -> CosmicEmeraldText
+                            participant.isPaid -> Color(0xFF15803D)
+                            isDark -> CosmicCrimsonAlert
+                            else -> Color(0xFFDC2626)
+                        }
                         Surface(
                             shape = RoundedCornerShape(50),
                             color = paidBg,
@@ -647,12 +821,17 @@ private fun CreateSplitBillDialog(
     onToggleIncludeSelf: () -> Unit,
     onToggleBeneficiary: (String) -> Unit,
     onConfirm: () -> Unit,
+    isDark: Boolean,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color.White,
+        containerColor = if (isDark) CosmicCardSolid else Color.White,
         title = {
-            Text("Tạo hóa đơn chia tiền", fontWeight = FontWeight.Bold, color = MidnightNavy)
+            Text(
+                text = "Tạo hóa đơn chia tiền",
+                fontWeight = FontWeight.Bold,
+                color = if (isDark) TextPrimaryDark else MidnightNavy,
+            )
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -661,6 +840,8 @@ private fun CreateSplitBillDialog(
                     onValueChange = onTitleChanged,
                     label = { Text("Tên hóa đơn (VD: Lẩu cuối tuần)") },
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = if (isDark) cosmicOutlinedTextFieldColors() else androidx.compose.material3.OutlinedTextFieldDefaults.colors(),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
@@ -669,8 +850,20 @@ private fun CreateSplitBillDialog(
                     label = { Text("Tổng số tiền (VND)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = if (isDark) cosmicOutlinedTextFieldColors() else androidx.compose.material3.OutlinedTextFieldDefaults.colors(),
                     modifier = Modifier.fillMaxWidth(),
                 )
+
+                val checkboxColors = if (isDark) {
+                    CheckboxDefaults.colors(
+                        checkedColor = ChampagneRose,
+                        uncheckedColor = TextSecondaryDark,
+                        checkmarkColor = TextOnChampagne,
+                    )
+                } else {
+                    CheckboxDefaults.colors()
+                }
 
                 Row(
                     modifier = Modifier
@@ -681,15 +874,16 @@ private fun CreateSplitBillDialog(
                     Checkbox(
                         checked = uiState.includeSelf,
                         onCheckedChange = { onToggleIncludeSelf() },
+                        colors = checkboxColors,
                     )
-                    Text("Bao gồm tôi trong nhóm chia", fontSize = 13.sp, color = MidnightNavy)
+                    Text("Bao gồm tôi trong nhóm chia", fontSize = 13.sp, color = if (isDark) TextPrimaryDark else MidnightNavy)
                 }
 
                 Text(
                     text = "Chọn bạn bè từ Danh bạ thụ hưởng:",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = CoolGray,
+                    color = if (isDark) TextSecondaryDark else CoolGray,
                 )
 
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -699,9 +893,15 @@ private fun CreateSplitBillDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
+                                .background(if (isDark) CosmicControlBg else Color.Transparent)
                                 .border(
                                     1.dp,
-                                    if (selected) RoyalNavy else CardBorder,
+                                    when {
+                                        isDark && selected -> ChampagneRose
+                                        isDark -> CosmicBorderSubtle
+                                        selected -> RoyalNavy
+                                        else -> CardBorder
+                                    },
                                     RoundedCornerShape(10.dp),
                                 )
                                 .clickable { onToggleBeneficiary(ben.id) }
@@ -711,12 +911,25 @@ private fun CreateSplitBillDialog(
                             Checkbox(
                                 checked = selected,
                                 onCheckedChange = { onToggleBeneficiary(ben.id) },
+                                colors = checkboxColors,
                             )
                             Text(ben.avatarEmoji, fontSize = 16.sp)
                             Spacer(Modifier.size(8.dp))
                             Column {
-                                Text(ben.nickname.ifBlank { ben.recipientName }, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = MidnightNavy)
-                                Text(ben.accountNumber, fontSize = 11.sp, color = CoolGray)
+                                Text(
+                                    text = ben.nickname.ifBlank { ben.recipientName },
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (isDark) TextPrimaryDark else MidnightNavy,
+                                )
+                                Text(
+                                    text = ben.accountNumber,
+                                    style = TextStyle(
+                                        fontSize = 11.sp,
+                                        color = if (isDark) TextSecondaryDark else CoolGray,
+                                        fontFeatureSettings = "tnum",
+                                    ),
+                                )
                             }
                         }
                     }
@@ -725,23 +938,39 @@ private fun CreateSplitBillDialog(
                 if (uiState.errorMessage != null) {
                     Text(
                         text = uiState.errorMessage,
-                        color = Color(0xFFDC2626),
+                        color = if (isDark) CosmicCrimsonAlert else Color(0xFFDC2626),
                         fontSize = 12.sp,
                     )
                 }
             }
         },
         confirmButton = {
-            Button(
-                onClick = onConfirm,
-                colors = ButtonDefaults.buttonColors(containerColor = RoyalNavy),
-            ) {
-                Text("Chia đều ngay", color = Color.White)
+            if (isDark) {
+                Surface(
+                    onClick = onConfirm,
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color.Transparent,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .background(Brush.horizontalGradient(listOf(ChampagneMetallicStart, ChampagneMetallicEnd)))
+                            .padding(horizontal = 16.dp, vertical = 9.dp),
+                    ) {
+                        Text("Chia đều ngay", color = TextOnChampagne, fontWeight = FontWeight.Bold)
+                    }
+                }
+            } else {
+                Button(
+                    onClick = onConfirm,
+                    colors = ButtonDefaults.buttonColors(containerColor = RoyalNavy),
+                ) {
+                    Text("Chia đều ngay", color = Color.White)
+                }
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Hủy", color = CoolGray)
+                Text("Hủy", color = if (isDark) TextSecondaryDark else CoolGray)
             }
         },
     )

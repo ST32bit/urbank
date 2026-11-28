@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.ShoppingBag
@@ -70,6 +71,22 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mebanking.app.domain.model.AmortizationRow
 import com.mebanking.app.domain.model.LoanInterestMethod
 import com.mebanking.app.domain.util.CurrencyFormatter
+import com.mebanking.app.ui.theme.ChampagneMetallicEnd
+import com.mebanking.app.ui.theme.ChampagneMetallicStart
+import com.mebanking.app.ui.theme.ChampagneRose
+import com.mebanking.app.ui.theme.CosmicAmberGold
+import com.mebanking.app.ui.theme.CosmicBorderSubtle
+import com.mebanking.app.ui.theme.CosmicCardSolid
+import com.mebanking.app.ui.theme.CosmicCardSurface
+import com.mebanking.app.ui.theme.CosmicControlBg
+import com.mebanking.app.ui.theme.CosmicInputBg
+import com.mebanking.app.ui.theme.CosmicNebulaBackground
+import com.mebanking.app.ui.theme.CosmicTopBar
+import com.mebanking.app.ui.theme.NebulaRoseCopper
+import com.mebanking.app.ui.theme.TextOnChampagne
+import com.mebanking.app.ui.theme.TextPrimaryDark
+import com.mebanking.app.ui.theme.TextSecondaryDark
+import com.mebanking.app.ui.theme.rememberIsDarkTheme
 import java.util.Locale
 
 // Light-First Private Banking Palette
@@ -88,350 +105,419 @@ fun LoanCalculatorScreen(
     onNavigateBack: () -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val isDark = rememberIsDarkTheme()
 
-    Scaffold(
-        topBar = {
-            Column(modifier = Modifier.background(Color.White)) {
-                TopAppBar(
-                    title = {
-                        Column {
-                            Text(
-                                text = "Dự toán Khoản vay EMI",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 18.sp,
-                                color = MidnightNavy,
-                            )
-                            Text(
-                                text = "Tính lãi & Lịch trả nợ hàng tháng",
-                                fontSize = 12.sp,
-                                color = CoolGray,
-                            )
-                        }
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = onNavigateBack) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = "Quay lại",
-                                tint = MidnightNavy,
-                            )
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.White,
-                    ),
-                )
-                HorizontalDivider(color = CardBorder, thickness = 0.8.dp)
-            }
-        },
-        containerColor = IceGrayBg,
-    ) { paddingValues ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .background(IceGrayBg),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            // 1. Presets Row (Smooth Pill Chips)
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = "Gói vay tham khảo nhanh",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MidnightNavy,
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (isDark) {
+            CosmicNebulaBackground()
+        }
+
+        Scaffold(
+            topBar = {
+                if (isDark) {
+                    CosmicTopBar(
+                        title = "Dự toán Khoản vay EMI",
+                        subtitle = "Tính lãi & Lịch trả nợ hàng tháng",
+                        onBack = onNavigateBack,
                     )
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(uiState.presets, key = { it.id }) { preset ->
-                            val selected = uiState.selectedPresetId == preset.id
-                            val titleLower = preset.title.lowercase()
-                            val presetIcon = when {
-                                titleLower.contains("nhà") || titleLower.contains("bđs") -> Icons.Rounded.Home
-                                titleLower.contains("ô tô") || titleLower.contains("xe") -> Icons.Rounded.DirectionsCar
-                                titleLower.contains("tiêu dùng") || titleLower.contains("mua") -> Icons.Rounded.ShoppingBag
-                                else -> Icons.Rounded.AccountBalance
-                            }
-                            Surface(
-                                onClick = { viewModel.onPresetSelected(preset) },
-                                shape = RoundedCornerShape(50),
-                                color = if (selected) RoyalBlue else Color.White,
-                                border = BorderStroke(
-                                    width = 0.8.dp,
-                                    color = if (selected) RoyalBlue else CardBorder,
-                                ),
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = presetIcon,
-                                        contentDescription = null,
-                                        tint = if (selected) Color.White else CoolGray,
-                                        modifier = Modifier.size(16.dp),
+                } else {
+                    Column(modifier = Modifier.background(Color.White)) {
+                        TopAppBar(
+                            title = {
+                                Column {
+                                    Text(
+                                        text = "Dự toán Khoản vay EMI",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 18.sp,
+                                        color = MidnightNavy,
                                     )
                                     Text(
-                                        text = preset.title,
-                                        fontSize = 13.sp,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (selected) Color.White else MidnightNavy,
+                                        text = "Tính lãi & Lịch trả nợ hàng tháng",
+                                        fontSize = 12.sp,
+                                        color = CoolGray,
                                     )
+                                }
+                            },
+                            navigationIcon = {
+                                IconButton(onClick = onNavigateBack) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                        contentDescription = "Quay lại",
+                                        tint = MidnightNavy,
+                                    )
+                                }
+                            },
+                            colors = TopAppBarDefaults.topAppBarColors(
+                                containerColor = Color.White,
+                            ),
+                        )
+                        HorizontalDivider(color = CardBorder, thickness = 0.8.dp)
+                    }
+                }
+            },
+            containerColor = if (isDark) Color.Transparent else IceGrayBg,
+        ) { paddingValues ->
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .background(if (isDark) Color.Transparent else IceGrayBg),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                // 1. Presets Row (Smooth Pill Chips)
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = "Gói vay tham khảo nhanh",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isDark) TextPrimaryDark else MidnightNavy,
+                        )
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(uiState.presets, key = { it.id }) { preset ->
+                                val selected = uiState.selectedPresetId == preset.id
+                                val titleLower = preset.title.lowercase()
+                                val presetIcon = when {
+                                    titleLower.contains("nhà") || titleLower.contains("bđs") -> Icons.Rounded.Home
+                                    titleLower.contains("ô tô") || titleLower.contains("xe") -> Icons.Rounded.DirectionsCar
+                                    titleLower.contains("tiêu dùng") || titleLower.contains("mua") -> Icons.Rounded.ShoppingBag
+                                    else -> Icons.Rounded.AccountBalance
+                                }
+                                Surface(
+                                    onClick = { viewModel.onPresetSelected(preset) },
+                                    shape = RoundedCornerShape(50),
+                                    color = when {
+                                        isDark && selected -> ChampagneRose.copy(alpha = 0.18f)
+                                        isDark -> CosmicCardSurface
+                                        selected -> RoyalBlue
+                                        else -> Color.White
+                                    },
+                                    border = BorderStroke(
+                                        width = if (isDark && selected) 1.2.dp else 0.8.dp,
+                                        color = when {
+                                            isDark && selected -> ChampagneRose
+                                            isDark -> CosmicBorderSubtle
+                                            selected -> RoyalBlue
+                                            else -> CardBorder
+                                        },
+                                    ),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = presetIcon,
+                                            contentDescription = null,
+                                            tint = when {
+                                                isDark && selected -> ChampagneRose
+                                                isDark -> TextSecondaryDark
+                                                selected -> Color.White
+                                                else -> CoolGray
+                                            },
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                        Text(
+                                            text = preset.title,
+                                            fontSize = 13.sp,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            color = when {
+                                                isDark && selected -> ChampagneRose
+                                                isDark -> TextPrimaryDark
+                                                selected -> Color.White
+                                                else -> MidnightNavy
+                                            },
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
-            }
 
-            // 2. Hero Summary Card with Deep Waves & Gradient Gauge
-            item {
-                LoanSummaryHeroCard(
-                    uiState = uiState,
-                    onViewSchedule = { viewModel.onShowFullScheduleDialog(true) },
-                )
-            }
+                // 2. Hero Summary Card with Deep Waves & Gradient Gauge
+                item {
+                    LoanSummaryHeroCard(
+                        uiState = uiState,
+                        onViewSchedule = { viewModel.onShowFullScheduleDialog(true) },
+                        isDark = isDark,
+                    )
+                }
 
-            // 3. Input Parameters Card
-            item {
-                Card(
-                    shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    border = BorderStroke(1.dp, CardBorder),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                // 3. Input Parameters Card
+                item {
+                    Card(
+                        shape = RoundedCornerShape(22.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (isDark) CosmicCardSurface else Color.White,
+                        ),
+                        border = BorderStroke(1.dp, if (isDark) CosmicBorderSubtle else CardBorder),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                     ) {
-                        Text(
-                            text = "Thông số khoản vay",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MidnightNavy,
-                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            Text(
+                                text = "Thông số khoản vay",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isDark) TextPrimaryDark else MidnightNavy,
+                            )
 
-                        // Principal Amount Input + Slider
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = "Số tiền cần vay",
-                                    fontSize = 13.5.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MidnightNavy,
-                                )
-                                Text(
-                                    text = CurrencyFormatter.formatVnd(uiState.parsedAmount),
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = RoyalBlue,
-                                )
-                            }
-
-                            // Clean light-gray natural input box
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = IceGrayBg,
-                                border = BorderStroke(0.8.dp, CardBorder),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(48.dp),
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(horizontal = 14.dp),
-                                    contentAlignment = Alignment.CenterStart,
+                            // Principal Amount Input + Slider
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    if (uiState.amountInput.isEmpty()) {
-                                        Text(
-                                            text = "Nhập số tiền (VND)",
+                                    Text(
+                                        text = "Số tiền cần vay",
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = if (isDark) TextPrimaryDark else MidnightNavy,
+                                    )
+                                    Text(
+                                        text = CurrencyFormatter.formatVnd(uiState.parsedAmount),
+                                        style = TextStyle(
                                             fontSize = 14.sp,
-                                            color = CoolGray,
-                                        )
-                                    }
-                                    BasicTextField(
-                                        value = uiState.amountInput,
-                                        onValueChange = viewModel::onAmountChanged,
-                                        singleLine = true,
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                        textStyle = TextStyle(
-                                            fontSize = 15.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = MidnightNavy,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isDark) ChampagneRose else RoyalBlue,
+                                            fontFeatureSettings = "tnum",
                                         ),
-                                        cursorBrush = SolidColor(RoyalBlue),
-                                        modifier = Modifier.fillMaxWidth(),
                                     )
                                 }
-                            }
 
-                            val amountMillions = (uiState.parsedAmount / 1_000_000L).toFloat().coerceIn(10f, 5_000f)
-                            Slider(
-                                value = amountMillions,
-                                onValueChange = viewModel::onAmountSliderChanged,
-                                valueRange = 10f..5_000f,
-                                colors = SliderDefaults.colors(
-                                    thumbColor = RoyalBlue,
-                                    activeTrackColor = VibrantBlue,
-                                    inactiveTrackColor = CardBorder,
-                                ),
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Text("10 triệu", fontSize = 11.sp, color = CoolGray)
-                                Text("5 tỷ VND", fontSize = 11.sp, color = CoolGray)
-                            }
-                        }
-
-                        HorizontalDivider(color = CardBorder)
-
-                        // Loan Term Slider
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Text(
-                                    text = "Thời hạn vay",
-                                    fontSize = 13.5.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MidnightNavy,
-                                )
-                                val years = uiState.termMonths / 12
-                                val remMonths = uiState.termMonths % 12
-                                val termText = buildString {
-                                    append("${uiState.termMonths} tháng")
-                                    if (years > 0) {
-                                        append(" ($years năm")
-                                        if (remMonths > 0) append(" $remMonths tháng")
-                                        append(")")
-                                    }
-                                }
-                                Text(
-                                    text = termText,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = RoyalBlue,
-                                )
-                            }
-                            Slider(
-                                value = uiState.termMonths.toFloat(),
-                                onValueChange = { viewModel.onTermMonthsChanged(it.toInt()) },
-                                valueRange = 3f..300f,
-                                colors = SliderDefaults.colors(
-                                    thumbColor = RoyalBlue,
-                                    activeTrackColor = VibrantBlue,
-                                    inactiveTrackColor = CardBorder,
-                                ),
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Text("3 tháng", fontSize = 11.sp, color = CoolGray)
-                                Text("25 năm (300 tháng)", fontSize = 11.sp, color = CoolGray)
-                            }
-                        }
-
-                        HorizontalDivider(color = CardBorder)
-
-                        // Interest Rate Slider
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Text(
-                                    text = "Lãi suất ưu đãi",
-                                    fontSize = 13.5.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MidnightNavy,
-                                )
-                                Text(
-                                    text = String.format(Locale.US, "%.1f%%/năm", uiState.annualRatePercent),
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFFD97706),
-                                )
-                            }
-                            Slider(
-                                value = uiState.annualRatePercent.toFloat(),
-                                onValueChange = { viewModel.onAnnualRateChanged(it.toDouble()) },
-                                valueRange = 2.0f..20.0f,
-                                colors = SliderDefaults.colors(
-                                    thumbColor = Color(0xFFD97706),
-                                    activeTrackColor = Color(0xFFF59E0B),
-                                    inactiveTrackColor = CardBorder,
-                                ),
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Text("2.0%/năm", fontSize = 11.sp, color = CoolGray)
-                                Text("20.0%/năm", fontSize = 11.sp, color = CoolGray)
-                            }
-                        }
-
-                        HorizontalDivider(color = CardBorder)
-
-                        // Method Selector
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                text = "Phương thức tính lãi",
-                                fontSize = 13.5.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = MidnightNavy,
-                            )
-                            LoanInterestMethod.entries.forEach { method ->
-                                val selected = uiState.method == method
                                 Surface(
                                     shape = RoundedCornerShape(14.dp),
-                                    color = if (selected) SoftBlueTint else Color(0xFFF8FAFC),
+                                    color = if (isDark) CosmicInputBg else IceGrayBg,
+                                    border = BorderStroke(0.8.dp, if (isDark) CosmicBorderSubtle else CardBorder),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .border(
-                                            width = if (selected) 1.4.dp else 1.dp,
-                                            color = if (selected) RoyalBlue else CardBorder,
-                                            shape = RoundedCornerShape(14.dp),
-                                        )
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .clickable { viewModel.onMethodSelected(method) },
+                                        .height(48.dp),
                                 ) {
-                                    Row(
-                                        modifier = Modifier.padding(12.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .padding(horizontal = 14.dp),
+                                        contentAlignment = Alignment.CenterStart,
                                     ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(18.dp)
-                                                .clip(CircleShape)
-                                                .background(if (selected) RoyalBlue else Color(0xFFCBD5E1)),
-                                        )
-                                        Column {
+                                        if (uiState.amountInput.isEmpty()) {
                                             Text(
-                                                text = method.displayName,
-                                                fontWeight = FontWeight.SemiBold,
+                                                text = "Nhập số tiền (VND)",
                                                 fontSize = 14.sp,
-                                                color = if (selected) RoyalBlue else MidnightNavy,
+                                                color = if (isDark) TextSecondaryDark else CoolGray,
                                             )
-                                            Text(
-                                                text = method.subtitle,
-                                                fontSize = 12.sp,
-                                                color = CoolGray,
+                                        }
+                                        BasicTextField(
+                                            value = uiState.amountInput,
+                                            onValueChange = viewModel::onAmountChanged,
+                                            singleLine = true,
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                            textStyle = TextStyle(
+                                                fontSize = 15.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = if (isDark) TextPrimaryDark else MidnightNavy,
+                                                fontFeatureSettings = "tnum",
+                                            ),
+                                            cursorBrush = SolidColor(if (isDark) ChampagneRose else RoyalBlue),
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                    }
+                                }
+
+                                val amountMillions = (uiState.parsedAmount / 1_000_000L).toFloat().coerceIn(10f, 5_000f)
+                                Slider(
+                                    value = amountMillions,
+                                    onValueChange = viewModel::onAmountSliderChanged,
+                                    valueRange = 10f..5_000f,
+                                    colors = SliderDefaults.colors(
+                                        thumbColor = if (isDark) ChampagneRose else RoyalBlue,
+                                        activeTrackColor = if (isDark) ChampagneRose else VibrantBlue,
+                                        inactiveTrackColor = if (isDark) CosmicControlBg else CardBorder,
+                                    ),
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text("10 triệu", fontSize = 11.sp, color = if (isDark) TextSecondaryDark else CoolGray)
+                                    Text("5 tỷ VND", fontSize = 11.sp, color = if (isDark) TextSecondaryDark else CoolGray)
+                                }
+                            }
+
+                            HorizontalDivider(color = if (isDark) CosmicBorderSubtle else CardBorder)
+
+                            // Loan Term Slider
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(
+                                        text = "Thời hạn vay",
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = if (isDark) TextPrimaryDark else MidnightNavy,
+                                    )
+                                    val years = uiState.termMonths / 12
+                                    val remMonths = uiState.termMonths % 12
+                                    val termText = buildString {
+                                        append("${uiState.termMonths} tháng")
+                                        if (years > 0) {
+                                            append(" ($years năm")
+                                            if (remMonths > 0) append(" $remMonths tháng")
+                                            append(")")
+                                        }
+                                    }
+                                    Text(
+                                        text = termText,
+                                        style = TextStyle(
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isDark) ChampagneRose else RoyalBlue,
+                                            fontFeatureSettings = "tnum",
+                                        ),
+                                    )
+                                }
+                                Slider(
+                                    value = uiState.termMonths.toFloat(),
+                                    onValueChange = { viewModel.onTermMonthsChanged(it.toInt()) },
+                                    valueRange = 3f..300f,
+                                    colors = SliderDefaults.colors(
+                                        thumbColor = if (isDark) ChampagneRose else RoyalBlue,
+                                        activeTrackColor = if (isDark) ChampagneRose else VibrantBlue,
+                                        inactiveTrackColor = if (isDark) CosmicControlBg else CardBorder,
+                                    ),
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text("3 tháng", fontSize = 11.sp, color = if (isDark) TextSecondaryDark else CoolGray)
+                                    Text("25 năm (300 tháng)", fontSize = 11.sp, color = if (isDark) TextSecondaryDark else CoolGray)
+                                }
+                            }
+
+                            HorizontalDivider(color = if (isDark) CosmicBorderSubtle else CardBorder)
+
+                            // Interest Rate Slider
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(
+                                        text = "Lãi suất ưu đãi",
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = if (isDark) TextPrimaryDark else MidnightNavy,
+                                    )
+                                    Text(
+                                        text = String.format(Locale.US, "%.1f%%/năm", uiState.annualRatePercent),
+                                        style = TextStyle(
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isDark) CosmicAmberGold else Color(0xFFD97706),
+                                            fontFeatureSettings = "tnum",
+                                        ),
+                                    )
+                                }
+                                Slider(
+                                    value = uiState.annualRatePercent.toFloat(),
+                                    onValueChange = { viewModel.onAnnualRateChanged(it.toDouble()) },
+                                    valueRange = 2.0f..20.0f,
+                                    colors = SliderDefaults.colors(
+                                        thumbColor = if (isDark) CosmicAmberGold else Color(0xFFD97706),
+                                        activeTrackColor = if (isDark) CosmicAmberGold else Color(0xFFF59E0B),
+                                        inactiveTrackColor = if (isDark) CosmicControlBg else CardBorder,
+                                    ),
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text("2.0%/năm", fontSize = 11.sp, color = if (isDark) TextSecondaryDark else CoolGray)
+                                    Text("20.0%/năm", fontSize = 11.sp, color = if (isDark) TextSecondaryDark else CoolGray)
+                                }
+                            }
+
+                            HorizontalDivider(color = if (isDark) CosmicBorderSubtle else CardBorder)
+
+                            // Method Selector
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    text = "Phương thức tính lãi",
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (isDark) TextPrimaryDark else MidnightNavy,
+                                )
+                                LoanInterestMethod.entries.forEach { method ->
+                                    val selected = uiState.method == method
+                                    Surface(
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = when {
+                                            isDark && selected -> ChampagneRose.copy(alpha = 0.16f)
+                                            isDark -> CosmicControlBg
+                                            selected -> SoftBlueTint
+                                            else -> Color(0xFFF8FAFC)
+                                        },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .border(
+                                                width = if (selected) 1.4.dp else 1.dp,
+                                                color = when {
+                                                    isDark && selected -> ChampagneRose
+                                                    isDark -> CosmicBorderSubtle
+                                                    selected -> RoyalBlue
+                                                    else -> CardBorder
+                                                },
+                                                shape = RoundedCornerShape(14.dp),
                                             )
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .clickable { viewModel.onMethodSelected(method) },
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(12.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(18.dp)
+                                                    .clip(CircleShape)
+                                                    .background(
+                                                        when {
+                                                            isDark && selected -> ChampagneRose
+                                                            isDark -> Color(0xFF475569)
+                                                            selected -> RoyalBlue
+                                                            else -> Color(0xFFCBD5E1)
+                                                        },
+                                                    ),
+                                            )
+                                            Column {
+                                                Text(
+                                                    text = method.displayName,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    fontSize = 14.sp,
+                                                    color = when {
+                                                        isDark && selected -> ChampagneRose
+                                                        isDark -> TextPrimaryDark
+                                                        selected -> RoyalBlue
+                                                        else -> MidnightNavy
+                                                    },
+                                                )
+                                                Text(
+                                                    text = method.subtitle,
+                                                    fontSize = 12.sp,
+                                                    color = if (isDark) TextSecondaryDark else CoolGray,
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -439,65 +525,70 @@ fun LoanCalculatorScreen(
                         }
                     }
                 }
-            }
 
-            // 4. Preview First 6 Months Schedule
-            if (uiState.result.schedule.isNotEmpty()) {
-                item {
-                    Card(
-                        shape = RoundedCornerShape(22.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        border = BorderStroke(1.dp, CardBorder),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                // 4. Preview First 6 Months Schedule
+                if (uiState.result.schedule.isNotEmpty()) {
+                    item {
+                        Card(
+                            shape = RoundedCornerShape(22.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = if (isDark) CosmicCardSurface else Color.White,
+                            ),
+                            border = BorderStroke(1.dp, if (isDark) CosmicBorderSubtle else CardBorder),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(18.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                Text(
-                                    text = "Lịch trả nợ (6 kỳ đầu tiên)",
-                                    fontSize = 15.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MidnightNavy,
-                                )
-                                OutlinedButton(
-                                    onClick = { viewModel.onShowFullScheduleDialog(true) },
-                                    border = BorderStroke(1.dp, CardBorder),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(
-                                        text = "Xem tất cả (${uiState.result.schedule.size} kỳ)",
-                                        fontSize = 12.sp,
-                                        color = RoyalBlue,
-                                        fontWeight = FontWeight.SemiBold,
+                                        text = "Lịch trả nợ (6 kỳ đầu tiên)",
+                                        fontSize = 15.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isDark) TextPrimaryDark else MidnightNavy,
+                                    )
+                                    OutlinedButton(
+                                        onClick = { viewModel.onShowFullScheduleDialog(true) },
+                                        border = BorderStroke(1.dp, if (isDark) CosmicBorderSubtle else CardBorder),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                    ) {
+                                        Text(
+                                            text = "Xem tất cả (${uiState.result.schedule.size} kỳ)",
+                                            fontSize = 12.sp,
+                                            color = if (isDark) ChampagneRose else RoyalBlue,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                    }
+                                }
+
+                                ScheduleTableHeader(isDark = isDark)
+                                uiState.result.schedule.take(6).forEach { row ->
+                                    ScheduleTableRow(row = row, isDark = isDark)
+                                    HorizontalDivider(
+                                        color = if (isDark) CosmicBorderSubtle else CardBorder.copy(alpha = 0.6f),
                                     )
                                 }
-                            }
-
-                            ScheduleTableHeader()
-                            uiState.result.schedule.take(6).forEach { row ->
-                                ScheduleTableRow(row)
-                                HorizontalDivider(color = CardBorder.copy(alpha = 0.6f))
                             }
                         }
                     }
                 }
             }
         }
-    }
 
-    if (uiState.showFullScheduleDialog) {
-        FullScheduleDialog(
-            schedule = uiState.result.schedule,
-            onDismiss = { viewModel.onShowFullScheduleDialog(false) },
-        )
+        if (uiState.showFullScheduleDialog) {
+            FullScheduleDialog(
+                schedule = uiState.result.schedule,
+                onDismiss = { viewModel.onShowFullScheduleDialog(false) },
+                isDark = isDark,
+            )
+        }
     }
 }
 
@@ -505,6 +596,7 @@ fun LoanCalculatorScreen(
 private fun LoanSummaryHeroCard(
     uiState: LoanCalculatorUiState,
     onViewSchedule: () -> Unit,
+    isDark: Boolean,
 ) {
     val result = uiState.result
     val principalDot = Color(0xFF2DD4BF)
@@ -514,9 +606,20 @@ private fun LoanSummaryHeroCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(24.dp))
+            .then(
+                if (isDark) {
+                    Modifier.border(1.dp, ChampagneRose.copy(alpha = 0.42f), RoundedCornerShape(24.dp))
+                } else {
+                    Modifier
+                }
+            )
             .background(
                 Brush.linearGradient(
-                    colors = listOf(MidnightNavy, RoyalBlue)
+                    colors = if (isDark) {
+                        listOf(Color(0xFF1A223D), Color(0xFF281D38))
+                    } else {
+                        listOf(MidnightNavy, RoyalBlue)
+                    },
                 )
             ),
     ) {
@@ -536,7 +639,7 @@ private fun LoanSummaryHeroCard(
                 }
                 drawPath(
                     path = wave,
-                    color = Color.White.copy(alpha = 0.06f),
+                    color = if (isDark) NebulaRoseCopper.copy(alpha = 0.15f) else Color.White.copy(alpha = 0.06f),
                     style = Stroke(width = 1.2.dp.toPx()),
                 )
             }
@@ -554,7 +657,7 @@ private fun LoanSummaryHeroCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "ƯỚC TÍNH TRẢ HÀNG THÁNG",
-                        color = Color.White.copy(alpha = 0.78f),
+                        color = if (isDark) ChampagneRose else Color.White.copy(alpha = 0.78f),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = 0.7.sp,
@@ -562,19 +665,22 @@ private fun LoanSummaryHeroCard(
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = CurrencyFormatter.formatVnd(result.firstMonthPayment),
-                        color = Color.White,
-                        fontSize = 27.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        style = TextStyle(
+                            color = Color.White,
+                            fontSize = 27.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontFeatureSettings = "tnum",
+                        ),
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
                         text = "Kỳ đầu tiên · ${uiState.termMonths} tháng",
-                        color = Color.White.copy(alpha = 0.78f),
+                        color = if (isDark) TextSecondaryDark else Color.White.copy(alpha = 0.78f),
                         fontSize = 12.sp,
                     )
                 }
 
-                // Sleek Thin Gradient Gauge (Emerald -> Blue)
+                // Sleek Thin Gradient Gauge
                 Box(
                     modifier = Modifier.size(92.dp),
                     contentAlignment = Alignment.Center,
@@ -583,20 +689,18 @@ private fun LoanSummaryHeroCard(
                         val strokeWidth = 9.5.dp.toPx()
                         val principalSweep = (result.principalRatio * 360f).coerceIn(0f, 360f)
 
-                        // Soft track ring
                         drawCircle(
                             color = Color.White.copy(alpha = 0.15f),
                             style = Stroke(width = strokeWidth),
                         )
 
-                        // Gradient Principal Arc
                         drawArc(
                             brush = Brush.sweepGradient(
-                                colors = listOf(
-                                    Color(0xFF2DD4BF),
-                                    Color(0xFF38BDF8),
-                                    Color(0xFF3B82F6),
-                                )
+                                colors = if (isDark) {
+                                    listOf(ChampagneRose, Color(0xFFFBBF24), Color(0xFF38BDF8))
+                                } else {
+                                    listOf(Color(0xFF2DD4BF), Color(0xFF38BDF8), Color(0xFF3B82F6))
+                                },
                             ),
                             startAngle = -90f,
                             sweepAngle = principalSweep,
@@ -607,9 +711,12 @@ private fun LoanSummaryHeroCard(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             text = "${(result.principalRatio * 100).toInt()}%",
-                            color = Color.White,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 15.sp,
+                            style = TextStyle(
+                                color = Color.White,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 15.sp,
+                                fontFeatureSettings = "tnum",
+                            ),
                         )
                         Text(
                             text = "Gốc",
@@ -628,8 +735,8 @@ private fun LoanSummaryHeroCard(
                 Surface(
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(16.dp),
-                    color = Color.White.copy(alpha = 0.10f),
-                    border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.16f)),
+                    color = if (isDark) CosmicControlBg else Color.White.copy(alpha = 0.10f),
+                    border = BorderStroke(0.8.dp, if (isDark) CosmicBorderSubtle else Color.White.copy(alpha = 0.16f)),
                 ) {
                     Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
                         Row(
@@ -651,9 +758,12 @@ private fun LoanSummaryHeroCard(
                         Spacer(Modifier.height(4.dp))
                         Text(
                             text = CurrencyFormatter.formatVnd(result.principalAmount),
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp,
+                            style = TextStyle(
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                                fontFeatureSettings = "tnum",
+                            ),
                             maxLines = 1,
                         )
                     }
@@ -661,8 +771,8 @@ private fun LoanSummaryHeroCard(
                 Surface(
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(16.dp),
-                    color = Color.White.copy(alpha = 0.10f),
-                    border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.16f)),
+                    color = if (isDark) CosmicControlBg else Color.White.copy(alpha = 0.10f),
+                    border = BorderStroke(0.8.dp, if (isDark) CosmicBorderSubtle else Color.White.copy(alpha = 0.16f)),
                 ) {
                     Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
                         Row(
@@ -684,16 +794,19 @@ private fun LoanSummaryHeroCard(
                         Spacer(Modifier.height(4.dp))
                         Text(
                             text = CurrencyFormatter.formatVnd(result.totalInterest),
-                            color = Color(0xFFFDE68A),
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp,
+                            style = TextStyle(
+                                color = if (isDark) CosmicAmberGold else Color(0xFFFDE68A),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                                fontFeatureSettings = "tnum",
+                            ),
                             maxLines = 1,
                         )
                     }
                 }
             }
 
-            HorizontalDivider(color = Color.White.copy(alpha = 0.14f), thickness = 0.8.dp)
+            HorizontalDivider(color = if (isDark) CosmicBorderSubtle else Color.White.copy(alpha = 0.14f), thickness = 0.8.dp)
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -708,59 +821,96 @@ private fun LoanSummaryHeroCard(
                 )
                 Text(
                     text = CurrencyFormatter.formatVnd(result.totalPayment),
-                    color = Color.White,
-                    fontSize = 15.5.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    style = TextStyle(
+                        color = Color.White,
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontFeatureSettings = "tnum",
+                    ),
                 )
             }
 
-            Button(
-                onClick = onViewSchedule,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(46.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color.White,
-                    contentColor = RoyalBlue,
-                ),
-                shape = RoundedCornerShape(50),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.CalendarMonth,
-                    contentDescription = null,
-                    tint = RoyalBlue,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = "Xem bảng lịch trả nợ chi tiết",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
-                    color = RoyalBlue,
-                )
+            if (isDark) {
+                Surface(
+                    onClick = onViewSchedule,
+                    shape = RoundedCornerShape(50),
+                    color = Color.Transparent,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Brush.horizontalGradient(listOf(ChampagneMetallicStart, ChampagneMetallicEnd))),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CalendarMonth,
+                            contentDescription = null,
+                            tint = TextOnChampagne,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "Xem bảng lịch trả nợ chi tiết",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                            color = TextOnChampagne,
+                        )
+                    }
+                }
+            } else {
+                Button(
+                    onClick = onViewSchedule,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color.White,
+                        contentColor = RoyalBlue,
+                    ),
+                    shape = RoundedCornerShape(50),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.CalendarMonth,
+                        contentDescription = null,
+                        tint = RoyalBlue,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "Xem bảng lịch trả nợ chi tiết",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        color = RoyalBlue,
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun ScheduleTableHeader() {
+private fun ScheduleTableHeader(isDark: Boolean) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(IceGrayBg, RoundedCornerShape(8.dp))
+            .background(if (isDark) CosmicControlBg else IceGrayBg, RoundedCornerShape(8.dp))
             .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Kỳ", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = MidnightNavy, modifier = Modifier.weight(0.6f))
-        Text("Trả gốc", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = MidnightNavy, textAlign = TextAlign.End, modifier = Modifier.weight(1.2f))
-        Text("Trả lãi", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = MidnightNavy, textAlign = TextAlign.End, modifier = Modifier.weight(1.1f))
-        Text("Dư nợ cuối", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = MidnightNavy, textAlign = TextAlign.End, modifier = Modifier.weight(1.3f))
+        val headerColor = if (isDark) TextSecondaryDark else MidnightNavy
+        Text("Kỳ", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = headerColor, modifier = Modifier.weight(0.6f))
+        Text("Trả gốc", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = headerColor, textAlign = TextAlign.End, modifier = Modifier.weight(1.2f))
+        Text("Trả lãi", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = headerColor, textAlign = TextAlign.End, modifier = Modifier.weight(1.1f))
+        Text("Dư nợ cuối", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = headerColor, textAlign = TextAlign.End, modifier = Modifier.weight(1.3f))
     }
 }
 
 @Composable
-private fun ScheduleTableRow(row: AmortizationRow) {
+private fun ScheduleTableRow(row: AmortizationRow, isDark: Boolean) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -769,30 +919,42 @@ private fun ScheduleTableRow(row: AmortizationRow) {
     ) {
         Text(
             text = "T${row.month}",
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 12.sp,
-            color = RoyalBlue,
+            style = TextStyle(
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 12.sp,
+                color = if (isDark) ChampagneRose else RoyalBlue,
+                fontFeatureSettings = "tnum",
+            ),
             modifier = Modifier.weight(0.6f),
         )
         Text(
             text = CurrencyFormatter.formatVnd(row.principalPayment).replace(" đ", ""),
-            fontSize = 11.sp,
-            color = MidnightNavy,
+            style = TextStyle(
+                fontSize = 11.sp,
+                color = if (isDark) TextPrimaryDark else MidnightNavy,
+                fontFeatureSettings = "tnum",
+            ),
             textAlign = TextAlign.End,
             modifier = Modifier.weight(1.2f),
         )
         Text(
             text = CurrencyFormatter.formatVnd(row.interestPayment).replace(" đ", ""),
-            fontSize = 11.sp,
-            color = Color(0xFFD97706),
+            style = TextStyle(
+                fontSize = 11.sp,
+                color = if (isDark) CosmicAmberGold else Color(0xFFD97706),
+                fontFeatureSettings = "tnum",
+            ),
             textAlign = TextAlign.End,
             modifier = Modifier.weight(1.1f),
         )
         Text(
             text = CurrencyFormatter.formatVnd(row.remainingBalance).replace(" đ", ""),
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Medium,
-            color = MidnightNavy,
+            style = TextStyle(
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                color = if (isDark) TextPrimaryDark else MidnightNavy,
+                fontFeatureSettings = "tnum",
+            ),
             textAlign = TextAlign.End,
             modifier = Modifier.weight(1.3f),
         )
@@ -803,6 +965,7 @@ private fun ScheduleTableRow(row: AmortizationRow) {
 private fun FullScheduleDialog(
     schedule: List<AmortizationRow>,
     onDismiss: () -> Unit,
+    isDark: Boolean,
 ) {
     Dialog(
         onDismissRequest = onDismiss,
@@ -813,7 +976,8 @@ private fun FullScheduleDialog(
                 .fillMaxSize()
                 .padding(16.dp),
             shape = RoundedCornerShape(24.dp),
-            color = Color.White,
+            color = if (isDark) CosmicCardSolid else Color.White,
+            border = if (isDark) BorderStroke(1.dp, CosmicBorderSubtle) else null,
         ) {
             Column(
                 modifier = Modifier
@@ -830,29 +994,35 @@ private fun FullScheduleDialog(
                             text = "Lịch trả nợ chi tiết",
                             fontSize = 19.sp,
                             fontWeight = FontWeight.Bold,
-                            color = MidnightNavy,
+                            color = if (isDark) TextPrimaryDark else MidnightNavy,
                         )
                         Text(
                             text = "Đơn vị: VND • Tổng cộng ${schedule.size} kỳ thanh toán",
                             fontSize = 12.sp,
-                            color = CoolGray,
+                            color = if (isDark) TextSecondaryDark else CoolGray,
                         )
                     }
                     IconButton(onClick = onDismiss) {
-                        Text("✕", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MidnightNavy)
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = "Đóng",
+                            tint = if (isDark) TextPrimaryDark else MidnightNavy,
+                        )
                     }
                 }
 
                 Spacer(Modifier.height(12.dp))
-                ScheduleTableHeader()
+                ScheduleTableHeader(isDark = isDark)
                 Spacer(Modifier.height(4.dp))
 
                 LazyColumn(
                     modifier = Modifier.weight(1f),
                 ) {
                     items(schedule, key = { it.month }) { row ->
-                        ScheduleTableRow(row)
-                        HorizontalDivider(color = CardBorder.copy(alpha = 0.6f))
+                        ScheduleTableRow(row = row, isDark = isDark)
+                        HorizontalDivider(
+                            color = if (isDark) CosmicBorderSubtle else CardBorder.copy(alpha = 0.6f),
+                        )
                     }
                 }
             }

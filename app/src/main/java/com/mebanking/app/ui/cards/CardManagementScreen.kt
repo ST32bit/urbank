@@ -98,20 +98,28 @@ import com.mebanking.app.domain.model.BankCard
 import com.mebanking.app.domain.model.CardSkin
 import com.mebanking.app.domain.util.CurrencyFormatter
 import com.mebanking.app.ui.home.MEBankingIcons
+import com.mebanking.app.ui.theme.CosmicCardSolid
+import com.mebanking.app.ui.theme.CosmicCardSurface
+import com.mebanking.app.ui.theme.CosmicControlBg
+import com.mebanking.app.ui.theme.CosmicViolet
+import com.mebanking.app.ui.theme.HairlineBorder
+import com.mebanking.app.ui.theme.HairlineBorderSelected
+import com.mebanking.app.ui.theme.SpaceNavyTop
+import com.mebanking.app.ui.theme.StellarAmber
+import com.mebanking.app.ui.theme.SunsetGlow
+import com.mebanking.app.ui.theme.TextSecondaryDark
+import com.mebanking.app.ui.theme.UniverseBackground
 import kotlinx.coroutines.launch
 
-private val CosmicBgTop = Color(0xFF0B0F1E)
-private val CosmicBgBottom = Color(0xFF131A2E)
-private val NebulaCopper = Color(0xFFC26D53)
-private val NebulaPurple = Color(0xFF6D3B7E)
-private val RoseBronze = Color(0xFFE08E6D)
-private val SoftGlassSurface = Color(0xFF161E35).copy(alpha = 0.88f)
-private val SoftGlassSolid = Color(0xFF161E35)
-private val SquircleBg = Color(0xFF1E293B)
-private val SwitchActiveTrack = Color(0xFFC87A5B)
-private val DividerSoft = Color.White.copy(alpha = 0.06f)
-private val MutedSlate = Color(0xFF94A3B8)
-private val WarningAmber = Color(0xFFF59E0B)
+private val CosmicBgTop = SpaceNavyTop
+private val RoseBronze = StellarAmber
+private val SoftGlassSurface = CosmicCardSurface
+private val SoftGlassSolid = CosmicCardSolid
+private val SquircleBg = CosmicControlBg
+private val SwitchActiveTrack = StellarAmber
+private val DividerSoft = Color.White.copy(alpha = 0.08f)
+private val MutedSlate = TextSecondaryDark
+private val WarningAmber = SunsetGlow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -858,53 +866,7 @@ fun CardManagementScreen(
 
 @Composable
 private fun SoftCosmicBackdrop(modifier: Modifier = Modifier) {
-    val stars = remember {
-        List(56) { i ->
-            val x = ((i * 83 + 17) % 100) / 100f
-            val y = ((i * 127 + 31) % 100) / 100f
-            val r = 0.7f + (((i * 47 + 11) % 100) / 100f) * 1.1f
-            val a = 0.15f + (((i * 61 + 23) % 100) / 100f) * 0.25f
-            Triple(Offset(x, y), r, a)
-        }
-    }
-
-    Canvas(
-        modifier = modifier
-            .background(Brush.verticalGradient(listOf(CosmicBgTop, CosmicBgBottom))),
-    ) {
-        val w = size.width
-        val h = size.height
-
-        // Subtle Rose-Copper nebula
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(NebulaCopper.copy(alpha = 0.14f), Color.Transparent),
-                center = Offset(w * 0.78f, h * 0.28f),
-                radius = w * 0.75f,
-            ),
-            center = Offset(w * 0.78f, h * 0.28f),
-            radius = w * 0.75f,
-        )
-        // Subtle Mist-Purple nebula
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(NebulaPurple.copy(alpha = 0.12f), Color.Transparent),
-                center = Offset(w * 0.18f, h * 0.64f),
-                radius = w * 0.70f,
-            ),
-            center = Offset(w * 0.18f, h * 0.64f),
-            radius = w * 0.70f,
-        )
-
-        // Fine stardust particles
-        for ((posFrac, rDp, alpha) in stars) {
-            drawCircle(
-                color = Color(0xFFFFF7ED).copy(alpha = alpha),
-                radius = rDp.dp.toPx(),
-                center = Offset(posFrac.x * w, posFrac.y * h),
-            )
-        }
-    }
+    UniverseBackground(modifier = modifier)
 }
 
 @Composable
@@ -940,8 +902,8 @@ private fun SoftNebulaTopBar(
         Surface(
             onClick = onNewVirtualCard,
             shape = RoundedCornerShape(14.dp),
-            color = SoftGlassSolid,
-            border = BorderStroke(1.dp, RoseBronze.copy(alpha = 0.45f)),
+            color = SquircleBg,
+            border = BorderStroke(1.dp, StellarAmber.copy(alpha = 0.45f)),
             modifier = Modifier.padding(end = 8.dp),
         ) {
             Text(
@@ -962,8 +924,8 @@ private fun SoftNebulaCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(18.dp)
-    val border = BorderStroke(1.dp, RoseBronze.copy(alpha = 0.25f))
+    val shape = RoundedCornerShape(20.dp)
+    val border = BorderStroke(1.dp, HairlineBorder)
 
     if (onClick != null) {
         Surface(
@@ -1000,9 +962,9 @@ private fun VisualBankCard(
     val cardBrush = if (isDefaultIndigo) {
         Brush.linearGradient(
             colors = listOf(
-                Color(0xFF172554),
-                Color(0xFF2E1065),
-                Color(0xFF9A4D38).copy(alpha = 0.65f),
+                Color(0xFF0C1838),
+                Color(0xFF1E3A8A),
+                CosmicViolet.copy(alpha = 0.72f),
             ),
         )
     } else {
@@ -1017,7 +979,7 @@ private fun VisualBankCard(
     Surface(
         shape = RoundedCornerShape(22.dp),
         color = Color.Transparent,
-        border = BorderStroke(1.dp, RoseBronze.copy(alpha = 0.40f)),
+        border = BorderStroke(1.dp, CosmicViolet.copy(alpha = 0.38f)),
         shadowElevation = 8.dp,
         modifier = Modifier
             .fillMaxWidth()
@@ -1295,10 +1257,10 @@ private fun CardSettingRow(
     ) {
         Box(
             modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .size(44.dp)
+                .clip(RoundedCornerShape(14.dp))
                 .background(SquircleBg)
-                .border(1.dp, RoseBronze.copy(alpha = 0.25f), RoundedCornerShape(12.dp)),
+                .border(1.dp, CosmicViolet.copy(alpha = 0.22f), RoundedCornerShape(14.dp)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(

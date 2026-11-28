@@ -2,6 +2,7 @@ package com.mebanking.app.domain.util
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -90,5 +91,30 @@ class VietQrPayloadTest {
     @Test(expected = IllegalArgumentException::class)
     fun `amount must not be negative`() {
         VietQrPayload.build(accountNumber, amount = -1L)
+    }
+
+    @Test
+    fun `parseTransferQr supports dynamic VietQR, raw account number, and rejects invalid`() {
+        val dynamicQr = VietQrPayload.build(
+            accountNumber = "200123456789",
+            amount = 150_000L,
+            merchantName = "TRAN VAN B",
+            purpose = "Thanh toan QR",
+        )
+        val parsedVietQr = VietQrPayload.parseTransferQr(dynamicQr)
+        assertNotNull(parsedVietQr)
+        assertEquals("200123456789", parsedVietQr?.accountNumber)
+        assertEquals(150_000L, parsedVietQr?.amount)
+        assertEquals("THANH TOAN QR", parsedVietQr?.note)
+        assertEquals(VietQrPayload.MEBANK_BIN, parsedVietQr?.bankBin)
+
+        val parsedRaw = VietQrPayload.parseTransferQr(" 200123456789 ")
+        assertNotNull(parsedRaw)
+        assertEquals("200123456789", parsedRaw?.accountNumber)
+        assertNull(parsedRaw?.amount)
+        assertNull(parsedRaw?.bankBin)
+
+        assertNull(VietQrPayload.parseTransferQr("https://example.com/not-a-qr"))
+        assertNull(VietQrPayload.parseTransferQr("123"))
     }
 }

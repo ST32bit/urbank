@@ -68,7 +68,6 @@ data class BillPaymentUiState(
         TelcoProvider("viettel", "Viettel Telecom", "VIETTEL", 0.03, "Hoàn 3%"),
         TelcoProvider("mobifone", "MobiFone", "MOBIFONE", 0.035, "Hoàn 3.5%"),
         TelcoProvider("vinaphone", "VNPT VinaPhone", "VINAPHONE", 0.035, "Hoàn 3.5%"),
-        TelcoProvider("vietnamobile", "Vietnamobile", "VNMOBILE", 0.05, "Hoàn 5%"),
     ),
     val selectedTelcoIndex: Int = 0,
     val phoneNumber: String = "0988123456",
@@ -229,11 +228,24 @@ class BillPaymentViewModel(
 
     fun onPhoneNumberChanged(phone: String) {
         val sanitized = phone.filter { it.isDigit() }.take(11)
-        _uiState.update {
-            it.copy(
+        val detectedIndex = detectCarrierIndex(sanitized)
+        _uiState.update { state ->
+            state.copy(
                 phoneNumber = sanitized,
+                selectedTelcoIndex = detectedIndex?.coerceIn(0, state.telcoProviders.lastIndex) ?: state.selectedTelcoIndex,
                 phoneErrorMessage = if (sanitized.length in 10..11) null else "Số điện thoại phải từ 10 - 11 chữ số",
             )
+        }
+    }
+
+    private fun detectCarrierIndex(phone: String): Int? {
+        if (phone.length < 3) return null
+        val prefix = phone.take(3)
+        return when (prefix) {
+            "098", "097", "096", "086", "032", "033", "034", "035", "036", "037", "038", "039" -> 0 // VIETTEL
+            "090", "093", "089", "070", "076", "077", "078", "079" -> 1 // MOBIFONE
+            "091", "094", "088", "081", "082", "083", "084", "085" -> 2 // VINAPHONE
+            else -> null
         }
     }
 

@@ -13,12 +13,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,10 +27,8 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.Celebration
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.School
@@ -92,6 +88,28 @@ import com.mebanking.app.domain.model.Bill
 import com.mebanking.app.domain.model.BillType
 import com.mebanking.app.domain.util.CurrencyFormatter
 import com.mebanking.app.ui.common.label
+import com.mebanking.app.ui.theme.ChampagneMetallicGradient
+import com.mebanking.app.ui.theme.ChampagneMetallicStart
+import com.mebanking.app.ui.theme.ChampagneRose
+import com.mebanking.app.ui.theme.CosmicActionGradient
+import com.mebanking.app.ui.theme.CosmicAmberGold
+import com.mebanking.app.ui.theme.CosmicBorderActive
+import com.mebanking.app.ui.theme.CosmicBorderSubtle
+import com.mebanking.app.ui.theme.CosmicCardSolid
+import com.mebanking.app.ui.theme.CosmicCardSurface
+import com.mebanking.app.ui.theme.CosmicControlBg
+import com.mebanking.app.ui.theme.CosmicCrimsonAlert
+import com.mebanking.app.ui.theme.CosmicEmeraldBg
+import com.mebanking.app.ui.theme.CosmicEmeraldText
+import com.mebanking.app.ui.theme.CosmicInputBg
+import com.mebanking.app.ui.theme.CosmicNebulaBackground
+import com.mebanking.app.ui.theme.CosmicTopBar
+import com.mebanking.app.ui.theme.TextOnChampagne
+import com.mebanking.app.ui.theme.TextPlaceholderDark
+import com.mebanking.app.ui.theme.TextPrimaryDark
+import com.mebanking.app.ui.theme.TextSecondaryDark
+import com.mebanking.app.ui.theme.cosmicOutlinedTextFieldColors
+import com.mebanking.app.ui.theme.rememberIsDarkTheme
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -106,9 +124,28 @@ private val MidnightSlate = Color(0xFF0F172A)
 private val CoolGray = Color(0xFF64748B)
 private val SoftBlueTint = Color(0xFFEFF6FF)
 private val BadgeAmberBg = Color(0xFFFEF3C7)
-private val BadgeAmberText = Color(0xFFD97706)
+private val BadgeAmberText = Color(0xFFB45309)
 private val UnpaidOrangeBg = Color(0xFFFFEDD5)
 private val UnpaidOrangeText = Color(0xFFC2410C)
+
+@Composable
+fun MobileTopUpScreen(
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: BillPaymentViewModel = run {
+        val app = LocalContext.current.applicationContext as MEbankingApplication
+        viewModel(factory = app.container.viewModelFactory)
+    },
+) {
+    LaunchedEffect(Unit) {
+        viewModel.onTabSelected(BillHubTab.TOPUP)
+    }
+    BillPaymentScreen(
+        onBack = onBack,
+        modifier = modifier,
+        viewModel = viewModel,
+    )
+}
 
 @Composable
 fun BillPaymentScreen(
@@ -182,6 +219,7 @@ fun BillPaymentContent(
     modifier: Modifier = Modifier,
 ) {
     var showAccountSheet by remember { mutableStateOf(false) }
+    val isDark = rememberIsDarkTheme()
 
     // Only checking accounts are eligible for utility & topup payments
     val checkingAccounts = remember(uiState.accounts) {
@@ -199,112 +237,156 @@ fun BillPaymentContent(
         }
     }
 
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = IceGrayBg,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            Column(modifier = Modifier.background(Color.White)) {
-                TopAppBar(
-                    title = {
-                        Text(
-                            text = "Tiện ích & Nạp tiền ĐT",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 19.sp,
-                            color = MidnightSlate,
-                        )
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = "Quay lại",
-                                tint = MidnightSlate,
-                            )
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.White,
-                    ),
-                )
-
-                // Segmented Control Tab Bar
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .padding(bottom = 12.dp),
+    Box(modifier = modifier.fillMaxSize()) {
+        if (isDark) {
+            CosmicNebulaBackground(modifier = Modifier.fillMaxSize())
+        }
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = if (isDark) Color.Transparent else IceGrayBg,
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+            topBar = {
+                Column(
+                    modifier = Modifier.background(if (isDark) Color.Transparent else Color.White),
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = SegmentedBg,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            BillHubTab.values().forEach { tab ->
-                                val isSelected = uiState.selectedTab == tab
-                                val tabLabel = when (tab) {
-                                    BillHubTab.UTILITIES -> "Hóa đơn"
-                                    BillHubTab.TOPUP -> "Nạp ĐT"
-                                    BillHubTab.HISTORY -> "Lịch sử"
+                    if (isDark) {
+                        CosmicTopBar(
+                            title = "Tiện ích & Nạp tiền ĐT",
+                            onBack = onBack,
+                        )
+                    } else {
+                        TopAppBar(
+                            title = {
+                                Text(
+                                    text = "Tiện ích & Nạp tiền ĐT",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 20.sp,
+                                    color = MidnightSlate,
+                                )
+                            },
+                            navigationIcon = {
+                                IconButton(onClick = onBack) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                        contentDescription = "Quay lại",
+                                        tint = MidnightSlate,
+                                    )
                                 }
-                                Surface(
-                                    onClick = { onTabSelected(tab) },
-                                    shape = RoundedCornerShape(11.dp),
-                                    color = if (isSelected) Color.White else Color.Transparent,
-                                    shadowElevation = if (isSelected) 2.dp else 0.dp,
-                                    modifier = Modifier.weight(1f),
-                                ) {
-                                    Row(
+                            },
+                            colors = TopAppBarDefaults.topAppBarColors(
+                                containerColor = Color.White,
+                            ),
+                        )
+                    }
+
+                    // Segmented Control Tab Bar
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                            .padding(bottom = 12.dp),
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (isDark) CosmicCardSolid else SegmentedBg,
+                            border = if (isDark) BorderStroke(1.dp, CosmicBorderSubtle) else null,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                BillHubTab.values().forEach { tab ->
+                                    val isSelected = uiState.selectedTab == tab
+                                    val tabLabel = when (tab) {
+                                        BillHubTab.UTILITIES -> "Hóa đơn"
+                                        BillHubTab.TOPUP -> "Nạp ĐT"
+                                        BillHubTab.HISTORY -> "Lịch sử"
+                                    }
+                                    Box(
                                         modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(vertical = 9.dp, horizontal = 6.dp),
-                                        horizontalArrangement = Arrangement.Center,
-                                        verticalAlignment = Alignment.CenterVertically,
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .then(
+                                                when {
+                                                    isDark && isSelected -> Modifier.background(ChampagneMetallicGradient)
+                                                    !isDark && isSelected -> Modifier.background(Color.White)
+                                                    else -> Modifier
+                                                },
+                                            )
+                                            .clickable { onTabSelected(tab) },
                                     ) {
-                                        Text(
-                                            text = tabLabel,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            fontSize = 13.5.sp,
-                                            color = if (isSelected) MidnightSlate else CoolGray,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                        )
-                                        if (tab == BillHubTab.UTILITIES && uiState.unpaidBills.isNotEmpty()) {
-                                            Spacer(Modifier.width(5.dp))
-                                            Surface(
-                                                shape = CircleShape,
-                                                color = UnpaidOrangeBg,
-                                            ) {
-                                                Text(
-                                                    text = "${uiState.unpaidBills.size}",
-                                                    color = UnpaidOrangeText,
-                                                    fontSize = 10.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    maxLines = 1,
-                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
-                                                )
-                                            }
-                                        } else if (tab == BillHubTab.TOPUP) {
-                                            Spacer(Modifier.width(5.dp))
-                                            Surface(
-                                                shape = RoundedCornerShape(50),
-                                                color = BadgeAmberBg,
-                                            ) {
-                                                Text(
-                                                    text = "-5%",
-                                                    color = BadgeAmberText,
-                                                    fontSize = 10.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    maxLines = 1,
-                                                    softWrap = false,
-                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
-                                                )
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 9.dp, horizontal = 6.dp),
+                                            horizontalArrangement = Arrangement.Center,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Text(
+                                                text = tabLabel,
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                fontSize = 13.5.sp,
+                                                color = when {
+                                                    isDark && isSelected -> TextOnChampagne
+                                                    isDark -> TextSecondaryDark
+                                                    isSelected -> MidnightSlate
+                                                    else -> CoolGray
+                                                },
+                                                maxLines = 1,
+                                                softWrap = false,
+                                            )
+                                            if (tab == BillHubTab.UTILITIES && uiState.unpaidBills.isNotEmpty()) {
+                                                Spacer(Modifier.width(5.dp))
+                                                Surface(
+                                                    shape = CircleShape,
+                                                    color = when {
+                                                        isDark && isSelected -> TextOnChampagne.copy(alpha = 0.22f)
+                                                        isDark -> CosmicCrimsonAlert.copy(alpha = 0.22f)
+                                                        else -> UnpaidOrangeBg
+                                                    },
+                                                ) {
+                                                    Text(
+                                                        text = "${uiState.unpaidBills.size}",
+                                                        color = when {
+                                                            isDark && isSelected -> TextOnChampagne
+                                                            isDark -> Color(0xFFFCA5A5)
+                                                            else -> UnpaidOrangeText
+                                                        },
+                                                        fontSize = 10.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        style = TextStyle(fontFeatureSettings = "tnum"),
+                                                        maxLines = 1,
+                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+                                                    )
+                                                }
+                                            } else if (tab == BillHubTab.TOPUP) {
+                                                Spacer(Modifier.width(5.dp))
+                                                Surface(
+                                                    shape = RoundedCornerShape(50),
+                                                    color = when {
+                                                        isDark && isSelected -> TextOnChampagne.copy(alpha = 0.18f)
+                                                        isDark -> ChampagneRose.copy(alpha = 0.20f)
+                                                        else -> BadgeAmberBg
+                                                    },
+                                                ) {
+                                                    Text(
+                                                        text = "-5%",
+                                                        color = when {
+                                                            isDark && isSelected -> TextOnChampagne
+                                                            isDark -> CosmicAmberGold
+                                                            else -> BadgeAmberText
+                                                        },
+                                                        fontSize = 10.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        style = TextStyle(fontFeatureSettings = "tnum"),
+                                                        maxLines = 1,
+                                                        softWrap = false,
+                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -312,69 +394,77 @@ fun BillPaymentContent(
                             }
                         }
                     }
+                    if (!isDark) {
+                        HorizontalDivider(color = CardBorder, thickness = 0.8.dp)
+                    }
                 }
-                HorizontalDivider(color = CardBorder, thickness = 0.8.dp)
-            }
-        },
-        bottomBar = {
-            if (!uiState.isLoading && uiState.selectedTab != BillHubTab.HISTORY) {
-                StickyPaymentBottomBar(
-                    activeAccount = activeAccount,
-                    onOpenAccountPicker = { showAccountSheet = true },
-                    ctaText = when (uiState.selectedTab) {
-                        BillHubTab.UTILITIES -> {
-                            val amountText = uiState.selectedBill?.let { CurrencyFormatter.formatVnd(it.amount) }
-                            if (amountText.isNullOrBlank()) "Thanh toán hóa đơn" else "Thanh toán • $amountText"
-                        }
-                        BillHubTab.TOPUP -> "Nạp ngay • ${CurrencyFormatter.formatVnd(uiState.topupFinalAmount)}"
-                        BillHubTab.HISTORY -> ""
-                    },
-                    ctaEnabled = when (uiState.selectedTab) {
-                        BillHubTab.UTILITIES -> uiState.canPay
-                        BillHubTab.TOPUP -> uiState.canTopup
-                        BillHubTab.HISTORY -> false
-                    },
-                    isSubmitting = uiState.isSubmitting,
-                    onCtaClick = {
-                        when (uiState.selectedTab) {
-                            BillHubTab.UTILITIES -> onPayBill()
-                            BillHubTab.TOPUP -> onTopup()
-                            BillHubTab.HISTORY -> Unit
-                        }
-                    },
-                )
-            }
-        },
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .background(IceGrayBg),
-        ) {
-            if (uiState.isLoading) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = RoyalNavy)
+            },
+            bottomBar = {
+                if (!uiState.isLoading && uiState.selectedTab != BillHubTab.HISTORY) {
+                    StickyPaymentFooter(
+                        activeAccount = activeAccount,
+                        onOpenAccountPicker = { showAccountSheet = true },
+                        ctaText = when (uiState.selectedTab) {
+                            BillHubTab.UTILITIES -> {
+                                val amountText = uiState.selectedBill?.let { CurrencyFormatter.formatVnd(it.amount) }
+                                if (amountText.isNullOrBlank()) "Thanh toán hóa đơn" else "Thanh toán • $amountText"
+                            }
+                            BillHubTab.TOPUP -> "Nạp ngay • ${CurrencyFormatter.formatVnd(uiState.topupFinalAmount)}"
+                            BillHubTab.HISTORY -> ""
+                        },
+                        ctaEnabled = when (uiState.selectedTab) {
+                            BillHubTab.UTILITIES -> uiState.canPay
+                            BillHubTab.TOPUP -> uiState.canTopup
+                            BillHubTab.HISTORY -> false
+                        },
+                        isSubmitting = uiState.isSubmitting,
+                        onCtaClick = {
+                            when (uiState.selectedTab) {
+                                BillHubTab.UTILITIES -> onPayBill()
+                                BillHubTab.TOPUP -> onTopup()
+                                BillHubTab.HISTORY -> Unit
+                            }
+                        },
+                        isDark = isDark,
+                    )
                 }
-            } else {
-                when (uiState.selectedTab) {
-                    BillHubTab.UTILITIES -> UtilitiesTabContent(
-                        uiState = uiState,
-                        onBillSelected = onBillSelected,
-                        onSearchCustomerCodeChanged = onSearchCustomerCodeChanged,
-                        onSearchCategoryChanged = onSearchCategoryChanged,
-                        onLookupBill = onLookupBill,
-                    )
-                    BillHubTab.TOPUP -> TopupTabContent(
-                        uiState = uiState,
-                        onTelcoSelected = onTelcoSelected,
-                        onDenominationSelected = onDenominationSelected,
-                        onPhoneNumberChanged = onPhoneNumberChanged,
-                        onFillMyPhone = onFillMyPhone,
-                    )
-                    BillHubTab.HISTORY -> HistoryTabContent(
-                        paidBills = uiState.paidBills,
-                    )
+            },
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .then(if (isDark) Modifier else Modifier.background(IceGrayBg)),
+            ) {
+                TopUpGuillocheBackdrop(isDark = isDark)
+
+                if (uiState.isLoading) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = if (isDark) ChampagneRose else RoyalNavy)
+                    }
+                } else {
+                    when (uiState.selectedTab) {
+                        BillHubTab.UTILITIES -> UtilitiesTabContent(
+                            uiState = uiState,
+                            isDark = isDark,
+                            onBillSelected = onBillSelected,
+                            onSearchCustomerCodeChanged = onSearchCustomerCodeChanged,
+                            onSearchCategoryChanged = onSearchCategoryChanged,
+                            onLookupBill = onLookupBill,
+                        )
+                        BillHubTab.TOPUP -> TopupTabContent(
+                            uiState = uiState,
+                            isDark = isDark,
+                            onTelcoSelected = onTelcoSelected,
+                            onDenominationSelected = onDenominationSelected,
+                            onPhoneNumberChanged = onPhoneNumberChanged,
+                            onFillMyPhone = onFillMyPhone,
+                        )
+                        BillHubTab.HISTORY -> HistoryTabContent(
+                            isDark = isDark,
+                            paidBills = uiState.paidBills,
+                        )
+                    }
                 }
             }
         }
@@ -384,7 +474,7 @@ fun BillPaymentContent(
     if (showAccountSheet) {
         ModalBottomSheet(
             onDismissRequest = { showAccountSheet = false },
-            containerColor = Color.White,
+            containerColor = if (isDark) CosmicCardSolid else Color.White,
             shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         ) {
             Column(
@@ -398,12 +488,12 @@ fun BillPaymentContent(
                     text = "Chọn tài khoản thanh toán nguồn",
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
-                    color = MidnightSlate,
+                    color = if (isDark) TextPrimaryDark else MidnightSlate,
                 )
                 Text(
                     text = "Chỉ tài khoản thanh toán hỗ trợ trích nợ hóa đơn tự động",
                     fontSize = 12.sp,
-                    color = CoolGray,
+                    color = if (isDark) TextSecondaryDark else CoolGray,
                 )
                 Spacer(Modifier.height(4.dp))
                 checkingAccounts.forEach { account ->
@@ -414,10 +504,20 @@ fun BillPaymentContent(
                             showAccountSheet = false
                         },
                         shape = RoundedCornerShape(16.dp),
-                        color = if (isSelected) SoftBlueTint else Color(0xFFF8FAFC),
+                        color = when {
+                            isDark && isSelected -> ChampagneRose.copy(alpha = 0.16f)
+                            isDark -> CosmicInputBg
+                            isSelected -> SoftBlueTint
+                            else -> Color(0xFFF8FAFC)
+                        },
                         border = BorderStroke(
                             width = if (isSelected) 1.5.dp else 1.dp,
-                            color = if (isSelected) RoyalNavy else CardBorder,
+                            color = when {
+                                isDark && isSelected -> CosmicBorderActive
+                                isDark -> CosmicBorderSubtle
+                                isSelected -> RoyalNavy
+                                else -> CardBorder
+                            },
                         ),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
@@ -431,13 +531,25 @@ fun BillPaymentContent(
                                 contentAlignment = Alignment.Center,
                                 modifier = Modifier
                                     .size(38.dp)
-                                    .clip(CircleShape)
-                                    .background(if (isSelected) RoyalNavy else SoftBlueTint),
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(
+                                        when {
+                                            isDark && isSelected -> ChampagneRose
+                                            isDark -> CosmicControlBg
+                                            isSelected -> RoyalNavy
+                                            else -> SoftBlueTint
+                                        },
+                                    ),
                             ) {
                                 Icon(
                                     imageVector = if (isSelected) Icons.Rounded.Check else Icons.Rounded.AccountBalanceWallet,
                                     contentDescription = null,
-                                    tint = if (isSelected) Color.White else RoyalNavy,
+                                    tint = when {
+                                        isDark && isSelected -> TextOnChampagne
+                                        isDark -> ChampagneRose
+                                        isSelected -> Color.White
+                                        else -> RoyalNavy
+                                    },
                                     modifier = Modifier.size(18.dp),
                                 )
                             }
@@ -447,19 +559,21 @@ fun BillPaymentContent(
                                     text = account.accountType.label(),
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 14.sp,
-                                    color = MidnightSlate,
+                                    color = if (isDark) TextPrimaryDark else MidnightSlate,
                                 )
                                 Text(
                                     text = account.accountNumber,
                                     fontSize = 12.sp,
-                                    color = CoolGray,
+                                    color = if (isDark) TextSecondaryDark else CoolGray,
+                                    style = TextStyle(fontFeatureSettings = "tnum"),
                                 )
                             }
                             Text(
                                 text = CurrencyFormatter.formatVnd(account.balance),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp,
-                                color = RoyalNavy,
+                                color = if (isDark) CosmicEmeraldText else RoyalNavy,
+                                style = TextStyle(fontFeatureSettings = "tnum"),
                             )
                         }
                     }
@@ -471,6 +585,7 @@ fun BillPaymentContent(
     // Smart OTP Verification Dialog
     if (uiState.showOtpDialog) {
         BillOtpDialog(
+            isDark = isDark,
             code = uiState.simulatedOtpCode,
             isVerifying = uiState.isVerifyingOtp,
             errorMessage = uiState.otpErrorMessage,
@@ -483,123 +598,29 @@ fun BillPaymentContent(
     // Digital Luxury Receipt Modal
     uiState.receipt?.let { receipt ->
         BillReceiptModal(
+            isDark = isDark,
             receipt = receipt,
             onDismiss = onDismissReceipt,
         )
     }
 }
 
-@Composable
-private fun StickyPaymentBottomBar(
-    activeAccount: Account?,
-    onOpenAccountPicker: () -> Unit,
-    ctaText: String,
-    ctaEnabled: Boolean,
-    isSubmitting: Boolean,
-    onCtaClick: () -> Unit,
-) {
-    Surface(
-        color = Color.White,
-        shadowElevation = 8.dp,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding(),
-        ) {
-            HorizontalDivider(color = CardBorder, thickness = 0.8.dp)
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                // Single-line Compact Account Selector
-                Surface(
-                    onClick = onOpenAccountPicker,
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFFF8FAFC),
-                    border = BorderStroke(1.dp, CardBorder),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.AccountBalanceWallet,
-                            contentDescription = null,
-                            tint = RoyalNavy,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        val tail = activeAccount?.accountNumber?.takeLast(4) ?: "6789"
-                        val balanceText = activeAccount?.let { CurrencyFormatter.formatVnd(it.balance) } ?: "0 ₫"
-                        Text(
-                            text = "Tài khoản thanh toán (••$tail)  |  Số dư: $balanceText",
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MidnightSlate,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Icon(
-                            imageVector = Icons.Rounded.KeyboardArrowDown,
-                            contentDescription = "Đổi tài khoản",
-                            tint = CoolGray,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
-
-                // Sticky Royal Navy CTA Button (No trailing lightning icon)
-                Button(
-                    onClick = onCtaClick,
-                    enabled = ctaEnabled,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = RoyalNavy,
-                        contentColor = Color.White,
-                        disabledContainerColor = RoyalNavy.copy(alpha = 0.35f),
-                        disabledContentColor = Color.White.copy(alpha = 0.75f),
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp),
-                ) {
-                    if (isSubmitting) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(22.dp),
-                            color = Color.White,
-                            strokeWidth = 2.dp,
-                        )
-                    } else {
-                        Text(
-                            text = ctaText,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.5.sp,
-                            color = Color.White,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
+    // Legacy StickyPaymentBottomBar moved to StickyPaymentFooter in MobileTopUpComponents.kt
 
 @Composable
 private fun UtilitiesTabContent(
     uiState: BillPaymentUiState,
+    isDark: Boolean,
     onBillSelected: (Long) -> Unit,
     onSearchCustomerCodeChanged: (String) -> Unit,
     onSearchCategoryChanged: (BillType) -> Unit,
     onLookupBill: () -> Unit,
 ) {
+    val primaryInk = if (isDark) TextPrimaryDark else MidnightSlate
+    val secondaryInk = if (isDark) TextSecondaryDark else CoolGray
+    val cardBg = if (isDark) CosmicCardSurface else Color.White
+    val cardBorder = if (isDark) CosmicBorderSubtle else CardBorder
+
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -616,13 +637,14 @@ private fun UtilitiesTabContent(
                     text = "Hóa đơn cần thanh toán",
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
-                    color = MidnightSlate,
+                    color = primaryInk,
                 )
                 Text(
                     text = "${uiState.unpaidBills.size} hóa đơn",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
-                    color = CoolGray,
+                    color = secondaryInk,
+                    style = TextStyle(fontFeatureSettings = "tnum"),
                 )
             }
         }
@@ -631,8 +653,8 @@ private fun UtilitiesTabContent(
             item {
                 Card(
                     shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    border = BorderStroke(1.dp, CardBorder),
+                    colors = CardDefaults.cardColors(containerColor = cardBg),
+                    border = BorderStroke(1.dp, cardBorder),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
@@ -645,13 +667,13 @@ private fun UtilitiesTabContent(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
                                 .size(52.dp)
-                                .clip(CircleShape)
-                                .background(SoftBlueTint),
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(if (isDark) CosmicControlBg.copy(alpha = 0.75f) else SoftBlueTint),
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Celebration,
                                 contentDescription = null,
-                                tint = RoyalNavy,
+                                tint = if (isDark) ChampagneRose else RoyalNavy,
                                 modifier = Modifier.size(26.dp),
                             )
                         }
@@ -660,12 +682,12 @@ private fun UtilitiesTabContent(
                             text = "Tuyệt vời! Không có hóa đơn nợ cước",
                             fontWeight = FontWeight.Bold,
                             fontSize = 15.sp,
-                            color = MidnightSlate,
+                            color = primaryInk,
                         )
                         Text(
                             text = "Toàn bộ tiền điện, nước và internet của bạn đã được thanh toán.",
                             fontSize = 12.sp,
-                            color = CoolGray,
+                            color = secondaryInk,
                             textAlign = TextAlign.Center,
                         )
                     }
@@ -676,17 +698,18 @@ private fun UtilitiesTabContent(
                 LuxuryBillCard(
                     bill = bill,
                     isSelected = uiState.selectedBillId == bill.id,
+                    isDark = isDark,
                     onClick = { onBillSelected(bill.id) },
                 )
             }
         }
 
-        // 2. Unified "Thanh toán hóa đơn mới" Block (4 Uniform Icons + 48dp Compact Lookup)
+        // 2. Unified "Thanh toán hóa đơn mới" Block
         item {
             Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                border = BorderStroke(1.dp, CardBorder),
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = cardBg),
+                border = BorderStroke(1.dp, cardBorder),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -694,11 +717,10 @@ private fun UtilitiesTabContent(
                         text = "Thanh toán hóa đơn mới",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = MidnightSlate,
+                        color = primaryInk,
                     )
                     Spacer(Modifier.height(12.dp))
 
-                    // 4 Uniform Icons (#EFF6FF circle + #1E3A8A icon stroke)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -707,24 +729,28 @@ private fun UtilitiesTabContent(
                             icon = Icons.Rounded.Bolt,
                             title = "Điện EVN",
                             isSelected = uiState.searchCategory == BillType.ELECTRICITY,
+                            isDark = isDark,
                             onClick = { onSearchCategoryChanged(BillType.ELECTRICITY) },
                         )
                         CategoryShortcutItem(
                             icon = Icons.Rounded.WaterDrop,
                             title = "Nước sạch",
                             isSelected = uiState.searchCategory == BillType.WATER,
+                            isDark = isDark,
                             onClick = { onSearchCategoryChanged(BillType.WATER) },
                         )
                         CategoryShortcutItem(
                             icon = Icons.Rounded.Language,
                             title = "Internet/Cáp",
                             isSelected = uiState.searchCategory == BillType.INTERNET,
+                            isDark = isDark,
                             onClick = { onSearchCategoryChanged(BillType.INTERNET) },
                         )
                         CategoryShortcutItem(
                             icon = Icons.Rounded.School,
                             title = "Học phí",
                             isSelected = uiState.searchCategory == BillType.PHONE,
+                            isDark = isDark,
                             onClick = { onSearchCategoryChanged(BillType.PHONE) },
                         )
                     }
@@ -739,18 +765,22 @@ private fun UtilitiesTabContent(
                     }
                     val hasCode = uiState.searchCustomerCode.isNotBlank()
 
-                    // Compact 48dp Input + Lookup Button
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFFF8FAFC),
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (isDark) CosmicInputBg else Color(0xFFF8FAFC),
                             border = BorderStroke(
                                 width = 1.dp,
-                                color = if (hasCode) RoyalNavy else Color(0xFFCBD5E1),
+                                color = when {
+                                    isDark && hasCode -> ChampagneRose.copy(alpha = 0.70f)
+                                    isDark -> ChampagneRose.copy(alpha = 0.25f)
+                                    hasCode -> RoyalNavy
+                                    else -> Color(0xFFCBD5E1)
+                                },
                             ),
                             modifier = Modifier
                                 .weight(1f)
@@ -765,7 +795,7 @@ private fun UtilitiesTabContent(
                                 Icon(
                                     imageVector = Icons.Rounded.Search,
                                     contentDescription = null,
-                                    tint = CoolGray,
+                                    tint = if (isDark) ChampagneRose else CoolGray,
                                     modifier = Modifier.size(18.dp),
                                 )
                                 Spacer(Modifier.width(8.dp))
@@ -777,7 +807,7 @@ private fun UtilitiesTabContent(
                                         Text(
                                             text = dynamicHint,
                                             fontSize = 13.sp,
-                                            color = CoolGray,
+                                            color = if (isDark) TextPlaceholderDark else CoolGray,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
@@ -789,9 +819,9 @@ private fun UtilitiesTabContent(
                                         textStyle = TextStyle(
                                             fontSize = 13.5.sp,
                                             fontWeight = FontWeight.Medium,
-                                            color = MidnightSlate,
+                                            color = primaryInk,
                                         ),
-                                        cursorBrush = SolidColor(RoyalNavy),
+                                        cursorBrush = SolidColor(if (isDark) ChampagneMetallicStart else RoyalNavy),
                                         modifier = Modifier.fillMaxWidth(),
                                     )
                                 }
@@ -801,20 +831,30 @@ private fun UtilitiesTabContent(
                         Button(
                             onClick = onLookupBill,
                             enabled = !uiState.isSearchingBill && hasCode,
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(14.dp),
                             contentPadding = PaddingValues(horizontal = 16.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = if (hasCode) RoyalNavy else SoftBlueTint,
-                                contentColor = if (hasCode) Color.White else RoyalNavy,
-                                disabledContainerColor = SoftBlueTint,
-                                disabledContentColor = RoyalNavy,
+                                containerColor = when {
+                                    isDark && hasCode -> ChampagneMetallicStart
+                                    isDark -> CosmicControlBg
+                                    hasCode -> RoyalNavy
+                                    else -> SoftBlueTint
+                                },
+                                contentColor = when {
+                                    isDark && hasCode -> TextOnChampagne
+                                    isDark -> TextSecondaryDark
+                                    hasCode -> Color.White
+                                    else -> RoyalNavy
+                                },
+                                disabledContainerColor = if (isDark) CosmicControlBg else SoftBlueTint,
+                                disabledContentColor = if (isDark) TextSecondaryDark else RoyalNavy,
                             ),
                             modifier = Modifier.height(48.dp),
                         ) {
                             if (uiState.isSearchingBill) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(18.dp),
-                                    color = RoyalNavy,
+                                    color = if (isDark) TextOnChampagne else RoyalNavy,
                                     strokeWidth = 2.dp,
                                 )
                             } else {
@@ -835,6 +875,7 @@ private fun UtilitiesTabContent(
 @Composable
 private fun TopupTabContent(
     uiState: BillPaymentUiState,
+    isDark: Boolean,
     onTelcoSelected: (Int) -> Unit,
     onDenominationSelected: (Long) -> Unit,
     onPhoneNumberChanged: (String) -> Unit,
@@ -842,299 +883,56 @@ private fun TopupTabContent(
 ) {
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
-        // VIP Cashback Banner
         item {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(
-                        Brush.linearGradient(
-                            listOf(RoyalNavy, Color(0xFF2563EB))
-                        )
-                    )
-                    .padding(16.dp),
-            ) {
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.CardGiftcard,
-                            contentDescription = null,
-                            tint = Color(0xFFFDE68A),
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = "ĐẶC QUYỀN VIP TOPUP",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFFFDE68A),
-                        )
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "Nạp điện thoại siêu tốc • Hoàn tiền đến 5%",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp,
-                        color = Color.White,
-                    )
-                    Text(
-                        text = "Chiết khấu trừ trực tiếp vào số tiền thanh toán.",
-                        fontSize = 11.5.sp,
-                        color = Color.White.copy(alpha = 0.85f),
-                    )
-                }
-            }
+            TopUpVipBanner(isDark = isDark)
         }
 
-        // Phone Number Input Card
         item {
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                border = BorderStroke(1.dp, CardBorder),
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = "SỐ ĐIỆN THOẠI NHẬN TIỀN",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = CoolGray,
-                        )
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = SoftBlueTint,
-                            modifier = Modifier.clickable(onClick = onFillMyPhone),
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.PhoneAndroid,
-                                    contentDescription = null,
-                                    tint = RoyalNavy,
-                                    modifier = Modifier.size(13.dp),
-                                )
-                                Text(
-                                    text = "SĐT của tôi",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = RoyalNavy,
-                                )
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = uiState.phoneNumber,
-                        onValueChange = onPhoneNumberChanged,
-                        placeholder = { Text("09xx xxx xxx", color = CoolGray) },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = RoyalNavy,
-                            unfocusedBorderColor = CardBorder,
-                            focusedTextColor = MidnightSlate,
-                            unfocusedTextColor = MidnightSlate,
-                        ),
-                    )
-                    if (uiState.phoneErrorMessage != null) {
-                        Text(
-                            text = uiState.phoneErrorMessage,
-                            color = MaterialTheme.colorScheme.error,
-                            fontSize = 11.sp,
-                            modifier = Modifier.padding(top = 4.dp),
-                        )
-                    }
-                }
-            }
-        }
-
-        // Select Telco Provider
-        item {
-            Text(
-                text = "Chọn nhà mạng viễn thông",
-                fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
-                color = MidnightSlate,
+            PhoneInputCard(
+                phoneNumber = uiState.phoneNumber,
+                phoneErrorMessage = uiState.phoneErrorMessage,
+                onPhoneNumberChanged = onPhoneNumberChanged,
+                onFillMyPhone = onFillMyPhone,
+                isDark = isDark,
             )
-            Spacer(Modifier.height(8.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(uiState.telcoProviders.indices.toList()) { index ->
-                    val telco = uiState.telcoProviders[index]
-                    val isSelected = index == uiState.selectedTelcoIndex
-                    val (monogram, brandColor) = telcoBrandVisuals(telco.shortName)
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = if (isSelected) SoftBlueTint else Color.White,
-                        border = BorderStroke(
-                            if (isSelected) 1.5.dp else 1.dp,
-                            if (isSelected) RoyalNavy else CardBorder,
-                        ),
-                        modifier = Modifier
-                            .width(128.dp)
-                            .clickable { onTelcoSelected(index) },
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(vertical = 12.dp, horizontal = 10.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .background(brandColor.copy(alpha = 0.14f)),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = monogram,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = brandColor,
-                                )
-                            }
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                text = telco.shortName,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
-                                color = MidnightSlate,
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = BadgeAmberBg,
-                            ) {
-                                Text(
-                                    text = telco.discountLabel,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = BadgeAmberText,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                )
-                            }
-                        }
-                    }
-                }
-            }
         }
 
-        // Denominations Grid
         item {
-            Text(
-                text = "Chọn mệnh giá nạp",
-                fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
-                color = MidnightSlate,
+            CarrierSelectorRow(
+                telcoProviders = uiState.telcoProviders,
+                selectedTelcoIndex = uiState.selectedTelcoIndex,
+                onTelcoSelected = onTelcoSelected,
+                isDark = isDark,
             )
-            Spacer(Modifier.height(8.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                val chunked = uiState.denominationPresets.chunked(3)
-                chunked.forEach { rowItems ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        rowItems.forEach { denom ->
-                            val isSelected = uiState.selectedDenomination == denom
-                            val discount = (denom * uiState.selectedTelco.discountPercent).toLong()
-                            val payAmount = denom - discount
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (isSelected) SoftBlueTint else Color.White,
-                                border = BorderStroke(
-                                    if (isSelected) 1.5.dp else 1.dp,
-                                    if (isSelected) RoyalNavy else CardBorder,
-                                ),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clickable { onDenominationSelected(denom) },
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(vertical = 12.dp, horizontal = 6.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                ) {
-                                    Text(
-                                        text = CurrencyFormatter.formatVnd(denom),
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 13.5.sp,
-                                        color = if (isSelected) RoyalNavy else MidnightSlate,
-                                    )
-                                    Text(
-                                        text = "Trả: ${CurrencyFormatter.formatVnd(payAmount)}",
-                                        fontSize = 10.sp,
-                                        color = CoolGray,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
         }
 
-        // Price Summary
         item {
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                border = BorderStroke(1.dp, CardBorder),
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text("Mệnh giá gốc:", fontSize = 13.sp, color = CoolGray)
-                        Text(CurrencyFormatter.formatVnd(uiState.selectedDenomination), fontSize = 13.sp, color = MidnightSlate)
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text("Chiết khấu hoàn tiền:", fontSize = 13.sp, color = Color(0xFF059669))
-                        Text(
-                            "-${CurrencyFormatter.formatVnd(uiState.topupDiscountAmount)} (${uiState.selectedTelco.discountLabel})",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF059669),
-                        )
-                    }
-                    HorizontalDivider(Modifier.padding(vertical = 10.dp), color = CardBorder)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("TỔNG TIỀN THANH TOÁN:", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = MidnightSlate)
-                        Text(
-                            text = CurrencyFormatter.formatVnd(uiState.topupFinalAmount),
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 17.sp,
-                            color = RoyalNavy,
-                        )
-                    }
-                }
-            }
+            DenominationGrid(
+                denominations = uiState.denominationPresets,
+                selectedDenomination = uiState.selectedDenomination,
+                discountPercent = uiState.selectedTelco.discountPercent,
+                onDenominationSelected = onDenominationSelected,
+                isDark = isDark,
+            )
         }
+
+        item { Spacer(Modifier.height(8.dp)) }
     }
 }
 
 @Composable
-private fun HistoryTabContent(paidBills: List<Bill>) {
+private fun HistoryTabContent(
+    isDark: Boolean,
+    paidBills: List<Bill>,
+) {
+    val primaryInk = if (isDark) TextPrimaryDark else MidnightSlate
+    val secondaryInk = if (isDark) TextSecondaryDark else CoolGray
+    val cardBg = if (isDark) CosmicCardSurface else Color.White
+    val cardBorder = if (isDark) CosmicBorderSubtle else CardBorder
+
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -1145,15 +943,15 @@ private fun HistoryTabContent(paidBills: List<Bill>) {
                 text = "Lịch sử hóa đơn đã thanh toán",
                 fontWeight = FontWeight.Bold,
                 fontSize = 16.sp,
-                color = MidnightSlate,
+                color = primaryInk,
             )
         }
         if (paidBills.isEmpty()) {
             item {
                 Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    border = BorderStroke(1.dp, CardBorder),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = cardBg),
+                    border = BorderStroke(1.dp, cardBorder),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
@@ -1166,13 +964,13 @@ private fun HistoryTabContent(paidBills: List<Bill>) {
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
                                 .size(56.dp)
-                                .clip(CircleShape)
-                                .background(SoftBlueTint),
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(if (isDark) CosmicControlBg.copy(alpha = 0.75f) else SoftBlueTint),
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.ReceiptLong,
                                 contentDescription = null,
-                                tint = RoyalNavy,
+                                tint = if (isDark) ChampagneRose else RoyalNavy,
                                 modifier = Modifier.size(28.dp),
                             )
                         }
@@ -1181,12 +979,12 @@ private fun HistoryTabContent(paidBills: List<Bill>) {
                             text = "Chưa có giao dịch hóa đơn nào",
                             fontWeight = FontWeight.Bold,
                             fontSize = 15.sp,
-                            color = MidnightSlate,
+                            color = primaryInk,
                         )
                         Text(
                             text = "Các hóa đơn đã thanh toán thành công sẽ hiển thị ở đây.",
                             fontSize = 12.sp,
-                            color = CoolGray,
+                            color = secondaryInk,
                         )
                     }
                 }
@@ -1194,9 +992,9 @@ private fun HistoryTabContent(paidBills: List<Bill>) {
         } else {
             items(paidBills, key = { "paid-${it.id}" }) { bill ->
                 Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    border = BorderStroke(1.dp, CardBorder),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = cardBg),
+                    border = BorderStroke(1.dp, cardBorder),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
@@ -1205,19 +1003,23 @@ private fun HistoryTabContent(paidBills: List<Bill>) {
                             .padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        val (billIcon, billTint, billBg) = billTypeVisuals(bill.billType)
+                        val (billIcon, billTint, billBg) = billTypeVisuals(bill.billType, isDark)
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(billBg),
+                                .size(42.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(billBg)
+                                .then(
+                                    if (isDark) Modifier.border(1.dp, CosmicBorderSubtle, RoundedCornerShape(12.dp))
+                                    else Modifier,
+                                ),
                         ) {
                             Icon(
                                 imageVector = billIcon,
                                 contentDescription = null,
                                 tint = billTint,
-                                modifier = Modifier.size(22.dp),
+                                modifier = Modifier.size(20.dp),
                             )
                         }
                         Spacer(Modifier.width(12.dp))
@@ -1226,19 +1028,21 @@ private fun HistoryTabContent(paidBills: List<Bill>) {
                                 text = bill.provider,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp,
-                                color = MidnightSlate,
+                                color = primaryInk,
                             )
                             Text(
                                 text = "Đã thanh toán: ${bill.paidAt?.let(::formatDate) ?: "Thành công"}",
                                 fontSize = 11.sp,
-                                color = CoolGray,
+                                color = secondaryInk,
+                                style = TextStyle(fontFeatureSettings = "tnum"),
                             )
                         }
                         Text(
                             text = CurrencyFormatter.formatVnd(bill.amount),
                             fontWeight = FontWeight.Bold,
                             fontSize = 15.sp,
-                            color = MidnightSlate,
+                            color = if (isDark) ChampagneMetallicStart else MidnightSlate,
+                            style = TextStyle(fontFeatureSettings = "tnum"),
                         )
                     }
                 }
@@ -1252,6 +1056,7 @@ private fun CategoryShortcutItem(
     icon: ImageVector,
     title: String,
     isSelected: Boolean,
+    isDark: Boolean,
     onClick: () -> Unit,
 ) {
     Column(
@@ -1261,23 +1066,33 @@ private fun CategoryShortcutItem(
             .clickable(onClick = onClick)
             .padding(4.dp),
     ) {
-        // Uniform circle #EFF6FF & icon stroke #1E3A8A across all 4 items
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(46.dp)
-                .clip(CircleShape)
-                .background(SoftBlueTint)
+                .clip(RoundedCornerShape(14.dp))
+                .background(
+                    when {
+                        isDark && isSelected -> ChampagneRose.copy(alpha = 0.22f)
+                        isDark -> CosmicControlBg.copy(alpha = 0.75f)
+                        else -> SoftBlueTint
+                    },
+                )
                 .border(
-                    width = if (isSelected) 1.5.dp else 0.8.dp,
-                    color = if (isSelected) RoyalNavy else Color(0xFFDBEAFE),
-                    shape = CircleShape,
+                    width = if (isSelected) 1.5.dp else 1.dp,
+                    color = when {
+                        isDark && isSelected -> CosmicBorderActive
+                        isDark -> CosmicBorderSubtle
+                        isSelected -> RoyalNavy
+                        else -> Color(0xFFDBEAFE)
+                    },
+                    shape = RoundedCornerShape(14.dp),
                 ),
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = title,
-                tint = RoyalNavy,
+                tint = if (isDark) (if (isSelected) ChampagneMetallicStart else ChampagneRose) else RoyalNavy,
                 modifier = Modifier.size(21.dp),
             )
         }
@@ -1286,7 +1101,12 @@ private fun CategoryShortcutItem(
             text = title,
             fontSize = 11.sp,
             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-            color = if (isSelected) RoyalNavy else MidnightSlate,
+            color = when {
+                isDark && isSelected -> ChampagneRose
+                isDark -> TextSecondaryDark
+                isSelected -> RoyalNavy
+                else -> MidnightSlate
+            },
         )
     }
 }
@@ -1295,17 +1115,28 @@ private fun CategoryShortcutItem(
 private fun LuxuryBillCard(
     bill: Bill,
     isSelected: Boolean,
+    isDark: Boolean,
     onClick: () -> Unit,
 ) {
     val customerCode = remember(bill.id, bill.provider, bill.billType) {
         customerCodeForBill(bill)
     }
+    val primaryInk = if (isDark) TextPrimaryDark else MidnightSlate
+    val secondaryInk = if (isDark) TextSecondaryDark else CoolGray
+
     Card(
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(
+            containerColor = if (isDark) CosmicCardSurface else Color.White,
+        ),
         border = BorderStroke(
             width = if (isSelected) 1.5.dp else 1.dp,
-            color = if (isSelected) RoyalNavy else CardBorder,
+            color = when {
+                isDark && isSelected -> CosmicBorderActive
+                isDark -> CosmicBorderSubtle
+                isSelected -> RoyalNavy
+                else -> CardBorder
+            },
         ),
         modifier = Modifier
             .fillMaxWidth()
@@ -1321,13 +1152,17 @@ private fun LuxuryBillCard(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.weight(1f),
                 ) {
-                    val (billIcon, billTint, billBg) = billTypeVisuals(bill.billType)
+                    val (billIcon, billTint, billBg) = billTypeVisuals(bill.billType, isDark)
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .size(42.dp)
-                            .clip(CircleShape)
-                            .background(billBg),
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(billBg)
+                            .then(
+                                if (isDark) Modifier.border(1.dp, CosmicBorderSubtle, RoundedCornerShape(12.dp))
+                                else Modifier,
+                            ),
                     ) {
                         Icon(
                             imageVector = billIcon,
@@ -1342,37 +1177,43 @@ private fun LuxuryBillCard(
                             text = bill.provider,
                             fontWeight = FontWeight.Bold,
                             fontSize = 15.sp,
-                            color = MidnightSlate,
+                            color = primaryInk,
                         )
                         Text(
                             text = "${bill.provider.substringBefore(" •")} • $customerCode",
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Medium,
-                            color = CoolGray,
+                            color = secondaryInk,
+                            style = TextStyle(fontFeatureSettings = "tnum"),
                         )
                         Text(
                             text = "Hạn đóng: ${formatDate(bill.dueDate)}",
                             fontSize = 11.sp,
-                            color = CoolGray,
+                            color = secondaryInk,
+                            style = TextStyle(fontFeatureSettings = "tnum"),
                         )
                     }
                 }
                 Spacer(Modifier.width(8.dp))
                 Surface(
                     shape = RoundedCornerShape(50),
-                    color = UnpaidOrangeBg,
+                    color = if (isDark) CosmicCrimsonAlert.copy(alpha = 0.20f) else UnpaidOrangeBg,
+                    border = if (isDark) BorderStroke(0.8.dp, CosmicCrimsonAlert.copy(alpha = 0.4f)) else null,
                 ) {
                     Text(
                         text = "CHƯA ĐÓNG",
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
-                        color = UnpaidOrangeText,
+                        color = if (isDark) Color(0xFFFCA5A5) else UnpaidOrangeText,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                     )
                 }
             }
 
-            HorizontalDivider(Modifier.padding(vertical = 12.dp), color = CardBorder)
+            HorizontalDivider(
+                Modifier.padding(vertical = 12.dp),
+                color = if (isDark) Color.White.copy(alpha = 0.06f) else CardBorder,
+            )
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1382,13 +1223,19 @@ private fun LuxuryBillCard(
                 Text(
                     text = "Số tiền cước:",
                     fontSize = 12.5.sp,
-                    color = CoolGray,
+                    color = secondaryInk,
                 )
                 Text(
                     text = CurrencyFormatter.formatVnd(bill.amount),
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 17.sp,
-                    color = if (isSelected) RoyalNavy else MidnightSlate,
+                    color = when {
+                        isDark && isSelected -> ChampagneMetallicStart
+                        isDark -> TextPrimaryDark
+                        isSelected -> RoyalNavy
+                        else -> MidnightSlate
+                    },
+                    style = TextStyle(fontFeatureSettings = "tnum"),
                 )
             }
         }
@@ -1409,6 +1256,7 @@ private fun customerCodeForBill(bill: Bill): String {
 
 @Composable
 private fun BillOtpDialog(
+    isDark: Boolean,
     code: String,
     isVerifying: Boolean,
     errorMessage: String?,
@@ -1417,10 +1265,12 @@ private fun BillOtpDialog(
     onDismiss: () -> Unit,
 ) {
     var otpInput by remember { mutableStateOf("") }
+    val primaryInk = if (isDark) TextPrimaryDark else MidnightSlate
+    val secondaryInk = if (isDark) TextSecondaryDark else CoolGray
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color.White,
+        containerColor = if (isDark) CosmicCardSolid else Color.White,
         title = {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                 Box(
@@ -1428,12 +1278,15 @@ private fun BillOtpDialog(
                     modifier = Modifier
                         .size(54.dp)
                         .clip(CircleShape)
-                        .background(SoftBlueTint),
+                        .background(if (isDark) CosmicControlBg else SoftBlueTint)
+                        .then(
+                            if (isDark) Modifier.border(1.dp, CosmicBorderSubtle, CircleShape) else Modifier,
+                        ),
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Shield,
                         contentDescription = null,
-                        tint = RoyalNavy,
+                        tint = if (isDark) ChampagneRose else RoyalNavy,
                         modifier = Modifier.size(26.dp),
                     )
                 }
@@ -1442,20 +1295,21 @@ private fun BillOtpDialog(
                     text = "Xác thực Smart OTP 2FA",
                     fontWeight = FontWeight.Bold,
                     fontSize = 18.sp,
-                    color = MidnightSlate,
+                    color = primaryInk,
                 )
                 Text(
                     text = "Mã xác thực giao dịch an toàn",
                     fontSize = 12.sp,
-                    color = CoolGray,
+                    color = secondaryInk,
                 )
             }
         },
         text = {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = RoyalNavy,
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (isDark) CosmicControlBg else RoyalNavy,
+                    border = if (isDark) BorderStroke(1.dp, CosmicBorderActive) else null,
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { otpInput = code },
@@ -1468,7 +1322,7 @@ private fun BillOtpDialog(
                             text = "MÃ XÁC THỰC SIMULATOR (CHẠM ĐỂ ĐIỀN)",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFFBFDBFE),
+                            color = if (isDark) ChampagneRose else Color(0xFFBFDBFE),
                         )
                         Text(
                             text = code,
@@ -1490,17 +1344,21 @@ private fun BillOtpDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = RoyalNavy,
-                        unfocusedBorderColor = CardBorder,
-                    ),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = if (isDark) {
+                        cosmicOutlinedTextFieldColors()
+                    } else {
+                        OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = RoyalNavy,
+                            unfocusedBorderColor = CardBorder,
+                        )
+                    },
                 )
 
                 if (errorMessage != null) {
                     Text(
                         text = errorMessage,
-                        color = MaterialTheme.colorScheme.error,
+                        color = CosmicCrimsonAlert,
                         fontSize = 12.sp,
                         modifier = Modifier.padding(top = 6.dp),
                     )
@@ -1511,19 +1369,22 @@ private fun BillOtpDialog(
             Button(
                 onClick = { onVerify(otpInput.ifBlank { code }) },
                 enabled = !isVerifying,
-                colors = ButtonDefaults.buttonColors(containerColor = RoyalNavy),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (isDark) ChampagneMetallicStart else RoyalNavy,
+                    contentColor = if (isDark) TextOnChampagne else Color.White,
+                ),
                 shape = RoundedCornerShape(12.dp),
             ) {
                 if (isVerifying) {
-                    CircularProgressIndicator(Modifier.size(18.dp), color = Color.White)
+                    CircularProgressIndicator(Modifier.size(18.dp), color = if (isDark) TextOnChampagne else Color.White)
                 } else {
-                    Text("Xác nhận", fontWeight = FontWeight.Bold, color = Color.White)
+                    Text("Xác nhận", fontWeight = FontWeight.Bold)
                 }
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Hủy", color = CoolGray)
+                Text("Hủy", color = secondaryInk)
             }
         },
     )
@@ -1531,20 +1392,27 @@ private fun BillOtpDialog(
 
 @Composable
 private fun BillReceiptModal(
+    isDark: Boolean,
     receipt: BillReceiptData,
     onDismiss: () -> Unit,
 ) {
+    val primaryInk = if (isDark) TextPrimaryDark else MidnightSlate
+    val secondaryInk = if (isDark) TextSecondaryDark else CoolGray
+
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color.White,
+        containerColor = if (isDark) CosmicCardSolid else Color.White,
         confirmButton = {
             Button(
                 onClick = onDismiss,
-                colors = ButtonDefaults.buttonColors(containerColor = RoyalNavy),
-                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (isDark) ChampagneMetallicStart else RoyalNavy,
+                    contentColor = if (isDark) TextOnChampagne else Color.White,
+                ),
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text("Hoàn tất", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color.White)
+                Text("Hoàn tất", fontWeight = FontWeight.Bold, fontSize = 15.sp)
             }
         },
         title = {
@@ -1557,12 +1425,16 @@ private fun BillReceiptModal(
                     modifier = Modifier
                         .size(60.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFFD1FAE5)),
+                        .background(if (isDark) CosmicEmeraldBg else Color(0xFFD1FAE5))
+                        .then(
+                            if (isDark) Modifier.border(1.dp, CosmicEmeraldText.copy(alpha = 0.4f), CircleShape)
+                            else Modifier,
+                        ),
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Check,
                         contentDescription = null,
-                        tint = Color(0xFF065F46),
+                        tint = if (isDark) CosmicEmeraldText else Color(0xFF065F46),
                         modifier = Modifier.size(30.dp),
                     )
                 }
@@ -1571,20 +1443,23 @@ private fun BillReceiptModal(
                     text = receipt.title,
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 18.sp,
-                    color = MidnightSlate,
+                    color = primaryInk,
                 )
                 Text(
                     text = "Mã tham chiếu: ${receipt.referenceCode}",
                     fontSize = 11.sp,
-                    color = CoolGray,
+                    color = secondaryInk,
+                    style = TextStyle(fontFeatureSettings = "tnum"),
                 )
             }
         },
         text = {
             Card(
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFFF8FAFC)),
-                border = BorderStroke(1.dp, CardBorder),
+                colors = CardDefaults.cardColors(
+                    containerColor = if (isDark) CosmicInputBg else Color(0xFFF8FAFC),
+                ),
+                border = BorderStroke(1.dp, if (isDark) CosmicBorderSubtle else CardBorder),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -1592,53 +1467,82 @@ private fun BillReceiptModal(
                         text = "SỐ TIỀN THANH TOÁN",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = CoolGray,
+                        color = secondaryInk,
                     )
                     Text(
                         text = CurrencyFormatter.formatVnd(receipt.finalAmount),
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 22.sp,
-                        color = RoyalNavy,
+                        color = if (isDark) ChampagneMetallicStart else RoyalNavy,
+                        style = TextStyle(fontFeatureSettings = "tnum"),
                     )
                     if (receipt.discountAmount > 0L) {
                         Text(
                             text = "Đã hoàn tiền VIP: -${CurrencyFormatter.formatVnd(receipt.discountAmount)}",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF059669),
+                            color = if (isDark) CosmicEmeraldText else Color(0xFF059669),
+                            style = TextStyle(fontFeatureSettings = "tnum"),
                         )
                     }
 
-                    HorizontalDivider(Modifier.padding(vertical = 10.dp), color = CardBorder)
+                    HorizontalDivider(
+                        Modifier.padding(vertical = 10.dp),
+                        color = if (isDark) Color.White.copy(alpha = 0.08f) else CardBorder,
+                    )
 
-                    ReceiptDetailRow("Dịch vụ:", receipt.subtitle)
-                    ReceiptDetailRow("Tài khoản trích nợ:", receipt.fromAccountNumber)
-                    ReceiptDetailRow("Số dư khả dụng mới:", CurrencyFormatter.formatVnd(receipt.newBalance))
-                    ReceiptDetailRow("Thời gian:", formatDate(receipt.timestamp))
-                    ReceiptDetailRow("Bảo chứng giao dịch:", "MEbanking Verified")
+                    ReceiptDetailRow("Dịch vụ:", receipt.subtitle, isDark)
+                    ReceiptDetailRow("Tài khoản trích nợ:", receipt.fromAccountNumber, isDark)
+                    ReceiptDetailRow("Số dư khả dụng mới:", CurrencyFormatter.formatVnd(receipt.newBalance), isDark)
+                    ReceiptDetailRow("Thời gian:", formatDate(receipt.timestamp), isDark)
+                    ReceiptDetailRow("Bảo chứng giao dịch:", "MEbanking Verified", isDark)
                 }
             }
         },
     )
 }
 
-private fun billTypeVisuals(type: BillType): Triple<ImageVector, Color, Color> = when (type) {
-    BillType.ELECTRICITY -> Triple(Icons.Rounded.Bolt, RoyalNavy, SoftBlueTint)
-    BillType.WATER -> Triple(Icons.Rounded.WaterDrop, RoyalNavy, SoftBlueTint)
-    BillType.INTERNET -> Triple(Icons.Rounded.Language, RoyalNavy, SoftBlueTint)
-    BillType.PHONE -> Triple(Icons.Rounded.PhoneAndroid, RoyalNavy, SoftBlueTint)
+private fun billTypeVisuals(type: BillType, isDark: Boolean = false): Triple<ImageVector, Color, Color> {
+    val bg = if (isDark) CosmicControlBg.copy(alpha = 0.75f) else SoftBlueTint
+    val tint = if (isDark) {
+        when (type) {
+            BillType.ELECTRICITY -> CosmicAmberGold
+            BillType.WATER -> ChampagneRose
+            BillType.INTERNET -> ChampagneMetallicStart
+            BillType.PHONE -> CosmicEmeraldText
+        }
+    } else {
+        RoyalNavy
+    }
+    val icon = when (type) {
+        BillType.ELECTRICITY -> Icons.Rounded.Bolt
+        BillType.WATER -> Icons.Rounded.WaterDrop
+        BillType.INTERNET -> Icons.Rounded.Language
+        BillType.PHONE -> Icons.Rounded.PhoneAndroid
+    }
+    return Triple(icon, tint, bg)
 }
 
 @Composable
-private fun ReceiptDetailRow(label: String, value: String) {
+private fun ReceiptDetailRow(label: String, value: String, isDark: Boolean = false) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 3.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(text = label, fontSize = 11.sp, color = CoolGray)
-        Text(text = value, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = MidnightSlate)
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            color = if (isDark) TextSecondaryDark else CoolGray,
+        )
+        Text(
+            text = value,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (isDark) TextPrimaryDark else MidnightSlate,
+            style = TextStyle(fontFeatureSettings = "tnum"),
+        )
     }
 }
 
@@ -1648,12 +1552,4 @@ private fun formatDate(timestamp: Long): String {
         cal.set(Calendar.YEAR, 2026)
     }
     return SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.forLanguageTag("vi-VN")).format(cal.time)
-}
-
-private fun telcoBrandVisuals(shortName: String): Pair<String, Color> = when {
-    shortName.contains("VIETTEL", ignoreCase = true) -> "VT" to Color(0xFFEE0033)
-    shortName.contains("MOBI", ignoreCase = true) -> "MF" to Color(0xFF0068B7)
-    shortName.contains("VINA", ignoreCase = true) -> "VN" to Color(0xFF0095D9)
-    shortName.contains("VIETNAMOBILE", ignoreCase = true) -> "VM" to Color(0xFFFF6B00)
-    else -> shortName.take(2).uppercase() to RoyalNavy
 }

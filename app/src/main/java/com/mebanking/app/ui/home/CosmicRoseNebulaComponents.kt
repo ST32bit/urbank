@@ -71,142 +71,26 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mebanking.app.domain.util.CurrencyFormatter
+import com.mebanking.app.ui.theme.CosmicCardSolid
+import com.mebanking.app.ui.theme.CosmicControlBg
+import com.mebanking.app.ui.theme.CosmicNavBarSurface
+import com.mebanking.app.ui.theme.CosmicViolet
+import com.mebanking.app.ui.theme.HairlineBorder
+import com.mebanking.app.ui.theme.IncomeEmerald
+import com.mebanking.app.ui.theme.NebulaAccentGradient
+import com.mebanking.app.ui.theme.SpaceNavyTop
+import com.mebanking.app.ui.theme.StellarAmber
+import com.mebanking.app.ui.theme.SunsetGlow
+import com.mebanking.app.ui.theme.TextSecondary
+import com.mebanking.app.ui.theme.UniverseBackground
+import com.mebanking.app.ui.theme.UniverseGlassCard
 import java.util.Calendar
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 
-private val CosmicVoid = Color(0xFF05070E)
-private val NebulaCardBg = Color(0xFF0B0F1D).copy(alpha = 0.78f)
-private val RoseBronze = Color(0xFFE08E6D)
-private val NebulaCopper = Color(0xFFC26D53)
-private val NebulaGold = Color(0xFFFBBF24)
-private val NebulaGoldCream = Color(0xFFFDE68A)
-private val GalaxySky = Color(0xFF38BDF8)
+private val AmberGoldLight = Color(0xFFFDE68A)
 
-private data class StarSpec(
-    val xFrac: Float,
-    val yFrac: Float,
-    val radiusDp: Float,
-    val alpha: Float,
-    val isCool: Boolean,
-    val hasGlow: Boolean,
-)
-
-/**
- * Soft, muted Cosmic Rose-Nebula backdrop with 3 radial nebula clouds and ~70 stardust particles.
- */
 @Composable
 fun CosmicNebulaBackdrop(modifier: Modifier = Modifier) {
-    val stars = remember {
-        List(72) { i ->
-            val seed1 = ((i * 73 + 19) % 100) / 100f
-            val seed2 = ((i * 137 + 43) % 100) / 100f
-            val seed3 = ((i * 53 + 7) % 100) / 100f
-            StarSpec(
-                xFrac = seed1,
-                yFrac = seed2,
-                radiusDp = 0.75f + seed3 * 1.15f,
-                alpha = 0.14f + seed3 * 0.36f, // muted stardust
-                isCool = i % 3 == 0,
-                hasGlow = i % 11 == 0,
-            )
-        }
-    }
-
-    Canvas(
-        modifier = modifier
-            .fillMaxSize()
-            .background(CosmicVoid),
-    ) {
-        val w = size.width
-        val h = size.height
-
-        // 1. Galaxy Blue nebula at top & bottom (muted)
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    Color(0xFF1E3A8A).copy(alpha = 0.24f),
-                    Color(0xFF38BDF8).copy(alpha = 0.08f),
-                    Color.Transparent,
-                ),
-                center = Offset(w * 0.82f, h * 0.08f),
-                radius = w * 0.75f,
-            ),
-            center = Offset(w * 0.82f, h * 0.08f),
-            radius = w * 0.75f,
-        )
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    Color(0xFF1E3A8A).copy(alpha = 0.22f),
-                    Color(0xFF38BDF8).copy(alpha = 0.07f),
-                    Color.Transparent,
-                ),
-                center = Offset(w * 0.22f, h * 0.90f),
-                radius = w * 0.72f,
-            ),
-            center = Offset(w * 0.22f, h * 0.90f),
-            radius = w * 0.72f,
-        )
-
-        // 2. Mist Purple nebula on the left (muted)
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    Color(0xFF581C87).copy(alpha = 0.17f),
-                    Color.Transparent,
-                ),
-                center = Offset(w * 0.12f, h * 0.42f),
-                radius = w * 0.65f,
-            ),
-            center = Offset(w * 0.12f, h * 0.42f),
-            radius = w * 0.65f,
-        )
-
-        // 3. Rose-Amber diagonal nebula across the center (muted)
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    Color(0xFFC26D53).copy(alpha = 0.18f),
-                    Color(0xFF6D3B7E).copy(alpha = 0.10f),
-                    Color.Transparent,
-                ),
-                center = Offset(w * 0.58f, h * 0.50f),
-                radius = w * 0.82f,
-            ),
-            center = Offset(w * 0.58f, h * 0.50f),
-            radius = w * 0.82f,
-        )
-
-        // 4. Stardust particles
-        for (star in stars) {
-            val pos = Offset(star.xFrac * w, star.yFrac * h)
-            val starColor = (if (star.isCool) Color(0xFFBAE6FD) else Color(0xFFFFF7ED))
-                .copy(alpha = star.alpha)
-            val rPx = star.radiusDp.dp.toPx()
-
-            if (star.hasGlow) {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            starColor.copy(alpha = star.alpha * 0.45f),
-                            Color.Transparent,
-                        ),
-                        center = pos,
-                        radius = rPx * 5.5f,
-                    ),
-                    center = pos,
-                    radius = rPx * 5.5f,
-                )
-            }
-            drawCircle(
-                color = starColor,
-                radius = rPx,
-                center = pos,
-            )
-        }
-    }
+    UniverseBackground(modifier = modifier)
 }
 
 @Composable
@@ -216,32 +100,17 @@ fun NebulaGlassCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(22.dp)
-    val borderBrush = Brush.linearGradient(
-        colors = listOf(
-            RoseBronze.copy(alpha = 0.38f),
-            Color(0xFF8B5CF6).copy(alpha = 0.22f),
-            Color(0xFF3B82F6).copy(alpha = 0.30f),
-        ),
-    )
-
     if (onClick != null) {
-        Surface(
+        UniverseGlassCard(
             onClick = onClick,
-            shape = shape,
-            color = NebulaCardBg,
-            border = BorderStroke(1.dp, borderBrush),
-            shadowElevation = 0.dp,
+            cornerRadius = 20.dp,
             modifier = modifier.fillMaxWidth(),
         ) {
             Column(modifier = Modifier.padding(padding), content = content)
         }
     } else {
-        Surface(
-            shape = shape,
-            color = NebulaCardBg,
-            border = BorderStroke(1.dp, borderBrush),
-            shadowElevation = 0.dp,
+        UniverseGlassCard(
+            cornerRadius = 20.dp,
             modifier = modifier.fillMaxWidth(),
         ) {
             Column(modifier = Modifier.padding(padding), content = content)
@@ -250,7 +119,7 @@ fun NebulaGlassCard(
 }
 
 @Composable
-fun CosmicGreetingHeader(
+fun UniverseGreetingHeader(
     avatarBitmap: Bitmap?,
     isCustomer: Boolean,
     hasUnreadNotifications: Boolean,
@@ -275,10 +144,10 @@ fun CosmicGreetingHeader(
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Avatar 50.dp + glowing rose-copper-gold border + emerald dot
+        // Avatar 48.dp + Violet-Amber 1.8.dp border + emerald dot
         Box(
             modifier = Modifier
-                .size(50.dp)
+                .size(48.dp)
                 .clickable(
                     role = Role.Button,
                     onClickLabel = "Mở hồ sơ cá nhân",
@@ -288,12 +157,12 @@ fun CosmicGreetingHeader(
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(50.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFF111827))
+                    .background(CosmicControlBg)
                     .border(
-                        width = 2.dp,
-                        brush = Brush.linearGradient(listOf(NebulaGold, NebulaCopper)),
+                        width = 1.8.dp,
+                        brush = Brush.linearGradient(listOf(CosmicViolet, StellarAmber)),
                         shape = CircleShape,
                     ),
             ) {
@@ -309,7 +178,7 @@ fun CosmicGreetingHeader(
                         text = "Q",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = NebulaGoldCream,
+                        color = AmberGoldLight,
                     )
                 }
             }
@@ -319,7 +188,7 @@ fun CosmicGreetingHeader(
                     .size(11.dp)
                     .clip(CircleShape)
                     .background(Color(0xFF10B981))
-                    .border(2.dp, CosmicVoid, CircleShape),
+                    .border(2.dp, SpaceNavyTop, CircleShape),
             )
         }
 
@@ -346,7 +215,7 @@ fun CosmicGreetingHeader(
                     modifier = Modifier
                         .clip(CircleShape)
                         .background(
-                            Brush.horizontalGradient(listOf(NebulaGoldCream, RoseBronze)),
+                            Brush.horizontalGradient(listOf(AmberGoldLight, StellarAmber)),
                         )
                         .padding(horizontal = 9.dp, vertical = 3.dp),
                 ) {
@@ -354,7 +223,7 @@ fun CosmicGreetingHeader(
                         Icon(
                             imageVector = Icons.Rounded.Diamond,
                             contentDescription = null,
-                            tint = CosmicVoid,
+                            tint = SpaceNavyTop,
                             modifier = Modifier.size(11.dp),
                         )
                         Spacer(Modifier.width(4.dp))
@@ -362,7 +231,7 @@ fun CosmicGreetingHeader(
                             text = "VIP",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = CosmicVoid,
+                            color = SpaceNavyTop,
                             maxLines = 1,
                         )
                     }
@@ -383,7 +252,7 @@ fun CosmicGreetingHeader(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            CosmicHeaderPill(
+            UniverseHeaderPill(
                 onClick = onNavigateToQr,
                 contentDesc = "Quét mã QR",
             ) {
@@ -395,7 +264,7 @@ fun CosmicGreetingHeader(
                 )
             }
             if (isCustomer) {
-                CosmicHeaderPill(
+                UniverseHeaderPill(
                     onClick = onNavigateToNotifications,
                     contentDesc = "Thông báo",
                 ) {
@@ -424,7 +293,26 @@ fun CosmicGreetingHeader(
 }
 
 @Composable
-private fun CosmicHeaderPill(
+fun CosmicGreetingHeader(
+    avatarBitmap: Bitmap?,
+    isCustomer: Boolean,
+    hasUnreadNotifications: Boolean,
+    onNavigateToQr: () -> Unit,
+    onNavigateToNotifications: () -> Unit,
+    onNavigateToProfile: () -> Unit,
+    modifier: Modifier = Modifier,
+) = UniverseGreetingHeader(
+    avatarBitmap = avatarBitmap,
+    isCustomer = isCustomer,
+    hasUnreadNotifications = hasUnreadNotifications,
+    onNavigateToQr = onNavigateToQr,
+    onNavigateToNotifications = onNavigateToNotifications,
+    onNavigateToProfile = onNavigateToProfile,
+    modifier = modifier,
+)
+
+@Composable
+private fun UniverseHeaderPill(
     onClick: () -> Unit,
     contentDesc: String,
     content: @Composable () -> Unit,
@@ -432,8 +320,8 @@ private fun CosmicHeaderPill(
     Surface(
         onClick = onClick,
         shape = CircleShape,
-        color = Color(0xFF111827).copy(alpha = 0.70f),
-        border = BorderStroke(1.dp, RoseBronze.copy(alpha = 0.30f)),
+        color = CosmicControlBg.copy(alpha = 0.75f),
+        border = BorderStroke(1.dp, HairlineBorder),
         modifier = Modifier
             .size(40.dp)
             .semantics { contentDescription = contentDesc },
@@ -472,7 +360,7 @@ fun CosmicSpendingCard(
                     text = "Chi tiêu tháng 11",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
-                    color = Color(0xFF94A3B8),
+                    color = TextSecondary,
                 )
                 Text(
                     text = CurrencyFormatter.formatVnd(spent),
@@ -494,21 +382,19 @@ fun CosmicSpendingCard(
                                 .fillMaxWidth(ratio)
                                 .height(6.dp)
                                 .clip(CircleShape)
-                                .background(
-                                    Brush.horizontalGradient(listOf(GalaxySky, RoseBronze)),
-                                ),
+                                .background(NebulaAccentGradient),
                         )
                     }
                     Text(
                         text = "$percent% của ${CurrencyFormatter.formatVnd(budget)}",
                         fontSize = 11.sp,
-                        color = Color(0xFF94A3B8),
+                        color = TextSecondary,
                         style = TextStyle(fontFeatureSettings = "tnum"),
                     )
                 }
             }
 
-            // Sparkline chart (#38BDF8 -> #FBBF24) + glowing star dot
+            // Sparkline chart (CosmicViolet #8B5CF6 -> SunsetGlow #FB923C) + glowing #FDE68A endpoint
             Canvas(
                 modifier = Modifier
                     .width(120.dp)
@@ -553,8 +439,8 @@ fun CosmicSpendingCard(
                     path = fillPath,
                     brush = Brush.verticalGradient(
                         colors = listOf(
-                            GalaxySky.copy(alpha = 0.28f),
-                            NebulaGold.copy(alpha = 0.08f),
+                            CosmicViolet.copy(alpha = 0.28f),
+                            SunsetGlow.copy(alpha = 0.12f),
                             Color.Transparent,
                         ),
                         startY = padTop,
@@ -564,7 +450,7 @@ fun CosmicSpendingCard(
 
                 drawPath(
                     path = linePath,
-                    brush = Brush.horizontalGradient(listOf(GalaxySky, NebulaGold)),
+                    brush = Brush.horizontalGradient(listOf(CosmicViolet, SunsetGlow)),
                     style = Stroke(
                         width = 2.5.dp.toPx(),
                         cap = StrokeCap.Round,
@@ -575,7 +461,7 @@ fun CosmicSpendingCard(
                 val last = coords.last()
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(NebulaGold.copy(alpha = 0.55f), Color.Transparent),
+                        colors = listOf(AmberGoldLight.copy(alpha = 0.65f), Color.Transparent),
                         center = last,
                         radius = 10.dp.toPx(),
                     ),
@@ -583,7 +469,7 @@ fun CosmicSpendingCard(
                     center = last,
                 )
                 drawCircle(
-                    color = NebulaGoldCream,
+                    color = AmberGoldLight,
                     radius = 3.5.dp.toPx(),
                     center = last,
                 )
@@ -591,13 +477,6 @@ fun CosmicSpendingCard(
         }
     }
 }
-
-private data class CosmicTxVisual(
-    val icon: ImageVector,
-    val bg: Color,
-    val border: Color,
-    val tint: Color,
-)
 
 @Composable
 fun CosmicRecentTransactionsSection(
@@ -630,12 +509,12 @@ fun CosmicRecentTransactionsSection(
                     text = "Xem tất cả",
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = RoseBronze,
+                    color = StellarAmber,
                 )
                 Icon(
                     imageVector = Icons.Rounded.ChevronRight,
                     contentDescription = null,
-                    tint = RoseBronze,
+                    tint = StellarAmber,
                     modifier = Modifier.size(17.dp),
                 )
             }
@@ -645,7 +524,7 @@ fun CosmicRecentTransactionsSection(
             HomeSampleData.recentTransactions.forEachIndexed { index, tx ->
                 val icon = cosmicIconForTx(tx)
                 val signPrefix = if (tx.isIncome) "+" else "-"
-                val amountColor = if (tx.isIncome) Color(0xFF6EE7B7) else Color(0xFFFFFFFF)
+                val amountColor = if (tx.isIncome) IncomeEmerald else Color.White
 
                 Row(
                     modifier = Modifier
@@ -656,17 +535,17 @@ fun CosmicRecentTransactionsSection(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(42.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color(0xFF1E263D))
-                            .border(1.dp, RoseBronze.copy(alpha = 0.22f), RoundedCornerShape(12.dp)),
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(CosmicControlBg)
+                            .border(1.dp, CosmicViolet.copy(alpha = 0.22f), RoundedCornerShape(14.dp)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             imageVector = icon,
                             contentDescription = tx.category,
-                            tint = RoseBronze,
-                            modifier = Modifier.size(19.dp),
+                            tint = StellarAmber,
+                            modifier = Modifier.size(20.dp),
                         )
                     }
                     Column(modifier = Modifier.weight(1f)) {
@@ -682,7 +561,7 @@ fun CosmicRecentTransactionsSection(
                         Text(
                             text = "${tx.category} • ${tx.dateTime}",
                             fontSize = 11.5.sp,
-                            color = Color(0xFF94A3B8),
+                            color = TextSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -736,17 +615,17 @@ fun CosmicMeAiCard(
         ) {
             Box(
                 modifier = Modifier
-                    .size(42.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFF1E263D))
-                    .border(1.dp, RoseBronze.copy(alpha = 0.22f), RoundedCornerShape(12.dp)),
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(CosmicControlBg)
+                    .border(1.dp, CosmicViolet.copy(alpha = 0.22f), RoundedCornerShape(14.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Icons.Rounded.AutoAwesome,
                     contentDescription = null,
-                    tint = RoseBronze,
-                    modifier = Modifier.size(19.dp),
+                    tint = StellarAmber,
+                    modifier = Modifier.size(20.dp),
                 )
             }
             Column(modifier = Modifier.weight(1f)) {
@@ -760,7 +639,7 @@ fun CosmicMeAiCard(
                 Text(
                     text = "Hỏi đáp giao dịch, chi tiêu & gợi ý tiết kiệm",
                     fontSize = 11.sp,
-                    color = Color(0xFF94A3B8),
+                    color = TextSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -768,7 +647,7 @@ fun CosmicMeAiCard(
             Icon(
                 imageVector = Icons.Rounded.ChevronRight,
                 contentDescription = "Mở trợ lý AI",
-                tint = Color(0xFF94A3B8),
+                tint = TextSecondary,
                 modifier = Modifier.size(18.dp),
             )
         }
@@ -789,21 +668,14 @@ fun CosmicBottomNav(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color(0xFF070B16).copy(alpha = 0.92f)),
+            .background(CosmicNavBarSurface),
     ) {
-        // 1.dp top gradient border (#3B82F6 -> #E08E6D alpha 0.35f)
+        // 1.dp top HairlineBorder
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(1.dp)
-                .background(
-                    Brush.horizontalGradient(
-                        colors = listOf(
-                            Color(0xFF3B82F6).copy(alpha = 0.35f),
-                            RoseBronze.copy(alpha = 0.35f),
-                        ),
-                    ),
-                ),
+                .background(HairlineBorder),
         )
 
         Row(
@@ -814,61 +686,49 @@ fun CosmicBottomNav(
             horizontalArrangement = Arrangement.SpaceAround,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            CosmicBottomNavItem(MEBankingIcons.Home, "Trang chủ", selectedTab == 0) {
+            UniverseBottomNavItem(MEBankingIcons.Home, "Trang chủ", selectedTab == 0) {
                 selectedTab = 0
                 onHome()
             }
-            CosmicBottomNavItem(MEBankingIcons.CreditCard, "Thẻ", selectedTab == 1) {
+            UniverseBottomNavItem(MEBankingIcons.CreditCard, "Thẻ", selectedTab == 1) {
                 selectedTab = 1
                 onCards()
             }
 
-            // Center floating 54.dp QR button (Quiet Luxury dark slate-plum gradient + #E08E6D border & icon)
+            // Center 54.dp QR button: #111C38 fill, 1.5.dp Violet->Amber border, #FBBF24 icon, violet glow
             Surface(
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onQr()
                 },
                 shape = CircleShape,
-                color = Color.Transparent,
-                border = BorderStroke(1.5.dp, RoseBronze),
+                color = CosmicCardSolid,
+                border = BorderStroke(1.5.dp, Brush.linearGradient(listOf(CosmicViolet, StellarAmber))),
                 modifier = Modifier
                     .size(54.dp)
                     .shadow(
-                        elevation = 8.dp,
+                        elevation = 10.dp,
                         shape = CircleShape,
-                        ambientColor = RoseBronze.copy(alpha = 0.25f),
-                        spotColor = Color.Black.copy(alpha = 0.5f),
+                        ambientColor = Color(0xFF7C3AED).copy(alpha = 0.50f),
+                        spotColor = Color(0xFF7C3AED),
                     )
                     .semantics { contentDescription = "Quét mã QR" },
             ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.linearGradient(
-                                colors = listOf(
-                                    Color(0xFF1E293B),
-                                    Color(0xFF2D2438),
-                                ),
-                            ),
-                        ),
-                ) {
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                     Icon(
                         imageVector = MEBankingIcons.QrCodeScan,
                         contentDescription = "Quét mã QR",
-                        tint = RoseBronze,
+                        tint = Color(0xFFFBBF24),
                         modifier = Modifier.size(23.dp),
                     )
                 }
             }
 
-            CosmicBottomNavItem(MEBankingIcons.Gift, "Ưu đãi", selectedTab == 3) {
+            UniverseBottomNavItem(MEBankingIcons.Gift, "Ưu đãi", selectedTab == 3) {
                 selectedTab = 3
                 onRewards()
             }
-            CosmicBottomNavItem(MEBankingIcons.User, "Tài khoản", selectedTab == 4) {
+            UniverseBottomNavItem(MEBankingIcons.User, "Tài khoản", selectedTab == 4) {
                 selectedTab = 4
                 onProfile()
             }
@@ -877,13 +737,13 @@ fun CosmicBottomNav(
 }
 
 @Composable
-private fun CosmicBottomNavItem(
+private fun UniverseBottomNavItem(
     icon: ImageVector,
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val color = if (selected) RoseBronze else Color(0xFF64748B)
+    val color = if (selected) StellarAmber else Color(0xFF64748B)
     Column(
         modifier = Modifier
             .clip(RoundedCornerShape(12.dp))

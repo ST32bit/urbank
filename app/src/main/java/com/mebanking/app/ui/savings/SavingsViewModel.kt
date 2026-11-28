@@ -18,8 +18,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 enum class SavingsTab(val title: String) {
-    GOALS("Heo đất mục tiêu 🐷"),
-    TERM_DEPOSIT("Sổ tiết kiệm Online 📈"),
+    GOALS("Heo đất mục tiêu"),
+    TERM_DEPOSIT("Sổ tiết kiệm Online"),
 }
 
 data class SavingsUiState(

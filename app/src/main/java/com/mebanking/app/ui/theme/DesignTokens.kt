@@ -57,16 +57,32 @@ object MEDesignTokens {
     val InfoLight = Color(0xFFE0F2FE)
     val InfoOnDark = Color(0xFF38BDF8)
 
-    // ── Surface & Outline (Light / Dark) — Figma #F5F5FC & #1C2439 ────────
-    val BgLight = Color(0xFFF5F5FC)
+    // ── Surface & Outline (Light / Dark) — Cool Slate #F1F5F9 & Pure White ──
+    val BgLight = Color(0xFFF1F5F9)
     val SurfaceLight = Color(0xFFFFFFFF)
-    val SurfaceVariantLight = Color(0xFFF2F4F8)
+    val SurfaceVariantLight = Color(0xFFF1F5F9)
     val OutlineLight = Color(0xFFE2E8F0)
 
-    val BgDark = Color(0xFF0E121A)
-    val SurfaceDark = Color(0xFF1C2439)
-    val SurfaceVariantDark = Color(0xFF242E47)
-    val OutlineDark = Color(0xFF2D3856)
+    // ── Brand Header Backdrop (Midnight Navy #0F172A -> #1E293B) ────────────
+    val HeaderNavyTop = Color(0xFF0F172A)
+    val HeaderNavyMid = Color(0xFF162033)
+    val HeaderNavyBottom = Color(0xFF1E293B)
+
+    val BgDark = Color(0xFF060B19)
+    val SurfaceDark = Color(0xFF111C38)
+    val SurfaceVariantDark = Color(0xFF172547)
+    val OutlineDark = Color(0xFF28355E)
+
+    // ── Universe Deep Blue – Amber & Violet Dark Mode Tokens ─────────────────
+    val CosmicBgTop = Color(0xFF060B19)
+    val CosmicBgBottom = Color(0xFF0C1631)
+    val CosmicCard = Color(0xFF111C38).copy(alpha = 0.82f)
+    val CosmicElevated = Color(0xFF172547).copy(alpha = 0.85f)
+    val ChampagneRose = Color(0xFFF59E0B)
+    val ChampagneStart = Color(0xFFFDE68A)
+    val ChampagneEnd = Color(0xFFF59E0B)
+    val CosmicBorderSubtle = Color(0xFF8B5CF6).copy(alpha = 0.22f)
+    val CosmicBorderActive = Color(0xFFF59E0B).copy(alpha = 0.75f)
 
     // ── 4/8pt Spacing Scale ─────────────────────────────────────────────────
     val Space4: Dp = 4.dp

@@ -19,6 +19,17 @@ data class VietQrData(
 )
 
 /**
+ * Normalized QR payload result shared across Home QR scanner and Transfer QR scanner.
+ */
+data class ScannedQrResult(
+    val accountNumber: String,
+    val amount: Long? = null,
+    val note: String? = null,
+    val bankBin: String? = null,
+    val merchantName: String? = null,
+)
+
+/**
  * Pure-Kotlin builder/parser for the VietQR (EMVCo) payload format.
  *
  * This lives in the domain layer so it can be unit-tested on the JVM and reused
@@ -145,6 +156,30 @@ object VietQrPayload {
             purpose = purpose,
             isDynamic = amount != null,
         )
+    }
+
+    /**
+     * Parses either an EMVCo/NAPAS VietQR payload or a raw 6-19 digit account number.
+     * Returns `null` when the input cannot be recognized as a valid transfer target.
+     */
+    fun parseTransferQr(rawInput: String?): ScannedQrResult? {
+        val trimmed = rawInput?.trim().orEmpty()
+        if (trimmed.isEmpty()) return null
+        val vietQr = parse(trimmed)
+        if (vietQr != null) {
+            return ScannedQrResult(
+                accountNumber = vietQr.accountNumber,
+                amount = vietQr.amount,
+                note = vietQr.purpose,
+                bankBin = vietQr.bankBin,
+                merchantName = vietQr.merchantName,
+            )
+        }
+        return if (ACCOUNT_NUMBER_REGEX.matches(trimmed)) {
+            ScannedQrResult(accountNumber = trimmed)
+        } else {
+            null
+        }
     }
 
     /** CRC-16/CCITT-FALSE (poly 0x1021, init 0xFFFF), as required by EMVCo. */

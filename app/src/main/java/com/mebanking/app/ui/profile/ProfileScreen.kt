@@ -95,7 +95,26 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mebanking.app.MEbankingApplication
 import com.mebanking.app.domain.util.CurrencyFormatter
+import com.mebanking.app.ui.theme.ChampagneMetallicStart
+import com.mebanking.app.ui.theme.ChampagneRose
+import com.mebanking.app.ui.theme.CosmicAmberGold
+import com.mebanking.app.ui.theme.CosmicBorderActive
+import com.mebanking.app.ui.theme.CosmicBorderSubtle
+import com.mebanking.app.ui.theme.CosmicCardSolid
+import com.mebanking.app.ui.theme.CosmicCardSurface
+import com.mebanking.app.ui.theme.CosmicControlBg
+import com.mebanking.app.ui.theme.CosmicEmeraldBg
+import com.mebanking.app.ui.theme.CosmicEmeraldText
+import com.mebanking.app.ui.theme.CosmicNebulaBackground
+import com.mebanking.app.ui.theme.CosmicTopBar
+import com.mebanking.app.ui.theme.CosmicTwilightTop
+import com.mebanking.app.ui.theme.NebulaCelestialBlue
+import com.mebanking.app.ui.theme.NebulaDustyViolet
+import com.mebanking.app.ui.theme.TextOnChampagne
+import com.mebanking.app.ui.theme.TextSecondaryDark
 import com.mebanking.app.ui.theme.ThemeMode
+import com.mebanking.app.ui.theme.cosmicOutlinedTextFieldColors
+import com.mebanking.app.ui.theme.cosmicSwitchColors
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -148,20 +167,20 @@ private val LightProfilePalette = ProfilePalette(
 
 private val DarkProfilePalette = ProfilePalette(
     isDark = true,
-    backdrop = Color(0xFF090E1A),
-    guilloche = Color(0xFF334155),
-    cardSurface = Color(0xFF111827),
-    cardBorder = Color(0xFF1E293B),
-    divider = Color(0xFF1E293B),
-    primaryText = Color(0xFFF8FAFC),
-    secondaryText = Color(0xFF94A3B8),
-    sectionTitle = Color(0xFF60A5FA),
-    actionAccent = Color(0xFF60A5FA),
-    pillBorder = Color(0xFF334155),
-    chipUnselectedBg = Color(0xFF1E293B),
-    chipSelectedBg = Color(0xFF172554),
-    switchOffTrack = Color(0xFF334155),
-    logoutBg = Color(0xFF7F1D1D).copy(alpha = 0.35f),
+    backdrop = CosmicTwilightTop,
+    guilloche = ChampagneRose.copy(alpha = 0.08f),
+    cardSurface = CosmicCardSurface,
+    cardBorder = CosmicBorderSubtle,
+    divider = Color.White.copy(alpha = 0.06f),
+    primaryText = Color.White,
+    secondaryText = TextSecondaryDark,
+    sectionTitle = ChampagneRose,
+    actionAccent = ChampagneRose,
+    pillBorder = CosmicBorderSubtle,
+    chipUnselectedBg = CosmicCardSolid,
+    chipSelectedBg = ChampagneRose.copy(alpha = 0.18f),
+    switchOffTrack = CosmicControlBg,
+    logoutBg = Color(0xFF450A0A).copy(alpha = 0.55f),
     logoutText = Color(0xFFFCA5A5),
 )
 
@@ -206,25 +225,30 @@ fun ProfileScreen(
     }
 
     CompositionLocalProvider(LocalProfilePalette provides palette) {
-        Scaffold(
-            modifier = modifier.fillMaxSize(),
-            containerColor = palette.backdrop,
-            contentWindowInsets = WindowInsets(0, 0, 0, 0),
-            topBar = {
-                ProfileSecurityTopBar(onBack = onBack)
-            },
-        ) { innerPadding ->
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .background(palette.backdrop),
-            ) {
-                // Security Guilloche lines backdrop
-                ProfileGuillocheBackdrop(
-                    lineColor = palette.guilloche,
-                    modifier = Modifier.fillMaxSize(),
-                )
+        Box(modifier = modifier.fillMaxSize()) {
+            if (isDark) {
+                CosmicNebulaBackground(modifier = Modifier.fillMaxSize())
+            }
+            Scaffold(
+                modifier = Modifier.fillMaxSize(),
+                containerColor = if (isDark) Color.Transparent else palette.backdrop,
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                topBar = {
+                    ProfileSecurityTopBar(onBack = onBack)
+                },
+            ) { innerPadding ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .then(if (isDark) Modifier else Modifier.background(palette.backdrop)),
+                ) {
+                    if (!isDark) {
+                        ProfileGuillocheBackdrop(
+                            lineColor = palette.guilloche,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
 
                 LazyColumn(
                     modifier = Modifier
@@ -340,6 +364,7 @@ fun ProfileScreen(
                 }
             }
         }
+        }
 
         if (uiState.showChangePinDialog) {
             ChangePinDialog(
@@ -371,7 +396,7 @@ fun ProfileScreen(
         if (uiState.showLogoutConfirmDialog) {
             AlertDialog(
                 onDismissRequest = viewModel::dismissLogoutDialog,
-                containerColor = palette.cardSurface,
+                containerColor = if (palette.isDark) CosmicCardSolid else palette.cardSurface,
                 titleContentColor = palette.primaryText,
                 textContentColor = palette.secondaryText,
                 title = { Text("Xác nhận đăng xuất", fontWeight = FontWeight.Bold) },
@@ -462,33 +487,42 @@ fun ProfileSecurityTopBar(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = MidnightNavy,
-        shape = RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp),
-        shadowElevation = 4.dp,
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 8.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
+    val palette = LocalProfilePalette.current
+    if (palette.isDark) {
+        CosmicTopBar(
+            title = "Hồ sơ & Bảo mật",
+            onBack = onBack,
+            modifier = modifier,
+        )
+    } else {
+        Surface(
+            modifier = modifier.fillMaxWidth(),
+            color = MidnightNavy,
+            shape = RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp),
+            shadowElevation = 4.dp,
         ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "Quay lại",
-                    tint = Color.White,
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 8.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = "Quay lại",
+                        tint = Color.White,
+                    )
+                }
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = "Hồ sơ & Bảo mật",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 20.sp,
+                    color = Color.White,
                 )
             }
-            Spacer(Modifier.width(4.dp))
-            Text(
-                text = "Hồ sơ & Bảo mật",
-                fontWeight = FontWeight.Bold,
-                fontSize = 20.sp,
-                color = Color.White,
-            )
         }
     }
 }
@@ -500,12 +534,21 @@ fun VipProfileCard(
     onPickAvatar: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val palette = LocalProfilePalette.current
     val cardShape = RoundedCornerShape(24.dp)
+    val cardBgColors = if (palette.isDark) {
+        listOf(CosmicCardSolid, NebulaCelestialBlue.copy(alpha = 0.72f), NebulaDustyViolet.copy(alpha = 0.65f))
+    } else {
+        listOf(MidnightNavy, RoyalBlue)
+    }
     Card(
         shape = cardShape,
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
-        border = BorderStroke(1.dp, ChampagneGold.copy(alpha = 0.6f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (palette.isDark) 0.dp else 6.dp),
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (palette.isDark) ChampagneRose.copy(alpha = 0.45f) else ChampagneGold.copy(alpha = 0.6f),
+        ),
         modifier = modifier.fillMaxWidth(),
     ) {
         Box(
@@ -513,7 +556,7 @@ fun VipProfileCard(
                 .fillMaxWidth()
                 .background(
                     brush = Brush.linearGradient(
-                        colors = listOf(MidnightNavy, RoyalBlue),
+                        colors = cardBgColors,
                         start = Offset(0f, 0f),
                         end = Offset(1000f, 900f),
                     ),
@@ -762,8 +805,8 @@ fun SecurityAuthCard(
     ) {
         SecurityActionRow(
             icon = Icons.Rounded.Lock,
-            iconBg = if (palette.isDark) Color(0xFFF59E0B).copy(alpha = 0.18f) else Color(0xFFFEF3C7),
-            iconTint = if (palette.isDark) Color(0xFFFBBF24) else ChampagneGold,
+            iconBg = if (palette.isDark) CosmicControlBg.copy(alpha = 0.75f) else Color(0xFFFEF3C7),
+            iconTint = if (palette.isDark) CosmicAmberGold else ChampagneGold,
             title = "Mã PIN Smart OTP (6 số)",
             subtitle = "Xác thực duyệt giao dịch tài chính",
             actionText = "Đổi PIN",
@@ -773,8 +816,8 @@ fun SecurityAuthCard(
 
         SecuritySwitchRow(
             icon = Icons.Rounded.Fingerprint,
-            iconBg = if (palette.isDark) Color(0xFF10B981).copy(alpha = 0.18f) else Color(0xFFD1FAE5),
-            iconTint = if (palette.isDark) Color(0xFF34D399) else Color(0xFF059669),
+            iconBg = if (palette.isDark) CosmicControlBg.copy(alpha = 0.75f) else Color(0xFFD1FAE5),
+            iconTint = if (palette.isDark) CosmicEmeraldText else Color(0xFF059669),
             title = "Sinh trắc học Face ID / Vân tay",
             subtitle = "Đăng nhập và xác thực không cần nhập mật khẩu",
             checked = uiState.isBiometricsEnabled,
@@ -784,8 +827,8 @@ fun SecurityAuthCard(
 
         SecurityActionRow(
             icon = Icons.Rounded.Speed,
-            iconBg = if (palette.isDark) Color(0xFF3B82F6).copy(alpha = 0.18f) else Color(0xFFEFF6FF),
-            iconTint = if (palette.isDark) Color(0xFF60A5FA) else ActiveBlue,
+            iconBg = if (palette.isDark) CosmicControlBg.copy(alpha = 0.75f) else Color(0xFFEFF6FF),
+            iconTint = if (palette.isDark) ChampagneRose else ActiveBlue,
             title = "Hạn mức chuyển khoản / ngày",
             subtitle = CurrencyFormatter.formatVnd(uiState.dailyTransferLimit),
             subtitleTabular = true,
@@ -796,8 +839,8 @@ fun SecurityAuthCard(
 
         SecuritySwitchRow(
             icon = Icons.Rounded.VisibilityOff,
-            iconBg = if (palette.isDark) Color(0xFF8B5CF6).copy(alpha = 0.18f) else Color(0xFFF3E8FF),
-            iconTint = if (palette.isDark) Color(0xFFA78BFA) else Color(0xFF7C3AED),
+            iconBg = if (palette.isDark) CosmicControlBg.copy(alpha = 0.75f) else Color(0xFFF3E8FF),
+            iconTint = if (palette.isDark) ChampagneMetallicStart else Color(0xFF7C3AED),
             title = "Chế độ riêng tư (Privacy Shield)",
             subtitle = "Tự động che số dư tài khoản khi mở ứng dụng",
             checked = uiState.isPrivacyModeEnabled,
@@ -975,6 +1018,7 @@ private fun SecurityActionRow(
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = iconBg,
+                border = if (palette.isDark) BorderStroke(1.dp, CosmicBorderSubtle) else null,
                 modifier = Modifier.size(40.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -1043,6 +1087,7 @@ private fun SecuritySwitchRow(
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = iconBg,
+                border = if (palette.isDark) BorderStroke(1.dp, CosmicBorderSubtle) else null,
                 modifier = Modifier.size(40.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -1074,14 +1119,18 @@ private fun SecuritySwitchRow(
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
-                checkedTrackColor = ActiveBlue,
-                checkedBorderColor = ActiveBlue,
-                uncheckedThumbColor = Color.White,
-                uncheckedTrackColor = palette.switchOffTrack,
-                uncheckedBorderColor = palette.switchOffTrack,
-            ),
+            colors = if (palette.isDark) {
+                cosmicSwitchColors()
+            } else {
+                SwitchDefaults.colors(
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = ActiveBlue,
+                    checkedBorderColor = ActiveBlue,
+                    uncheckedThumbColor = Color.White,
+                    uncheckedTrackColor = palette.switchOffTrack,
+                    uncheckedBorderColor = palette.switchOffTrack,
+                )
+            },
         )
     }
 }
@@ -1105,7 +1154,8 @@ private fun TrustedDeviceRow(
         ) {
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = if (palette.isDark) Color(0xFF3B82F6).copy(alpha = 0.18f) else Color(0xFFEFF6FF),
+                color = if (palette.isDark) CosmicControlBg.copy(alpha = 0.75f) else Color(0xFFEFF6FF),
+                border = if (palette.isDark) BorderStroke(1.dp, CosmicBorderSubtle) else null,
                 modifier = Modifier.size(40.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -1196,7 +1246,7 @@ private fun ChangePinDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = palette.cardSurface,
+        containerColor = if (palette.isDark) CosmicCardSolid else palette.cardSurface,
         titleContentColor = palette.primaryText,
         title = { Text("Đổi mã PIN Smart OTP", fontWeight = FontWeight.Bold) },
         text = {
@@ -1249,10 +1299,13 @@ private fun ChangePinDialog(
             Button(
                 onClick = { onSubmit(oldPin, newPin, confirmPin) },
                 enabled = oldPin.isNotEmpty() && newPin.length == 6 && confirmPin.length == 6,
-                colors = ButtonDefaults.buttonColors(containerColor = RoyalBlue),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (palette.isDark) ChampagneMetallicStart else RoyalBlue,
+                    contentColor = if (palette.isDark) TextOnChampagne else Color.White,
+                ),
                 shape = RoundedCornerShape(12.dp),
             ) {
-                Text("Lưu PIN mới", color = Color.White)
+                Text("Lưu PIN mới", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
@@ -1284,7 +1337,7 @@ private fun DailyLimitDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = palette.cardSurface,
+        containerColor = if (palette.isDark) CosmicCardSolid else palette.cardSurface,
         titleContentColor = palette.primaryText,
         title = { Text("Cài đặt hạn mức giao dịch / ngày", fontWeight = FontWeight.Bold) },
         text = {
@@ -1320,7 +1373,12 @@ private fun DailyLimitDialog(
                                 color = if (isSelected) palette.actionAccent else palette.primaryText,
                             )
                             if (isSelected) {
-                                Text("✓", color = palette.actionAccent, fontWeight = FontWeight.Bold)
+                                Icon(
+                                    imageVector = Icons.Rounded.CheckCircle,
+                                    contentDescription = "Đã chọn",
+                                    tint = palette.actionAccent,
+                                    modifier = Modifier.size(18.dp),
+                                )
                             }
                         }
                     }
@@ -1330,10 +1388,13 @@ private fun DailyLimitDialog(
         confirmButton = {
             Button(
                 onClick = onDismiss,
-                colors = ButtonDefaults.buttonColors(containerColor = RoyalBlue),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (palette.isDark) ChampagneMetallicStart else RoyalBlue,
+                    contentColor = if (palette.isDark) TextOnChampagne else Color.White,
+                ),
                 shape = RoundedCornerShape(12.dp),
             ) {
-                Text("Đóng", color = Color.White)
+                Text("Đóng", fontWeight = FontWeight.Bold)
             }
         },
     )
@@ -1364,7 +1425,7 @@ private fun EditProfileDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = palette.cardSurface,
+        containerColor = if (palette.isDark) CosmicCardSolid else palette.cardSurface,
         titleContentColor = palette.primaryText,
         title = { Text("Chỉnh sửa thông tin cá nhân", fontWeight = FontWeight.Bold) },
         text = {
@@ -1406,8 +1467,8 @@ private fun EditProfileDialog(
             Button(
                 onClick = { onConfirm(fullName, email, phone) },
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = RoyalBlue,
-                    contentColor = Color.White,
+                    containerColor = if (palette.isDark) ChampagneMetallicStart else RoyalBlue,
+                    contentColor = if (palette.isDark) TextOnChampagne else Color.White,
                 ),
                 shape = RoundedCornerShape(12.dp),
             ) {

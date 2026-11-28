@@ -235,7 +235,10 @@ class TransferViewModel(
         lookupBeneficiaryName(clean)
     }
 
-    private fun lookupBeneficiaryName(accountNumber: String) {
+    private fun lookupBeneficiaryName(
+        accountNumber: String,
+        preferredMerchantName: String? = null,
+    ) {
         val trimmed = accountNumber.trim()
         if (trimmed.length < 5) {
             _uiState.update { it.copy(beneficiaryName = null, isLookingUpBeneficiary = false) }
@@ -253,11 +256,13 @@ class TransferViewModel(
 
         // 2. Simulated Auto-Lookup via Napas 24/7 or Internal Directory
         val state = _uiState.value
+        val merchantFallback = preferredMerchantName?.trim()?.takeIf { it.isNotEmpty() }
         val name = when {
             trimmed == "100123456789" -> "PHẠM MINH QUÂN"
             trimmed == "200123456789" -> "TRẦN VĂN B"
             trimmed == "999123456789" || trimmed == "9991-CHK" -> "LÊ CÁN BỘ"
             trimmed == "300123456789" || trimmed == "3001-CHK" -> "ME STORE TIỆN ÍCH"
+            merchantFallback != null -> merchantFallback
             state.isInterbankMode -> {
                 val bank = state.selectedBank?.shortName ?: "NAPAS 24/7"
                 "CHỦ TK THỤ HƯỞNG • $bank"
@@ -293,20 +298,35 @@ class TransferViewModel(
         amount: Long? = null,
         purpose: String? = null,
         note: String? = null,
+        bankBin: String? = null,
+        merchantName: String? = null,
     ) {
         resetIdempotency()
-        val noteContent = purpose ?: note
+        val noteContent = (purpose ?: note)?.trim()?.takeIf { it.isNotEmpty() }
+        val normalizedBin = bankBin?.trim()?.takeIf { it.isNotEmpty() }
+        val currentState = _uiState.value
+        val matchedExternalBank = normalizedBin
+            ?.takeIf { it != com.mebanking.app.domain.util.VietQrPayload.MEBANK_BIN }
+            ?.let { bin -> currentState.supportedBanks.firstOrNull { it.bin == bin } }
+        val targetInterbankMode = when {
+            normalizedBin == com.mebanking.app.domain.util.VietQrPayload.MEBANK_BIN -> false
+            matchedExternalBank != null -> true
+            else -> currentState.isInterbankMode
+        }
+        val targetBankCode = matchedExternalBank?.bankCode ?: currentState.selectedBankCode
         _uiState.update {
             it.copy(
-                toAccountNumber = accountNumber,
-                amountInput = amount?.toString() ?: it.amountInput,
+                toAccountNumber = accountNumber.trim(),
+                amountInput = amount?.takeIf { amt -> amt > 0L }?.toString() ?: it.amountInput,
                 note = noteContent ?: it.note,
+                isInterbankMode = targetInterbankMode,
+                selectedBankCode = targetBankCode,
                 showQrScanner = false,
                 errorMessage = null,
                 successMessage = null,
             )
         }
-        lookupBeneficiaryName(accountNumber)
+        lookupBeneficiaryName(accountNumber, preferredMerchantName = merchantName)
     }
 
     fun onDismissReceipt() {

@@ -123,7 +123,7 @@ class DefaultCardRepository : CardRepository {
             userId = userId,
             accountId = accountId,
             cardNumber = "5300 8822 $randomDigits",
-            cardHolderName = holderName.uppercase().ifBlank { "NGUYEN VAN KHACH" },
+            cardHolderName = holderName.uppercase().ifBlank { "PHAM MINH QUAN" },
             expiryDate = "12/31",
             cvv = String.format("%03d", random.nextInt(900) + 100),
             cardType = CardType.MASTERCARD_VIRTUAL,
@@ -172,7 +172,7 @@ class DefaultCardRepository : CardRepository {
                     userId = 1L, // Customer 1
                     accountId = 1L,
                     cardNumber = "9704 2201 8888 1234",
-                    cardHolderName = "NGUYEN VAN KHACH",
+                    cardHolderName = "PHAM MINH QUAN",
                     expiryDate = "08/29",
                     cvv = "886",
                     cardType = CardType.NAPAS_DEBIT,
@@ -180,15 +180,15 @@ class DefaultCardRepository : CardRepository {
                     isOnlinePaymentEnabled = true,
                     isInternationalPaymentEnabled = false,
                     dailyLimit = 50_000_000L,
-                    startGradientHex = 0xFF0B1228L,
-                    endGradientHex = 0xFF5B5FE9L,
+                    startGradientHex = 0xFF0F172AL,
+                    endGradientHex = 0xFF1E3A8AL,
                 ),
                 BankCard(
                     id = 102L,
                     userId = 1L, // Customer 1
                     accountId = 1L,
                     cardNumber = "4532 0188 9922 4321",
-                    cardHolderName = "NGUYEN VAN KHACH",
+                    cardHolderName = "PHAM MINH QUAN",
                     expiryDate = "11/30",
                     cvv = "359",
                     cardType = CardType.VISA_PLATINUM,
@@ -196,8 +196,8 @@ class DefaultCardRepository : CardRepository {
                     isOnlinePaymentEnabled = true,
                     isInternationalPaymentEnabled = true,
                     dailyLimit = 100_000_000L,
-                    startGradientHex = 0xFF1E293BL,
-                    endGradientHex = 0xFF475569L,
+                    startGradientHex = 0xFF0F172AL,
+                    endGradientHex = 0xFF334155L,
                 ),
             )
         }

@@ -22,12 +22,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -39,6 +44,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -46,10 +52,21 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.mebanking.app.domain.util.CurrencyFormatter
+import com.mebanking.app.ui.theme.ChampagneRose
+import com.mebanking.app.ui.theme.CosmicActionGradient
+import com.mebanking.app.ui.theme.CosmicBorderSubtle
+import com.mebanking.app.ui.theme.CosmicCardSolid
+import com.mebanking.app.ui.theme.CosmicControlBg
+import com.mebanking.app.ui.theme.CosmicEmeraldBg
+import com.mebanking.app.ui.theme.CosmicEmeraldText
 import com.mebanking.app.ui.theme.ForestDark
 import com.mebanking.app.ui.theme.ForestPrimary
 import com.mebanking.app.ui.theme.MintLight
 import com.mebanking.app.ui.theme.MintNeon
+import com.mebanking.app.ui.theme.SpaceNavyTop
+import com.mebanking.app.ui.theme.TextPrimaryDark
+import com.mebanking.app.ui.theme.TextSecondaryDark
+import com.mebanking.app.ui.theme.rememberIsDarkTheme
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -75,8 +92,10 @@ fun ReceiptDialog(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
+    val isDark = rememberIsDarkTheme()
     val dateFormatter = remember { SimpleDateFormat("HH:mm:ss • dd/MM/yyyy", Locale.getDefault()) }
     val formattedTime = remember(receipt.timestamp) { dateFormatter.format(Date(receipt.timestamp)) }
+    val dividerColor = if (isDark) CosmicBorderSubtle else Color(0xFFF1F5F9)
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -84,9 +103,9 @@ fun ReceiptDialog(
     ) {
         Card(
             shape = RoundedCornerShape(26.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
-            elevation = CardDefaults.cardElevation(defaultElevation = 10.dp),
-            border = BorderStroke(1.dp, MintNeon.copy(alpha = 0.4f)),
+            colors = CardDefaults.cardColors(containerColor = if (isDark) CosmicCardSolid else Color.White),
+            elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 0.dp else 10.dp),
+            border = BorderStroke(1.dp, if (isDark) CosmicBorderSubtle else MintNeon.copy(alpha = 0.4f)),
             modifier = Modifier
                 .fillMaxWidth(0.92f)
                 .verticalScroll(rememberScrollState())
@@ -102,7 +121,11 @@ fun ReceiptDialog(
                         .fillMaxWidth()
                         .background(
                             brush = Brush.linearGradient(
-                                listOf(ForestPrimary, ForestDark),
+                                if (isDark) {
+                                    listOf(Color(0xFF1A223D), Color(0xFF281D37))
+                                } else {
+                                    listOf(ForestPrimary, ForestDark)
+                                },
                             ),
                         )
                         .padding(vertical = 20.dp, horizontal = 16.dp),
@@ -110,14 +133,14 @@ fun ReceiptDialog(
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Surface(
-                            color = Color.White.copy(alpha = 0.15f),
+                            color = if (isDark) ChampagneRose.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.15f),
                             shape = RoundedCornerShape(8.dp),
                         ) {
                             Text(
                                 text = "ME BANKING • BIÊN LAI ĐIỆN TỬ",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = MintNeon,
+                                color = if (isDark) ChampagneRose else MintNeon,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
                             )
                         }
@@ -130,16 +153,16 @@ fun ReceiptDialog(
                             modifier = Modifier
                                 .size(68.dp)
                                 .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.12f))
+                                .background(if (isDark) CosmicEmeraldBg else Color.White.copy(alpha = 0.12f))
                                 .padding(5.dp)
                                 .clip(CircleShape)
-                                .background(MintNeon),
+                                .background(if (isDark) CosmicEmeraldText else MintNeon),
                         ) {
-                            Text(
-                                text = "✓",
-                                color = ForestDark,
-                                fontSize = 32.sp,
-                                fontWeight = FontWeight.ExtraBold,
+                            Icon(
+                                imageVector = Icons.Rounded.Check,
+                                contentDescription = null,
+                                tint = if (isDark) SpaceNavyTop else ForestDark,
+                                modifier = Modifier.size(34.dp),
                             )
                         }
 
@@ -149,22 +172,25 @@ fun ReceiptDialog(
                             text = "GIAO DỊCH THÀNH CÔNG",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
-                            color = MintLight,
+                            color = if (isDark) CosmicEmeraldText else MintLight,
                         )
 
                         Spacer(Modifier.height(4.dp))
 
                         Text(
                             text = CurrencyFormatter.formatVnd(receipt.amount),
-                            fontSize = 26.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = Color.White,
+                            style = TextStyle(
+                                fontSize = 26.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White,
+                                fontFeatureSettings = "tnum",
+                            ),
                         )
 
                         Text(
                             text = receipt.transactionType,
                             fontSize = 12.sp,
-                            color = Color.White.copy(alpha = 0.8f),
+                            color = if (isDark) TextSecondaryDark else Color.White.copy(alpha = 0.8f),
                         )
                     }
                 }
@@ -175,10 +201,10 @@ fun ReceiptDialog(
                         .fillMaxWidth()
                         .padding(20.dp),
                 ) {
-                    ReceiptRow("Thời gian giao dịch", formattedTime)
-                    HorizontalDivider(color = Color(0xFFF1F5F9))
-                    ReceiptRow("Mã giao dịch", "#${receipt.transactionId}")
-                    HorizontalDivider(color = Color(0xFFF1F5F9))
+                    ReceiptRow("Thời gian giao dịch", formattedTime, isDark)
+                    HorizontalDivider(color = dividerColor)
+                    ReceiptRow("Mã giao dịch", "#${receipt.transactionId}", isDark)
+                    HorizontalDivider(color = dividerColor)
 
                     // Reference code with copy button
                     Row(
@@ -191,7 +217,7 @@ fun ReceiptDialog(
                         Text(
                             text = "Mã tham chiếu",
                             fontSize = 13.sp,
-                            color = Color(0xFF64748B),
+                            color = if (isDark) TextSecondaryDark else Color(0xFF64748B),
                             modifier = Modifier.weight(0.4f),
                         )
                         Row(
@@ -206,39 +232,49 @@ fun ReceiptDialog(
                         ) {
                             Text(
                                 text = receipt.referenceCode,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = ForestPrimary,
+                                style = TextStyle(
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isDark) ChampagneRose else ForestPrimary,
+                                    fontFeatureSettings = "tnum",
+                                ),
                             )
-                            Spacer(Modifier.width(4.dp))
-                            Text("📋", fontSize = 12.sp)
+                            Spacer(Modifier.width(5.dp))
+                            Icon(
+                                imageVector = Icons.Rounded.ContentCopy,
+                                contentDescription = "Sao chép",
+                                tint = if (isDark) ChampagneRose else ForestPrimary,
+                                modifier = Modifier.size(14.dp),
+                            )
                         }
                     }
 
-                    HorizontalDivider(color = Color(0xFFF1F5F9))
+                    HorizontalDivider(color = dividerColor)
 
                     if (receipt.fromAccountNumber.isNotBlank()) {
                         ReceiptRow(
                             "Tài khoản nguồn",
                             receipt.fromAccountNumber + if (receipt.fromAccountName.isNotBlank()) "\n(${receipt.fromAccountName})" else "",
+                            isDark,
                         )
-                        HorizontalDivider(color = Color(0xFFF1F5F9))
+                        HorizontalDivider(color = dividerColor)
                     }
 
                     if (receipt.toAccountNumber.isNotBlank()) {
                         ReceiptRow(
                             "Tài khoản thụ hưởng",
                             receipt.toAccountNumber + if (receipt.toAccountName.isNotBlank()) "\n(${receipt.toAccountName})" else "",
+                            isDark,
                         )
-                        HorizontalDivider(color = Color(0xFFF1F5F9))
+                        HorizontalDivider(color = dividerColor)
                     }
 
-                    ReceiptRow("Ngân hàng thụ hưởng", receipt.bankName)
-                    HorizontalDivider(color = Color(0xFFF1F5F9))
+                    ReceiptRow("Ngân hàng thụ hưởng", receipt.bankName, isDark)
+                    HorizontalDivider(color = dividerColor)
 
                     if (receipt.note.isNotBlank()) {
-                        ReceiptRow("Nội dung chuyển", receipt.note)
-                        HorizontalDivider(color = Color(0xFFF1F5F9))
+                        ReceiptRow("Nội dung chuyển", receipt.note, isDark)
+                        HorizontalDivider(color = dividerColor)
                     }
 
                     Spacer(Modifier.height(14.dp))
@@ -246,8 +282,8 @@ fun ReceiptDialog(
                     // Verification watermark / security badge
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = Color(0xFFF8FAFC),
-                        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                        color = if (isDark) CosmicControlBg else Color(0xFFF8FAFC),
+                        border = BorderStroke(1.dp, if (isDark) CosmicBorderSubtle else Color(0xFFE2E8F0)),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
@@ -255,13 +291,18 @@ fun ReceiptDialog(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center,
                         ) {
-                            Text("🛡️", fontSize = 16.sp)
+                            Icon(
+                                imageVector = Icons.Rounded.VerifiedUser,
+                                contentDescription = null,
+                                tint = if (isDark) ChampagneRose else ForestPrimary,
+                                modifier = Modifier.size(16.dp),
+                            )
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 text = "Giao dịch mã hóa an toàn qua Napas 24/7",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF475569),
+                                color = if (isDark) TextSecondaryDark else Color(0xFF475569),
                             )
                         }
                     }
@@ -276,23 +317,55 @@ fun ReceiptDialog(
                         OutlinedButton(
                             onClick = { shareReceipt(context, receipt, formattedTime) },
                             shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, ForestPrimary),
+                            border = BorderStroke(1.dp, if (isDark) ChampagneRose.copy(alpha = 0.6f) else ForestPrimary),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(46.dp),
                         ) {
-                            Text("📤 Chia sẻ", color = ForestPrimary, fontWeight = FontWeight.Bold)
+                            Icon(
+                                imageVector = Icons.Rounded.Share,
+                                contentDescription = null,
+                                tint = if (isDark) ChampagneRose else ForestPrimary,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "Chia sẻ",
+                                color = if (isDark) ChampagneRose else ForestPrimary,
+                                fontWeight = FontWeight.Bold,
+                            )
                         }
 
-                        Button(
-                            onClick = onDismiss,
-                            colors = ButtonDefaults.buttonColors(containerColor = ForestPrimary),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(46.dp),
-                        ) {
-                            Text("Hoàn tất", fontWeight = FontWeight.Bold)
+                        if (isDark) {
+                            Surface(
+                                onClick = onDismiss,
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color.Transparent,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(46.dp),
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(46.dp)
+                                        .background(CosmicActionGradient),
+                                ) {
+                                    Text("Hoàn tất", color = Color.White, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        } else {
+                            Button(
+                                onClick = onDismiss,
+                                colors = ButtonDefaults.buttonColors(containerColor = ForestPrimary),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(46.dp),
+                            ) {
+                                Text("Hoàn tất", fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }
@@ -302,7 +375,7 @@ fun ReceiptDialog(
 }
 
 @Composable
-private fun ReceiptRow(label: String, value: String) {
+private fun ReceiptRow(label: String, value: String, isDark: Boolean) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -313,15 +386,18 @@ private fun ReceiptRow(label: String, value: String) {
         Text(
             text = label,
             fontSize = 13.sp,
-            color = Color(0xFF64748B),
+            color = if (isDark) TextSecondaryDark else Color(0xFF64748B),
             modifier = Modifier.weight(0.4f),
         )
         Text(
             text = value,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.End,
-            color = Color(0xFF0F172A),
+            style = TextStyle(
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.End,
+                color = if (isDark) TextPrimaryDark else Color(0xFF0F172A),
+                fontFeatureSettings = "tnum",
+            ),
             modifier = Modifier.weight(0.6f),
         )
     }

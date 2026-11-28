@@ -6,6 +6,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 data class HomeCardSample(
     val id: String,
     val title: String,
+    val accountLabel: String,
+    val accountNumber: String,
     val tierBadge: String,
     val fullNumber: String,
     val last4: String,
@@ -47,16 +49,21 @@ object HomeSampleData {
         HomeCardSample(
             id = "obsidian_vip",
             title = "ME BANKING",
+            accountLabel = "Tài khoản thanh toán",
+            accountNumber = "1903 8829 1024",
             tierBadge = "SWIFT VIP • 24/7",
             fullNumber = "9704 2289 4510 6789",
             last4 = "6789",
             expiry = "12/29",
             cvv = "842",
             gradientColors = listOf(Color(0xFF0F172A), Color(0xFF1E293B), Color(0xFF172554)),
+            balanceOverride = 48_250_000L,
         ),
         HomeCardSample(
             id = "emerald_saving",
             title = "ME SAVINGS+",
+            accountLabel = "Tài khoản tiết kiệm",
+            accountNumber = "1903 8829 2026",
             tierBadge = "LÃI SUẤT 6.8%",
             fullNumber = "9704 8810 3304 2026",
             last4 = "2026",
@@ -98,69 +105,76 @@ object HomeSampleData {
     val recentTransactions = listOf(
         RecentTransactionSample(
             id = "tx1",
-            title = "Chuyển khoản - NGUYEN THI LAN ANH",
+            title = "NGUYEN THI LAN ANH",
             category = "Chuyển tiền nhanh 24/7",
-            dateTime = "27/11/2026 · 01:12",
+            dateTime = "27/11, 01:12",
             amount = 2_500_000L,
             isIncome = false,
             icon = MEBankingIcons.Transfer,
         ),
         RecentTransactionSample(
             id = "tx2",
-            title = "Nhận lương tháng 11",
-            category = "Thu nhập định kỳ",
-            dateTime = "25/11/2026 · 09:00",
+            title = "CONG TY TNHH ME TECH",
+            category = "Nhận lương tháng 11",
+            dateTime = "25/11, 09:00",
             amount = 28_500_000L,
             isIncome = true,
             icon = MEBankingIcons.Banknote,
         ),
         RecentTransactionSample(
             id = "tx3",
-            title = "Điện lực EVN HCMC",
-            category = "Thanh toán hóa đơn",
-            dateTime = "24/11/2026 · 19:45",
+            title = "EVN HCMC",
+            category = "Thanh toán hóa đơn điện",
+            dateTime = "24/11, 19:45",
             amount = 847_000L,
             isIncome = false,
             icon = MEBankingIcons.Zap,
         ),
         RecentTransactionSample(
             id = "tx4",
-            title = "Highlands Coffee",
+            title = "HIGHLANDS COFFEE",
             category = "Ăn uống & Giải trí",
-            dateTime = "24/11/2026 · 14:20",
+            dateTime = "24/11, 14:20",
             amount = 115_000L,
             isIncome = false,
             icon = MEBankingIcons.Coffee,
         ),
         RecentTransactionSample(
             id = "tx5",
-            title = "GrabCar",
+            title = "GRAB VIETNAM",
             category = "Di chuyển",
-            dateTime = "23/11/2026 · 18:05",
+            dateTime = "23/11, 18:05",
             amount = 165_000L,
             isIncome = false,
             icon = MEBankingIcons.Car,
         ),
     )
 
-    // Strictly 2 harmonized brand icon colors: Royal Sapphire (#1D4ED8) & Champagne Gold (#B45309)
-    private val IconSapphire = Color(0xFF1D4ED8)
-    private val IconGold = Color(0xFFB45309)
+    // Unified single primary Royal Blue (#1E3A8A) across all 8 compact utility tiles; zero loud badges
+    private val UtilityRoyalBlue = Color(0xFF1E3A8A)
 
-    // Only 1 subtle badge ("6.8%") on the key wealth feature (Savings); zero loud red/green badges
+    // 2 rows x 4 columns: 7 high-frequency features + 8th "Xem thêm" tile
     val defaultServices = listOf(
-        ServiceTileConfig("withdraw", "Rút ATM", MEBankingIcons.Banknote, accentColor = IconSapphire),
-        ServiceTileConfig("bills", "Hóa đơn", MEBankingIcons.Zap, accentColor = IconSapphire),
-        ServiceTileConfig("savings", "Tiết kiệm", MEBankingIcons.Savings, badge = "6.8%", accentColor = IconSapphire),
-        ServiceTileConfig("cards", "Quản lý thẻ", MEBankingIcons.CreditCard, accentColor = IconSapphire),
-        ServiceTileConfig("analytics", "Thống kê", MEBankingIcons.Analytics, accentColor = IconSapphire),
-        ServiceTileConfig("rewards", "ME-Rewards", MEBankingIcons.Gift, accentColor = IconGold),
-        ServiceTileConfig("beneficiaries", "Danh bạ", MEBankingIcons.Users, accentColor = IconSapphire),
-        ServiceTileConfig("loan", "Tính lãi vay", MEBankingIcons.Calculator, accentColor = IconSapphire),
-        ServiceTileConfig("fx", "Tỷ giá & Vàng", MEBankingIcons.CurrencyExchange, accentColor = IconGold),
-        ServiceTileConfig("split", "Chia bill", MEBankingIcons.Split, accentColor = IconSapphire),
-        ServiceTileConfig("scheduled", "Định kỳ", MEBankingIcons.CalendarClock, accentColor = IconSapphire),
-        ServiceTileConfig("branch", "Chi nhánh", MEBankingIcons.MapPin, accentColor = IconSapphire),
+        ServiceTileConfig("savings", "Tiết kiệm", MEBankingIcons.Savings, accentColor = UtilityRoyalBlue),
+        ServiceTileConfig("cards", "Quản lý thẻ", MEBankingIcons.CreditCard, accentColor = UtilityRoyalBlue),
+        ServiceTileConfig("analytics", "Thống kê", MEBankingIcons.Analytics, accentColor = UtilityRoyalBlue),
+        ServiceTileConfig("scheduled", "Định kỳ", MEBankingIcons.CalendarClock, accentColor = UtilityRoyalBlue),
+        ServiceTileConfig("split", "Chia bill", MEBankingIcons.Split, accentColor = UtilityRoyalBlue),
+        ServiceTileConfig("withdraw", "Rút ATM", MEBankingIcons.Banknote, accentColor = UtilityRoyalBlue),
+        ServiceTileConfig("fx", "Tỷ giá & Vàng", MEBankingIcons.CurrencyExchange, accentColor = UtilityRoyalBlue),
+        ServiceTileConfig("more", "Xem thêm", MEBankingIcons.LayoutGrid, accentColor = UtilityRoyalBlue),
+    )
+
+    // Extra utilities grouped neatly inside the "Xem thêm" bottom sheet
+    val moreServices = listOf(
+        ServiceTileConfig("beneficiaries", "Danh bạ thụ hưởng", MEBankingIcons.Users, accentColor = UtilityRoyalBlue),
+        ServiceTileConfig("loan", "Tính lãi vay", MEBankingIcons.Calculator, accentColor = UtilityRoyalBlue),
+        ServiceTileConfig("branch", "Chi nhánh & ATM", MEBankingIcons.MapPin, accentColor = UtilityRoyalBlue),
+        ServiceTileConfig("rewards", "ME-Rewards", MEBankingIcons.Gift, accentColor = UtilityRoyalBlue),
+        ServiceTileConfig("flights", "Vé máy bay", MEBankingIcons.Plane, accentColor = UtilityRoyalBlue),
+        ServiceTileConfig("hotels", "Đặt khách sạn", MEBankingIcons.Hotel, accentColor = UtilityRoyalBlue),
+        ServiceTileConfig("cinema", "Vé xem phim", MEBankingIcons.Film, accentColor = UtilityRoyalBlue),
+        ServiceTileConfig("shop", "ME-Shop", MEBankingIcons.ShoppingBag, accentColor = UtilityRoyalBlue),
     )
 
     val aiSuggestions = listOf(
