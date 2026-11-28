@@ -1287,6 +1287,7 @@ private fun BalanceCardPager(
         }
 
         // Pager Indicator Dots
+        val isDarkDots = MaterialTheme.colorScheme.surface.luminance() < 0.5f
         Row(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1299,8 +1300,11 @@ private fun BalanceCardPager(
                         .width(if (active) 18.dp else 6.dp)
                         .clip(CircleShape)
                         .background(
-                            if (active) Color(0xFF1E3A8A)
-                            else MaterialTheme.colorScheme.outlineVariant
+                            when {
+                                active && isDarkDots -> Color(0xFFE08E6D)
+                                active -> Color(0xFF1E3A8A)
+                                else -> MaterialTheme.colorScheme.outlineVariant
+                            },
                         ),
                 )
             }
@@ -1341,7 +1345,9 @@ private fun HeroAccountCard(
 
     Card(
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        colors = CardDefaults.cardColors(
+            containerColor = if (isDark) Color(0xFF0B0F1D).copy(alpha = 0.78f) else MaterialTheme.colorScheme.surface,
+        ),
         border = bankingCardBorder(isDark),
         modifier = Modifier
             .fillMaxWidth()
@@ -1409,12 +1415,12 @@ private fun HeroAccountCard(
                             text = if (isPrimaryAccount) "Lịch sử" else "Chi tiết thẻ",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (isDark) Color(0xFF60A5FA) else Color(0xFF1E3A8A),
+                            color = if (isDark) Color(0xFFE08E6D) else Color(0xFF1E3A8A),
                         )
                         Icon(
                             imageVector = Icons.Rounded.ChevronRight,
                             contentDescription = null,
-                            tint = if (isDark) Color(0xFF60A5FA) else Color(0xFF1E3A8A),
+                            tint = if (isDark) Color(0xFFE08E6D) else Color(0xFF1E3A8A),
                             modifier = Modifier.size(15.dp),
                         )
                     }
@@ -1466,14 +1472,25 @@ private fun HeroAccountCard(
                             .size(30.dp)
                             .clip(CircleShape)
                             .background(
-                                if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.28f) else Color(0xFFF1F5F9)
+                                if (isDark) Color(0xFF1E263D) else Color(0xFFF1F5F9),
+                            )
+                            .then(
+                                if (isDark) {
+                                    Modifier.border(
+                                        width = 1.dp,
+                                        color = Color(0xFFE08E6D).copy(alpha = 0.22f),
+                                        shape = CircleShape,
+                                    )
+                                } else {
+                                    Modifier
+                                },
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             imageVector = if (balanceVisible) MEBankingIcons.EyeOff else MEBankingIcons.Eye,
                             contentDescription = if (balanceVisible) "Ẩn số dư" else "Hiện số dư",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = if (isDark) Color(0xFFE08E6D) else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(16.dp),
                         )
                     }
@@ -1538,8 +1555,8 @@ private fun HeroCoreActionItem(
         label = "heroActionScale",
     )
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val circleBg = if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.28f) else Color(0xFFEFF6FF)
-    val iconTint = if (isDark) Color(0xFF60A5FA) else Color(0xFF1E3A8A)
+    val circleBg = if (isDark) Color(0xFF1E263D) else Color(0xFFEFF6FF)
+    val iconTint = if (isDark) Color(0xFFE08E6D) else Color(0xFF1E3A8A)
 
     Column(
         modifier = modifier
@@ -1561,9 +1578,20 @@ private fun HeroCoreActionItem(
     ) {
         Box(
             modifier = Modifier
-                .size(44.dp)
-                .clip(CircleShape)
-                .background(circleBg),
+                .size(42.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(circleBg)
+                .then(
+                    if (isDark) {
+                        Modifier.border(
+                            width = 1.dp,
+                            color = Color(0xFFE08E6D).copy(alpha = 0.22f),
+                            shape = RoundedCornerShape(12.dp),
+                        )
+                    } else {
+                        Modifier
+                    },
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -1598,12 +1626,14 @@ private fun PromoCarousel() {
     ) {
         items(HomeSampleData.promos, key = { it.id }) { promo ->
             Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = if (isDark) Color(0xFF0B0F1D).copy(alpha = 0.78f) else MaterialTheme.colorScheme.surface,
+                ),
                 border = bankingCardBorder(isDark),
                 modifier = Modifier
                     .width(305.dp)
-                    .bankingCardShadow(RoundedCornerShape(20.dp), isDark),
+                    .bankingCardShadow(RoundedCornerShape(22.dp), isDark),
             ) {
                 Row(
                     modifier = Modifier.padding(14.dp),
@@ -1612,33 +1642,32 @@ private fun PromoCarousel() {
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(46.dp)
-                            .clip(RoundedCornerShape(14.dp))
+                            .size(42.dp)
+                            .clip(RoundedCornerShape(12.dp))
                             .background(
-                                Brush.linearGradient(
-                                    listOf(
-                                        promo.accent.copy(alpha = 0.22f),
-                                        promo.accent.copy(alpha = 0.07f),
+                                if (isDark) {
+                                    Brush.linearGradient(listOf(Color(0xFF1E263D), Color(0xFF1E263D)))
+                                } else {
+                                    Brush.linearGradient(
+                                        listOf(
+                                            promo.accent.copy(alpha = 0.22f),
+                                            promo.accent.copy(alpha = 0.07f),
+                                        ),
                                     )
-                                )
+                                },
                             )
                             .border(
-                                width = 0.9.dp,
-                                brush = Brush.linearGradient(
-                                    listOf(
-                                        promo.accent.copy(alpha = 0.45f),
-                                        promo.accent.copy(alpha = 0.12f),
-                                    )
-                                ),
-                                shape = RoundedCornerShape(14.dp),
+                                width = 1.dp,
+                                color = if (isDark) Color(0xFFE08E6D).copy(alpha = 0.22f) else promo.accent.copy(alpha = 0.30f),
+                                shape = RoundedCornerShape(12.dp),
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.CardGiftcard,
                             contentDescription = null,
-                            tint = promo.accent,
-                            modifier = Modifier.size(22.dp),
+                            tint = if (isDark) Color(0xFFE08E6D) else promo.accent,
+                            modifier = Modifier.size(20.dp),
                         )
                     }
                     Column(modifier = Modifier.weight(1f)) {
@@ -1891,12 +1920,12 @@ private fun ServiceGrid(
 
         val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
         Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(22.dp),
+            color = if (isDark) Color(0xFF0B0F1D).copy(alpha = 0.78f) else MaterialTheme.colorScheme.surface,
             border = bankingCardBorder(isDark),
             modifier = Modifier
                 .fillMaxWidth()
-                .bankingCardShadow(RoundedCornerShape(20.dp), isDark),
+                .bankingCardShadow(RoundedCornerShape(22.dp), isDark),
         ) {
             Column(
                 modifier = Modifier.padding(vertical = 14.dp, horizontal = 8.dp),
@@ -1977,9 +2006,9 @@ private fun CompactGridAction(
         label = "gridScale",
     )
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val resolvedTint = if (isDark) Color(0xFF60A5FA) else accentColor
-    val containerBg = if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.28f) else Color(0xFFEFF6FF)
-    val containerBorder = if (isDark) Color(0xFF3B82F6).copy(alpha = 0.30f) else Color(0xFFDBEAFE)
+    val resolvedTint = if (isDark) Color(0xFFE08E6D) else accentColor
+    val containerBg = if (isDark) Color(0xFF1E263D) else Color(0xFFEFF6FF)
+    val containerBorder = if (isDark) Color(0xFFE08E6D).copy(alpha = 0.22f) else Color(0xFFDBEAFE)
 
     Column(
         modifier = modifier
@@ -2001,11 +2030,11 @@ private fun CompactGridAction(
     ) {
         Box(
             modifier = Modifier
-                .size(46.dp)
+                .size(42.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(containerBg)
                 .border(
-                    width = 0.8.dp,
+                    width = 1.dp,
                     color = containerBorder,
                     shape = RoundedCornerShape(12.dp),
                 ),
@@ -2015,7 +2044,7 @@ private fun CompactGridAction(
                 imageVector = icon,
                 contentDescription = label,
                 tint = resolvedTint,
-                modifier = Modifier.size(21.dp),
+                modifier = Modifier.size(20.dp),
             )
         }
         Text(
@@ -2286,28 +2315,28 @@ private fun LifestyleCarouselCard(
 ) {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val isGold = accentColor == Color(0xFFB45309)
-    val iconTint = adaptiveHomeIconTint(accentColor, isDark)
+    val iconTint = if (isDark) Color(0xFFE08E6D) else adaptiveHomeIconTint(accentColor, false)
     val containerBg = when {
-        isDark && isGold -> Color(0xFF78350F).copy(alpha = 0.25f)
-        isDark -> Color(0xFF1E3A8A).copy(alpha = 0.28f)
+        isDark -> Color(0xFF1E263D)
         isGold -> Color(0xFFFFFBEB)
         else -> Color(0xFFEFF6FF)
     }
     val containerBorder = when {
-        isDark && isGold -> Color(0xFFF59E0B).copy(alpha = 0.30f)
-        isDark -> Color(0xFF3B82F6).copy(alpha = 0.30f)
+        isDark -> Color(0xFFE08E6D).copy(alpha = 0.22f)
         isGold -> Color(0xFFFDE68A)
         else -> Color(0xFFDBEAFE)
     }
 
     Card(
         onClick = onClick,
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (isDark) Color(0xFF0B0F1D).copy(alpha = 0.78f) else MaterialTheme.colorScheme.surface,
+        ),
         border = bankingCardBorder(isDark),
         modifier = Modifier
             .width(152.dp)
-            .bankingCardShadow(RoundedCornerShape(18.dp), isDark),
+            .bankingCardShadow(RoundedCornerShape(22.dp), isDark),
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
@@ -2320,11 +2349,11 @@ private fun LifestyleCarouselCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
+                        .size(42.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(containerBg)
                         .border(
-                            width = 0.8.dp,
+                            width = 1.dp,
                             color = containerBorder,
                             shape = RoundedCornerShape(12.dp),
                         ),
@@ -2414,7 +2443,8 @@ private fun AccountRow(
     val isSavings = account.name.contains("Saving", ignoreCase = true) || account.name.contains("tiết kiệm", ignoreCase = true)
     val isMortgage = account.name.contains("Mortgage", ignoreCase = true) || account.name.contains("vay", ignoreCase = true)
 
-    val (iconVector, iconTint) = when {
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val (iconVector, lightIconTint) = when {
         isSavings -> Icons.Rounded.Savings to MEDesignTokens.Warning
         isMortgage -> Icons.Rounded.Home to MEDesignTokens.Error
         else -> Icons.Rounded.AccountBalanceWallet to MaterialTheme.colorScheme.primary
@@ -2426,14 +2456,15 @@ private fun AccountRow(
         else -> "Tài khoản thanh toán"
     }
 
-    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     Card(
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
-            .bankingCardShadow(RoundedCornerShape(16.dp), isDark),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            .bankingCardShadow(RoundedCornerShape(20.dp), isDark),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (isDark) Color(0xFF0B0F1D).copy(alpha = 0.78f) else MaterialTheme.colorScheme.surface,
+        ),
         border = bankingCardBorder(isDark),
     ) {
         Row(
@@ -2444,16 +2475,27 @@ private fun AccountRow(
         ) {
             Box(
                 modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(iconTint.copy(alpha = 0.14f)),
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (isDark) Color(0xFF1E263D) else lightIconTint.copy(alpha = 0.14f))
+                    .then(
+                        if (isDark) {
+                            Modifier.border(
+                                width = 1.dp,
+                                color = Color(0xFFE08E6D).copy(alpha = 0.22f),
+                                shape = RoundedCornerShape(12.dp),
+                            )
+                        } else {
+                            Modifier
+                        },
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = iconVector,
                     contentDescription = typeLabel,
-                    tint = iconTint,
-                    modifier = Modifier.size(22.dp),
+                    tint = if (isDark) Color(0xFFE08E6D) else lightIconTint,
+                    modifier = Modifier.size(20.dp),
                 )
             }
             Spacer(Modifier.width(14.dp))
@@ -2462,12 +2504,13 @@ private fun AccountRow(
                     text = account.name,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
+                    color = if (isDark) Color.White else MaterialTheme.colorScheme.onSurface,
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = "$typeLabel • ${account.iban.takeLast(8)}",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (isDark) Color(0xFF94A3B8) else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Spacer(Modifier.width(12.dp))
@@ -2475,7 +2518,12 @@ private fun AccountRow(
                 text = if (isBlurred) "•••••• ₫" else CurrencyFormatter.formatVnd(account.balance),
                 style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                 fontWeight = FontWeight.Bold,
-                color = if (isMortgage) MaterialTheme.colorScheme.error else MEDesignTokens.Success,
+                color = when {
+                    isDark && isMortgage -> Color(0xFF64748B)
+                    isDark -> Color(0xFFFFFFFF)
+                    isMortgage -> MaterialTheme.colorScheme.error
+                    else -> MEDesignTokens.Success
+                },
             )
         }
     }

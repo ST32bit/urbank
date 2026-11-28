@@ -49,6 +49,8 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
+import androidx.compose.material3.TabRowDefaults
+import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
@@ -90,6 +92,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -107,6 +110,25 @@ import com.mebanking.app.domain.model.RedeemedVoucher
 import com.mebanking.app.domain.model.RewardCategory
 import com.mebanking.app.domain.model.RewardVoucher
 import com.mebanking.app.domain.model.VoucherStatus
+import com.mebanking.app.ui.theme.ChampagneMetallicEnd
+import com.mebanking.app.ui.theme.ChampagneMetallicStart
+import com.mebanking.app.ui.theme.ChampagneRose
+import com.mebanking.app.ui.theme.CosmicActionGradient
+import com.mebanking.app.ui.theme.CosmicAmberGold
+import com.mebanking.app.ui.theme.CosmicBorderSubtle
+import com.mebanking.app.ui.theme.CosmicCardSolid
+import com.mebanking.app.ui.theme.CosmicCardSurface
+import com.mebanking.app.ui.theme.CosmicControlBg
+import com.mebanking.app.ui.theme.CosmicCrimsonAlert
+import com.mebanking.app.ui.theme.CosmicEmeraldBg
+import com.mebanking.app.ui.theme.CosmicEmeraldText
+import com.mebanking.app.ui.theme.CosmicNebulaBackground
+import com.mebanking.app.ui.theme.CosmicTopBar
+import com.mebanking.app.ui.theme.TextOnChampagne
+import com.mebanking.app.ui.theme.TextPrimaryDark
+import com.mebanking.app.ui.theme.TextSecondaryDark
+import com.mebanking.app.ui.theme.cosmicOutlinedTextFieldColors
+import com.mebanking.app.ui.theme.rememberIsDarkTheme
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -124,6 +146,7 @@ fun RewardsScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
+    val isDark = rememberIsDarkTheme()
 
     LaunchedEffect(uiState.errorMessage) {
         uiState.errorMessage?.let {
@@ -139,114 +162,147 @@ fun RewardsScreen(
         }
     }
 
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = Color(0xFFF1F5F9),
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = "ME-Rewards & Hội viên",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp,
-                        color = Color(0xFF0F172A),
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Quay lại",
-                            tint = Color(0xFF0F172A),
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.White,
-                    titleContentColor = Color(0xFF0F172A),
-                ),
-            )
-        },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .background(Color(0xFFF1F5F9))
-        ) {
-            // Thẻ Hội viên Thượng lưu Deep Navy + Vân sóng ánh kim
-            MembershipCard(
-                profile = uiState.profile,
-                onViewBenefits = { viewModel.selectTab(RewardsTab.TIER_BENEFITS) },
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            )
+    Box(modifier = modifier.fillMaxSize()) {
+        if (isDark) {
+            CosmicNebulaBackground()
+        }
 
-            // Thanh Tabs chuẩn hóa với icon mảnh sang trọng, không emoji
-            TabRow(
-                selectedTabIndex = uiState.selectedTab.ordinal,
-                containerColor = Color.White,
-                contentColor = Color(0xFF1E3A8A),
-            ) {
-                RewardsTab.entries.forEach { tab ->
-                    val isSelected = uiState.selectedTab == tab
-                    val (tabIcon, tabText) = when (tab) {
-                        RewardsTab.VOUCHERS -> Icons.Rounded.CardGiftcard to "Đổi Quà"
-                        RewardsTab.MY_VOUCHERS -> Icons.Rounded.ConfirmationNumber to "Quà Của Tôi"
-                        RewardsTab.TIER_BENEFITS -> Icons.Rounded.WorkspacePremium to "Hạng"
-                        RewardsTab.HISTORY -> Icons.Rounded.History to "Lịch Sử"
-                    }
-                    Tab(
-                        selected = isSelected,
-                        onClick = { viewModel.selectTab(tab) },
-                        text = {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = if (isDark) Color.Transparent else Color(0xFFF1F5F9),
+            topBar = {
+                if (isDark) {
+                    CosmicTopBar(
+                        title = "ME-Rewards & Hội viên",
+                        onBack = onBack,
+                    )
+                } else {
+                    TopAppBar(
+                        title = {
+                            Text(
+                                text = "ME-Rewards & Hội viên",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 18.sp,
+                                color = Color(0xFF0F172A),
+                            )
+                        },
+                        navigationIcon = {
+                            IconButton(onClick = onBack) {
                                 Icon(
-                                    imageVector = tabIcon,
-                                    contentDescription = null,
-                                    tint = if (isSelected) Color(0xFF1E3A8A) else Color(0xFF64748B),
-                                    modifier = Modifier.size(14.dp),
-                                )
-                                Text(
-                                    text = tabText,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) Color(0xFF1E3A8A) else Color(0xFF64748B),
-                                    maxLines = 1,
-                                    softWrap = false,
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    contentDescription = "Quay lại",
+                                    tint = Color(0xFF0F172A),
                                 )
                             }
                         },
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = Color.White,
+                            titleContentColor = Color(0xFF0F172A),
+                        ),
                     )
                 }
-            }
+            },
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+        ) { padding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .background(if (isDark) Color.Transparent else Color(0xFFF1F5F9)),
+            ) {
+                MembershipCard(
+                    profile = uiState.profile,
+                    onViewBenefits = { viewModel.selectTab(RewardsTab.TIER_BENEFITS) },
+                    isDark = isDark,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                )
 
-            // Nội dung theo Tab
-            when (uiState.selectedTab) {
-                RewardsTab.VOUCHERS -> {
-                    VouchersTabContent(
-                        vouchers = uiState.filteredVouchers,
-                        selectedCategory = uiState.selectedCategory,
-                        userPoints = uiState.profile.pointsBalance,
-                        onCategorySelect = viewModel::selectCategory,
-                        onRedeemClick = viewModel::openRedeemDialog,
-                    )
+                TabRow(
+                    selectedTabIndex = uiState.selectedTab.ordinal,
+                    containerColor = if (isDark) CosmicCardSurface else Color.White,
+                    contentColor = if (isDark) ChampagneRose else Color(0xFF1E3A8A),
+                    divider = {
+                        HorizontalDivider(color = if (isDark) CosmicBorderSubtle else Color(0xFFE2E8F0))
+                    },
+                    indicator = { tabPositions ->
+                        TabRowDefaults.SecondaryIndicator(
+                            modifier = Modifier.tabIndicatorOffset(tabPositions[uiState.selectedTab.ordinal]),
+                            color = if (isDark) ChampagneRose else Color(0xFF1E3A8A),
+                        )
+                    },
+                ) {
+                    RewardsTab.entries.forEach { tab ->
+                        val isSelected = uiState.selectedTab == tab
+                        val (tabIcon, tabText) = when (tab) {
+                            RewardsTab.VOUCHERS -> Icons.Rounded.CardGiftcard to "Đổi Quà"
+                            RewardsTab.MY_VOUCHERS -> Icons.Rounded.ConfirmationNumber to "Quà Của Tôi"
+                            RewardsTab.TIER_BENEFITS -> Icons.Rounded.WorkspacePremium to "Hạng"
+                            RewardsTab.HISTORY -> Icons.Rounded.History to "Lịch Sử"
+                        }
+                        Tab(
+                            selected = isSelected,
+                            onClick = { viewModel.selectTab(tab) },
+                            text = {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = tabIcon,
+                                        contentDescription = null,
+                                        tint = when {
+                                            isDark && isSelected -> ChampagneRose
+                                            isDark -> TextSecondaryDark
+                                            isSelected -> Color(0xFF1E3A8A)
+                                            else -> Color(0xFF64748B)
+                                        },
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                    Text(
+                                        text = tabText,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = when {
+                                            isDark && isSelected -> ChampagneRose
+                                            isDark -> TextSecondaryDark
+                                            isSelected -> Color(0xFF1E3A8A)
+                                            else -> Color(0xFF64748B)
+                                        },
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
+                            },
+                        )
+                    }
                 }
-                RewardsTab.MY_VOUCHERS -> {
-                    MyVouchersTabContent(
-                        redeemedVouchers = uiState.redeemedVouchers,
-                        onViewDetails = viewModel::openVoucherDetails,
-                        onGoToRedeem = { viewModel.selectTab(RewardsTab.VOUCHERS) },
-                    )
-                }
-                RewardsTab.TIER_BENEFITS -> {
-                    TierBenefitsTabContent(currentTier = uiState.profile.tier)
-                }
-                RewardsTab.HISTORY -> {
-                    PointHistoryTabContent(transactions = uiState.pointTransactions)
+
+                // Nội dung theo Tab
+                when (uiState.selectedTab) {
+                    RewardsTab.VOUCHERS -> {
+                        VouchersTabContent(
+                            vouchers = uiState.filteredVouchers,
+                            selectedCategory = uiState.selectedCategory,
+                            userPoints = uiState.profile.pointsBalance,
+                            onCategorySelect = viewModel::selectCategory,
+                            onRedeemClick = viewModel::openRedeemDialog,
+                            isDark = isDark,
+                        )
+                    }
+                    RewardsTab.MY_VOUCHERS -> {
+                        MyVouchersTabContent(
+                            redeemedVouchers = uiState.redeemedVouchers,
+                            onViewDetails = viewModel::openVoucherDetails,
+                            onGoToRedeem = { viewModel.selectTab(RewardsTab.VOUCHERS) },
+                            isDark = isDark,
+                        )
+                    }
+                    RewardsTab.TIER_BENEFITS -> {
+                        TierBenefitsTabContent(currentTier = uiState.profile.tier, isDark = isDark)
+                    }
+                    RewardsTab.HISTORY -> {
+                        PointHistoryTabContent(transactions = uiState.pointTransactions, isDark = isDark)
+                    }
                 }
             }
         }
@@ -262,6 +318,7 @@ fun RewardsScreen(
                 onConfirm = viewModel::confirmRedeem,
                 onDismiss = viewModel::closeRedeemDialog,
                 isLoading = uiState.isLoading,
+                isDark = isDark,
             )
         }
 
@@ -274,6 +331,7 @@ fun RewardsScreen(
                 onCopyCode = { code ->
                     Toast.makeText(context, "Đã sao chép mã: $code", Toast.LENGTH_SHORT).show()
                 },
+                isDark = isDark,
             )
         }
     }
@@ -283,33 +341,50 @@ fun RewardsScreen(
 private fun MembershipCard(
     profile: LoyaltyProfile,
     onViewBenefits: () -> Unit,
+    isDark: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val gradientBrush = when (profile.tier) {
-        LoyaltyTier.STANDARD -> Brush.linearGradient(listOf(Color(0xFF090F1E), Color(0xFF0F172A), Color(0xFF1E293B)))
-        LoyaltyTier.SILVER -> Brush.linearGradient(listOf(Color(0xFF070D1B), Color(0xFF0F172A), Color(0xFF1E3A8A)))
-        LoyaltyTier.GOLD -> Brush.linearGradient(listOf(Color(0xFF2B1306), Color(0xFF78350F), Color(0xFFB45309)))
-        LoyaltyTier.DIAMOND -> Brush.linearGradient(listOf(Color(0xFF070D1B), Color(0xFF1E1B4B), Color(0xFF312E81)))
+    val gradientBrush = if (isDark) {
+        when (profile.tier) {
+            LoyaltyTier.STANDARD -> Brush.linearGradient(listOf(Color(0xFF161E35), Color(0xFF201D38)))
+            LoyaltyTier.SILVER -> Brush.linearGradient(listOf(Color(0xFF17203A), Color(0xFF251E3E)))
+            LoyaltyTier.GOLD -> Brush.linearGradient(listOf(Color(0xFF231828), Color(0xFF3A241E), Color(0xFF281D37)))
+            LoyaltyTier.DIAMOND -> Brush.linearGradient(listOf(Color(0xFF1A223D), Color(0xFF2B1C3A), Color(0xFF17203A)))
+        }
+    } else {
+        when (profile.tier) {
+            LoyaltyTier.STANDARD -> Brush.linearGradient(listOf(Color(0xFF090F1E), Color(0xFF0F172A), Color(0xFF1E293B)))
+            LoyaltyTier.SILVER -> Brush.linearGradient(listOf(Color(0xFF070D1B), Color(0xFF0F172A), Color(0xFF1E3A8A)))
+            LoyaltyTier.GOLD -> Brush.linearGradient(listOf(Color(0xFF2B1306), Color(0xFF78350F), Color(0xFFB45309)))
+            LoyaltyTier.DIAMOND -> Brush.linearGradient(listOf(Color(0xFF070D1B), Color(0xFF1E1B4B), Color(0xFF312E81)))
+        }
     }
 
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(
-                elevation = 10.dp,
-                shape = RoundedCornerShape(22.dp),
-                ambientColor = Color(0xFF0F172A).copy(alpha = 0.25f),
-                spotColor = Color(0xFF0F172A).copy(alpha = 0.25f),
+            .then(
+                if (isDark) {
+                    Modifier
+                } else {
+                    Modifier.shadow(
+                        elevation = 10.dp,
+                        shape = RoundedCornerShape(22.dp),
+                        ambientColor = Color(0xFF0F172A).copy(alpha = 0.25f),
+                        spotColor = Color(0xFF0F172A).copy(alpha = 0.25f),
+                    )
+                },
             )
             .clip(RoundedCornerShape(22.dp)),
         shape = RoundedCornerShape(22.dp),
         border = BorderStroke(
             width = 1.dp,
             brush = Brush.linearGradient(
-                listOf(
-                    Color(0xFFFCD34D).copy(alpha = 0.35f),
-                    Color.White.copy(alpha = 0.10f),
-                )
+                if (isDark) {
+                    listOf(ChampagneRose.copy(alpha = 0.55f), CosmicBorderSubtle)
+                } else {
+                    listOf(Color(0xFFFCD34D).copy(alpha = 0.35f), Color.White.copy(alpha = 0.10f))
+                },
             ),
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
@@ -317,16 +392,15 @@ private fun MembershipCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(gradientBrush)
+                .background(gradientBrush),
         ) {
-            // Subtle metallic wave lines etched across the Deep Navy card
             Canvas(modifier = Modifier.matchParentSize()) {
                 val w = size.width
                 val h = size.height
                 val metallicBrush = Brush.horizontalGradient(
                     colors = listOf(
                         Color.Transparent,
-                        Color(0xFFFDE68A).copy(alpha = 0.14f),
+                        if (isDark) ChampagneRose.copy(alpha = 0.16f) else Color(0xFFFDE68A).copy(alpha = 0.14f),
                         Color(0xFFE2E8F0).copy(alpha = 0.10f),
                         Color.Transparent,
                     )
@@ -358,7 +432,7 @@ private fun MembershipCard(
                     Column {
                         Text(
                             text = "ME-REWARDS CLUB",
-                            color = Color(0xFFE2E8F0).copy(alpha = 0.72f),
+                            color = if (isDark) ChampagneRose else Color(0xFFE2E8F0).copy(alpha = 0.72f),
                             fontSize = 10.5.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.6.sp,
@@ -373,13 +447,17 @@ private fun MembershipCard(
                                 modifier = Modifier
                                     .size(28.dp)
                                     .clip(CircleShape)
-                                    .background(Color(0xFFFCD34D).copy(alpha = 0.14f))
-                                    .border(0.8.dp, Color(0xFFFCD34D).copy(alpha = 0.45f), CircleShape),
+                                    .background((if (isDark) ChampagneRose else Color(0xFFFCD34D)).copy(alpha = 0.16f))
+                                    .border(
+                                        0.8.dp,
+                                        (if (isDark) ChampagneRose else Color(0xFFFCD34D)).copy(alpha = 0.45f),
+                                        CircleShape,
+                                    ),
                             ) {
                                 Icon(
                                     imageVector = if (profile.tier == LoyaltyTier.DIAMOND) Icons.Rounded.Diamond else Icons.Rounded.WorkspacePremium,
                                     contentDescription = null,
-                                    tint = Color(0xFFFCD34D),
+                                    tint = if (isDark) ChampagneRose else Color(0xFFFCD34D),
                                     modifier = Modifier.size(16.dp),
                                 )
                             }
@@ -397,20 +475,24 @@ private fun MembershipCard(
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
-                            .background(Color.White.copy(alpha = 0.10f))
-                            .border(0.8.dp, Color(0xFFFCD34D).copy(alpha = 0.45f), RoundedCornerShape(50))
+                            .background(if (isDark) CosmicControlBg else Color.White.copy(alpha = 0.10f))
+                            .border(
+                                0.8.dp,
+                                if (isDark) ChampagneRose.copy(alpha = 0.5f) else Color(0xFFFCD34D).copy(alpha = 0.45f),
+                                RoundedCornerShape(50),
+                            )
                             .clickable(onClick = onViewBenefits)
                             .padding(horizontal = 11.dp, vertical = 6.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Diamond,
                             contentDescription = null,
-                            tint = Color(0xFFFCD34D),
+                            tint = if (isDark) ChampagneRose else Color(0xFFFCD34D),
                             modifier = Modifier.size(12.dp),
                         )
                         Text(
                             text = "Đặc quyền",
-                            color = Color(0xFFFEF3C7),
+                            color = if (isDark) ChampagneRose else Color(0xFFFEF3C7),
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
@@ -432,23 +514,32 @@ private fun MembershipCard(
                         )
                         Text(
                             text = "%,d".format(profile.pointsBalance),
-                            color = Color.White,
-                            fontSize = 27.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            style = TextStyle(
+                                color = Color.White,
+                                fontSize = 27.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontFeatureSettings = "tnum",
+                            ),
                         )
                     }
 
                     Column(horizontalAlignment = Alignment.End) {
                         Text(
                             text = "Tổng tích lũy: %,d".format(profile.totalPointsEarned),
-                            color = Color.White.copy(alpha = 0.78f),
-                            fontSize = 11.5.sp,
+                            style = TextStyle(
+                                color = Color.White.copy(alpha = 0.78f),
+                                fontSize = 11.5.sp,
+                                fontFeatureSettings = "tnum",
+                            ),
                         )
                         Text(
                             text = "Hệ số điểm: x${profile.tier.multiplier}",
-                            color = Color(0xFFFCD34D),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
+                            style = TextStyle(
+                                color = if (isDark) ChampagneRose else Color(0xFFFCD34D),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFeatureSettings = "tnum",
+                            ),
                         )
                     }
                 }
@@ -467,9 +558,12 @@ private fun MembershipCard(
                             )
                             Text(
                                 text = "Còn %,d điểm".format(profile.pointsToNextTier),
-                                color = Color(0xFFFDE68A),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
+                                style = TextStyle(
+                                    color = if (isDark) ChampagneRose else Color(0xFFFDE68A),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontFeatureSettings = "tnum",
+                                ),
                             )
                         }
                         Box(
@@ -486,7 +580,11 @@ private fun MembershipCard(
                                     .clip(RoundedCornerShape(2.dp))
                                     .background(
                                         Brush.horizontalGradient(
-                                            listOf(Color(0xFFF59E0B), Color(0xFFFDE047))
+                                            if (isDark) {
+                                                listOf(ChampagneMetallicStart, ChampagneMetallicEnd)
+                                            } else {
+                                                listOf(Color(0xFFF59E0B), Color(0xFFFDE047))
+                                            },
                                         )
                                     ),
                             )
@@ -505,9 +603,9 @@ private fun VouchersTabContent(
     userPoints: Int,
     onCategorySelect: (RewardCategory) -> Unit,
     onRedeemClick: (RewardVoucher) -> Unit,
+    isDark: Boolean,
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
-        // Soothing Pill Category Filters
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -517,10 +615,20 @@ private fun VouchersTabContent(
                 Surface(
                     onClick = { onCategorySelect(category) },
                     shape = RoundedCornerShape(50),
-                    color = if (isSelected) Color(0xFF1E3A8A) else Color.White,
+                    color = when {
+                        isDark && isSelected -> ChampagneRose.copy(alpha = 0.18f)
+                        isDark -> CosmicCardSurface
+                        isSelected -> Color(0xFF1E3A8A)
+                        else -> Color.White
+                    },
                     border = BorderStroke(
-                        width = 0.8.dp,
-                        color = if (isSelected) Color(0xFF1E3A8A) else Color(0xFFE2E8F0),
+                        width = if (isDark && isSelected) 1.2.dp else 0.8.dp,
+                        color = when {
+                            isDark && isSelected -> ChampagneRose
+                            isDark -> CosmicBorderSubtle
+                            isSelected -> Color(0xFF1E3A8A)
+                            else -> Color(0xFFE2E8F0)
+                        },
                     ),
                 ) {
                     Row(
@@ -531,14 +639,24 @@ private fun VouchersTabContent(
                         Icon(
                             imageVector = rewardCategoryIcon(category),
                             contentDescription = null,
-                            tint = if (isSelected) Color.White else Color(0xFF64748B),
+                            tint = when {
+                                isDark && isSelected -> ChampagneRose
+                                isDark -> TextSecondaryDark
+                                isSelected -> Color.White
+                                else -> Color(0xFF64748B)
+                            },
                             modifier = Modifier.size(14.dp),
                         )
                         Text(
                             text = category.label,
                             fontSize = 12.sp,
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                            color = if (isSelected) Color.White else Color(0xFF475569),
+                            color = when {
+                                isDark && isSelected -> ChampagneRose
+                                isDark -> TextSecondaryDark
+                                isSelected -> Color.White
+                                else -> Color(0xFF475569)
+                            },
                             maxLines = 1,
                         )
                     }
@@ -556,7 +674,7 @@ private fun VouchersTabContent(
             ) {
                 Text(
                     text = "Không có voucher nào trong danh mục này",
-                    color = Color(0xFF64748B),
+                    color = if (isDark) TextSecondaryDark else Color(0xFF64748B),
                 )
             }
         } else {
@@ -568,6 +686,7 @@ private fun VouchersTabContent(
                     VoucherItemCard(
                         voucher = voucher,
                         canRedeem = userPoints >= voucher.pointsRequired,
+                        isDark = isDark,
                         onRedeem = { onRedeemClick(voucher) },
                     )
                 }
@@ -580,20 +699,27 @@ private fun VouchersTabContent(
 private fun VoucherItemCard(
     voucher: RewardVoucher,
     canRedeem: Boolean,
+    isDark: Boolean,
     onRedeem: () -> Unit,
 ) {
     Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(0.8.dp, Color(0xFFE2E8F0)),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = if (isDark) CosmicCardSurface else Color.White),
+        border = BorderStroke(if (isDark) 1.dp else 0.8.dp, if (isDark) CosmicBorderSubtle else Color(0xFFE2E8F0)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(
-                elevation = 6.dp,
-                shape = RoundedCornerShape(16.dp),
-                ambientColor = Color(0xFF0F172A).copy(alpha = 0.05f),
-                spotColor = Color(0xFF0F172A).copy(alpha = 0.05f),
+            .then(
+                if (isDark) {
+                    Modifier
+                } else {
+                    Modifier.shadow(
+                        elevation = 6.dp,
+                        shape = RoundedCornerShape(16.dp),
+                        ambientColor = Color(0xFF0F172A).copy(alpha = 0.05f),
+                        spotColor = Color(0xFF0F172A).copy(alpha = 0.05f),
+                    )
+                },
             ),
     ) {
         Row(
@@ -603,19 +729,30 @@ private fun VoucherItemCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            val catColor = rewardCategoryColor(voucher.category)
+            val catColor = rewardCategoryColor(voucher.category, isDark)
             Box(
                 modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(13.dp))
-                    .background(catColor.copy(alpha = 0.12f)),
+                    .size(if (isDark) 42.dp else 48.dp)
+                    .clip(RoundedCornerShape(if (isDark) 12.dp else 13.dp))
+                    .background(if (isDark) Color(0xFF1E263D) else catColor.copy(alpha = 0.12f))
+                    .then(
+                        if (isDark) {
+                            Modifier.border(
+                                width = 1.dp,
+                                color = ChampagneRose.copy(alpha = 0.22f),
+                                shape = RoundedCornerShape(12.dp),
+                            )
+                        } else {
+                            Modifier
+                        },
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = rewardCategoryIcon(voucher.category),
                     contentDescription = null,
-                    tint = catColor,
-                    modifier = Modifier.size(22.dp),
+                    tint = if (isDark) ChampagneRose else catColor,
+                    modifier = Modifier.size(if (isDark) 20.dp else 22.dp),
                 )
             }
 
@@ -623,21 +760,21 @@ private fun VoucherItemCard(
                 Text(
                     text = voucher.brand,
                     fontSize = 11.sp,
-                    color = Color(0xFF1E3A8A),
+                    color = if (isDark) ChampagneRose else Color(0xFF1E3A8A),
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
                     text = voucher.title,
                     fontSize = 14.5.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF0F172A),
+                    color = if (isDark) TextPrimaryDark else Color(0xFF0F172A),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = voucher.description,
                     fontSize = 11.5.sp,
-                    color = Color(0xFF64748B),
+                    color = if (isDark) TextSecondaryDark else Color(0xFF64748B),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 2.dp),
@@ -650,7 +787,7 @@ private fun VoucherItemCard(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(50),
-                        color = Color(0xFFFEF3C7),
+                        color = if (isDark) CosmicAmberGold.copy(alpha = 0.16f) else Color(0xFFFEF3C7),
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
@@ -660,42 +797,64 @@ private fun VoucherItemCard(
                             Icon(
                                 imageVector = Icons.Rounded.Stars,
                                 contentDescription = null,
-                                tint = Color(0xFFD97706),
+                                tint = if (isDark) CosmicAmberGold else Color(0xFFD97706),
                                 modifier = Modifier.size(12.dp),
                             )
                             Text(
                                 text = "%,d điểm".format(voucher.pointsRequired),
-                                fontSize = 10.5.sp,
-                                color = Color(0xFFB45309),
-                                fontWeight = FontWeight.Bold,
+                                style = TextStyle(
+                                    fontSize = 10.5.sp,
+                                    color = if (isDark) CosmicAmberGold else Color(0xFFB45309),
+                                    fontWeight = FontWeight.Bold,
+                                    fontFeatureSettings = "tnum",
+                                ),
                             )
                         }
                     }
                     Text(
                         text = "• %,dđ".format(voucher.originalValueVnd),
-                        fontSize = 11.sp,
-                        color = Color(0xFF64748B),
+                        style = TextStyle(
+                            fontSize = 11.sp,
+                            color = if (isDark) TextSecondaryDark else Color(0xFF64748B),
+                            fontFeatureSettings = "tnum",
+                        ),
                     )
                 }
             }
 
-            Button(
-                onClick = onRedeem,
-                enabled = canRedeem,
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF1E3A8A),
-                    contentColor = Color.White,
-                    disabledContainerColor = Color(0xFFE2E8F0),
-                    disabledContentColor = Color(0xFF64748B),
-                ),
-                contentPadding = PaddingValues(horizontal = 13.dp, vertical = 8.dp),
-            ) {
-                Text(
-                    text = if (canRedeem) "Đổi quà" else "Chưa đủ",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
+            if (isDark && canRedeem) {
+                Surface(
+                    onClick = onRedeem,
+                    shape = RoundedCornerShape(10.dp),
+                    color = Color.Transparent,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .background(CosmicActionGradient)
+                            .padding(horizontal = 13.dp, vertical = 9.dp),
+                    ) {
+                        Text("Đổi quà", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                    }
+                }
+            } else {
+                Button(
+                    onClick = onRedeem,
+                    enabled = canRedeem,
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (isDark) ChampagneRose else Color(0xFF1E3A8A),
+                        contentColor = Color.White,
+                        disabledContainerColor = if (isDark) CosmicControlBg else Color(0xFFE2E8F0),
+                        disabledContentColor = if (isDark) TextSecondaryDark else Color(0xFF64748B),
+                    ),
+                    contentPadding = PaddingValues(horizontal = 13.dp, vertical = 8.dp),
+                ) {
+                    Text(
+                        text = if (canRedeem) "Đổi quà" else "Chưa đủ",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
             }
         }
     }
@@ -706,6 +865,7 @@ private fun MyVouchersTabContent(
     redeemedVouchers: List<RedeemedVoucher>,
     onViewDetails: (RedeemedVoucher) -> Unit,
     onGoToRedeem: () -> Unit,
+    isDark: Boolean,
 ) {
     if (redeemedVouchers.isEmpty()) {
         Box(
@@ -721,22 +881,27 @@ private fun MyVouchersTabContent(
                 Icon(
                     imageVector = Icons.Rounded.ConfirmationNumber,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = if (isDark) ChampagneRose else MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(48.dp),
                 )
                 Text(
                     text = "Bạn chưa đổi voucher nào",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
+                    color = if (isDark) TextPrimaryDark else MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
                     text = "Hãy tích lũy ME-Points từ chuyển tiền, gửi tiết kiệm để đổi quà ngay!",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (isDark) TextSecondaryDark else MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                 )
-                Button(onClick = onGoToRedeem, shape = RoundedCornerShape(12.dp)) {
-                    Text("Khám phá kho quà")
+                Button(
+                    onClick = onGoToRedeem,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = if (isDark) ButtonDefaults.buttonColors(containerColor = ChampagneRose, contentColor = TextOnChampagne) else ButtonDefaults.buttonColors(),
+                ) {
+                    Text("Khám phá kho quà", fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -748,14 +913,19 @@ private fun MyVouchersTabContent(
         ) {
             items(redeemedVouchers, key = { it.id }) { voucher ->
                 Card(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(18.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = if (voucher.status == VoucherStatus.ACTIVE) {
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                        containerColor = if (isDark) {
+                            if (voucher.status == VoucherStatus.ACTIVE) CosmicCardSurface else CosmicCardSurface.copy(alpha = 0.6f)
                         } else {
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.2f)
-                        }
+                            if (voucher.status == VoucherStatus.ACTIVE) {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.2f)
+                            }
+                        },
                     ),
+                    border = if (isDark) BorderStroke(1.dp, CosmicBorderSubtle) else null,
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { onViewDetails(voucher) },
@@ -769,20 +939,28 @@ private fun MyVouchersTabContent(
                             Text(
                                 text = voucher.brand,
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
+                                color = if (isDark) ChampagneRose else MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.Bold,
                             )
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
                                     .background(
-                                        if (voucher.status == VoucherStatus.ACTIVE) Color(0xFFDCFCE7) else Color(0xFFF1F5F9)
+                                        if (voucher.status == VoucherStatus.ACTIVE) {
+                                            if (isDark) CosmicEmeraldBg else Color(0xFFDCFCE7)
+                                        } else {
+                                            if (isDark) CosmicControlBg else Color(0xFFF1F5F9)
+                                        },
                                     )
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
                             ) {
                                 Text(
                                     text = if (voucher.status == VoucherStatus.ACTIVE) "SẴN SÀNG DÙNG" else "ĐÃ SỬ DỤNG",
-                                    color = if (voucher.status == VoucherStatus.ACTIVE) Color(0xFF166534) else Color(0xFF64748B),
+                                    color = if (voucher.status == VoucherStatus.ACTIVE) {
+                                        if (isDark) CosmicEmeraldText else Color(0xFF166534)
+                                    } else {
+                                        if (isDark) TextSecondaryDark else Color(0xFF64748B)
+                                    },
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                 )
@@ -794,6 +972,7 @@ private fun MyVouchersTabContent(
                             text = voucher.title,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
+                            color = if (isDark) TextPrimaryDark else MaterialTheme.colorScheme.onSurface,
                         )
 
                         Spacer(modifier = Modifier.height(8.dp))
@@ -801,8 +980,12 @@ private fun MyVouchersTabContent(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(MaterialTheme.colorScheme.surface)
-                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp))
+                                .background(if (isDark) CosmicControlBg else MaterialTheme.colorScheme.surface)
+                                .border(
+                                    1.dp,
+                                    if (isDark) CosmicBorderSubtle else MaterialTheme.colorScheme.outlineVariant,
+                                    RoundedCornerShape(8.dp),
+                                )
                                 .padding(horizontal = 12.dp, vertical = 8.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
@@ -812,6 +995,7 @@ private fun MyVouchersTabContent(
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp,
+                                color = if (isDark) TextPrimaryDark else MaterialTheme.colorScheme.onSurface,
                             )
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -819,14 +1003,14 @@ private fun MyVouchersTabContent(
                             ) {
                                 Text(
                                     text = "Xem mã",
-                                    color = MaterialTheme.colorScheme.primary,
+                                    color = if (isDark) ChampagneRose else MaterialTheme.colorScheme.primary,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
                                 )
                                 Icon(
                                     imageVector = Icons.Rounded.QrCode2,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
+                                    tint = if (isDark) ChampagneRose else MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(15.dp),
                                 )
                             }
@@ -836,7 +1020,7 @@ private fun MyVouchersTabContent(
                         Text(
                             text = "Hạn dùng: ${dateFormat.format(Date(voucher.expiresAt))}",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (isDark) TextSecondaryDark else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
@@ -846,7 +1030,7 @@ private fun MyVouchersTabContent(
 }
 
 @Composable
-private fun TierBenefitsTabContent(currentTier: LoyaltyTier) {
+private fun TierBenefitsTabContent(currentTier: LoyaltyTier, isDark: Boolean) {
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -856,11 +1040,12 @@ private fun TierBenefitsTabContent(currentTier: LoyaltyTier) {
                 text = "Hệ thống Xếp hạng & Đặc quyền Hội viên",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
+                color = if (isDark) TextPrimaryDark else MaterialTheme.colorScheme.onSurface,
             )
             Text(
                 text = "Tích lũy ME-Points từ mọi giao dịch để thăng hạng và mở khóa vô vàn đặc quyền VIP.",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (isDark) TextSecondaryDark else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
             )
         }
@@ -868,17 +1053,21 @@ private fun TierBenefitsTabContent(currentTier: LoyaltyTier) {
         items(LoyaltyTier.entries) { tier ->
             val isCurrent = tier == currentTier
             Card(
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(18.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = if (isCurrent) {
-                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
-                    } else {
-                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-                    }
+                    containerColor = when {
+                        isDark && isCurrent -> Color(0xFF211C38).copy(alpha = 0.92f)
+                        isDark -> CosmicCardSurface
+                        isCurrent -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
+                        else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                    },
                 ),
-                border = if (isCurrent) {
-                    androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-                } else null,
+                border = when {
+                    isDark && isCurrent -> BorderStroke(1.5.dp, ChampagneRose)
+                    isDark -> BorderStroke(1.dp, CosmicBorderSubtle)
+                    isCurrent -> BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+                    else -> null
+                },
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -889,12 +1078,12 @@ private fun TierBenefitsTabContent(currentTier: LoyaltyTier) {
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Icon(
                                 imageVector = if (tier == LoyaltyTier.DIAMOND) Icons.Rounded.Diamond else Icons.Rounded.WorkspacePremium,
                                 contentDescription = null,
-                                tint = Color(0xFFF59E0B),
+                                tint = if (isDark) CosmicAmberGold else Color(0xFFF59E0B),
                                 modifier = Modifier.size(24.dp),
                             )
                             Column {
@@ -902,11 +1091,12 @@ private fun TierBenefitsTabContent(currentTier: LoyaltyTier) {
                                     text = "Hạng ${tier.label}",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
+                                    color = if (isDark) TextPrimaryDark else MaterialTheme.colorScheme.onSurface,
                                 )
                                 Text(
                                     text = "Từ %,d điểm tích lũy".format(tier.minPoints),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                    color = if (isDark) TextSecondaryDark else MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
@@ -915,12 +1105,12 @@ private fun TierBenefitsTabContent(currentTier: LoyaltyTier) {
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(MaterialTheme.colorScheme.primary)
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    .background(if (isDark) ChampagneRose else MaterialTheme.colorScheme.primary)
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
                             ) {
                                 Text(
                                     text = "HẠNG CỦA BẠN",
-                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    color = if (isDark) TextOnChampagne else MaterialTheme.colorScheme.onPrimary,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                 )
@@ -928,13 +1118,16 @@ private fun TierBenefitsTabContent(currentTier: LoyaltyTier) {
                         }
                     }
 
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 12.dp),
+                        color = if (isDark) CosmicBorderSubtle else MaterialTheme.colorScheme.outlineVariant,
+                    )
 
                     Text(
                         text = "Đặc quyền dành riêng:",
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = if (isDark) ChampagneRose else MaterialTheme.colorScheme.primary,
                     )
 
                     Spacer(modifier = Modifier.height(6.dp))
@@ -942,17 +1135,18 @@ private fun TierBenefitsTabContent(currentTier: LoyaltyTier) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.padding(vertical = 2.dp)
+                            modifier = Modifier.padding(vertical = 2.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.CheckCircle,
                                 contentDescription = null,
-                                tint = Color(0xFF16A34A),
+                                tint = if (isDark) CosmicEmeraldText else Color(0xFF16A34A),
                                 modifier = Modifier.size(16.dp),
                             )
                             Text(
                                 text = privilege,
                                 style = MaterialTheme.typography.bodyMedium,
+                                color = if (isDark) TextPrimaryDark else MaterialTheme.colorScheme.onSurface,
                             )
                         }
                     }
@@ -963,7 +1157,7 @@ private fun TierBenefitsTabContent(currentTier: LoyaltyTier) {
 }
 
 @Composable
-private fun PointHistoryTabContent(transactions: List<PointTransaction>) {
+private fun PointHistoryTabContent(transactions: List<PointTransaction>, isDark: Boolean) {
     if (transactions.isEmpty()) {
         Box(
             modifier = Modifier
@@ -978,12 +1172,12 @@ private fun PointHistoryTabContent(transactions: List<PointTransaction>) {
                 Icon(
                     imageVector = Icons.Rounded.History,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    tint = (if (isDark) TextSecondaryDark else MaterialTheme.colorScheme.onSurfaceVariant).copy(alpha = 0.6f),
                     modifier = Modifier.size(44.dp),
                 )
                 Text(
                     text = "Chưa có biến động điểm nào",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (isDark) TextSecondaryDark else MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
@@ -1005,15 +1199,17 @@ private fun PointHistoryTabContent(transactions: List<PointTransaction>) {
                     PointSummaryStatCard(
                         label = "Đã tích lũy",
                         value = "+%,d điểm".format(totalEarned),
-                        accentColor = Color(0xFF10B981),
+                        accentColor = if (isDark) CosmicEmeraldText else Color(0xFF10B981),
                         icon = Icons.Rounded.Stars,
+                        isDark = isDark,
                         modifier = Modifier.weight(1f),
                     )
                     PointSummaryStatCard(
                         label = "Đã đổi quà",
                         value = "-%,d điểm".format(totalRedeemed),
-                        accentColor = Color(0xFFF43F5E),
+                        accentColor = if (isDark) ChampagneRose else Color(0xFFF43F5E),
                         icon = Icons.Rounded.CardGiftcard,
+                        isDark = isDark,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -1031,19 +1227,23 @@ private fun PointHistoryTabContent(transactions: List<PointTransaction>) {
                         text = "Biến động điểm gần đây",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = if (isDark) TextPrimaryDark else MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
                         text = "${transactions.size} giao dịch",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                        color = if (isDark) TextSecondaryDark else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
 
             items(transactions, key = { it.id }) { tx ->
                 val isEarn = tx.type == PointTransactionType.EARN || tx.points > 0
-                val accentColor = if (isEarn) Color(0xFF10B981) else Color(0xFFF43F5E)
+                val accentColor = if (isEarn) {
+                    if (isDark) CosmicEmeraldText else Color(0xFF10B981)
+                } else {
+                    if (isDark) CosmicCrimsonAlert else Color(0xFFF43F5E)
+                }
                 val descLower = tx.description.lowercase()
                 val txIcon = when {
                     !isEarn || descLower.contains("voucher") || descLower.contains("đổi") ->
@@ -1056,8 +1256,13 @@ private fun PointHistoryTabContent(transactions: List<PointTransaction>) {
 
                 Card(
                     shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (isDark) CosmicCardSurface else MaterialTheme.colorScheme.surface,
+                    ),
+                    border = BorderStroke(
+                        if (isDark) 1.dp else 0.8.dp,
+                        if (isDark) CosmicBorderSubtle else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f),
+                    ),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
@@ -1091,7 +1296,7 @@ private fun PointHistoryTabContent(transactions: List<PointTransaction>) {
                                 text = tx.description,
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface,
+                                color = if (isDark) TextPrimaryDark else MaterialTheme.colorScheme.onSurface,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -1113,8 +1318,8 @@ private fun PointHistoryTabContent(transactions: List<PointTransaction>) {
                                 }
                                 Text(
                                     text = dateFormat.format(Date(tx.timestamp)),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                    color = if (isDark) TextSecondaryDark else MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
@@ -1130,7 +1335,7 @@ private fun PointHistoryTabContent(transactions: List<PointTransaction>) {
                             ) {
                                 Text(
                                     text = if (tx.points > 0) "+%,d".format(tx.points) else "%,d".format(tx.points),
-                                    style = MaterialTheme.typography.titleSmall,
+                                    style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
                                     fontWeight = FontWeight.ExtraBold,
                                     color = accentColor,
                                 )
@@ -1155,13 +1360,14 @@ private fun PointSummaryStatCard(
     value: String,
     accentColor: Color,
     icon: ImageVector,
+    isDark: Boolean,
     modifier: Modifier = Modifier,
 ) {
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(0.8.dp, accentColor.copy(alpha = 0.32f)),
+        color = if (isDark) CosmicCardSurface else MaterialTheme.colorScheme.surface,
+        border = BorderStroke(if (isDark) 1.dp else 0.8.dp, if (isDark) CosmicBorderSubtle else accentColor.copy(alpha = 0.32f)),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
@@ -1186,11 +1392,11 @@ private fun PointSummaryStatCard(
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (isDark) TextSecondaryDark else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
                     text = value,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                     fontWeight = FontWeight.ExtraBold,
                     color = accentColor,
                     maxLines = 1,
@@ -1211,24 +1417,26 @@ private fun RedeemConfirmationDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     isLoading: Boolean,
+    isDark: Boolean,
 ) {
     var dropdownExpanded by remember { mutableStateOf(false) }
     val selectedAccount = accounts.firstOrNull { it.id == selectedAccountId } ?: accounts.firstOrNull()
 
     AlertDialog(
         onDismissRequest = { if (!isLoading) onDismiss() },
+        containerColor = if (isDark) CosmicCardSolid else Color.White,
         title = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Icon(
                     imageVector = rewardCategoryIcon(voucher.category),
                     contentDescription = null,
-                    tint = rewardCategoryColor(voucher.category),
+                    tint = rewardCategoryColor(voucher.category, isDark),
                     modifier = Modifier.size(24.dp),
                 )
-                Text("Xác nhận đổi quà", fontWeight = FontWeight.Bold)
+                Text("Xác nhận đổi quà", fontWeight = FontWeight.Bold, color = if (isDark) TextPrimaryDark else Color(0xFF0F172A))
             }
         },
         text = {
@@ -1237,24 +1445,24 @@ private fun RedeemConfirmationDialog(
                     text = voucher.title,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
+                    color = if (isDark) TextPrimaryDark else Color(0xFF0F172A),
                 )
                 Text(
                     text = voucher.description,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (isDark) TextSecondaryDark else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
 
-                HorizontalDivider()
+                HorizontalDivider(color = if (isDark) CosmicBorderSubtle else MaterialTheme.colorScheme.outlineVariant)
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text("Điểm cần đổi:")
+                    Text("Điểm cần đổi:", color = if (isDark) TextSecondaryDark else Color(0xFF475569))
                     Text(
                         "%,d ME-Points".format(voucher.pointsRequired),
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFFD97706),
+                        style = TextStyle(fontWeight = FontWeight.Bold, color = if (isDark) CosmicAmberGold else Color(0xFFD97706), fontFeatureSettings = "tnum"),
                     )
                 }
 
@@ -1262,28 +1470,35 @@ private fun RedeemConfirmationDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text("Điểm hiện có:")
-                    Text("%,d ME-Points".format(userPoints), fontWeight = FontWeight.SemiBold)
+                    Text("Điểm hiện có:", color = if (isDark) TextSecondaryDark else Color(0xFF475569))
+                    Text(
+                        "%,d ME-Points".format(userPoints),
+                        style = TextStyle(fontWeight = FontWeight.SemiBold, color = if (isDark) TextPrimaryDark else Color(0xFF0F172A), fontFeatureSettings = "tnum"),
+                    )
                 }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text("Điểm sau khi đổi:")
+                    Text("Điểm sau khi đổi:", color = if (isDark) TextSecondaryDark else Color(0xFF475569))
                     Text(
                         "%,d ME-Points".format(userPoints - voucher.pointsRequired),
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
+                        style = TextStyle(
+                            fontWeight = FontWeight.Bold,
+                            color = if (isDark) ChampagneRose else MaterialTheme.colorScheme.primary,
+                            fontFeatureSettings = "tnum",
+                        ),
                     )
                 }
 
                 if (voucher.category == RewardCategory.CASHBACK) {
-                    HorizontalDivider()
+                    HorizontalDivider(color = if (isDark) CosmicBorderSubtle else MaterialTheme.colorScheme.outlineVariant)
                     Text(
                         text = "Tài khoản nhận tiền hoàn:",
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
+                        color = if (isDark) TextPrimaryDark else MaterialTheme.colorScheme.onSurface,
                     )
 
                     ExposedDropdownMenuBox(
@@ -1294,6 +1509,7 @@ private fun RedeemConfirmationDialog(
                             value = selectedAccount?.let { "${it.accountNumber} (%,dđ)".format(it.balance) } ?: "Chọn tài khoản",
                             onValueChange = {},
                             readOnly = true,
+                            colors = if (isDark) cosmicOutlinedTextFieldColors() else androidx.compose.material3.OutlinedTextFieldDefaults.colors(),
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = dropdownExpanded) },
                             modifier = Modifier
                                 .menuAnchor()
@@ -1318,20 +1534,36 @@ private fun RedeemConfirmationDialog(
             }
         },
         confirmButton = {
-            Button(
-                onClick = onConfirm,
-                enabled = !isLoading,
-            ) {
-                if (isLoading) {
-                    CircularProgressIndicator(modifier = Modifier.size(16.dp), color = MaterialTheme.colorScheme.onPrimary)
-                } else {
-                    Text("Xác nhận đổi")
+            if (isDark) {
+                Surface(
+                    onClick = { if (!isLoading) onConfirm() },
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color.Transparent,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .background(Brush.horizontalGradient(listOf(ChampagneMetallicStart, ChampagneMetallicEnd)))
+                            .padding(horizontal = 16.dp, vertical = 9.dp),
+                    ) {
+                        Text(if (isLoading) "Đang xử lý..." else "Xác nhận đổi", color = TextOnChampagne, fontWeight = FontWeight.Bold)
+                    }
+                }
+            } else {
+                Button(
+                    onClick = onConfirm,
+                    enabled = !isLoading,
+                ) {
+                    if (isLoading) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), color = MaterialTheme.colorScheme.onPrimary)
+                    } else {
+                        Text("Xác nhận đổi")
+                    }
                 }
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, enabled = !isLoading) {
-                Text("Hủy")
+                Text("Hủy", color = if (isDark) TextSecondaryDark else MaterialTheme.colorScheme.primary)
             }
         },
     )
@@ -1343,14 +1575,16 @@ private fun VoucherDetailsDialog(
     onDismiss: () -> Unit,
     onMarkUsed: () -> Unit,
     onCopyCode: (String) -> Unit,
+    isDark: Boolean,
 ) {
     val clipboardManager = LocalClipboardManager.current
     val dateFormat = SimpleDateFormat("dd/MM/yyyy", Locale.forLanguageTag("vi-VN"))
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = if (isDark) CosmicCardSolid else Color.White,
         title = {
-            Text(voucher.title, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            Text(voucher.title, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = if (isDark) TextPrimaryDark else Color(0xFF0F172A))
         },
         text = {
             Column(
@@ -1361,11 +1595,11 @@ private fun VoucherDetailsDialog(
                 Text(
                     text = voucher.brand,
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = if (isDark) ChampagneRose else MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold,
                 )
 
-                // Giả lập Barcode hiển thị
+                // Barcode always kept white for optical scanning contrast
                 Card(
                     shape = RoundedCornerShape(12.dp),
                     colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -1377,13 +1611,12 @@ private fun VoucherDetailsDialog(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier.padding(16.dp),
                     ) {
-                        // Thanh vạch Barcode mô phỏng
                         Row(
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(48.dp)
+                                .height(48.dp),
                         ) {
                             repeat(24) { i ->
                                 val barWidth = if (i % 3 == 0) 4.dp else if (i % 2 == 0) 2.dp else 1.dp
@@ -1391,7 +1624,7 @@ private fun VoucherDetailsDialog(
                                     modifier = Modifier
                                         .width(barWidth)
                                         .height(44.dp)
-                                        .background(Color.Black)
+                                        .background(Color.Black),
                                 )
                                 Spacer(modifier = Modifier.width(if (i % 4 == 0) 4.dp else 2.dp))
                             }
@@ -1414,63 +1647,81 @@ private fun VoucherDetailsDialog(
                         clipboardManager.setText(AnnotatedString(voucher.code))
                         onCopyCode(voucher.code)
                     },
+                    border = BorderStroke(1.dp, if (isDark) CosmicBorderSubtle else MaterialTheme.colorScheme.outlineVariant),
                     shape = RoundedCornerShape(10.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.ContentCopy,
                         contentDescription = null,
+                        tint = if (isDark) ChampagneRose else MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(16.dp),
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Sao chép mã ưu đãi")
+                    Text("Sao chép mã ưu đãi", color = if (isDark) ChampagneRose else MaterialTheme.colorScheme.primary)
                 }
 
-                HorizontalDivider()
+                HorizontalDivider(color = if (isDark) CosmicBorderSubtle else MaterialTheme.colorScheme.outlineVariant)
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text("Trị giá:", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("%,dđ".format(voucher.valueVnd), fontWeight = FontWeight.Bold)
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text("Hạn sử dụng:", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(dateFormat.format(Date(voucher.expiresAt)), fontWeight = FontWeight.SemiBold)
+                    Text("Trị giá:", color = if (isDark) TextSecondaryDark else MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        "%,dđ".format(voucher.valueVnd),
+                        style = TextStyle(fontWeight = FontWeight.Bold, color = if (isDark) TextPrimaryDark else Color(0xFF0F172A), fontFeatureSettings = "tnum"),
+                    )
                 }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text("Trạng thái:", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Hạn sử dụng:", color = if (isDark) TextSecondaryDark else MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        dateFormat.format(Date(voucher.expiresAt)),
+                        style = TextStyle(fontWeight = FontWeight.SemiBold, color = if (isDark) TextPrimaryDark else Color(0xFF0F172A), fontFeatureSettings = "tnum"),
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text("Trạng thái:", color = if (isDark) TextSecondaryDark else MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
                         text = if (voucher.status == VoucherStatus.ACTIVE) "Khả dụng" else "Đã dùng",
                         fontWeight = FontWeight.Bold,
-                        color = if (voucher.status == VoucherStatus.ACTIVE) Color(0xFF16A34A) else Color(0xFF64748B),
+                        color = if (voucher.status == VoucherStatus.ACTIVE) {
+                            if (isDark) CosmicEmeraldText else Color(0xFF16A34A)
+                        } else {
+                            if (isDark) TextSecondaryDark else Color(0xFF64748B)
+                        },
                     )
                 }
             }
         },
         confirmButton = {
             if (voucher.status == VoucherStatus.ACTIVE) {
-                Button(onClick = onMarkUsed) {
-                    Text("Đánh dấu đã dùng tại quầy")
+                Button(
+                    onClick = onMarkUsed,
+                    colors = if (isDark) ButtonDefaults.buttonColors(containerColor = ChampagneRose, contentColor = TextOnChampagne) else ButtonDefaults.buttonColors(),
+                ) {
+                    Text("Đánh dấu đã dùng tại quầy", fontWeight = FontWeight.Bold)
                 }
             } else {
-                Button(onClick = onDismiss) {
-                    Text("Đóng")
+                Button(
+                    onClick = onDismiss,
+                    colors = if (isDark) ButtonDefaults.buttonColors(containerColor = ChampagneRose, contentColor = TextOnChampagne) else ButtonDefaults.buttonColors(),
+                ) {
+                    Text("Đóng", fontWeight = FontWeight.Bold)
                 }
             }
         },
         dismissButton = {
             if (voucher.status == VoucherStatus.ACTIVE) {
                 TextButton(onClick = onDismiss) {
-                    Text("Đóng")
+                    Text("Đóng", color = if (isDark) TextSecondaryDark else MaterialTheme.colorScheme.primary)
                 }
             }
         },
@@ -1486,11 +1737,15 @@ private fun rewardCategoryIcon(category: RewardCategory): ImageVector = when (ca
     RewardCategory.TELCO -> Icons.Rounded.Smartphone
 }
 
-private fun rewardCategoryColor(category: RewardCategory): Color = when (category) {
-    RewardCategory.ALL -> Color(0xFF1E3A8A)
-    RewardCategory.CASHBACK -> Color(0xFF0D9488) // Gentle Teal
-    RewardCategory.FOOD_BEVERAGE -> Color(0xFFD97706)
-    RewardCategory.SHOPPING -> Color(0xFFDB2777)
-    RewardCategory.TRAVEL -> Color(0xFF2563EB)
-    RewardCategory.TELCO -> Color(0xFF7C3AED)
+private fun rewardCategoryColor(category: RewardCategory, isDark: Boolean): Color = if (isDark) {
+    ChampagneRose
+} else {
+    when (category) {
+        RewardCategory.ALL -> Color(0xFF1E3A8A)
+        RewardCategory.CASHBACK -> Color(0xFF0D9488)
+        RewardCategory.FOOD_BEVERAGE -> Color(0xFFD97706)
+        RewardCategory.SHOPPING -> Color(0xFFDB2777)
+        RewardCategory.TRAVEL -> Color(0xFF2563EB)
+        RewardCategory.TELCO -> Color(0xFF7C3AED)
+    }
 }

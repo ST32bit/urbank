@@ -643,9 +643,9 @@ fun CosmicRecentTransactionsSection(
 
         NebulaGlassCard(padding = 14.dp) {
             HomeSampleData.recentTransactions.forEachIndexed { index, tx ->
-                val visual = cosmicVisualForTx(tx)
+                val icon = cosmicIconForTx(tx)
                 val signPrefix = if (tx.isIncome) "+" else "-"
-                val amountColor = if (tx.isIncome) Color(0xFF34D399) else Color.White
+                val amountColor = if (tx.isIncome) Color(0xFF6EE7B7) else Color(0xFFFFFFFF)
 
                 Row(
                     modifier = Modifier
@@ -658,15 +658,15 @@ fun CosmicRecentTransactionsSection(
                         modifier = Modifier
                             .size(42.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            .background(visual.bg)
-                            .border(1.dp, visual.border, RoundedCornerShape(12.dp)),
+                            .background(Color(0xFF1E263D))
+                            .border(1.dp, RoseBronze.copy(alpha = 0.22f), RoundedCornerShape(12.dp)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = visual.icon,
+                            imageVector = icon,
                             contentDescription = tx.category,
-                            tint = visual.tint,
-                            modifier = Modifier.size(20.dp),
+                            tint = RoseBronze,
+                            modifier = Modifier.size(19.dp),
                         )
                     }
                     Column(modifier = Modifier.weight(1f)) {
@@ -707,40 +707,15 @@ fun CosmicRecentTransactionsSection(
     }
 }
 
-private fun cosmicVisualForTx(tx: RecentTransactionSample): CosmicTxVisual {
+private fun cosmicIconForTx(tx: RecentTransactionSample): ImageVector {
     val titleUpper = tx.title.uppercase()
     val catLower = tx.category.lowercase()
     return when {
-        tx.isIncome || catLower.contains("lương") -> CosmicTxVisual(
-            icon = Icons.Rounded.AccountBalanceWallet,
-            bg = Color(0xFF064E3B).copy(alpha = 0.55f),
-            border = Color(0xFF34D399).copy(alpha = 0.40f),
-            tint = Color(0xFF34D399),
-        )
-        titleUpper.contains("EVN") || catLower.contains("hóa đơn") -> CosmicTxVisual(
-            icon = Icons.Rounded.Bolt,
-            bg = Color(0xFF451A03).copy(alpha = 0.65f),
-            border = Color(0xFFFBBF24).copy(alpha = 0.45f),
-            tint = Color(0xFFFBBF24),
-        )
-        titleUpper.contains("COFFEE") || catLower.contains("ăn uống") -> CosmicTxVisual(
-            icon = Icons.Rounded.LocalCafe,
-            bg = Color(0xFF3B0764).copy(alpha = 0.60f),
-            border = Color(0xFFC084FC).copy(alpha = 0.40f),
-            tint = Color(0xFFC084FC),
-        )
-        titleUpper.contains("GRAB") || catLower.contains("di chuyển") -> CosmicTxVisual(
-            icon = Icons.Rounded.DirectionsCar,
-            bg = Color(0xFF0C4A6E).copy(alpha = 0.60f),
-            border = Color(0xFF38BDF8).copy(alpha = 0.40f),
-            tint = Color(0xFF38BDF8),
-        )
-        else -> CosmicTxVisual(
-            icon = Icons.Rounded.SwapHoriz,
-            bg = Color(0xFF172554).copy(alpha = 0.60f),
-            border = Color(0xFF3B82F6).copy(alpha = 0.40f),
-            tint = Color(0xFF60A5FA),
-        )
+        tx.isIncome || catLower.contains("lương") -> Icons.Rounded.AccountBalanceWallet
+        titleUpper.contains("EVN") || catLower.contains("hóa đơn") -> Icons.Rounded.Bolt
+        titleUpper.contains("COFFEE") || catLower.contains("ăn uống") -> Icons.Rounded.LocalCafe
+        titleUpper.contains("GRAB") || catLower.contains("di chuyển") -> Icons.Rounded.DirectionsCar
+        else -> Icons.Rounded.SwapHoriz
     }
 }
 
@@ -762,19 +737,16 @@ fun CosmicMeAiCard(
             Box(
                 modifier = Modifier
                     .size(42.dp)
-                    .clip(CircleShape)
-                    .background(
-                        Brush.linearGradient(
-                            colors = listOf(Color(0xFF6D28D9), NebulaCopper),
-                        ),
-                    ),
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFF1E263D))
+                    .border(1.dp, RoseBronze.copy(alpha = 0.22f), RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Icons.Rounded.AutoAwesome,
                     contentDescription = null,
-                    tint = NebulaGoldCream,
-                    modifier = Modifier.size(20.dp),
+                    tint = RoseBronze,
+                    modifier = Modifier.size(19.dp),
                 )
             }
             Column(modifier = Modifier.weight(1f)) {
@@ -851,7 +823,7 @@ fun CosmicBottomNav(
                 onCards()
             }
 
-            // Center floating 54.dp QR button (#1D4ED8 -> #6D28D9 -> #C26D53, #FDE68A border & soft glow)
+            // Center floating 54.dp QR button (Quiet Luxury dark slate-plum gradient + #E08E6D border & icon)
             Surface(
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -859,14 +831,14 @@ fun CosmicBottomNav(
                 },
                 shape = CircleShape,
                 color = Color.Transparent,
-                border = BorderStroke(1.5.dp, NebulaGoldCream),
+                border = BorderStroke(1.5.dp, RoseBronze),
                 modifier = Modifier
                     .size(54.dp)
                     .shadow(
-                        elevation = 10.dp,
+                        elevation = 8.dp,
                         shape = CircleShape,
-                        ambientColor = RoseBronze.copy(alpha = 0.45f),
-                        spotColor = Color(0xFF6D28D9).copy(alpha = 0.45f),
+                        ambientColor = RoseBronze.copy(alpha = 0.25f),
+                        spotColor = Color.Black.copy(alpha = 0.5f),
                     )
                     .semantics { contentDescription = "Quét mã QR" },
             ) {
@@ -877,9 +849,8 @@ fun CosmicBottomNav(
                         .background(
                             Brush.linearGradient(
                                 colors = listOf(
-                                    Color(0xFF1D4ED8),
-                                    Color(0xFF6D28D9),
-                                    NebulaCopper,
+                                    Color(0xFF1E293B),
+                                    Color(0xFF2D2438),
                                 ),
                             ),
                         ),
@@ -887,7 +858,7 @@ fun CosmicBottomNav(
                     Icon(
                         imageVector = MEBankingIcons.QrCodeScan,
                         contentDescription = "Quét mã QR",
-                        tint = Color.White,
+                        tint = RoseBronze,
                         modifier = Modifier.size(23.dp),
                     )
                 }
