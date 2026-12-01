@@ -70,6 +70,11 @@ object SecurityGatekeeper {
         }
     }
 
+    fun resetForSession() {
+        _dailyCumulativeTransferAmount.value = 0L
+        _ekycVerifiedAt.value = null
+    }
+
     fun markEkycVerified(): String {
         val formatter = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
         val stamp = formatter.format(Date())

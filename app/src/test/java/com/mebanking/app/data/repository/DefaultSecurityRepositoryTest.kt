@@ -141,6 +141,23 @@ class DefaultSecurityRepositoryTest {
         assertFalse(repository.observeSettings(1L).first().isEmergencyLocked)
     }
 
+    @Test
+    fun verifySmartOtpPin_rejects000000_and_locksAfterFiveFailures() = runTest {
+        assertFalse(repository.verifySmartOtpPin(1L, "000000"))
+        assertFalse(repository.isSmartOtpLocked(1L))
+        // 4 more consecutive failures -> total 5 -> locks Smart OTP
+        repeat(4) {
+            assertFalse(repository.verifySmartOtpPin(1L, "999999"))
+        }
+        assertTrue(repository.isSmartOtpLocked(1L))
+        // Even default 123456 is rejected while locked
+        assertFalse(repository.verifySmartOtpPin(1L, "123456"))
+        // Unlocking restores access
+        repository.unlockSmartOtp(1L)
+        assertFalse(repository.isSmartOtpLocked(1L))
+        assertTrue(repository.verifySmartOtpPin(1L, "123456"))
+    }
+
     // --- Double ---
 
     private class FakeNotificationRepository : NotificationRepository {

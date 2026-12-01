@@ -10,7 +10,11 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.storage.FirebaseStorage
 import com.mebanking.app.data.local.AppDatabase
+import com.mebanking.app.data.local.entity.AccountEntity
+import com.mebanking.app.data.local.entity.UserEntity
 import com.mebanking.app.domain.model.Account
+import com.mebanking.app.domain.model.AccountType
+import com.mebanking.app.domain.model.Role
 import com.mebanking.app.domain.model.Transaction
 import com.mebanking.app.domain.model.User
 import kotlinx.coroutines.CoroutineScope
@@ -19,6 +23,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import java.io.ByteArrayOutputStream
@@ -134,8 +139,12 @@ class FirebaseCloudSyncService(
         }
     }
 
+    fun pushUserEntityAsync(user: UserEntity) {
+        pushUserAsync(user.toDomainModel())
+    }
+
     /**
-     * Pushes updated account balance/interest rate to Cloud Firestore.
+     * Pushes updated account balance/interest rate/status to Cloud Firestore.
      */
     fun pushAccountAsync(account: Account) {
         val db = firestore() ?: return
@@ -147,8 +156,10 @@ class FirebaseCloudSyncService(
                     "accountNumber" to account.accountNumber,
                     "accountType" to account.accountType.name,
                     "balance" to account.balance,
+                    "currency" to account.currency,
                     "interestRate" to account.interestRate,
                     "monthlyPayment" to account.monthlyPayment,
+                    "status" to account.status,
                     "updatedAt" to System.currentTimeMillis(),
                 )
                 db.collection("accounts").document(account.id.toString())
@@ -190,7 +201,10 @@ class FirebaseCloudSyncService(
                                 "accountNumber" to acc.accountNumber,
                                 "accountType" to acc.accountType.name,
                                 "balance" to acc.balance,
+                                "currency" to acc.currency,
                                 "interestRate" to acc.interestRate,
+                                "monthlyPayment" to acc.monthlyPayment,
+                                "status" to acc.status,
                                 "updatedAt" to System.currentTimeMillis(),
                             ),
                             SetOptions.merge(),
@@ -274,11 +288,100 @@ class FirebaseCloudSyncService(
     }
 
     /**
-     * Pulls latest account interest rates & KYC status from Cloud Firestore into local Room DB.
+     * Pushes current local Room user, accounts, and recent transactions to Cloud Firestore
+     * on login so newly created cloud databases are immediately populated.
+     */
+    suspend fun syncRoomToCloud(database: AppDatabase, userId: Long) {
+        val db = firestore() ?: return
+        runCatching {
+            val userDao = database.userDao()
+            val accountDao = database.accountDao()
+            val txDao = database.transactionDao()
+            val currentUser = userDao.getById(userId) ?: return
+            val now = System.currentTimeMillis()
+
+            val usersToSync = if (currentUser.role == Role.OFFICER) {
+                userDao.getAll().first()
+            } else {
+                listOf(currentUser)
+            }
+            for (u in usersToSync) {
+                val uPayload = mapOf(
+                    "id" to u.id,
+                    "username" to u.username,
+                    "fullName" to u.fullName,
+                    "email" to u.email,
+                    "phone" to u.phone,
+                    "role" to u.role.name,
+                    "kycVerified" to u.kycVerified,
+                    "updatedAt" to now,
+                )
+                db.collection("users").document(u.id.toString())
+                    .set(uPayload, SetOptions.merge())
+                    .await()
+            }
+
+            val accountsToSync = if (currentUser.role == Role.OFFICER) {
+                accountDao.getAll().first()
+            } else {
+                accountDao.getAccountsByUserIdSync(userId)
+            }
+            for (acc in accountsToSync) {
+                val accPayload = mapOf(
+                    "id" to acc.id,
+                    "userId" to acc.userId,
+                    "accountNumber" to acc.accountNumber,
+                    "accountType" to acc.accountType.name,
+                    "balance" to acc.balance,
+                    "currency" to acc.currency,
+                    "interestRate" to acc.interestRate,
+                    "monthlyPayment" to acc.monthlyPayment,
+                    "status" to acc.status,
+                    "updatedAt" to now,
+                )
+                db.collection("accounts").document(acc.id.toString())
+                    .set(accPayload, SetOptions.merge())
+                    .await()
+            }
+
+            val recentTxs = txDao.getTransactionsForUser(userId).first().take(20)
+            for (tx in recentTxs) {
+                val txPayload = mapOf(
+                    "id" to tx.id,
+                    "fromAccountId" to tx.fromAccountId,
+                    "toAccountId" to tx.toAccountId,
+                    "toAccountNo" to tx.toAccountNo,
+                    "externalBankId" to tx.externalBankId,
+                    "type" to tx.type.name,
+                    "amount" to tx.amount,
+                    "status" to tx.status.name,
+                    "note" to tx.note,
+                    "timestamp" to tx.timestamp,
+                )
+                db.collection("transactions").document(tx.id.toString())
+                    .set(txPayload, SetOptions.merge())
+                    .await()
+            }
+            markSynced()
+        }.onFailure { recordError(it) }
+    }
+
+    /**
+     * Pulls latest account interest rates, statuses, new accounts & KYC status from Cloud Firestore into local Room DB.
      */
     suspend fun syncFromCloudToRoom(database: AppDatabase, userId: Long) {
         val db = firestore() ?: return
         runCatching {
+            val userDao = database.userDao()
+            val remoteUser = db.collection("users").document(userId.toString()).get().await()
+            if (remoteUser.exists()) {
+                val localUser = userDao.getById(userId)
+                val remoteKyc = remoteUser.getBoolean("kycVerified")
+                if (localUser != null && remoteKyc == true && !localUser.kycVerified) {
+                    userDao.update(localUser.copy(kycVerified = true))
+                }
+            }
+
             val remoteAccounts = db.collection("accounts")
                 .whereEqualTo("userId", userId)
                 .get()
@@ -287,9 +390,41 @@ class FirebaseCloudSyncService(
             for (doc in remoteAccounts.documents) {
                 val accId = doc.getLong("id") ?: continue
                 val remoteRate = doc.getDouble("interestRate")
-                val localAcc = accountDao.getById(accId) ?: continue
-                if (remoteRate != null && remoteRate != localAcc.interestRate) {
-                    accountDao.update(localAcc.copy(interestRate = remoteRate))
+                val remoteStatus = doc.getString("status")
+                val remoteNumber = doc.getString("accountNumber")
+                val remoteTypeStr = doc.getString("accountType")
+                val remoteBalance = doc.getLong("balance")
+                val localAcc = accountDao.getById(accId)
+                if (localAcc == null && !remoteNumber.isNullOrBlank()) {
+                    val existingByNo = accountDao.getByAccountNumber(remoteNumber)
+                    if (existingByNo == null) {
+                        val accType = runCatching {
+                            AccountType.valueOf(remoteTypeStr ?: "CHECKING")
+                        }.getOrDefault(AccountType.CHECKING)
+                        accountDao.insert(
+                            AccountEntity(
+                                userId = userId,
+                                accountNumber = remoteNumber,
+                                accountType = accType,
+                                balance = remoteBalance ?: 0L,
+                                currency = doc.getString("currency") ?: "VND",
+                                interestRate = remoteRate ?: 0.0,
+                                monthlyPayment = doc.getLong("monthlyPayment") ?: 0L,
+                                status = remoteStatus ?: "ACTIVE",
+                            ),
+                        )
+                    }
+                } else if (localAcc != null) {
+                    val updatedRate = remoteRate ?: localAcc.interestRate
+                    val updatedStatus = remoteStatus ?: localAcc.status
+                    if (updatedRate != localAcc.interestRate || updatedStatus != localAcc.status) {
+                        accountDao.update(
+                            localAcc.copy(
+                                interestRate = updatedRate,
+                                status = updatedStatus,
+                            ),
+                        )
+                    }
                 }
             }
             markSynced()

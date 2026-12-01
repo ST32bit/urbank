@@ -19,6 +19,9 @@ class DefaultSecurityRepository(
     private val cardRepository: CardRepository? = null,
 ) : SecurityRepository {
 
+    private val otpFailedAttemptsMap = MutableStateFlow<Map<Long, Int>>(emptyMap())
+    private val otpLockedUsers = MutableStateFlow<Set<Long>>(emptySet())
+
     private val limitsMap = MutableStateFlow<Map<Long, TransactionLimits>>(
         mapOf(
             1L to TransactionLimits(
@@ -53,7 +56,7 @@ class DefaultSecurityRepository(
                 TrustedDevice(
                     id = "dev-pixel",
                     deviceName = "Google Pixel 8 Pro",
-                    osVersion = "Android 14 (MEbanking v2.4)",
+                    osVersion = "Android 14 (YourBank v2.4)",
                     ipAddress = "14.161.42.108",
                     location = "TP. Hồ Chí Minh, VN",
                     lastActive = now,
@@ -217,14 +220,41 @@ class DefaultSecurityRepository(
         return Result.success(Unit)
     }
 
+    override suspend fun isSmartOtpLocked(userId: Long): Boolean =
+        userId in otpLockedUsers.value
+
+    override suspend fun unlockSmartOtp(userId: Long) {
+        otpFailedAttemptsMap.update { it + (userId to 0) }
+        otpLockedUsers.update { it - userId }
+    }
+
     override suspend fun verifySmartOtpPin(userId: Long, pin: String): Boolean {
+        if (userId in otpLockedUsers.value) return false
         val entity = if (securityDao != null) securityDao.getProfile(userId) else null
         val customHash = entity?.smartOtpPinHash ?: pinHashMap.value[userId]
-        return if (customHash != null) {
+        val valid = if (customHash != null) {
             sha256(pin) == customHash
         } else {
-            pin == "123456" || pin == "000000"
+            pin == "123456"
         }
+        if (valid) {
+            otpFailedAttemptsMap.update { it + (userId to 0) }
+            return true
+        }
+        val nextFails = (otpFailedAttemptsMap.value[userId] ?: 0) + 1
+        otpFailedAttemptsMap.update { it + (userId to nextFails) }
+        if (nextFails >= 5) {
+            otpLockedUsers.update { it + userId }
+            notificationRepository.addNotification(
+                BankNotification(
+                    userId = userId,
+                    title = "Khóa tạm thời Smart OTP",
+                    message = "Smart OTP đã bị khóa do nhập sai mã PIN 5 lần liên tiếp. Vui lòng xác thực khuôn mặt eKYC để mở khóa.",
+                    type = NotificationType.SECURITY,
+                )
+            )
+        }
+        return false
     }
 
     override suspend fun updateLimits(

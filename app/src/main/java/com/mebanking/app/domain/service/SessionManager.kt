@@ -113,6 +113,10 @@ class DefaultSessionManager(
     }
 
     override fun startSession(session: UserSession) {
+        val prevUserId = (_sessionState.value as? SessionState.Authenticated)?.user?.userId
+        if (prevUserId != null && prevUserId != session.userId) {
+            SecurityGatekeeper.resetForSession()
+        }
         _sessionState.value = SessionState.Authenticated(session)
     }
 
@@ -128,14 +132,17 @@ class DefaultSessionManager(
     }
 
     override fun expireSession() {
+        SecurityGatekeeper.resetForSession()
         _sessionState.value = SessionState.Expired
     }
 
     override fun logout() {
+        SecurityGatekeeper.resetForSession()
         _sessionState.value = SessionState.LoggedOut
     }
 
     override fun reset() {
+        SecurityGatekeeper.resetForSession()
         _sessionState.value = SessionState.Unauthenticated
     }
 

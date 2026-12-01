@@ -35,6 +35,8 @@ interface SecurityRepository {
     suspend fun setMonthlyBudget(userId: Long, budgetVnd: Long): Result<Long> = Result.success(budgetVnd)
     suspend fun recordDailySpend(userId: Long, amount: Long) {}
     suspend fun checkTransferAllowed(userId: Long, amount: Long): Result<Unit> = Result.success(Unit)
-    suspend fun verifySmartOtpPin(userId: Long, pin: String): Boolean = (pin == "123456" || pin == "000000")
+    suspend fun verifySmartOtpPin(userId: Long, pin: String): Boolean = (pin == "123456")
+    suspend fun isSmartOtpLocked(userId: Long): Boolean = false
+    suspend fun unlockSmartOtp(userId: Long) {}
     suspend fun seedDefaultsIfEmpty(userId: Long = 1L) {}
 }

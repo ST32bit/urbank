@@ -3,6 +3,7 @@ package com.mebanking.app.ui.profile
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mebanking.app.data.local.dao.UserDao
+import com.mebanking.app.data.remote.FirebaseCloudSyncService
 import com.mebanking.app.data.repository.SecurityRepository
 import com.mebanking.app.domain.model.Role
 import com.mebanking.app.domain.model.UserSession
@@ -70,6 +71,7 @@ class ProfileViewModel(
     private val sessionManager: SessionManager,
     private val userDao: UserDao? = null,
     private val securityRepository: SecurityRepository? = null,
+    private val cloudSyncService: FirebaseCloudSyncService? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ProfileUiState())
@@ -367,13 +369,13 @@ class ProfileViewModel(
                 if (dao != null && currentUserId > 0L) {
                     val existing = dao.getById(currentUserId)
                     if (existing != null) {
-                        dao.update(
-                            existing.copy(
-                                fullName = cleanName,
-                                email = cleanEmail,
-                                phone = cleanPhone,
-                            )
+                        val updatedUser = existing.copy(
+                            fullName = cleanName,
+                            email = cleanEmail,
+                            phone = cleanPhone,
                         )
+                        dao.update(updatedUser)
+                        cloudSyncService?.pushUserEntityAsync(updatedUser)
                     }
                 }
                 sessionManager.updateSessionFullName(cleanName)

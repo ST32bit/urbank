@@ -138,9 +138,13 @@ fun TransactionAuthSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val transactionRequestId = remember(transactionTitle, amount) { java.util.UUID.randomUUID().toString() }
     var isSubmitting by remember(transactionRequestId) { mutableStateOf(false) }
-    LaunchedEffect(isVerifying, errorMessage) {
+    var submitAttempt by remember(transactionRequestId) { mutableIntStateOf(0) }
+    LaunchedEffect(submitAttempt, isVerifying, errorMessage) {
         if (!isVerifying && errorMessage != null) {
             isSubmitting = false
+        } else if (submitAttempt > 0 && !isVerifying) {
+            delay(500L)
+            if (!isVerifying) isSubmitting = false
         }
     }
     val effectiveBusy = isVerifying || isSubmitting
@@ -312,7 +316,7 @@ fun TransactionAuthSheet(
                         onConfirmPin = { enteredCode ->
                             if (effectiveBusy) return@PinKeypadStepBody
                             isSubmitting = true
-                            SecurityGatekeeper.recordCompletedTransaction(amount)
+                            submitAttempt++
                             if (requiresBiometricFirst) {
                                 onVerifyBiometricAndPin(enteredCode)
                             } else {

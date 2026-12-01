@@ -77,10 +77,15 @@ object CoreBankingAuthSupport {
         securityRepository: SecurityRepository?,
     ): Boolean {
         val trimmed = code.trim()
-        val pinValid = securityRepository?.verifySmartOtpPin(userId, trimmed) == true
+        if (securityRepository?.isSmartOtpLocked(userId) == true) return false
         val otpValid = otpService?.verifyOtp(userId, trimmed)?.getOrNull() == true
+        if (otpValid) {
+            securityRepository?.unlockSmartOtp(userId)
+            return true
+        }
+        val pinValid = securityRepository?.verifySmartOtpPin(userId, trimmed) == true
         val fallbackValid = otpService == null && securityRepository == null && trimmed.length == 6
-        return pinValid || otpValid || fallbackValid
+        return pinValid || fallbackValid
     }
 
     suspend fun resendOtp(userId: Long, otpService: OtpService?): String? =

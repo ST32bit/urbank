@@ -375,7 +375,7 @@ fun ProfileScreen(
                         ) {
                             AccountInfoRow(label = "Hotline 24/7", value = "1900 8888 (Miễn phí)")
                             HorizontalDivider(color = palette.divider, thickness = 1.dp)
-                            AccountInfoRow(label = "Phiên bản ứng dụng", value = "v2.4.0 SwiftBank Edition")
+                            AccountInfoRow(label = "Phiên bản ứng dụng", value = "v2.4.0 YourBank Edition")
                             HorizontalDivider(color = palette.divider, thickness = 1.dp)
                             AccountInfoRow(label = "Tiêu chuẩn bảo mật", value = "AES-256 & QĐ 2345/QĐ-NHNN")
                         }

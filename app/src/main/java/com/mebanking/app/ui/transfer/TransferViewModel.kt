@@ -352,7 +352,7 @@ class TransferViewModel(
                 }
             }
 
-            val name = when {
+            val name: String? = when {
                 trimmed == "100123456789" -> "PHẠM MINH QUÂN"
                 trimmed == "200123456789" -> "TRẦN VĂN B"
                 trimmed == "999123456789" || trimmed == "9991-CHK" -> "LÊ CÁN BỘ"
@@ -365,15 +365,25 @@ class TransferViewModel(
                     val mapped = mapNapasPrefixName(trimmed, state.selectedBankCode)
                     "$mapped • $bank"
                 }
-                else -> "KHÁCH HÀNG • MEBANKING"
+                else -> null
             }
 
-            _uiState.update {
-                it.copy(
-                    beneficiaryName = name,
-                    beneficiaryLookupError = null,
-                    isLookingUpBeneficiary = false,
-                )
+            if (name == null) {
+                _uiState.update {
+                    it.copy(
+                        beneficiaryName = null,
+                        beneficiaryLookupError = "Không tìm thấy tài khoản đích trong hệ thống YourBank",
+                        isLookingUpBeneficiary = false,
+                    )
+                }
+            } else {
+                _uiState.update {
+                    it.copy(
+                        beneficiaryName = name,
+                        beneficiaryLookupError = null,
+                        isLookingUpBeneficiary = false,
+                    )
+                }
             }
         }
     }

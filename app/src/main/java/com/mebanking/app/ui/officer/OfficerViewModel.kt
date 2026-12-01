@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mebanking.app.data.local.dao.UserDao
 import com.mebanking.app.data.local.entity.UserEntity
+import com.mebanking.app.data.remote.FirebaseCloudSyncService
 import com.mebanking.app.data.repository.AccountRepository
 import com.mebanking.app.domain.model.Account
 import com.mebanking.app.domain.model.AccountType
@@ -72,6 +73,7 @@ class OfficerViewModel(
     private val userDao: UserDao,
     private val sessionManager: SessionManager,
     private val faceRecognitionService: FaceRecognitionService? = null,
+    private val cloudSyncService: FirebaseCloudSyncService? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(OfficerUiState())
@@ -100,7 +102,9 @@ class OfficerViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmitting = true, errorMessage = null, successMessage = null) }
             try {
-                accountRepository.updateAccount(account.copy(status = "ACTIVE"))
+                val approvedAccount = account.copy(status = "ACTIVE")
+                accountRepository.updateAccount(approvedAccount)
+                cloudSyncService?.pushAccountAsync(approvedAccount)
                 val owner = _uiState.value.customers.firstOrNull { it.id == account.userId }
                 if (owner != null && !owner.kycVerified) {
                     officerCustomerService.updateCustomerProfile(
@@ -110,6 +114,7 @@ class OfficerViewModel(
                         phone = owner.phone,
                         kycVerified = true,
                     )
+                    cloudSyncService?.pushUserEntityAsync(owner.copy(kycVerified = true))
                 }
                 _uiState.update {
                     it.copy(
@@ -131,7 +136,9 @@ class OfficerViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmitting = true, errorMessage = null, successMessage = null) }
             try {
-                accountRepository.updateAccount(account.copy(status = "REJECTED"))
+                val rejectedAccount = account.copy(status = "REJECTED")
+                accountRepository.updateAccount(rejectedAccount)
+                cloudSyncService?.pushAccountAsync(rejectedAccount)
                 _uiState.update {
                     it.copy(
                         isSubmitting = false,
@@ -217,6 +224,10 @@ class OfficerViewModel(
             )
             result
                 .onSuccess { newUserId ->
+                    userDao.getById(newUserId)?.let { cloudSyncService?.pushUserEntityAsync(it) }
+                    accountRepository.getAccountsByUserIdSync(newUserId).forEach {
+                        cloudSyncService?.pushAccountAsync(it)
+                    }
                     _uiState.update {
                         it.copy(
                             isSubmitting = false,
@@ -269,6 +280,7 @@ class OfficerViewModel(
                         phone = s.editPhone,
                         kycVerified = s.editKycVerified,
                     )
+                    cloudSyncService?.pushUserEntityAsync(updated)
                     _uiState.update {
                         it.copy(
                             isSubmitting = false,
@@ -324,7 +336,10 @@ class OfficerViewModel(
                     for (acc in accs) {
                         if (acc.accountType == AccountType.SAVING) {
                             val res = accountService.modifySavingInterestRate(acc.id, rate, session)
-                            if (res.isSuccess) updatedCount++
+                            if (res.isSuccess) {
+                                updatedCount++
+                                res.getOrNull()?.let { cloudSyncService?.pushAccountAsync(it) }
+                            }
                         }
                     }
                 }
@@ -361,6 +376,7 @@ class OfficerViewModel(
             )
             result.onSuccess {
                 val updated = customer.copy(kycVerified = true)
+                cloudSyncService?.pushUserEntityAsync(updated)
                 _uiState.update {
                     it.copy(
                         isSubmitting = false,
@@ -394,6 +410,7 @@ class OfficerViewModel(
             )
             result
                 .onSuccess { updatedAccount ->
+                    cloudSyncService?.pushAccountAsync(updatedAccount)
                     val updatedAccounts = _uiState.value.customerAccounts.map {
                         if (it.id == updatedAccount.id) updatedAccount else it
                     }

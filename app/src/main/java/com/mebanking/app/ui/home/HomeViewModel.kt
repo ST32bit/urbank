@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mebanking.app.data.local.dao.UserDao
 import com.mebanking.app.data.local.entity.TransactionEntity
+import com.mebanking.app.data.remote.FirebaseCloudSyncService
 import com.mebanking.app.data.repository.AccountRepository
 import com.mebanking.app.data.repository.NotificationRepository
 import com.mebanking.app.data.repository.SavingsRepository
@@ -38,6 +39,7 @@ class HomeViewModel(
     private val securityRepository: SecurityRepository? = null,
     private val userDao: UserDao? = null,
     private val savingsRepository: SavingsRepository? = null,
+    private val cloudSyncService: FirebaseCloudSyncService? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
@@ -308,7 +310,8 @@ class HomeViewModel(
                     payCycle = if (accountType == AccountType.MORTGAGE) "MONTHLY" else "NONE",
                     createdAt = System.currentTimeMillis(),
                 )
-                repository.createAccount(newAccount)
+                val createdId = repository.createAccount(newAccount)
+                cloudSyncService?.pushAccountAsync(newAccount.copy(id = createdId))
                 notificationRepository?.addNotification(
                     BankNotification(
                         userId = session.userId,

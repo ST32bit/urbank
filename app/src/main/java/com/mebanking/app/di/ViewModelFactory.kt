@@ -44,8 +44,11 @@ class ViewModelFactory(
                     authService = container.authService,
                     awaitDatabaseReady = { container.databaseReady.await() },
                     onCloudSync = { userId, username, password ->
-                        val email = if (username.contains("@")) username else "$username@mebanking.vn"
+                        val localUser = container.userDao.getById(userId)
+                        val email = localUser?.email?.takeIf { it.isNotBlank() }
+                            ?: if (username.contains("@")) username else "$username@mebanking.vn"
                         container.cloudSyncService.ensureSignedIn(email, password)
+                        container.cloudSyncService.syncRoomToCloud(container.database, userId)
                         container.cloudSyncService.syncFromCloudToRoom(container.database, userId)
                     },
                 ) as T
@@ -59,6 +62,7 @@ class ViewModelFactory(
                     securityRepository = container.securityRepository,
                     userDao = container.userDao,
                     savingsRepository = container.savingsRepository,
+                    cloudSyncService = container.cloudSyncService,
                 ) as T
             }
             modelClass.isAssignableFrom(BranchLocatorViewModel::class.java) -> {
@@ -137,6 +141,7 @@ class ViewModelFactory(
                     userDao = container.userDao,
                     sessionManager = container.sessionManager,
                     faceRecognitionService = container.faceRecognitionService,
+                    cloudSyncService = container.cloudSyncService,
                 ) as T
             }
             modelClass.isAssignableFrom(FlightBookingViewModel::class.java) -> {
@@ -230,6 +235,7 @@ class ViewModelFactory(
                     sessionManager = container.sessionManager,
                     userDao = container.userDao,
                     securityRepository = container.securityRepository,
+                    cloudSyncService = container.cloudSyncService,
                 ) as T
             }
             modelClass.isAssignableFrom(BeneficiaryViewModel::class.java) -> {
