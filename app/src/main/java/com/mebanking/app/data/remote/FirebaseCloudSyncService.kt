@@ -1,6 +1,9 @@
 package com.mebanking.app.data.remote
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.Base64
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -18,6 +21,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+import java.io.ByteArrayOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -199,25 +203,43 @@ class FirebaseCloudSyncService(
     }
 
     /**
-     * Uploads an eKYC facial snapshot to Firebase Storage (`ekyc/{userId}/face_latest.jpg`)
-     * and records verification metadata in Cloud Firestore.
+     * Stores an eKYC facial thumbnail directly in Cloud Firestore (`ekyc_snapshots/{userId}`)
+     * so it works on the free Firebase Spark plan without requiring Blaze Storage billing,
+     * and optionally mirrors the full JPEG to Firebase Storage if enabled.
      */
     fun uploadEkycSnapshotAsync(userId: Long, jpegBytes: ByteArray) {
-        val storageRef = storage()?.reference
         val db = firestore()
-        if (storageRef == null && db == null) return
+        val storageRef = storage()?.reference
+        if (db == null && storageRef == null) return
         scope.launch {
             runCatching {
-                var downloadUrl: String? = null
-                if (storageRef != null) {
-                    val fileRef = storageRef.child("ekyc/$userId/face_latest.jpg")
-                    fileRef.putBytes(jpegBytes).await()
-                    downloadUrl = runCatching { fileRef.downloadUrl.await().toString() }.getOrNull()
+                val thumbBase64 = createCompactBase64Thumbnail(jpegBytes)
+                val now = System.currentTimeMillis()
+                val downloadUrl = if (storageRef != null) {
+                    runCatching {
+                        val fileRef = storageRef.child("ekyc/$userId/face_latest.jpg")
+                        fileRef.putBytes(jpegBytes).await()
+                        fileRef.downloadUrl.await().toString()
+                    }.getOrNull()
+                } else {
+                    null
                 }
                 if (db != null) {
+                    val snapshotDoc = mutableMapOf<String, Any>(
+                        "userId" to userId,
+                        "imageBase64" to thumbBase64,
+                        "dataUri" to "data:image/jpeg;base64,$thumbBase64",
+                        "updatedAt" to now,
+                    )
+                    if (downloadUrl != null) snapshotDoc["storageUrl"] = downloadUrl
+                    db.collection("ekyc_snapshots").document(userId.toString())
+                        .set(snapshotDoc, SetOptions.merge())
+                        .await()
+
                     val meta = mutableMapOf<String, Any>(
                         "kycVerified" to true,
-                        "ekycVerifiedAt" to System.currentTimeMillis(),
+                        "ekycVerifiedAt" to now,
+                        "hasEkycPhoto" to true,
                     )
                     if (downloadUrl != null) meta["ekycPhotoUrl"] = downloadUrl
                     db.collection("users").document(userId.toString())
@@ -227,6 +249,28 @@ class FirebaseCloudSyncService(
                 markSynced()
             }.onFailure { recordError(it) }
         }
+    }
+
+    private fun createCompactBase64Thumbnail(jpegBytes: ByteArray): String {
+        val decoded = BitmapFactory.decodeByteArray(jpegBytes, 0, jpegBytes.size)
+            ?: return Base64.encodeToString(jpegBytes, Base64.NO_WRAP)
+        val maxDim = 180
+        val w = decoded.width
+        val h = decoded.height
+        val scaled = if (w > maxDim || h > maxDim) {
+            val ratio = maxDim.toFloat() / maxOf(w, h).toFloat()
+            Bitmap.createScaledBitmap(
+                decoded,
+                (w * ratio).toInt().coerceAtLeast(1),
+                (h * ratio).toInt().coerceAtLeast(1),
+                true,
+            )
+        } else {
+            decoded
+        }
+        val baos = ByteArrayOutputStream()
+        scaled.compress(Bitmap.CompressFormat.JPEG, 70, baos)
+        return Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
     }
 
     /**
