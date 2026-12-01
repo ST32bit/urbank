@@ -4,6 +4,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import com.mebanking.app.MEbankingApplication
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,11 +49,18 @@ object AvatarManager {
     fun saveEkycPhotoBitmap(context: Context, userId: Long, bitmap: Bitmap): Boolean {
         return try {
             val scaled = scaleDownIfNeeded(bitmap, MAX_AVATAR_PX)
+            val baos = ByteArrayOutputStream()
+            scaled.compress(Bitmap.CompressFormat.JPEG, 90, baos)
+            val jpegBytes = baos.toByteArray()
             val file = File(context.filesDir, "ekyc_face_$userId.jpg")
             FileOutputStream(file).use { out ->
-                scaled.compress(Bitmap.CompressFormat.JPEG, 90, out)
+                out.write(jpegBytes)
             }
             _ekycPhotos.value = _ekycPhotos.value + (userId to scaled)
+            (context.applicationContext as? MEbankingApplication)
+                ?.container
+                ?.cloudSyncService
+                ?.uploadEkycSnapshotAsync(userId, jpegBytes)
             true
         } catch (_: Exception) {
             false

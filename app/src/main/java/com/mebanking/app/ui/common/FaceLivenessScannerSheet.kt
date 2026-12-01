@@ -145,6 +145,17 @@ fun FaceLivenessScannerSheet(
     var useEmulatorFallback by remember { mutableStateOf(false) }
     var isCompleting by remember { mutableStateOf(false) }
     var deviceAuthError by remember { mutableStateOf<String?>(null) }
+    var cameraPreviewRef by remember { mutableStateOf<PreviewView?>(null) }
+
+    fun captureAndUploadFaceSnapshot() {
+        val bmp = runCatching { cameraPreviewRef?.bitmap }.getOrNull() ?: return
+        val userId = (context.applicationContext as? com.mebanking.app.MEbankingApplication)
+            ?.container
+            ?.sessionManager
+            ?.currentSession
+            ?.userId ?: 1L
+        com.mebanking.app.ui.profile.AvatarManager.saveEkycPhotoBitmap(context, userId, bmp)
+    }
 
     // Live ML Kit FaceDetection metrics
     var liveProgress by remember { mutableFloatStateOf(0f) }
@@ -177,6 +188,7 @@ fun FaceLivenessScannerSheet(
         if (liveProgress >= 1f && !isCompleting) {
             isCompleting = true
             liveStageMessage = "Xác thực thành công"
+            captureAndUploadFaceSnapshot()
             delay(450L)
             onAuthenticated()
         }
@@ -312,6 +324,7 @@ fun FaceLivenessScannerSheet(
                 ) {
                     if (hasCameraPermission && !cameraUnavailableOrDenied && !useEmulatorFallback) {
                         CameraXFaceLivenessPreview(
+                            onPreviewReady = { cameraPreviewRef = it },
                             onFaceMetrics = { faceCount, validPose, blinked ->
                                 if (isCompleting) return@CameraXFaceLivenessPreview
                                 val now = System.currentTimeMillis()
@@ -494,6 +507,7 @@ fun FaceLivenessScannerSheet(
                     onClick = {
                         if (!isCompleting) {
                             isCompleting = true
+                            captureAndUploadFaceSnapshot()
                             onAuthenticated()
                         }
                     },
@@ -520,6 +534,7 @@ fun FaceLivenessScannerSheet(
 @OptIn(ExperimentalGetImage::class)
 @Composable
 private fun CameraXFaceLivenessPreview(
+    onPreviewReady: (PreviewView) -> Unit,
     onFaceMetrics: (faceCount: Int, validPose: Boolean, blinked: Boolean) -> Unit,
     onCameraError: () -> Unit,
 ) {
@@ -547,6 +562,7 @@ private fun CameraXFaceLivenessPreview(
             val previewView = PreviewView(ctx).apply {
                 scaleType = PreviewView.ScaleType.FILL_CENTER
             }
+            onPreviewReady(previewView)
             val cameraProviderFuture = ProcessCameraProvider.getInstance(ctx)
             cameraProviderFuture.addListener(
                 {
