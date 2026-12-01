@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "923806111367",
+    "project_id": "yourbank-53ba8",
+    "storage_bucket": "yourbank-53ba8.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:923806111367:android:d803296bb3280a8aff4a22",
+        "android_client_info": {
+          "package_name": "com.mebanking.app.debug"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA6RNpqK6iU1o8vUs-X-PwmoEf06x8DCWQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
