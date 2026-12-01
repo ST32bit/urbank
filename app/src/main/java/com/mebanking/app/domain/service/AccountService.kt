@@ -132,7 +132,7 @@ class DefaultAccountService(
         if (officerSession.role != Role.OFFICER) {
             return Result.failure(DomainError.Forbidden("Chỉ cán bộ ngân hàng mới có quyền điều chỉnh lãi suất tiết kiệm"))
         }
-        if (newRate < 0.0) {
+        if (!newRate.isFinite() || newRate < 0.0) {
             return Result.failure(DomainError.InvalidData("Lãi suất phải là số dương"))
         }
         if (newRate > 15.0) {

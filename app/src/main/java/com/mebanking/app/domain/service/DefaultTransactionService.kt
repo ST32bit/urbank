@@ -62,6 +62,9 @@ class DefaultTransactionService(
         if (request.amount <= 0L) {
             return Result.failure(DomainError.InvalidData("Số tiền chuyển khoản phải lớn hơn 0"))
         }
+        if (request.amount < TransactionLimits.MIN_AMOUNT_VND) {
+            return Result.failure(DomainError.InvalidData("Số tiền chuyển khoản tối thiểu 2.000 đ"))
+        }
         if (request.idempotencyKey.isBlank()) {
             return Result.failure(DomainError.InvalidData("Idempotency key không được để trống"))
         }
@@ -88,6 +91,12 @@ class DefaultTransactionService(
         }
         if (toAccount.status != "ACTIVE") {
             return Result.failure(DomainError.AccountInactive("Tài khoản đích đang bị khóa"))
+        }
+        if (fromAccount.balance < request.amount) {
+            return Result.failure(DomainError.InsufficientFunds("Số dư không đủ để thực hiện giao dịch"))
+        }
+        TransactionLimits.rangeViolationMessage(request.amount, "Số tiền chuyển khoản")?.let {
+            return Result.failure(DomainError.InvalidData(it))
         }
 
         // Auth Policy evaluation
@@ -170,6 +179,9 @@ class DefaultTransactionService(
         if (amount <= 0L) {
             return Result.failure(DomainError.InvalidData("Số tiền nạp phải lớn hơn 0"))
         }
+        if (amount < TransactionLimits.MIN_AMOUNT_VND) {
+            return Result.failure(DomainError.InvalidData("Số tiền nạp tối thiểu 2.000 đ"))
+        }
         if (idempotencyKey.isBlank()) {
             return Result.failure(DomainError.InvalidData("Idempotency key không được để trống"))
         }
@@ -185,6 +197,16 @@ class DefaultTransactionService(
 
         if (account.status != "ACTIVE") {
             return Result.failure(DomainError.AccountInactive("Tài khoản đang bị khóa"))
+        }
+
+        try {
+            SafeMoneyMath.safeAdd(account.balance, amount)
+        } catch (e: ArithmeticException) {
+            return Result.failure(DomainError.ArithmeticOverflow("Số dư vượt quá giới hạn tối đa", e))
+        }
+
+        TransactionLimits.rangeViolationMessage(amount, "Số tiền nạp")?.let {
+            return Result.failure(DomainError.InvalidData(it))
         }
 
         initialBalances.putIfAbsent(account.id, account.balance)
@@ -226,6 +248,9 @@ class DefaultTransactionService(
         // Amount validation
         if (amount <= 0L) {
             return Result.failure(DomainError.InvalidData("Số tiền rút phải lớn hơn 0"))
+        }
+        TransactionLimits.rangeViolationMessage(amount, "Số tiền rút")?.let {
+            return Result.failure(DomainError.InvalidData(it))
         }
         if (idempotencyKey.isBlank()) {
             return Result.failure(DomainError.InvalidData("Idempotency key không được để trống"))

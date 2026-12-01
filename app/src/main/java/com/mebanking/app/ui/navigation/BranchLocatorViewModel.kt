@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.mebanking.app.MEbankingApplication
 import com.mebanking.app.data.local.AppDatabase
+import com.mebanking.app.data.navigation.OsmRoadGraphRemoteSource
 import com.mebanking.app.data.navigation.RoadGraphLoader
 import com.mebanking.app.data.repository.BranchNavigationRepository
 import com.mebanking.app.domain.model.navigation.BranchDistance
@@ -32,6 +33,7 @@ import kotlinx.coroutines.launch
  */
 class BranchLocatorViewModel(
     private val repository: BranchNavigationRepository,
+    private val roadGraphRemoteSource: OsmRoadGraphRemoteSource? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(BranchLocatorUiState())
@@ -166,10 +168,32 @@ class BranchLocatorViewModel(
     fun onNavigateToBranch(branchId: Long): Job = viewModelScope.launch {
         _uiState.update { it.copy(isLoading = true, errorMessage = null) }
         try {
-            val route = repository.calculateRouteToBranch(
-                userLocation = _uiState.value.userLocation,
-                branchId = branchId,
-            )
+            val targetBranch = _uiState.value.branches.firstOrNull { it.branch.id == branchId }
+                ?: _uiState.value.selectedBranch?.takeIf { it.branch.id == branchId }
+            val userLoc = _uiState.value.userLocation
+            val osmGraph = if (targetBranch != null) {
+                runSuspendCatching {
+                    roadGraphRemoteSource?.fetchRoadGraphBetween(
+                        userLoc,
+                        GeoPoint(targetBranch.branch.latitude, targetBranch.branch.longitude),
+                    )
+                }.getOrNull()
+            } else {
+                null
+            }
+            val route = if (targetBranch != null) {
+                repository.calculateRouteToPoint(
+                    userLocation = userLoc,
+                    targetLocation = GeoPoint(targetBranch.branch.latitude, targetBranch.branch.longitude),
+                    overrideGraph = osmGraph,
+                )
+            } else {
+                repository.calculateRouteToBranch(
+                    userLocation = userLoc,
+                    branchId = branchId,
+                    overrideGraph = osmGraph,
+                )
+            }
             if (route == null) {
                 _uiState.update {
                     it.copy(
@@ -469,7 +493,10 @@ class BranchLocatorViewModel(
                     val db = AppDatabase.buildDatabase(context)
                     val loader = RoadGraphLoader(context)
                     val repo = BranchNavigationRepository(db.branchDao(), loader)
-                    return BranchLocatorViewModel(repo) as T
+                    return BranchLocatorViewModel(
+                        repository = repo,
+                        roadGraphRemoteSource = OsmRoadGraphRemoteSource(),
+                    ) as T
                 }
             }
         }

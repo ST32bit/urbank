@@ -68,7 +68,7 @@ class CoreBankingOperations(
 
     fun calculateSavingProfit(balance: Long, interestRate: Double): SavingProfitBreakdown {
         val safeBalance = balance.coerceAtLeast(0L)
-        val safeRate = interestRate.coerceAtLeast(0.0)
+        val safeRate = if (interestRate.isFinite()) interestRate.coerceAtLeast(0.0) else 0.0
         val annual = safeBalance * (safeRate / 100.0)
         val monthly = (safeBalance * (safeRate / 100.0)) / 12.0
         return SavingProfitBreakdown(
@@ -85,7 +85,7 @@ class CoreBankingOperations(
         nextDueDate: String = computeNextDueDate(isBiWeekly = false),
     ): MortgageScheduleSummary {
         val principal = (account.loanAmount ?: account.balance).coerceAtLeast(0L)
-        val rate = account.interestRate.coerceAtLeast(0.0)
+        val rate = if (account.interestRate.isFinite()) account.interestRate.coerceAtLeast(0.0) else 0.0
         val computedMonthly = account.monthlyPayment?.toDouble()
             ?: ((principal.toDouble() / remainingMonths.coerceAtLeast(1)) + (principal * (rate / 100.0) / 12.0))
         return MortgageScheduleSummary(
@@ -142,7 +142,7 @@ class CoreBankingOperations(
         if (officerSession.role != Role.OFFICER) {
             return Result.failure(DomainError.Forbidden("Chỉ cán bộ ngân hàng (OFFICER) mới được cập nhật lãi suất tiết kiệm"))
         }
-        if (newRate < 0.0 || newRate > 15.0) {
+        if (!newRate.isFinite() || newRate < 0.0 || newRate > 15.0) {
             return Result.failure(DomainError.InvalidData("Lãi suất tiết kiệm phải nằm trong khoảng 0% - 15%"))
         }
         globalSavingInterestRate = newRate
