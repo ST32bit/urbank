@@ -37,14 +37,26 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
 import androidx.compose.material.icons.automirrored.rounded.List
 import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.LocalAtm
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Navigation
+import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.Phone
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Straight
+import androidx.compose.material.icons.rounded.TurnLeft
+import androidx.compose.material.icons.rounded.TurnRight
+import androidx.compose.material.icons.rounded.TurnSlightLeft
+import androidx.compose.material.icons.rounded.TurnSlightRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -78,6 +90,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mebanking.app.domain.model.navigation.BankLocation
 import com.mebanking.app.domain.model.navigation.BranchDistance
 import com.mebanking.app.domain.model.navigation.BranchFilter
+import com.mebanking.app.domain.model.navigation.GeoPoint
+import com.mebanking.app.domain.model.navigation.RouteStep
+import com.mebanking.app.domain.model.navigation.TurnDirection
 import com.mebanking.app.domain.model.navigation.toBankLocation
 import com.mebanking.app.ui.theme.ChampagneRose
 import com.mebanking.app.ui.theme.CosmicActionGradient
@@ -121,6 +136,12 @@ fun BranchLocatorScreen(
         onFilterSelected = viewModel::onFilterSelected,
         onBranchSelected = viewModel::onBranchSelected,
         onNavigateToBranch = viewModel::onNavigateToBranch,
+        onDemoPresetSelected = viewModel::selectDemoPreset,
+        onMapLongPress = viewModel::setCustomUserLocation,
+        onStartInAppNavigation = viewModel::startInAppNavigation,
+        onStopInAppNavigation = viewModel::stopInAppNavigation,
+        onSelectNavigationStep = viewModel::selectStep,
+        onToggleWalkSimulation = viewModel::toggleWalkSimulation,
         modifier = modifier,
     )
 }
@@ -134,6 +155,12 @@ fun BranchLocatorContent(
     onBranchSelected: (BranchDistance) -> Unit,
     onNavigateToBranch: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    onDemoPresetSelected: (DemoLocationPreset) -> Unit = {},
+    onMapLongPress: (GeoPoint) -> Unit = {},
+    onStartInAppNavigation: () -> Unit = {},
+    onStopInAppNavigation: () -> Unit = {},
+    onSelectNavigationStep: (Int) -> Unit = {},
+    onToggleWalkSimulation: () -> Unit = {},
 ) {
     var zoom by remember { mutableFloatStateOf(1.0f) }
     var panOffset by remember { mutableStateOf(Offset.Zero) }
@@ -274,7 +301,6 @@ fun BranchLocatorContent(
                     currentRoute = uiState.currentRoute,
                     onBranchClick = { branch ->
                         onBranchSelected(branch)
-                        onNavigateToBranch(branch.branch.id)
                     },
                     controller = realMapController,
                     modifier = Modifier.fillMaxSize(),
@@ -288,7 +314,6 @@ fun BranchLocatorContent(
                     currentRoute = uiState.currentRoute,
                     onBranchClick = { branch ->
                         onBranchSelected(branch)
-                        onNavigateToBranch(branch.branch.id)
                     },
                     zoom = zoom,
                     panOffset = panOffset,
@@ -296,64 +321,154 @@ fun BranchLocatorContent(
                         zoom = (zoom * zChange).coerceIn(MapProjection.MIN_ZOOM, MapProjection.MAX_ZOOM)
                         panOffset += pChange
                     },
+                    onMapLongPress = { point ->
+                        onMapLongPress(point)
+                        zoom = 1.0f
+                        panOffset = Offset.Zero
+                    },
                     modifier = Modifier.fillMaxSize(),
                 )
             }
         }
 
-        // 2. Top Floating Search Card
-        TopFloatingSearchCard(
-            searchQuery = uiState.searchQuery,
-            onSearchQueryChanged = onSearchQueryChanged,
-            currentFilter = uiState.filter,
-            onFilterSelected = onFilterSelected,
-            isListView = isListView,
-            onToggleListView = { isListView = !isListView },
-            onBack = onBack,
-            isDark = isDark,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .statusBarsPadding()
-                .padding(top = 12.dp, start = 16.dp, end = 16.dp)
-                .fillMaxWidth(),
-        )
-
-        // 2b. Map Mode Pill (Thực tế OSM / Offline Vector)
-        if (!isListView) {
-            Surface(
-                onClick = { useLiveMap = !useLiveMap },
-                shape = RoundedCornerShape(16.dp),
-                color = if (isDark) CosmicCardSolid.copy(alpha = 0.92f) else Color.White.copy(alpha = 0.94f),
-                border = BorderStroke(1.dp, if (isDark) CosmicBorderSubtle else CardBorder),
-                shadowElevation = if (isDark) 0.dp else 3.dp,
+        // 2. Top Search Card + Demo Presets OR Turn-by-Turn Navigation Header
+        if (uiState.isNavigating && !isListView) {
+            InAppTurnByTurnHeader(
+                steps = uiState.navigationSteps,
+                currentStepIndex = uiState.currentStepIndex,
+                hasArrived = uiState.hasArrived,
+                branchName = uiState.selectedBranch?.branch?.name.orEmpty(),
+                onStepSelected = onSelectNavigationStep,
+                onClose = onStopInAppNavigation,
+                isDark = isDark,
                 modifier = Modifier
-                    .align(Alignment.TopStart)
+                    .align(Alignment.TopCenter)
                     .statusBarsPadding()
-                    .padding(top = 148.dp, start = 16.dp),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                    .padding(top = 12.dp, start = 16.dp, end = 16.dp)
+                    .fillMaxWidth(),
+            )
+        } else {
+            TopFloatingSearchCard(
+                searchQuery = uiState.searchQuery,
+                onSearchQueryChanged = onSearchQueryChanged,
+                currentFilter = uiState.filter,
+                onFilterSelected = onFilterSelected,
+                isListView = isListView,
+                onToggleListView = { isListView = !isListView },
+                onBack = onBack,
+                isDark = isDark,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(top = 12.dp, start = 16.dp, end = 16.dp)
+                    .fillMaxWidth(),
+            )
+
+            // 2b. Map Mode Pill + Quick Demo GPS Preset Strip
+            if (!isListView) {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .statusBarsPadding()
+                        .padding(top = 148.dp)
+                        .fillMaxWidth(),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(8.dp)
-                            .background(
-                                color = if (useLiveMap) {
-                                    if (isDark) CosmicEmeraldText else EmeraldText
-                                } else {
-                                    if (isDark) TextSecondaryDark else CoolGray
+                    item(key = "map_mode") {
+                        Surface(
+                            onClick = { useLiveMap = !useLiveMap },
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (isDark) CosmicCardSolid.copy(alpha = 0.92f) else Color.White.copy(alpha = 0.94f),
+                            border = BorderStroke(1.dp, if (isDark) CosmicBorderSubtle else CardBorder),
+                            shadowElevation = if (isDark) 0.dp else 3.dp,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .background(
+                                            color = if (useLiveMap) {
+                                                if (isDark) CosmicEmeraldText else EmeraldText
+                                            } else {
+                                                if (isDark) TextSecondaryDark else CoolGray
+                                            },
+                                            shape = CircleShape,
+                                        ),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = if (useLiveMap) "Bản đồ thực tế (OSM)" else "Offline Vector",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isDark) TextPrimaryDark else MidnightNavy,
+                                )
+                            }
+                        }
+                    }
+
+                    items(uiState.demoPresets, key = { it.id }) { preset ->
+                        val isPresetActive = uiState.activePresetId == preset.id
+                        Surface(
+                            onClick = {
+                                onDemoPresetSelected(preset)
+                                zoom = 1.0f
+                                panOffset = Offset.Zero
+                                if (useLiveMap) {
+                                    realMapController.recenter(preset.geoPoint, zoomLevel = 15.8)
+                                }
+                            },
+                            shape = RoundedCornerShape(16.dp),
+                            color = when {
+                                isPresetActive && isDark -> ChampagneRose.copy(alpha = 0.22f)
+                                isPresetActive -> RoyalBlue
+                                isDark -> CosmicCardSolid.copy(alpha = 0.90f)
+                                else -> Color.White.copy(alpha = 0.92f)
+                            },
+                            border = BorderStroke(
+                                width = if (isPresetActive) 1.2.dp else 1.dp,
+                                color = when {
+                                    isPresetActive && isDark -> ChampagneRose
+                                    isPresetActive -> RoyalBlue
+                                    isDark -> CosmicBorderSubtle
+                                    else -> CardBorder
                                 },
-                                shape = CircleShape,
                             ),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = if (useLiveMap) "Bản đồ thực tế (OSM)" else "Bản đồ Offline",
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (isDark) TextPrimaryDark else MidnightNavy,
-                    )
+                            shadowElevation = if (isDark) 0.dp else 2.dp,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.MyLocation,
+                                    contentDescription = null,
+                                    tint = when {
+                                        isPresetActive && isDark -> ChampagneRose
+                                        isPresetActive -> Color.White
+                                        isDark -> TextSecondaryDark
+                                        else -> RoyalBlue
+                                    },
+                                    modifier = Modifier.size(13.dp),
+                                )
+                                Spacer(Modifier.width(5.dp))
+                                Text(
+                                    text = preset.shortLabel,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = if (isPresetActive) FontWeight.Bold else FontWeight.Medium,
+                                    color = when {
+                                        isPresetActive && isDark -> ChampagneRose
+                                        isPresetActive -> Color.White
+                                        isDark -> TextPrimaryDark
+                                        else -> MidnightNavy
+                                    },
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -416,12 +531,32 @@ fun BranchLocatorContent(
                 .padding(16.dp),
         ) {
             uiState.selectedBranch?.let { selected ->
+                val nearestBranchId = uiState.branches.minByOrNull {
+                    it.routeResult?.totalDistanceMeters ?: it.directDistanceMeters
+                }?.branch?.id
+                val activeRoute = uiState.currentRoute ?: selected.routeResult
+                val activeMeters = activeRoute?.totalDistanceMeters ?: selected.directDistanceMeters
+                val activeMinutes = activeRoute?.estimatedMinutes ?: selected.estimatedMinutes
+                val formattedDistance = if (activeMeters >= 1000.0) {
+                    val tenths = kotlin.math.round(activeMeters / 100.0).toInt()
+                    "${tenths / 10}.${tenths % 10} km"
+                } else {
+                    "${activeMeters.toInt()} m"
+                }
+                val formattedDuration = "~$activeMinutes phút đi bộ"
+
                 AnimatedContent(
                     targetState = selected.toBankLocation(),
                     label = "selectedLocation",
                 ) { location ->
                     BottomLocationCard(
                         location = location,
+                        overrideDistanceText = formattedDistance,
+                        overrideDurationText = formattedDuration,
+                        isNearest = selected.branch.id == nearestBranchId,
+                        isNavigating = uiState.isNavigating,
+                        isSimulatingWalk = uiState.isSimulatingWalk,
+                        hasArrived = uiState.hasArrived,
                         onCallClick = {
                             val dialIntent = Intent(
                                 Intent.ACTION_DIAL,
@@ -430,6 +565,11 @@ fun BranchLocatorContent(
                             runCatching { context.startActivity(dialIntent) }
                         },
                         onDirectionsClick = {
+                            onStartInAppNavigation()
+                        },
+                        onToggleWalkSimulation = onToggleWalkSimulation,
+                        onStopNavigation = onStopInAppNavigation,
+                        onOpenExternalMaps = {
                             onNavigateToBranch(location.id)
                             val mapIntent = Intent(
                                 Intent.ACTION_VIEW,
@@ -694,13 +834,180 @@ private fun FloatingMapControls(
 }
 
 @Composable
-private fun BottomLocationCard(
-    location: BankLocation,
-    onCallClick: () -> Unit,
-    onDirectionsClick: () -> Unit,
+private fun InAppTurnByTurnHeader(
+    steps: List<RouteStep>,
+    currentStepIndex: Int,
+    hasArrived: Boolean,
+    branchName: String,
+    onStepSelected: (Int) -> Unit,
+    onClose: () -> Unit,
     isDark: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val activeStep = steps.getOrNull(currentStepIndex)
+    val directionIcon = when {
+        hasArrived -> Icons.Rounded.CheckCircle
+        activeStep?.direction == TurnDirection.LEFT -> Icons.Rounded.TurnLeft
+        activeStep?.direction == TurnDirection.SLIGHT_LEFT -> Icons.Rounded.TurnSlightLeft
+        activeStep?.direction == TurnDirection.RIGHT -> Icons.Rounded.TurnRight
+        activeStep?.direction == TurnDirection.SLIGHT_RIGHT -> Icons.Rounded.TurnSlightRight
+        activeStep?.direction == TurnDirection.ARRIVE -> Icons.Rounded.Flag
+        activeStep?.direction == TurnDirection.START -> Icons.Rounded.Navigation
+        else -> Icons.Rounded.Straight
+    }
+    val headline = when {
+        hasArrived -> "Đã đến $branchName!"
+        activeStep != null -> activeStep.instruction
+        else -> "Đang dẫn đường tới $branchName"
+    }
+    val subline = when {
+        hasArrived -> "Hoàn tất lộ trình đi bộ • Sẵn sàng giao dịch"
+        activeStep != null -> "${activeStep.streetName} • ${activeStep.distanceMeters.toInt()} m (Bước ${currentStepIndex + 1}/${steps.size})"
+        else -> "Đang tính toán chỉ dẫn từng bước"
+    }
+
+    Surface(
+        modifier = modifier.then(
+            if (isDark) {
+                Modifier
+            } else {
+                Modifier.shadow(
+                    elevation = 8.dp,
+                    shape = RoundedCornerShape(22.dp),
+                    ambientColor = MidnightNavy.copy(alpha = 0.12f),
+                    spotColor = MidnightNavy.copy(alpha = 0.12f),
+                )
+            }
+        ),
+        shape = RoundedCornerShape(22.dp),
+        color = if (isDark) CosmicCardSolid.copy(alpha = 0.96f) else MidnightNavy,
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (isDark) ChampagneRose.copy(alpha = 0.45f) else RoyalBlue.copy(alpha = 0.4f),
+        ),
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(46.dp)
+                        .background(
+                            color = when {
+                                hasArrived -> EmeraldText.copy(alpha = 0.22f)
+                                isDark -> ChampagneRose.copy(alpha = 0.18f)
+                                else -> Color.White.copy(alpha = 0.14f)
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                        ),
+                ) {
+                    Icon(
+                        imageVector = directionIcon,
+                        contentDescription = null,
+                        tint = when {
+                            hasArrived -> CosmicEmeraldText
+                            isDark -> ChampagneRose
+                            else -> Color.White
+                        },
+                        modifier = Modifier.size(26.dp),
+                    )
+                }
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = headline,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = subline,
+                        fontSize = 12.sp,
+                        color = Color(0xFFCBD5E1),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                Surface(
+                    onClick = onClose,
+                    shape = CircleShape,
+                    color = Color.White.copy(alpha = 0.12f),
+                    modifier = Modifier.size(34.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = "Thoát dẫn đường",
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+            }
+
+            if (steps.size > 1) {
+                Spacer(Modifier.height(10.dp))
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    items(steps.size) { index ->
+                        val step = steps[index]
+                        val isActive = index == currentStepIndex
+                        Surface(
+                            onClick = { onStepSelected(index) },
+                            shape = RoundedCornerShape(10.dp),
+                            color = when {
+                                isActive && isDark -> ChampagneRose
+                                isActive -> Color.White
+                                else -> Color.White.copy(alpha = 0.10f)
+                            },
+                        ) {
+                            Text(
+                                text = "${index + 1}. ${step.direction.label}",
+                                fontSize = 11.sp,
+                                fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
+                                color = when {
+                                    isActive && isDark -> MidnightNavy
+                                    isActive -> MidnightNavy
+                                    else -> Color(0xFFE2E8F0)
+                                },
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BottomLocationCard(
+    location: BankLocation,
+    overrideDistanceText: String = location.distanceText,
+    overrideDurationText: String = location.durationText,
+    isNearest: Boolean = false,
+    isNavigating: Boolean = false,
+    isSimulatingWalk: Boolean = false,
+    hasArrived: Boolean = false,
+    onCallClick: () -> Unit,
+    onDirectionsClick: () -> Unit,
+    onToggleWalkSimulation: () -> Unit = {},
+    onStopNavigation: () -> Unit = {},
+    onOpenExternalMaps: () -> Unit = onDirectionsClick,
+    isDark: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val isCdm = location.name.contains("CDM", ignoreCase = true) ||
+        location.badgeText.contains("CDM", ignoreCase = true)
     Card(
         modifier = modifier
             .fillMaxWidth()
@@ -717,13 +1024,37 @@ private fun BottomLocationCard(
                 }
             ),
         shape = RoundedCornerShape(24.dp),
-        border = BorderStroke(1.dp, if (isDark) CosmicBorderSubtle else CardBorder),
+        border = BorderStroke(
+            width = if (isNavigating) 1.2.dp else 1.dp,
+            color = when {
+                isNavigating && isDark -> ChampagneRose.copy(alpha = 0.55f)
+                isNavigating -> RoyalBlue.copy(alpha = 0.45f)
+                isDark -> CosmicBorderSubtle
+                else -> CardBorder
+            },
+        ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (isDark) CosmicCardSolid.copy(alpha = 0.96f) else Color.White,
         ),
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
+            if (isNearest) {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = if (isDark) Color(0xFF064E3B).copy(alpha = 0.45f) else Color(0xFFECFDF5),
+                    border = BorderStroke(0.8.dp, if (isDark) CosmicEmeraldText.copy(alpha = 0.4f) else EmeraldText.copy(alpha = 0.35f)),
+                ) {
+                    Text(
+                        text = "Chi nhánh gần nhất • Gợi ý đi bộ",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isDark) CosmicEmeraldText else EmeraldText,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+            }
             // Row 1: Name + Status Pill
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -744,11 +1075,21 @@ private fun BottomLocationCard(
 
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = if (isDark) CosmicEmeraldBg else EmeraldBg,
+                    color = when {
+                        isCdm && isDark -> Color(0xFFD97706).copy(alpha = 0.22f)
+                        isCdm -> Color(0xFFFEF3C7)
+                        isDark -> CosmicEmeraldBg
+                        else -> EmeraldBg
+                    },
                 ) {
                     Text(
-                        text = location.badgeText,
-                        color = if (isDark) CosmicEmeraldText else EmeraldText,
+                        text = if (hasArrived) "Đã đến nơi" else location.badgeText,
+                        color = when {
+                            isCdm && isDark -> Color(0xFFFBBF24)
+                            isCdm -> Color(0xFFB45309)
+                            isDark -> CosmicEmeraldText
+                            else -> EmeraldText
+                        },
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -830,7 +1171,7 @@ private fun BottomLocationCard(
                 )
                 Spacer(Modifier.width(5.dp))
                 Text(
-                    text = location.distanceText,
+                    text = overrideDistanceText,
                     style = TextStyle(
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
@@ -839,7 +1180,7 @@ private fun BottomLocationCard(
                     ),
                 )
                 Text(
-                    text = " • ${location.durationText}",
+                    text = " • $overrideDurationText",
                     style = TextStyle(
                         fontSize = 13.sp,
                         color = if (isDark) TextSecondaryDark else CoolGray,
@@ -850,57 +1191,197 @@ private fun BottomLocationCard(
 
             Spacer(Modifier.height(16.dp))
 
-            // Row 5: Action Buttons (Call 38% + Directions 62%)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Button(
-                    onClick = onCallClick,
-                    shape = RoundedCornerShape(14.dp),
-                    border = if (isDark) BorderStroke(1.dp, CosmicBorderSubtle) else null,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isDark) CosmicControlBg else SoftBlueTint,
-                        contentColor = if (isDark) ChampagneRose else RoyalBlue,
-                    ),
-                    contentPadding = PaddingValues(horizontal = 10.dp),
-                    modifier = Modifier
-                        .weight(0.38f)
-                        .height(48.dp),
+            // Row 5: Action Buttons
+            if (isNavigating) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Phone,
-                        contentDescription = null,
-                        tint = if (isDark) ChampagneRose else RoyalBlue,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = "Gọi điện",
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (isDark) ChampagneRose else RoyalBlue,
-                    )
-                }
-
-                Spacer(Modifier.width(10.dp))
-
-                if (isDark) {
-                    Surface(
-                        onClick = onDirectionsClick,
+                    Button(
+                        onClick = onStopNavigation,
                         shape = RoundedCornerShape(14.dp),
-                        color = Color.Transparent,
+                        border = if (isDark) BorderStroke(1.dp, CosmicBorderSubtle) else null,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (isDark) CosmicControlBg else IceSlateBg,
+                            contentColor = if (isDark) TextPrimaryDark else MidnightNavy,
+                        ),
+                        contentPadding = PaddingValues(horizontal = 10.dp),
                         modifier = Modifier
-                            .weight(0.62f)
+                            .weight(0.32f)
                             .height(48.dp),
                     ) {
-                        Row(
+                        Text(
+                            text = "Kết thúc",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+
+                    val simLabel = when {
+                        isSimulatingWalk -> "Tạm dừng"
+                        hasArrived -> "Đi lại"
+                        else -> "Mô phỏng đi"
+                    }
+                    val simIcon = if (isSimulatingWalk) Icons.Rounded.Pause else Icons.Rounded.PlayArrow
+
+                    if (isDark) {
+                        Surface(
+                            onClick = onToggleWalkSimulation,
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color.Transparent,
                             modifier = Modifier
-                                .fillMaxSize()
-                                .background(CosmicActionGradient)
-                                .padding(horizontal = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
+                                .weight(0.50f)
+                                .height(48.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(CosmicActionGradient)
+                                    .padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                            ) {
+                                Icon(
+                                    imageVector = simIcon,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = simLabel,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                )
+                            }
+                        }
+                    } else {
+                        Button(
+                            onClick = onToggleWalkSimulation,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = RoyalBlue,
+                                contentColor = Color.White,
+                            ),
+                            contentPadding = PaddingValues(horizontal = 12.dp),
+                            modifier = Modifier
+                                .weight(0.50f)
+                                .height(48.dp),
+                        ) {
+                            Icon(
+                                imageVector = simIcon,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = simLabel,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                            )
+                        }
+                    }
+
+                    Surface(
+                        onClick = onOpenExternalMaps,
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (isDark) CosmicControlBg else SoftBlueTint,
+                        border = BorderStroke(1.dp, if (isDark) CosmicBorderSubtle else CardBorder),
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.OpenInNew,
+                                contentDescription = "Mở Google Maps",
+                                tint = if (isDark) ChampagneRose else RoyalBlue,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Button(
+                        onClick = onCallClick,
+                        shape = RoundedCornerShape(14.dp),
+                        border = if (isDark) BorderStroke(1.dp, CosmicBorderSubtle) else null,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (isDark) CosmicControlBg else SoftBlueTint,
+                            contentColor = if (isDark) ChampagneRose else RoyalBlue,
+                        ),
+                        contentPadding = PaddingValues(horizontal = 10.dp),
+                        modifier = Modifier
+                            .weight(0.32f)
+                            .height(48.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Phone,
+                            contentDescription = null,
+                            tint = if (isDark) ChampagneRose else RoyalBlue,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = "Gọi điện",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isDark) ChampagneRose else RoyalBlue,
+                        )
+                    }
+
+                    Spacer(Modifier.width(8.dp))
+
+                    if (isDark) {
+                        Surface(
+                            onClick = onDirectionsClick,
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color.Transparent,
+                            modifier = Modifier
+                                .weight(0.50f)
+                                .height(48.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(CosmicActionGradient)
+                                    .padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Navigation,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(17.dp),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = "Chỉ đường",
+                                    fontSize = 14.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                )
+                            }
+                        }
+                    } else {
+                        Button(
+                            onClick = onDirectionsClick,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = RoyalBlue,
+                                contentColor = Color.White,
+                            ),
+                            contentPadding = PaddingValues(horizontal = 12.dp),
+                            modifier = Modifier
+                                .weight(0.50f)
+                                .height(48.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Navigation,
@@ -908,41 +1389,33 @@ private fun BottomLocationCard(
                                 tint = Color.White,
                                 modifier = Modifier.size(17.dp),
                             )
-                            Spacer(Modifier.width(8.dp))
+                            Spacer(Modifier.width(6.dp))
                             Text(
                                 text = "Chỉ đường",
-                                fontSize = 15.sp,
+                                fontSize = 14.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White,
                             )
                         }
                     }
-                } else {
-                    Button(
-                        onClick = onDirectionsClick,
+
+                    Spacer(Modifier.width(8.dp))
+
+                    Surface(
+                        onClick = onOpenExternalMaps,
                         shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = RoyalBlue,
-                            contentColor = Color.White,
-                        ),
-                        contentPadding = PaddingValues(horizontal = 14.dp),
-                        modifier = Modifier
-                            .weight(0.62f)
-                            .height(48.dp),
+                        color = if (isDark) CosmicControlBg else SoftBlueTint,
+                        border = BorderStroke(1.dp, if (isDark) CosmicBorderSubtle else CardBorder),
+                        modifier = Modifier.size(48.dp),
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Navigation,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(17.dp),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = "Chỉ đường",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                        )
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.OpenInNew,
+                                contentDescription = "Mở Google Maps",
+                                tint = if (isDark) ChampagneRose else RoyalBlue,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
                     }
                 }
             }

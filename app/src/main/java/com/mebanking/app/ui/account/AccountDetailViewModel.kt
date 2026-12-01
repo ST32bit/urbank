@@ -2,18 +2,27 @@ package com.mebanking.app.ui.account
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mebanking.app.data.local.dao.UserDao
+import com.mebanking.app.data.repository.SecurityRepository
+import com.mebanking.app.data.repository.TransactionRepository
 import com.mebanking.app.domain.model.Account
 import com.mebanking.app.domain.model.AccountType
 import com.mebanking.app.domain.model.DomainError
 import com.mebanking.app.domain.model.MortgageAccountDetails
+import com.mebanking.app.domain.model.SessionState
+import com.mebanking.app.domain.model.TransactionType
 import com.mebanking.app.domain.model.UserSession
+import com.mebanking.app.domain.model.UserState
 import com.mebanking.app.domain.model.toDomainError
 import com.mebanking.app.domain.service.AccountService
 import com.mebanking.app.domain.service.SessionManager
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -24,6 +33,10 @@ data class AccountDetailUiState(
     val savingProfit: Long? = null,
     val formulaNotice: String? = null,
     val errorMessage: String? = null,
+    val accountHolderName: String = UserState.DEFAULT_HOLDER_NAME,
+    val dailyTransferLimitVnd: Long = UserState.DEFAULT_DAILY_LIMIT_VND,
+    val monthlyIncomeVnd: Long? = null,
+    val monthlyExpenseVnd: Long? = null,
 )
 
 /**
@@ -37,10 +50,15 @@ data class AccountDetailUiState(
 class AccountDetailViewModel(
     private val accountService: AccountService,
     private val sessionManager: SessionManager,
+    private val transactionRepository: TransactionRepository? = null,
+    private val securityRepository: SecurityRepository? = null,
+    private val userDao: UserDao? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AccountDetailUiState())
     val uiState: StateFlow<AccountDetailUiState> = _uiState.asStateFlow()
+
+    private var metadataJob: Job? = null
 
     fun load(accountId: Long) {
         viewModelScope.launch {
@@ -52,6 +70,13 @@ class AccountDetailViewModel(
                 }
                 return@launch
             }
+
+            _uiState.update {
+                it.copy(
+                    accountHolderName = session.fullName.trim().ifBlank { UserState.DEFAULT_HOLDER_NAME },
+                )
+            }
+            observeUserAndCashflow(session)
 
             try {
                 accountService.getAccountById(accountId, session)
@@ -88,6 +113,71 @@ class AccountDetailViewModel(
                         isLoading = false,
                         errorMessage = e.toDomainError().message ?: "Không tải được tài khoản",
                     )
+                }
+            }
+        }
+    }
+
+    private fun observeUserAndCashflow(session: UserSession) {
+        metadataJob?.cancel()
+        metadataJob = viewModelScope.launch {
+            launch {
+                sessionManager.sessionState.collect { state ->
+                    if (state is SessionState.Authenticated && state.user.fullName.isNotBlank()) {
+                        _uiState.update { it.copy(accountHolderName = state.user.fullName) }
+                    }
+                }
+            }
+            launch {
+                try {
+                    userDao?.getById(session.userId)?.let { user ->
+                        if (user.fullName.isNotBlank()) {
+                            _uiState.update { it.copy(accountHolderName = user.fullName) }
+                        }
+                    }
+                } catch (_: Exception) {
+                }
+            }
+            if (securityRepository != null) {
+                launch {
+                    securityRepository.observeLimits(session.userId)
+                        .catch { /* keep default limit */ }
+                        .collect { limits ->
+                            _uiState.update { it.copy(dailyTransferLimitVnd = limits.dailyTransferLimit) }
+                        }
+                }
+            }
+            if (transactionRepository != null) {
+                launch {
+                    val userAccountIds = runCatching {
+                        accountService.observeAccounts(session).firstOrNull()
+                    }.getOrNull()?.map { it.id }?.toSet().orEmpty()
+                    transactionRepository.getTransactionsForUser(session.userId)
+                        .catch { /* keep null to fall back cleanly */ }
+                        .collect { txs ->
+                            val totalIncome = txs
+                                .filter { tx ->
+                                    tx.type == TransactionType.DEPOSIT ||
+                                        (tx.toAccountId != null && tx.toAccountId in userAccountIds && tx.fromAccountId !in userAccountIds)
+                                }
+                                .sumOf { it.amount }
+                            val totalExpense = txs
+                                .filter { tx ->
+                                    val isUserSource = tx.fromAccountId != null && tx.fromAccountId in userAccountIds
+                                    val isUserDestination = tx.toAccountId != null && tx.toAccountId in userAccountIds
+                                    tx.type == TransactionType.WITHDRAWAL ||
+                                        tx.type == TransactionType.BILL_PAYMENT ||
+                                        tx.type == TransactionType.INTERBANK_TRANSFER ||
+                                        (isUserSource && !isUserDestination)
+                                }
+                                .sumOf { it.amount }
+                            _uiState.update {
+                                it.copy(
+                                    monthlyIncomeVnd = totalIncome,
+                                    monthlyExpenseVnd = totalExpense,
+                                )
+                            }
+                        }
                 }
             }
         }

@@ -24,8 +24,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AlternateEmail
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Face
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.ReportProblem
@@ -42,15 +45,18 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,6 +77,7 @@ import com.mebanking.app.MEbankingApplication
 import com.mebanking.app.domain.model.BankNotification
 import com.mebanking.app.domain.model.SecurityHealthScore
 import com.mebanking.app.domain.model.SecurityLevel
+import com.mebanking.app.domain.service.SecurityGatekeeper
 import com.mebanking.app.domain.util.CurrencyFormatter
 import com.mebanking.app.ui.theme.ChampagneMetallicStart
 import com.mebanking.app.ui.theme.ChampagneRose
@@ -90,6 +97,7 @@ import com.mebanking.app.ui.theme.TextSecondaryDark
 import com.mebanking.app.ui.theme.cosmicOutlinedTextFieldColors
 import com.mebanking.app.ui.theme.cosmicSwitchColors
 import com.mebanking.app.ui.theme.rememberIsDarkTheme
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -113,6 +121,8 @@ fun SecurityCenterScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
+    var showFaceEkycDialog by remember { mutableStateOf(false) }
     val isDark = rememberIsDarkTheme()
 
     LaunchedEffect(uiState.userMessage) {
@@ -240,6 +250,8 @@ fun SecurityCenterScreen(
                         uiState = uiState,
                         onToggleBiometricLogin = viewModel::toggleBiometricLogin,
                         onToggleBiometricTx = viewModel::toggleBiometricTransaction,
+                        onOpenAliasDialog = viewModel::openAliasDialog,
+                        onOpenFaceScan = { showFaceEkycDialog = true },
                     )
                 }
 
@@ -285,6 +297,31 @@ fun SecurityCenterScreen(
             errorMessage = uiState.errorMessage,
             onDismiss = viewModel::dismissUnfreezeDialog,
             onConfirm = viewModel::deactivatePanicFreeze,
+        )
+    }
+
+    if (uiState.showAliasDialog) {
+        AccountAliasDialog(
+            isDark = isDark,
+            currentAlias = uiState.settings.accountAlias,
+            errorMessage = uiState.errorMessage,
+            onDismiss = viewModel::dismissAliasDialog,
+            onConfirm = viewModel::updateAccountAlias,
+        )
+    }
+
+    if (showFaceEkycDialog) {
+        com.mebanking.app.ui.common.FaceLivenessScannerSheet(
+            title = "Cập nhật sinh trắc học eKYC",
+            subtitle = "Kiểm tra và cập nhật dữ liệu khuôn mặt eKYC Cấp độ 2 theo chuẩn QĐ 2345/QĐ-NHNN.",
+            onAuthenticated = {
+                val stamp = SecurityGatekeeper.markEkycVerified()
+                showFaceEkycDialog = false
+                coroutineScope.launch {
+                    snackbarHostState.showSnackbar("Đã xác thực khuôn mặt eKYC Cấp độ 2 ($stamp)")
+                }
+            },
+            onDismiss = { showFaceEkycDialog = false },
         )
     }
 }
@@ -608,6 +645,8 @@ private fun MultiLayerProtectionCard(
     uiState: SecurityCenterUiState,
     onToggleBiometricLogin: (Boolean) -> Unit,
     onToggleBiometricTx: (Boolean) -> Unit,
+    onOpenAliasDialog: () -> Unit = {},
+    onOpenFaceScan: () -> Unit = {},
 ) {
     val primaryText = if (isDark) TextPrimaryDark else LightMidnight
     val secondaryText = if (isDark) TextSecondaryDark else LightCoolGray
@@ -682,6 +721,102 @@ private fun MultiLayerProtectionCard(
                         )
                     },
                 )
+            }
+
+            HorizontalDivider(color = dividerColor)
+
+            val ekycVerifiedAt by SecurityGatekeeper.ekycVerifiedAt.collectAsStateWithLifecycle()
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Face,
+                        contentDescription = null,
+                        tint = if (isDark) com.mebanking.app.ui.theme.StellarCyan else LightRoyal,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Column {
+                        Text(
+                            text = "Cập nhật sinh trắc học eKYC",
+                            color = primaryText,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.sp,
+                        )
+                        Text(
+                            text = if (ekycVerifiedAt != null) {
+                                "Đã xác thực khuôn mặt eKYC Cấp độ 2 • $ekycVerifiedAt"
+                            } else {
+                                "Đã xác thực khuôn mặt eKYC Cấp độ 2"
+                            },
+                            color = if (ekycVerifiedAt != null) CosmicEmeraldText else secondaryText,
+                            fontSize = 11.sp,
+                        )
+                    }
+                }
+                TextButton(onClick = onOpenFaceScan) {
+                    Text(
+                        text = "Cập nhật",
+                        color = if (isDark) com.mebanking.app.ui.theme.StellarCyan else LightRoyal,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp,
+                    )
+                }
+            }
+
+            HorizontalDivider(color = dividerColor)
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AlternateEmail,
+                        contentDescription = null,
+                        tint = titleColor,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Column {
+                        Text(
+                            text = "Biệt danh tài khoản (Alias)",
+                            color = primaryText,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.sp,
+                        )
+                        Text(
+                            text = uiState.settings.accountAlias?.let { "@$it" } ?: "Chưa thiết lập (VD: me.minhquan)",
+                            color = secondaryText,
+                            fontSize = 11.5.sp,
+                        )
+                    }
+                }
+                OutlinedButton(
+                    onClick = onOpenAliasDialog,
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                    border = BorderStroke(1.dp, titleColor.copy(alpha = 0.55f)),
+                ) {
+                    Icon(Icons.Rounded.Edit, null, tint = titleColor, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = if (uiState.settings.accountAlias.isNullOrBlank()) "Thiết lập" else "Đổi",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = titleColor,
+                    )
+                }
             }
 
             HorizontalDivider(color = dividerColor)
@@ -919,6 +1054,88 @@ private fun UnfreezeAccountDialog(
                 border = BorderStroke(1.dp, if (isDark) CosmicBorderSubtle else LightBorder),
             ) {
                 Text("Đóng", color = if (isDark) TextPrimaryDark else LightMidnight)
+            }
+        },
+    )
+}
+
+@Composable
+private fun AccountAliasDialog(
+    isDark: Boolean,
+    currentAlias: String?,
+    errorMessage: String?,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    var aliasInput by remember(currentAlias) { mutableStateOf(currentAlias.orEmpty()) }
+    val suggestions = listOf("me.minhquan", "quan.pham88", "0988123456")
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = if (isDark) CosmicCardSolid else LightCardBg,
+        title = {
+            Text(
+                text = "Biệt danh tài khoản bảo mật",
+                fontWeight = FontWeight.Bold,
+                color = if (isDark) TextPrimaryDark else LightMidnight,
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Dùng biệt danh dễ nhớ (VD: ME.MINHQUAN hoặc SĐT) để nhận tiền trên mã QR mà không lộ số tài khoản gốc.",
+                    fontSize = 12.sp,
+                    color = if (isDark) TextSecondaryDark else LightCoolGray,
+                )
+                OutlinedTextField(
+                    value = aliasInput,
+                    onValueChange = { aliasInput = it.take(20) },
+                    label = { Text("Biệt danh (3-20 ký tự)") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = if (isDark) {
+                        cosmicOutlinedTextFieldColors()
+                    } else {
+                        androidx.compose.material3.OutlinedTextFieldDefaults.colors()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    suggestions.forEach { sample ->
+                        SuggestionChip(
+                            onClick = { aliasInput = sample },
+                            label = { Text("@$sample", fontSize = 10.5.sp) },
+                        )
+                    }
+                }
+                if (errorMessage != null) {
+                    Text(
+                        text = errorMessage,
+                        color = CosmicCrimsonAlert,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onConfirm(aliasInput) },
+                enabled = aliasInput.trim().length >= 3,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (isDark) ChampagneMetallicStart else LightRoyal,
+                    contentColor = if (isDark) TextOnChampagne else Color.White,
+                ),
+            ) {
+                Text("Lưu biệt danh", fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Hủy", color = if (isDark) TextSecondaryDark else LightCoolGray)
             }
         },
     )

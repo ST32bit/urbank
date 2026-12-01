@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ConfirmationNumber
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Star
@@ -58,13 +59,18 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mebanking.app.R
 import com.mebanking.app.data.local.entity.lifestyle.MovieEntity
+import com.mebanking.app.ui.theme.CosmicNebulaBackground
+import com.mebanking.app.ui.theme.rememberIsDarkTheme
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -74,144 +80,169 @@ fun CinemaBookingScreen(
     viewModel: CinemaBookingViewModel,
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onGoHome: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val currencyFormat = remember { NumberFormat.getNumberInstance(Locale.GERMANY) }
+    val isDark = rememberIsDarkTheme()
 
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text("Đặt Vé Xem Phim", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                        Text(
-                            text = "Chọn rạp · Chọn ghế trực quan",
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Medium,
+    Box(modifier = modifier.fillMaxSize()) {
+        if (isDark) {
+            CosmicNebulaBackground()
+        }
+
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = if (isDark) Color.Transparent else Color(0xFFF8FAFC),
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text(
+                                text = "Đặt Vé Xem Phim",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 18.sp,
+                                color = if (isDark) Color.White else Color(0xFF0F172A),
+                            )
+                            Text(
+                                text = "Chọn rạp · Chọn ghế trực quan",
+                                fontSize = 11.5.sp,
+                                color = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B),
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onNavigateBack) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = "Quay lại",
+                                tint = if (isDark) Color.White else Color(0xFF0F172A),
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = if (isDark) Color.Transparent else Color.White,
+                    ),
+                )
+            },
+        ) { innerPadding ->
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                item {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "Phim đang chiếu rạp",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (isDark) Color.White else Color(0xFF0F172A),
+                    )
+                }
+
+                if (uiState.isLoading && uiState.movies.isEmpty()) {
+                    item {
+                        Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator()
+                        }
+                    }
+                } else {
+                    items(uiState.movies, key = { it.id }) { movie ->
+                        MovieCard(
+                            movie = movie,
+                            isDark = isDark,
+                            onClick = { viewModel.onMovieSelected(movie) },
                         )
                     }
-                },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Quay lại",
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                ),
-            )
-        },
-    ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            item {
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "Phim đang chiếu rạp",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
+                }
+
+                item { Spacer(Modifier.height(32.dp)) }
+            }
+
+            // Seat Map & Booking Dialog
+            uiState.selectedMovie?.let { movie ->
+                SeatSelectionDialog(
+                    movie = movie,
+                    uiState = uiState,
+                    currencyFormat = currencyFormat,
+                    onCinemaSelected = viewModel::onCinemaSelected,
+                    onShowtimeSelected = viewModel::onShowtimeSelected,
+                    onSeatToggled = viewModel::toggleSeat,
+                    onAccountSelected = viewModel::onAccountSelected,
+                    onConfirm = viewModel::requestAuthAndBook,
+                    onDismiss = { viewModel.onMovieSelected(null) },
                 )
             }
 
-            if (uiState.isLoading && uiState.movies.isEmpty()) {
-                item {
-                    Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
-                    }
-                }
-            } else {
-                items(uiState.movies, key = { it.id }) { movie ->
-                    MovieCard(
-                        movie = movie,
-                        onClick = { viewModel.onMovieSelected(movie) },
-                    )
-                }
+            // Error Dialog
+            uiState.errorMessage?.let { error ->
+                val isDarkDialog = com.mebanking.app.ui.theme.rememberIsDarkTheme()
+                AlertDialog(
+                    onDismissRequest = viewModel::clearError,
+                    containerColor = if (isDarkDialog) com.mebanking.app.ui.theme.CosmicCardSolid else Color.White,
+                    titleContentColor = if (isDarkDialog) Color.White else Color(0xFF0F172A),
+                    textContentColor = if (isDarkDialog) Color(0xFFCBD5E1) else Color(0xFF475569),
+                    shape = RoundedCornerShape(22.dp),
+                    title = { Text("Thông báo", fontWeight = FontWeight.Bold) },
+                    text = { Text(error) },
+                    confirmButton = {
+                        TextButton(onClick = viewModel::clearError) { Text("Đóng") }
+                    },
+                )
             }
 
-            item { Spacer(Modifier.height(32.dp)) }
-        }
+            // Unified Core Banking Transaction Auth Sheet
+            if (uiState.showOtpDialog || uiState.showFaceDialog) {
+                com.mebanking.app.ui.common.TransactionAuthSheet(
+                    transactionTitle = "Đặt vé xem phim",
+                    amount = uiState.pendingAmount,
+                    requiresBiometricFirst = uiState.showFaceDialog,
+                    simulatedOtpCode = uiState.simulatedOtpCode,
+                    isVerifying = uiState.isVerifyingOtp || uiState.isVerifyingFace || uiState.isLoading,
+                    errorMessage = uiState.otpErrorMessage ?: uiState.faceErrorMessage,
+                    reasonText = uiState.faceReasonMessage,
+                    onResendOtp = viewModel::onResendOtp,
+                    onVerifyPinOrOtp = viewModel::onVerifyOtp,
+                    onVerifyBiometricAndPin = viewModel::onVerifyFaceWithPin,
+                    onDismiss = {
+                        viewModel.dismissOtpDialog()
+                        viewModel.dismissFaceDialog()
+                    },
+                )
+            }
 
-        // Seat Map & Booking Dialog
-        uiState.selectedMovie?.let { movie ->
-            SeatSelectionDialog(
-                movie = movie,
-                uiState = uiState,
-                currencyFormat = currencyFormat,
-                onCinemaSelected = viewModel::onCinemaSelected,
-                onShowtimeSelected = viewModel::onShowtimeSelected,
-                onSeatToggled = viewModel::toggleSeat,
-                onAccountSelected = viewModel::onAccountSelected,
-                onConfirm = viewModel::bookTickets,
-                onDismiss = { viewModel.onMovieSelected(null) },
-            )
-        }
-
-        // Error Dialog
-        uiState.errorMessage?.let { error ->
-            AlertDialog(
-                onDismissRequest = viewModel::clearError,
-                title = { Text("Thông báo") },
-                text = { Text(error) },
-                confirmButton = {
-                    TextButton(onClick = viewModel::clearError) { Text("Đóng") }
-                },
-            )
-        }
-
-        // Ticket Confirmation Pass Dialog
-        uiState.successBooking?.let { booking ->
-            AlertDialog(
-                onDismissRequest = viewModel::dismissSuccess,
-                icon = {
-                    Icon(
-                        imageVector = Icons.Rounded.ConfirmationNumber,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(36.dp),
-                    )
-                },
-                title = { Text("Vé xem phim điện tử") },
-                text = {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        // QR Simulation Box
-                        Box(
-                            modifier = Modifier
-                                .size(110.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
-                                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(8.dp)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text("QR PASS\n${booking.bookingCode}", textAlign = TextAlign.Center, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                        }
-
-                        Spacer(Modifier.height(4.dp))
-                        Text(booking.movieTitle, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                        Text(booking.cinemaName, style = MaterialTheme.typography.bodyMedium)
-                        Text("Suất chiếu: ${booking.showtime}", fontWeight = FontWeight.SemiBold)
-                        Text("Ghế ngồi: ${booking.seats}", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                        Text("Tổng tiền: ${currencyFormat.format(booking.totalAmount)} VND")
-                        Text("Mã vé: ${booking.bookingCode}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                },
-                confirmButton = {
-                    Button(onClick = viewModel::dismissSuccess) { Text("Lưu vé") }
-                },
-            )
+            // Unified Luxury E-Slip Receipt Dialog
+            val activeReceipt = uiState.completedReceipt ?: uiState.successBooking?.let { booking ->
+                com.mebanking.app.ui.common.TransactionReceipt(
+                    transactionId = booking.id.takeIf { it > 0L } ?: (System.currentTimeMillis() % 1_000_000L),
+                    amount = booking.totalAmount,
+                    transactionType = "Đặt vé xem phim",
+                    fromAccountNumber = uiState.selectedAccount?.accountNumber.orEmpty(),
+                    fromAccountName = "YourBank Customer",
+                    toAccountNumber = booking.bookingCode,
+                    toAccountName = "${booking.movieTitle} • ${booking.cinemaName}",
+                    bankName = "ME Cinema • E-Ticket",
+                    timestamp = System.currentTimeMillis(),
+                    note = "${booking.movieTitle} • Suất ${booking.showtime} • Ghế ${booking.seats}",
+                )
+            }
+            activeReceipt?.let { receipt ->
+                com.mebanking.app.ui.common.ReceiptDialog(
+                    receipt = receipt,
+                    onDismiss = viewModel::dismissSuccess,
+                    onSaveTemplate = viewModel::dismissSuccess,
+                    onNewTransaction = viewModel::dismissSuccess,
+                    onGoHome = {
+                        viewModel.dismissSuccess()
+                        onGoHome()
+                    },
+                    saveTemplateLabel = "Lưu vé",
+                )
+            }
         }
     }
 }
@@ -219,6 +250,7 @@ fun CinemaBookingScreen(
 @Composable
 private fun MovieCard(
     movie: MovieEntity,
+    isDark: Boolean,
     onClick: () -> Unit,
 ) {
     val posterRes = remember(movie.title) {
@@ -227,17 +259,26 @@ private fun MovieCard(
             movie.title.contains("Avengers", ignoreCase = true) -> R.drawable.poster_avengers
             movie.title.contains("Dune", ignoreCase = true) -> R.drawable.poster_dune
             movie.title.contains("Mai", ignoreCase = true) -> R.drawable.poster_mai
+            movie.title.contains("Kung Fu", ignoreCase = true) ||
+                movie.title.contains("Panda", ignoreCase = true) -> R.drawable.poster_kungfu_panda
             else -> null
         }
     }
+
+    val cardBg = if (isDark) Color(0xFF0E1629) else Color.White
+    val cardBorder = if (isDark) Color.White.copy(alpha = 0.08f) else Color(0xFFE2E8F0)
+    val primaryInk = if (isDark) Color.White else Color(0xFF0F172A)
+    val secondaryInk = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+    val ctaBg = if (isDark) Color(0xFF2563EB) else Color(0xFF1E3A8A)
 
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = cardBg),
+        border = BorderStroke(0.6.dp, cardBorder),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isDark) 0.dp else 2.dp),
     ) {
         Row(
             modifier = Modifier
@@ -247,15 +288,10 @@ private fun MovieCard(
         ) {
             Box(
                 modifier = Modifier
-                    .width(70.dp)
-                    .height(98.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(
-                        Brush.linearGradient(
-                            colors = listOf(Color(0xFF92400E), Color(0xFF311B4F)),
-                        ),
-                    )
-                    .border(0.8.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f), RoundedCornerShape(12.dp)),
+                    .width(88.dp)
+                    .height(128.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (isDark) Color(0xFF141C2E) else Color(0xFFF1F5F9)),
                 contentAlignment = Alignment.Center,
             ) {
                 if (posterRes != null) {
@@ -269,26 +305,29 @@ private fun MovieCard(
                     Icon(
                         imageVector = Icons.Rounded.Movie,
                         contentDescription = movie.title,
-                        tint = Color(0xFFFBBF24),
-                        modifier = Modifier.size(34.dp),
+                        tint = if (isDark) Color(0xFF64748B) else Color(0xFF94A3B8),
+                        modifier = Modifier.size(30.dp),
                     )
                 }
             }
 
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(16.dp))
 
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = movie.title,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 15.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 18.sp,
+                    lineHeight = 23.sp,
+                    letterSpacing = (-0.2).sp,
+                    color = primaryInk,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = "${movie.genre} · ${movie.durationMinutes} phút",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 12.5.sp,
+                    color = secondaryInk,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -299,41 +338,45 @@ private fun MovieCard(
                     Icon(
                         imageVector = Icons.Rounded.Star,
                         contentDescription = null,
-                        tint = Color(0xFFFBBF24),
-                        modifier = Modifier.size(15.dp),
+                        tint = Color(0xFFF59E0B),
+                        modifier = Modifier.size(16.dp),
                     )
                     Text(
-                        text = "${movie.rating} / 10",
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 12.sp,
-                        color = Color(0xFFFDE68A),
+                        text = buildAnnotatedString {
+                            withStyle(SpanStyle(color = primaryInk, fontWeight = FontWeight.Bold)) {
+                                append("${movie.rating}")
+                            }
+                            withStyle(SpanStyle(color = secondaryInk, fontWeight = FontWeight.Normal)) {
+                                append(" / 10")
+                            }
+                        },
+                        fontSize = 13.sp,
                     )
                 }
 
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(4.dp))
 
                 Surface(
                     onClick = onClick,
-                    shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-                    border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+                    shape = RoundedCornerShape(10.dp),
+                    color = ctaBg,
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.ConfirmationNumber,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(14.dp),
+                            tint = Color.White,
+                            modifier = Modifier.size(15.dp),
                         )
                         Text(
                             text = "Đặt vé",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
                         )
                     }
                 }
@@ -361,9 +404,14 @@ private fun SeatSelectionDialog(
     val pricePerSeat = cinema?.pricePerSeat ?: 110_000L
     val totalAmount = pricePerSeat * uiState.selectedSeats.size
 
+    val isDarkDialog = com.mebanking.app.ui.theme.rememberIsDarkTheme()
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Chọn ghế — ${movie.title}") },
+        containerColor = if (isDarkDialog) com.mebanking.app.ui.theme.CosmicCardSolid else Color.White,
+        titleContentColor = if (isDarkDialog) Color.White else Color(0xFF0F172A),
+        textContentColor = if (isDarkDialog) Color(0xFFCBD5E1) else Color(0xFF475569),
+        shape = RoundedCornerShape(22.dp),
+        title = { Text("Chọn ghế — ${movie.title}", fontWeight = FontWeight.Bold) },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -465,12 +513,21 @@ private fun SeatSelectionDialog(
                                         .clickable(enabled = !isBooked) { onSeatToggled(seatId) },
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Text(
-                                        text = if (isBooked) "✕" else seatId,
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = textColor,
-                                    )
+                                    if (isBooked) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Close,
+                                            contentDescription = "Đã bán",
+                                            tint = textColor,
+                                            modifier = Modifier.size(12.dp),
+                                        )
+                                    } else {
+                                        Text(
+                                            text = seatId,
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = textColor,
+                                        )
+                                    }
                                 }
                             }
                         }

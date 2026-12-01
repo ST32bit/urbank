@@ -27,15 +27,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -55,7 +56,6 @@ import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -84,8 +84,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -94,19 +94,30 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
 import com.mebanking.app.domain.util.VietQrPayload
+import com.mebanking.app.ui.theme.CosmicBorderSubtle
+import com.mebanking.app.ui.theme.CosmicCardSolid
+import com.mebanking.app.ui.theme.CosmicControlBg
+import com.mebanking.app.ui.theme.CosmicCrimsonAlert
+import com.mebanking.app.ui.theme.CosmicEmeraldText
+import com.mebanking.app.ui.theme.IceMist
+import com.mebanking.app.ui.theme.PlatinumIce
+import com.mebanking.app.ui.theme.SapphireGlow
+import com.mebanking.app.ui.theme.SpaceNavyTop
+import com.mebanking.app.ui.theme.StellarCyan
 import java.util.concurrent.Executors
 
-private val ScannerMidnightBg = Color(0xFF060D1A)
-private val ScannerCardBg = Color(0xFF0F172A)
+private val ScannerMidnightBg = SpaceNavyTop
+private val ScannerCardBg = CosmicCardSolid
 private val ScannerRoyalBlue = Color(0xFF1E3A8A)
-private val ScannerSapphireGlow = Color(0xFF60A5FA)
-private val ScannerChampagneGold = Color(0xFFFCD34D)
-private val ScannerCrimson = Color(0xFFEF4444)
+private val ScannerSapphireGlow = SapphireGlow
+private val ScannerIceAccent = IceMist
+private val ScannerCrimson = CosmicCrimsonAlert
 
 /**
  * Full-screen Luxury Fintech QR scanner backed by CameraX and the bundled
@@ -133,6 +144,7 @@ fun QrScannerDialog(
     var manualMode by remember { mutableStateOf(false) }
     var manualInput by remember { mutableStateOf("") }
     var torchEnabled by remember { mutableStateOf(false) }
+    var isZoomed2x by remember { mutableStateOf(false) }
     var boundCamera by remember { mutableStateOf<Camera?>(null) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -171,6 +183,13 @@ fun QrScannerDialog(
         val cam = boundCamera ?: return@LaunchedEffect
         val shouldTurnOn = torchEnabled && !manualMode && cam.cameraInfo.hasFlashUnit()
         runCatching { cam.cameraControl.enableTorch(shouldTurnOn) }
+    }
+
+    LaunchedEffect(isZoomed2x, boundCamera, manualMode) {
+        val cam = boundCamera ?: return@LaunchedEffect
+        if (!manualMode) {
+            runCatching { cam.cameraControl.setLinearZoom(if (isZoomed2x) 0.45f else 0f) }
+        }
     }
 
     DisposableEffect(Unit) {
@@ -220,7 +239,11 @@ fun QrScannerDialog(
                                 },
                                 modifier = Modifier.fillMaxSize(),
                             )
-                            LuxuryScannerOverlay(modifier = Modifier.fillMaxSize())
+                            LuxuryScannerOverlay(
+                                isZoomed2x = isZoomed2x,
+                                onSelectZoom = { zoomed -> isZoomed2x = zoomed },
+                                modifier = Modifier.fillMaxSize(),
+                            )
                         }
                     }
 
@@ -244,18 +267,32 @@ fun QrScannerDialog(
                     }
                 }
 
-                // Floating Top Luxury Glass Header
-                ScannerTopBar(
-                    onDismiss = onDismiss,
-                    onOpenMyQr = onOpenMyQr,
+                // Seamless Top Gradient Scrim + Frosted Header
+                Box(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                )
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color(0xD9030712),
+                                    Color(0x73030712),
+                                    Color.Transparent,
+                                ),
+                            ),
+                        ),
+                ) {
+                    ScannerTopBar(
+                        onDismiss = onDismiss,
+                        onOpenMyQr = onOpenMyQr,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .statusBarsPadding()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                    )
+                }
 
-                // Floating Bottom Frosted Control Dock
+                // Seamless Bottom Gradient Control Dock
                 ScannerBottomDock(
                     scanError = scanError,
                     manualMode = manualMode,
@@ -304,8 +341,8 @@ private fun ScannerTopBar(
         Surface(
             onClick = onDismiss,
             shape = CircleShape,
-            color = ScannerCardBg.copy(alpha = 0.72f),
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+            color = Color(0x88081124),
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
             modifier = Modifier.size(42.dp),
         ) {
             Box(contentAlignment = Alignment.Center) {
@@ -330,23 +367,26 @@ private fun ScannerTopBar(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(3.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Box(
                     modifier = Modifier
                         .size(6.dp)
                         .clip(CircleShape)
-                        .background(ScannerChampagneGold),
+                        .background(CosmicEmeraldText),
                 )
                 Text(
-                    text = "VIETQR • NAPAS 24/7",
-                    color = ScannerChampagneGold,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.8.sp,
+                    text = "VietQR • NAPAS 24/7",
+                    color = PlatinumIce,
+                    style = TextStyle(
+                        fontSize = 11.5.sp,
+                        lineHeight = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.3.sp,
+                    ),
                 )
             }
         }
@@ -355,18 +395,18 @@ private fun ScannerTopBar(
             Surface(
                 onClick = onOpenMyQr,
                 shape = RoundedCornerShape(999.dp),
-                color = ScannerCardBg.copy(alpha = 0.78f),
-                border = BorderStroke(1.dp, ScannerChampagneGold.copy(alpha = 0.45f)),
+                color = Color(0x880B1429),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.26f)),
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.QrCode2,
                         contentDescription = null,
-                        tint = ScannerChampagneGold,
+                        tint = Color.White,
                         modifier = Modifier.size(16.dp),
                     )
                     Text(
@@ -382,33 +422,40 @@ private fun ScannerTopBar(
 }
 
 @Composable
-private fun LuxuryScannerOverlay(modifier: Modifier = Modifier) {
+private fun LuxuryScannerOverlay(
+    isZoomed2x: Boolean,
+    onSelectZoom: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val transition = rememberInfiniteTransition(label = "qrScanBeam")
     val beamProgress by transition.animateFloat(
-        initialValue = 0.06f,
-        targetValue = 0.94f,
+        initialValue = 0.08f,
+        targetValue = 0.92f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2200, easing = LinearEasing),
+            animation = tween(durationMillis = 2400, easing = LinearEasing),
             repeatMode = RepeatMode.Reverse,
         ),
         label = "beamProgress",
     )
 
-    Box(modifier = modifier) {
+    BoxWithConstraints(modifier = modifier) {
+        val boxSizeDp = (minOf(maxWidth, maxHeight) * 0.67f).coerceAtMost(276.dp)
+        val topOffsetDp = (maxHeight - boxSizeDp) * 0.41f
+
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen },
         ) {
-            // Dimmed obsidian vignette around scan window
-            drawRect(color = Color(0x9E050A14))
+            // Clean obsidian dark vignette outside scan cutout
+            drawRect(color = Color(0xA6030712))
 
-            val boxSize = (size.minDimension * 0.68f).coerceAtMost(290.dp.toPx())
+            val boxSize = boxSizeDp.toPx()
             val left = (size.width - boxSize) / 2f
-            val top = (size.height - boxSize) * 0.44f
-            val cornerRadius = 24.dp.toPx()
+            val top = topOffsetDp.toPx()
+            val cornerRadius = 22.dp.toPx()
 
-            // Clear center window
+            // Crystal clear unobstructed camera window
             drawRoundRect(
                 color = Color.Transparent,
                 topLeft = Offset(left, top),
@@ -417,57 +464,53 @@ private fun LuxuryScannerOverlay(modifier: Modifier = Modifier) {
                 blendMode = BlendMode.Clear,
             )
 
-            // Subtle inner glass rim
+            // Precision hairline inner glass frame
             drawRoundRect(
-                color = Color.White.copy(alpha = 0.18f),
+                color = Color.White.copy(alpha = 0.24f),
                 topLeft = Offset(left, top),
                 size = Size(boxSize, boxSize),
                 cornerRadius = CornerRadius(cornerRadius, cornerRadius),
-                style = Stroke(width = 1.dp.toPx()),
+                style = Stroke(width = 0.8.dp.toPx()),
             )
 
-            // Animated horizontal scanning laser beam inside cutout
+            // Crisp optical laser sweep (ice-white core + subtle crystal sky halo)
             val beamY = top + boxSize * beamProgress
-            val beamInset = 14.dp.toPx()
+            val beamInset = 18.dp.toPx()
             drawRect(
                 brush = Brush.verticalGradient(
                     colors = listOf(
                         Color.Transparent,
-                        ScannerSapphireGlow.copy(alpha = 0.25f),
-                        ScannerChampagneGold.copy(alpha = 0.55f),
-                        ScannerSapphireGlow.copy(alpha = 0.25f),
+                        StellarCyan.copy(alpha = 0.14f),
                         Color.Transparent,
                     ),
-                    startY = beamY - 14.dp.toPx(),
-                    endY = beamY + 14.dp.toPx(),
+                    startY = beamY - 9.dp.toPx(),
+                    endY = beamY + 9.dp.toPx(),
                 ),
-                topLeft = Offset(left + beamInset, beamY - 14.dp.toPx()),
-                size = Size(boxSize - beamInset * 2f, 28.dp.toPx()),
+                topLeft = Offset(left + beamInset, beamY - 9.dp.toPx()),
+                size = Size(boxSize - beamInset * 2f, 18.dp.toPx()),
             )
             drawLine(
                 brush = Brush.horizontalGradient(
                     colors = listOf(
-                        ScannerSapphireGlow.copy(alpha = 0.2f),
-                        ScannerChampagneGold,
-                        ScannerSapphireGlow.copy(alpha = 0.2f),
+                        Color.Transparent,
+                        IceMist.copy(alpha = 0.82f),
+                        Color.White.copy(alpha = 0.96f),
+                        IceMist.copy(alpha = 0.82f),
+                        Color.Transparent,
                     ),
                     startX = left + beamInset,
                     endX = left + boxSize - beamInset,
                 ),
                 start = Offset(left + beamInset, beamY),
                 end = Offset(left + boxSize - beamInset, beamY),
-                strokeWidth = 2.5.dp.toPx(),
+                strokeWidth = 1.6.dp.toPx(),
                 cap = StrokeCap.Round,
             )
 
-            // Champagne Gold / Sapphire L-shaped corner brackets
-            val arm = 30.dp.toPx()
-            val stroke = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-            val cornerBrush = Brush.linearGradient(
-                colors = listOf(ScannerChampagneGold, ScannerSapphireGlow),
-                start = Offset(left, top),
-                end = Offset(left + boxSize, top + boxSize),
-            )
+            // Authentic Pure White L-shaped corner brackets
+            val arm = 26.dp.toPx()
+            val stroke = Stroke(width = 3.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+            val bracketColor = Color.White
             val r = cornerRadius
 
             val tl = Path().apply {
@@ -495,33 +538,90 @@ private fun LuxuryScannerOverlay(modifier: Modifier = Modifier) {
                 lineTo(left, top + boxSize - arm)
             }
 
-            drawPath(tl, cornerBrush, style = stroke)
-            drawPath(tr, cornerBrush, style = stroke)
-            drawPath(br, cornerBrush, style = stroke)
-            drawPath(bl, cornerBrush, style = stroke)
+            drawPath(tl, bracketColor, style = stroke)
+            drawPath(tr, bracketColor, style = stroke)
+            drawPath(br, bracketColor, style = stroke)
+            drawPath(bl, bracketColor, style = stroke)
         }
 
-        // Caption pill tucked neatly below scan window
-        Box(
+        // Prompt caption, compact 1x/2x zoom toggle, and supported rails neatly anchored below scan window
+        Column(
             modifier = Modifier
-                .align(Alignment.Center)
-                .padding(top = 340.dp, start = 24.dp, end = 24.dp),
+                .align(Alignment.TopCenter)
+                .offset(y = topOffsetDp + boxSizeDp + 16.dp)
+                .padding(horizontal = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Surface(
                 shape = RoundedCornerShape(999.dp),
-                color = ScannerCardBg.copy(alpha = 0.72f),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+                color = Color(0x88060B18),
+                border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.16f)),
             ) {
                 Text(
-                    text = "Hướng camera vào mã VietQR hoặc mã tài khoản",
-                    color = Color(0xFFE2E8F0),
-                    fontSize = 12.sp,
+                    text = "Đưa mã VietQR hoặc STK vào khung hình",
+                    color = Color.White,
+                    fontSize = 12.5.sp,
                     fontWeight = FontWeight.Medium,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp),
                 )
             }
+
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = Color(0x8A050A14),
+                border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.22f)),
+            ) {
+                Row(
+                    modifier = Modifier.padding(3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ZoomOptionChip(
+                        label = "1x",
+                        selected = !isZoomed2x,
+                        onClick = { onSelectZoom(false) },
+                    )
+                    ZoomOptionChip(
+                        label = "2x",
+                        selected = isZoomed2x,
+                        onClick = { onSelectZoom(true) },
+                    )
+                }
+            }
+
+            Text(
+                text = "Chuyển nhanh 24/7  •  VietQR  •  EMVCo",
+                color = PlatinumIce.copy(alpha = 0.72f),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                textAlign = TextAlign.Center,
+            )
         }
+    }
+}
+
+@Composable
+private fun ZoomOptionChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(if (selected) Color.White.copy(alpha = 0.94f) else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 11.dp, vertical = 4.dp),
+    ) {
+        Text(
+            text = label,
+            color = if (selected) Color(0xFF0F172A) else Color.White.copy(alpha = 0.85f),
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Bold,
+        )
     }
 }
 
@@ -551,7 +651,7 @@ private fun ManualQrEntryPane(
         Surface(
             shape = RoundedCornerShape(24.dp),
             color = ScannerCardBg,
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
+            border = BorderStroke(1.dp, CosmicBorderSubtle),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(
@@ -564,15 +664,15 @@ private fun ManualQrEntryPane(
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = ScannerRoyalBlue.copy(alpha = 0.45f),
-                        border = BorderStroke(1.dp, ScannerSapphireGlow.copy(alpha = 0.45f)),
+                        color = CosmicControlBg,
+                        border = BorderStroke(1.dp, ScannerSapphireGlow.copy(alpha = 0.35f)),
                         modifier = Modifier.size(38.dp),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Rounded.QrCodeScanner,
                                 contentDescription = null,
-                                tint = ScannerChampagneGold,
+                                tint = ScannerIceAccent,
                                 modifier = Modifier.size(19.dp),
                             )
                         }
@@ -603,10 +703,10 @@ private fun ManualQrEntryPane(
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = Color.White,
                         unfocusedTextColor = Color.White,
-                        cursorColor = ScannerChampagneGold,
+                        cursorColor = ScannerIceAccent,
                         focusedBorderColor = ScannerSapphireGlow,
-                        unfocusedBorderColor = Color.White.copy(alpha = 0.22f),
-                        focusedLabelColor = ScannerChampagneGold,
+                        unfocusedBorderColor = CosmicBorderSubtle,
+                        focusedLabelColor = ScannerIceAccent,
                         unfocusedLabelColor = Color(0xFF94A3B8),
                         focusedPlaceholderColor = Color(0xFF64748B),
                         unfocusedPlaceholderColor = Color(0xFF64748B),
@@ -672,13 +772,13 @@ private fun SampleQrChip(
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(12.dp),
-        color = Color(0xFF172554).copy(alpha = 0.65f),
-        border = BorderStroke(1.dp, ScannerSapphireGlow.copy(alpha = 0.35f)),
+        color = CosmicControlBg,
+        border = BorderStroke(1.dp, ScannerSapphireGlow.copy(alpha = 0.30f)),
         modifier = modifier,
     ) {
         Text(
             text = label,
-            color = Color(0xFFE0E7FF),
+            color = PlatinumIce,
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
@@ -703,15 +803,15 @@ private fun CameraPermissionPromptPane(
     ) {
         Surface(
             shape = CircleShape,
-            color = ScannerRoyalBlue.copy(alpha = 0.35f),
-            border = BorderStroke(1.dp, ScannerSapphireGlow.copy(alpha = 0.45f)),
+            color = CosmicControlBg,
+            border = BorderStroke(1.dp, ScannerSapphireGlow.copy(alpha = 0.35f)),
             modifier = Modifier.size(68.dp),
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = Icons.Rounded.QrCodeScanner,
                     contentDescription = null,
-                    tint = ScannerChampagneGold,
+                    tint = ScannerIceAccent,
                     modifier = Modifier.size(32.dp),
                 )
             }
@@ -770,19 +870,24 @@ private fun ScannerBottomDock(
     onToggleManual: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        color = ScannerCardBg.copy(alpha = 0.90f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        modifier = modifier,
+    Box(
+        modifier = modifier.background(
+            Brush.verticalGradient(
+                colorStops = arrayOf(
+                    0.0f to Color.Transparent,
+                    0.26f to Color(0xCC040914),
+                    1.0f to Color(0xF7040914),
+                ),
+            ),
+        ),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 14.dp),
+                .padding(horizontal = 24.dp, vertical = 18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (!scanError.isNullOrBlank()) {
                 Surface(
@@ -841,38 +946,38 @@ private fun ScannerDockActionButton(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    val alpha = if (enabled) 1f else 0.4f
+    val alpha = if (enabled) 1f else 0.45f
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp),
         modifier = Modifier
             .clip(RoundedCornerShape(14.dp))
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 4.dp)
+            .padding(horizontal = 12.dp, vertical = 4.dp)
             .graphicsLayer { this.alpha = alpha },
     ) {
         Surface(
             shape = CircleShape,
-            color = if (highlighted) ScannerChampagneGold.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.10f),
+            color = if (highlighted) Color.White else Color(0x28FFFFFF),
             border = BorderStroke(
                 width = 1.dp,
-                color = if (highlighted) ScannerChampagneGold else Color.White.copy(alpha = 0.18f),
+                color = if (highlighted) Color.White else Color(0x3DFFFFFF),
             ),
-            modifier = Modifier.size(46.dp),
+            modifier = Modifier.size(50.dp),
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = icon,
                     contentDescription = label,
-                    tint = if (highlighted) ScannerChampagneGold else Color.White,
+                    tint = if (highlighted) Color(0xFF0F172A) else Color.White,
                     modifier = Modifier.size(22.dp),
                 )
             }
         }
         Text(
             text = label,
-            color = if (highlighted) ScannerChampagneGold else Color(0xFFE2E8F0),
-            fontSize = 11.sp,
+            color = if (highlighted) Color.White else PlatinumIce,
+            fontSize = 11.5.sp,
             fontWeight = if (highlighted) FontWeight.Bold else FontWeight.Medium,
         )
     }

@@ -6,16 +6,41 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.ProcessLifecycleOwner
+import com.mebanking.app.domain.service.SessionSecurityGuard
 import com.mebanking.app.ui.theme.AppAmbientBackground
+import kotlinx.coroutines.flow.flowOf
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
@@ -72,6 +97,35 @@ import com.mebanking.app.ui.withdraw.WithdrawScreen
 fun MEbankingApp() {
     val container = (LocalContext.current.applicationContext as MEbankingApplication).container
     val sessionState by container.authService.sessionState.collectAsStateWithLifecycle()
+    val authenticatedUserId = (sessionState as? SessionState.Authenticated)?.user?.userId
+    val privacyShieldEnabled by remember(authenticatedUserId) {
+        if (authenticatedUserId != null) {
+            container.securityRepository.observePrivacyShield(authenticatedUserId)
+        } else {
+            flowOf(false)
+        }
+    }.collectAsState(initial = false)
+
+    val securityGuard = remember(container) {
+        SessionSecurityGuard(
+            isAuthenticated = {
+                container.authService.sessionState.value is SessionState.Authenticated
+            },
+            isPrivacyShieldEnabled = { privacyShieldEnabled },
+            onSessionTimeout = { container.sessionManager.logout() },
+        )
+    }
+
+    DisposableEffect(securityGuard) {
+        val lifecycle = ProcessLifecycleOwner.get().lifecycle
+        lifecycle.addObserver(securityGuard)
+        onDispose {
+            lifecycle.removeObserver(securityGuard)
+        }
+    }
+
+    val isPrivacyShieldActive by securityGuard.isPrivacyShieldActive.collectAsStateWithLifecycle()
+    val sessionExpiredMessage by securityGuard.sessionExpiredMessage.collectAsStateWithLifecycle()
 
     AppAmbientBackground(isHero = false) {
         Surface(
@@ -79,21 +133,90 @@ fun MEbankingApp() {
             color = Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onBackground,
         ) {
-            when (val state = sessionState) {
-                is SessionState.Authenticated -> {
-                    if (state.user.role == Role.OFFICER) {
-                        OfficerDashboardScreen(
-                            onLogout = { container.sessionManager.logout() },
-                        )
-                    } else {
-                        AuthenticatedApp(
-                            isCustomer = true,
-                            onLogout = { container.sessionManager.logout() },
-                        )
+            Box(modifier = Modifier.fillMaxSize()) {
+                when (val state = sessionState) {
+                    is SessionState.Authenticated -> {
+                        if (state.user.role == Role.OFFICER) {
+                            OfficerDashboardScreen(
+                                onLogout = { container.sessionManager.logout() },
+                            )
+                        } else {
+                            AuthenticatedApp(
+                                isCustomer = true,
+                                onLogout = { container.sessionManager.logout() },
+                            )
+                        }
                     }
+                    else -> LoginScreen(
+                        sessionNotice = sessionExpiredMessage,
+                        onClearSessionNotice = securityGuard::clearSessionExpiredMessage,
+                    )
                 }
-                else -> LoginScreen()
+
+                if (isPrivacyShieldActive && sessionState is SessionState.Authenticated) {
+                    PrivacyShieldOverlay()
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun PrivacyShieldOverlay() {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        Color(0xFF060B19).copy(alpha = 0.96f),
+                        Color(0xFF0F172A).copy(alpha = 0.96f),
+                        Color(0xFF1E3A8A).copy(alpha = 0.94f),
+                    ),
+                ),
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier.padding(32.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(72.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Color(0xFF1E3A8A))
+                    .border(1.5.dp, Color(0xFF93C5FD).copy(alpha = 0.65f), RoundedCornerShape(20.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Shield,
+                    contentDescription = "YourBank Privacy Shield",
+                    tint = Color.White,
+                    modifier = Modifier.size(36.dp),
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = "YourBank",
+                fontSize = 24.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color.White,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Chế độ riêng tư đang bật",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color(0xFFBAE6FD),
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "Thông tin số dư được che chắn khi ẩn ứng dụng",
+                fontSize = 12.sp,
+                color = Color(0xFF94A3B8),
+            )
         }
     }
 }
@@ -275,6 +398,7 @@ private fun AuthenticatedApp(
             TransferScreen(
                 onBack = { navController.popBackStack() },
                 onNavigateToBeneficiaries = { if (isCustomer) navController.navigate("beneficiaries") },
+                onGoHome = { navController.popBackStack("home", inclusive = false) },
             )
         }
         composable(
@@ -320,6 +444,7 @@ private fun AuthenticatedApp(
                 initialMerchantName = merchantName,
                 onBack = { navController.popBackStack() },
                 onNavigateToBeneficiaries = { if (isCustomer) navController.navigate("beneficiaries") },
+                onGoHome = { navController.popBackStack("home", inclusive = false) },
             )
         }
         composable("beneficiaries") {
@@ -373,7 +498,10 @@ private fun AuthenticatedApp(
             CardManagementScreen(onBack = { navController.popBackStack() })
         }
         composable("savings") {
-            SavingsScreen(onBack = { navController.popBackStack() })
+            SavingsScreen(
+                onBack = { navController.popBackStack() },
+                onGoHome = { navController.popBackStack("home", inclusive = false) },
+            )
         }
         composable("analytics") {
             SpendingAnalyticsScreen(
@@ -411,13 +539,31 @@ private fun AuthenticatedApp(
             DepositScreen(onBack = { navController.popBackStack() })
         }
         composable("withdraw") {
-            WithdrawScreen(onBack = { navController.popBackStack() })
+            WithdrawScreen(
+                onBack = { navController.popBackStack() },
+                onGoHome = { navController.popBackStack("home", inclusive = false) },
+            )
         }
         composable("history") {
-            TransactionHistoryScreen(onBack = { navController.popBackStack() })
+            TransactionHistoryScreen(
+                onBack = { navController.popBackStack() },
+                onRetransfer = { targetAccount, amount, note ->
+                    if (isCustomer) {
+                        val route = buildString {
+                            append("transfer?targetAccount=").append(Uri.encode(targetAccount))
+                            if (amount > 0L) append("&amount=").append(amount.toString())
+                            if (note.isNotBlank()) append("&note=").append(Uri.encode(note))
+                        }
+                        navController.navigate(route) { launchSingleTop = true }
+                    }
+                },
+            )
         }
         composable("bills") {
-            BillPaymentScreen(onBack = { navController.popBackStack() })
+            BillPaymentScreen(
+                onBack = { navController.popBackStack() },
+                onGoHome = { navController.popBackStack("home", inclusive = false) },
+            )
         }
         composable("chatbot") {
             ChatbotScreen(
@@ -472,6 +618,7 @@ private fun AuthenticatedApp(
             FlightBookingScreen(
                 viewModel = viewModel(factory = container.viewModelFactory),
                 onNavigateBack = { navController.popBackStack() },
+                onGoHome = { navController.popBackStack("home", inclusive = false) },
             )
         }
         composable("hotels") {
@@ -479,6 +626,7 @@ private fun AuthenticatedApp(
             HotelBookingScreen(
                 viewModel = viewModel(factory = container.viewModelFactory),
                 onNavigateBack = { navController.popBackStack() },
+                onGoHome = { navController.popBackStack("home", inclusive = false) },
             )
         }
         composable("cinema") {
@@ -486,6 +634,7 @@ private fun AuthenticatedApp(
             CinemaBookingScreen(
                 viewModel = viewModel(factory = container.viewModelFactory),
                 onNavigateBack = { navController.popBackStack() },
+                onGoHome = { navController.popBackStack("home", inclusive = false) },
             )
         }
         composable("shop") {
@@ -501,6 +650,8 @@ private fun AuthenticatedApp(
                 accountId = accountId,
                 onBack = { navController.popBackStack() },
                 onNavigateToTransfer = { if (isCustomer) navController.navigate("transfer") },
+                onNavigateToDeposit = { if (isCustomer) navController.navigate("deposit") },
+                onNavigateToWithdraw = { if (isCustomer) navController.navigate("withdraw") },
                 onNavigateToQr = { if (isCustomer) navController.navigate("my_qr") },
                 onNavigateToHistory = { if (isCustomer) navController.navigate("history") },
             )

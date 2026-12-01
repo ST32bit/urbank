@@ -63,10 +63,10 @@ private data class UniverseStarSeed(
 )
 
 /**
- * Full-screen Universe Deep Blue – Amber & Violet ambient backdrop:
- * vertical #060B19 -> #0C1631 gradient, soft Violet (#7C3AED, alpha 0.14f) &
- * Amber (#F59E0B, alpha 0.10f) nebula mists, and ~52 deterministic stardust particles
- * (#FFFFFF & #FDE68A, 0.8.dp..1.6.dp, alpha 0.15f..0.45f).
+ * Full-screen Universe Sapphire ambient backdrop:
+ * vertical #060B19 -> #0C1631 gradient, soft Sapphire (#1D4ED8, alpha 0.15f) &
+ * Aurora Cyan (#0EA5E9, alpha 0.09f) mists, and ~52 deterministic stardust particles
+ * (#FFFFFF & IceMist #BAE6FD, 0.8.dp..1.6.dp, alpha 0.14f..0.40f).
  */
 @Composable
 fun UniverseBackground(
@@ -79,7 +79,7 @@ fun UniverseBackground(
                 xFraction = rng.nextFloat(),
                 yFraction = rng.nextFloat(),
                 radiusDp = 0.8f + rng.nextFloat() * 0.8f,
-                alpha = 0.15f + rng.nextFloat() * 0.30f,
+                alpha = 0.14f + rng.nextFloat() * 0.26f,
                 isAmberTint = idx % 3 == 0,
             )
         }
@@ -97,10 +97,10 @@ fun UniverseBackground(
         val w = size.width
         val h = size.height
 
-        // Top-left Nebula Violet glow (#7C3AED, alpha = 0.14f)
+        // Top-left Royal Sapphire mist (#1D4ED8, alpha = 0.15f)
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(NebulaViolet.copy(alpha = 0.14f), Color.Transparent),
+                colors = listOf(NebulaSapphire.copy(alpha = 0.15f), Color.Transparent),
                 center = Offset(w * 0.12f, h * 0.10f),
                 radius = w * 0.88f,
             ),
@@ -108,10 +108,10 @@ fun UniverseBackground(
             radius = w * 0.88f,
         )
 
-        // Mid-right Nebula Amber glow (#F59E0B, alpha = 0.10f)
+        // Mid-right Aurora Cyan mist (#0EA5E9, alpha = 0.09f)
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(NebulaAmber.copy(alpha = 0.10f), Color.Transparent),
+                colors = listOf(NebulaCyan.copy(alpha = 0.09f), Color.Transparent),
                 center = Offset(w * 0.88f, h * 0.52f),
                 radius = w * 0.82f,
             ),
@@ -119,9 +119,9 @@ fun UniverseBackground(
             radius = w * 0.82f,
         )
 
-        // Fixed-seed stardust particles (#FFFFFF and #FDE68A)
+        // Fixed-seed stardust particles (#FFFFFF and IceMist #BAE6FD)
         stardust.forEach { star ->
-            val baseColor = if (star.isAmberTint) Color(0xFFFDE68A) else Color.White
+            val baseColor = if (star.isAmberTint) IceMist else Color.White
             drawCircle(
                 color = baseColor.copy(alpha = star.alpha),
                 radius = star.radiusDp.dp.toPx(),
@@ -333,7 +333,7 @@ fun CosmicTopBar(
                     text = subtitle,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
-                    color = StellarAmber,
+                    color = SapphireGlow,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -381,7 +381,7 @@ fun CosmicSegmentedControl(
                         text = label,
                         fontSize = 13.sp,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                        color = if (selected) SpaceNavyTop else TextSecondary,
+                        color = if (selected) Color.White else TextSecondary,
                         textAlign = TextAlign.Center,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -478,7 +478,7 @@ fun CosmicFilterChip(
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(14.dp),
-        color = if (selected) StellarAmber.copy(alpha = 0.18f) else CosmicCardSolid,
+        color = if (selected) SapphireGlow.copy(alpha = 0.18f) else CosmicCardSolid,
         border = BorderStroke(
             width = 1.dp,
             brush = if (selected) HairlineBorderSelected else HairlineBorder,
@@ -489,7 +489,7 @@ fun CosmicFilterChip(
             text = label,
             fontSize = 13.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            color = if (selected) StellarAmber else TextSecondary,
+            color = if (selected) IceMist else TextSecondary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
@@ -503,12 +503,12 @@ fun CosmicIconSquircle(
     modifier: Modifier = Modifier,
     size: Dp = 44.dp,
     iconSize: Dp = 20.dp,
-    tint: Color = StellarAmber,
+    tint: Color = PlatinumIce,
 ) {
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = CosmicControlBg,
-        border = BorderStroke(1.dp, CosmicViolet.copy(alpha = 0.22f)),
+        border = BorderStroke(1.dp, SapphireGlow.copy(alpha = 0.22f)),
         modifier = modifier.size(size),
     ) {
         Box(contentAlignment = Alignment.Center) {
@@ -525,11 +525,11 @@ fun CosmicIconSquircle(
 @Composable
 fun cosmicSwitchColors() = SwitchDefaults.colors(
     checkedThumbColor = Color.White,
-    checkedTrackColor = StellarAmber,
+    checkedTrackColor = CosmicSwitchOnTrack,
     checkedBorderColor = Color.Transparent,
     uncheckedThumbColor = TextSecondary,
     uncheckedTrackColor = CosmicControlBg,
-    uncheckedBorderColor = CosmicViolet.copy(alpha = 0.22f),
+    uncheckedBorderColor = SapphireGlow.copy(alpha = 0.22f),
 )
 
 @Composable
@@ -540,12 +540,12 @@ fun cosmicOutlinedTextFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedContainerColor = CosmicInputBg,
     unfocusedContainerColor = CosmicInputBg,
     disabledContainerColor = CosmicInputBg.copy(alpha = 0.45f),
-    focusedBorderColor = StellarAmber.copy(alpha = 0.75f),
-    unfocusedBorderColor = CosmicViolet.copy(alpha = 0.28f),
+    focusedBorderColor = StellarCyan.copy(alpha = 0.75f),
+    unfocusedBorderColor = SapphireGlow.copy(alpha = 0.28f),
     disabledBorderColor = CosmicBorderSubtle,
-    focusedLabelColor = StellarAmber,
+    focusedLabelColor = IceMist,
     unfocusedLabelColor = TextSecondary,
     focusedPlaceholderColor = TextPlaceholderDark,
     unfocusedPlaceholderColor = TextPlaceholderDark,
-    cursorColor = StellarAmber,
+    cursorColor = StellarCyan,
 )

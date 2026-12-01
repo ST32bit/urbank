@@ -123,9 +123,9 @@ class NotificationViewModel(
             userId = session.userId,
             title = if (isIncome) "Biến động số dư (+)" else "Biến động số dư (-)",
             message = if (isIncome) {
-                "Tài khoản 100123456789 +2.500.000 VND từ VIETQR NAPAS 24/7 (Thanh toán nhuận bút dự án VIP). Số dư khả dụng: 50.153.000 VND."
+                "Tài khoản 100123456789 +2.500.000 ₫ từ VIETQR NAPAS 24/7 (Thanh toán nhuận bút dự án VIP). Số dư khả dụng: 50.153.000 ₫."
             } else {
-                "Tài khoản 100123456789 -180.000 VND tại Highland Coffee Roastery. Số dư khả dụng: 47.473.000 VND."
+                "Tài khoản 100123456789 -180.000 ₫ tại Highland Coffee Roastery. Số dư khả dụng: 47.473.000 ₫."
             },
             type = NotificationType.BALANCE_FLUCTUATION,
             amountChange = amount,
@@ -137,7 +137,7 @@ class NotificationViewModel(
             notificationRepository.addNotification(simulatedNotification)
             _uiState.update {
                 it.copy(
-                    userMessage = if (isIncome) "⚡ Nhận thông báo tiền vào +2.500.000 VND!" else "⚡ Nhận thông báo chi tiêu -180.000 VND!",
+                    userMessage = if (isIncome) "Nhận thông báo tiền vào +2.500.000 ₫!" else "Nhận thông báo chi tiêu -180.000 ₫!",
                 )
             }
         }

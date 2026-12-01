@@ -23,6 +23,7 @@ import kotlinx.coroutines.launch
 data class OfficerUiState(
     val isLoading: Boolean = true,
     val customers: List<UserEntity> = emptyList(),
+    val pendingAccounts: List<Account> = emptyList(),
     val searchQuery: String = "",
     val selectedCustomer: UserEntity? = null,
     val customerAccounts: List<Account> = emptyList(),
@@ -49,6 +50,7 @@ data class OfficerUiState(
     val showInterestDialog: Boolean = false,
     val selectedSavingAccount: Account? = null,
     val interestRateInput: String = "",
+    val globalSavingRateInput: String = "5.8",
 ) {
     val filteredCustomers: List<UserEntity>
         get() = if (searchQuery.isBlank()) {
@@ -77,6 +79,73 @@ class OfficerViewModel(
 
     init {
         loadCustomers()
+        observePendingApprovals()
+    }
+
+    private fun observePendingApprovals() {
+        viewModelScope.launch {
+            try {
+                accountRepository.observeAllAccounts().collect { all ->
+                    _uiState.update {
+                        it.copy(pendingAccounts = all.filter { acc -> acc.status.equals("PENDING_APPROVAL", ignoreCase = true) })
+                    }
+                }
+            } catch (_: Exception) {
+                // Keep existing list
+            }
+        }
+    }
+
+    fun approvePendingAccount(account: Account) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSubmitting = true, errorMessage = null, successMessage = null) }
+            try {
+                accountRepository.updateAccount(account.copy(status = "ACTIVE"))
+                val owner = _uiState.value.customers.firstOrNull { it.id == account.userId }
+                if (owner != null && !owner.kycVerified) {
+                    officerCustomerService.updateCustomerProfile(
+                        targetUserId = owner.id,
+                        fullName = owner.fullName,
+                        email = owner.email,
+                        phone = owner.phone,
+                        kycVerified = true,
+                    )
+                }
+                _uiState.update {
+                    it.copy(
+                        isSubmitting = false,
+                        successMessage = "Đã phê duyệt & kích hoạt tài khoản ${account.accountNumber}!",
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(isSubmitting = false, errorMessage = e.toDomainError().message ?: "Phê duyệt thất bại")
+                }
+            }
+        }
+    }
+
+    fun rejectPendingAccount(account: Account) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSubmitting = true, errorMessage = null, successMessage = null) }
+            try {
+                accountRepository.updateAccount(account.copy(status = "REJECTED"))
+                _uiState.update {
+                    it.copy(
+                        isSubmitting = false,
+                        successMessage = "Đã từ chối hồ sơ mở tài khoản ${account.accountNumber}",
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(isSubmitting = false, errorMessage = e.toDomainError().message ?: "Từ chối thất bại")
+                }
+            }
+        }
     }
 
     fun loadCustomers() {
@@ -236,6 +305,76 @@ class OfficerViewModel(
     }
 
     fun onInterestRateInputChanged(v: String) = _uiState.update { it.copy(interestRateInput = v) }
+
+    fun onGlobalSavingRateChanged(v: String) = _uiState.update { it.copy(globalSavingRateInput = v) }
+
+    fun applyGlobalSavingRate() {
+        val session = sessionManager.currentSession ?: return
+        val rate = _uiState.value.globalSavingRateInput.toDoubleOrNull()
+        if (rate == null || rate < 0.0 || rate > 25.0) {
+            _uiState.update { it.copy(errorMessage = "Lãi suất chính sách không hợp lệ (0% - 25%/năm)") }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSubmitting = true, errorMessage = null, successMessage = null) }
+            try {
+                var updatedCount = 0
+                for (cust in _uiState.value.customers) {
+                    val accs = accountRepository.getAccountsByUserIdSync(cust.id)
+                    for (acc in accs) {
+                        if (acc.accountType == AccountType.SAVING) {
+                            val res = accountService.modifySavingInterestRate(acc.id, rate, session)
+                            if (res.isSuccess) updatedCount++
+                        }
+                    }
+                }
+                val refreshed = _uiState.value.selectedCustomer?.let {
+                    accountRepository.getAccountsByUserIdSync(it.id)
+                } ?: _uiState.value.customerAccounts
+                _uiState.update {
+                    it.copy(
+                        isSubmitting = false,
+                        customerAccounts = refreshed,
+                        successMessage = "Đã đồng bộ lãi suất tiết kiệm ${rate}%/năm cho $updatedCount sổ tiết kiệm!",
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(isSubmitting = false, errorMessage = e.toDomainError().message ?: "Đồng bộ lãi suất thất bại")
+                }
+            }
+        }
+    }
+
+    fun markCustomerEkycVerified(customer: UserEntity) {
+        val session = sessionManager.currentSession ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
+            val result = officerCustomerService.updateCustomerProfile(
+                targetUserId = customer.id,
+                fullName = customer.fullName,
+                email = customer.email,
+                phone = customer.phone,
+                kycVerified = true,
+            )
+            result.onSuccess {
+                val updated = customer.copy(kycVerified = true)
+                _uiState.update {
+                    it.copy(
+                        isSubmitting = false,
+                        selectedCustomer = updated,
+                        successMessage = "Đã lưu ảnh khuôn mặt eKYC & xác thực sinh trắc học cho ${customer.fullName}",
+                    )
+                }
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(isSubmitting = false, errorMessage = err.toDomainError().message ?: "Cập nhật eKYC thất bại")
+                }
+            }
+        }
+    }
 
     fun saveInterestRate() {
         val account = _uiState.value.selectedSavingAccount ?: return

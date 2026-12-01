@@ -104,10 +104,14 @@ import com.mebanking.app.ui.theme.CosmicCrimsonAlert
 import com.mebanking.app.ui.theme.CosmicEmeraldBg
 import com.mebanking.app.ui.theme.CosmicPrimaryButton
 import com.mebanking.app.ui.theme.CosmicViolet
+import com.mebanking.app.ui.theme.IceMist
 import com.mebanking.app.ui.theme.IncomeEmerald
 import com.mebanking.app.ui.theme.NebulaAccentGradient
+import com.mebanking.app.ui.theme.PlatinumIce
+import com.mebanking.app.ui.theme.SapphireGlow
 import com.mebanking.app.ui.theme.SpaceNavyTop
 import com.mebanking.app.ui.theme.StellarAmber
+import com.mebanking.app.ui.theme.StellarCyan
 import com.mebanking.app.ui.theme.TextPrimary
 import com.mebanking.app.ui.theme.TextSecondary
 import com.mebanking.app.ui.theme.UniverseGlassCard
@@ -369,7 +373,7 @@ private fun NotificationsTopBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(horizontal = if (isDark) 16.dp else 8.dp, vertical = 12.dp),
+                .padding(horizontal = if (isDark) 14.dp else 8.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (isDark) {
@@ -388,7 +392,7 @@ private fun NotificationsTopBar(
                         )
                     }
                 }
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(10.dp))
             } else {
                 IconButton(onClick = onBack) {
                     Icon(
@@ -406,23 +410,30 @@ private fun NotificationsTopBar(
                 Text(
                     text = "Hộp Thư Thông Báo",
                     fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp,
+                    fontSize = if (isDark) 18.sp else 19.sp,
+                    letterSpacing = (-0.2).sp,
                     color = Color.White,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
                 if (unreadCount > 0) {
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(6.dp))
                     Surface(
-                        shape = CircleShape,
-                        color = UnreadRed,
+                        shape = RoundedCornerShape(50),
+                        color = if (isDark) StellarCyan.copy(alpha = 0.16f) else UnreadRed,
+                        border = if (isDark) {
+                            BorderStroke(1.dp, StellarCyan.copy(alpha = 0.55f))
+                        } else {
+                            null
+                        },
                     ) {
                         Text(
                             text = "$unreadCount",
                             style = TextStyle(
-                                color = Color.White,
+                                color = if (isDark) IceMist else Color.White,
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = if (isDark) FontWeight.ExtraBold else FontWeight.Bold,
                                 fontFeatureSettings = "tnum",
                             ),
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
@@ -431,35 +442,63 @@ private fun NotificationsTopBar(
                 }
             }
 
-            if (unreadCount > 0) {
-                Surface(
-                    onClick = onMarkAllAsRead,
-                    shape = RoundedCornerShape(50),
-                    color = if (isDark) CosmicControlBg else Color.White.copy(alpha = 0.12f),
-                    border = if (isDark) {
-                        BorderStroke(1.dp, NebulaAccentGradient)
-                    } else {
-                        BorderStroke(1.dp, Color.White.copy(alpha = 0.25f))
-                    },
+            if (unreadCount > 0 || hasReadNotifications) {
+                Spacer(Modifier.width(8.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(if (isDark) 6.dp else 2.dp),
                 ) {
-                    Text(
-                        text = "Đọc tất cả",
-                        color = Color.White,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                    )
-                }
-            }
+                    if (unreadCount > 0) {
+                        Surface(
+                            onClick = onMarkAllAsRead,
+                            shape = RoundedCornerShape(50),
+                            color = if (isDark) CosmicControlBg else Color.White.copy(alpha = 0.12f),
+                            border = if (isDark) {
+                                BorderStroke(1.dp, NebulaAccentGradient)
+                            } else {
+                                BorderStroke(1.dp, Color.White.copy(alpha = 0.25f))
+                            },
+                        ) {
+                            Text(
+                                text = "Đọc tất cả",
+                                color = Color.White,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            )
+                        }
+                    }
 
-            if (hasReadNotifications) {
-                IconButton(onClick = onClearRead) {
-                    Icon(
-                        imageVector = Icons.Outlined.DeleteSweep,
-                        contentDescription = "Xóa tin đã đọc",
-                        tint = Color.White,
-                        modifier = Modifier.size(21.dp),
-                    )
+                    if (hasReadNotifications) {
+                        if (isDark) {
+                            Surface(
+                                onClick = onClearRead,
+                                shape = CircleShape,
+                                color = CosmicControlBg,
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
+                                modifier = Modifier.size(36.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.DeleteSweep,
+                                        contentDescription = "Xóa tin đã đọc",
+                                        tint = PlatinumIce,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                        } else {
+                            IconButton(onClick = onClearRead) {
+                                Icon(
+                                    imageVector = Icons.Outlined.DeleteSweep,
+                                    contentDescription = "Xóa tin đã đọc",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(21.dp),
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -905,14 +944,14 @@ private fun UniverseIconSquircle(
     Surface(
         shape = RoundedCornerShape(cornerRadius),
         color = CosmicControlBg,
-        border = BorderStroke(1.dp, CosmicViolet.copy(alpha = 0.25f)),
+        border = BorderStroke(1.dp, SapphireGlow.copy(alpha = 0.25f)),
         modifier = Modifier.size(size),
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = StellarAmber,
+                tint = PlatinumIce,
                 modifier = Modifier.size(iconSize),
             )
         }
@@ -1117,7 +1156,7 @@ private fun NotificationDetailBottomSheet(
                     modifier = Modifier.size(14.dp),
                 )
                 Text(
-                    text = "Xác thực bởi MEbanking OTT Security",
+                    text = "Xác thực bởi YourBank OTT Security",
                     fontSize = 11.5.sp,
                     color = if (isDark) TextSecondary else CoolGray,
                     fontWeight = FontWeight.Medium,

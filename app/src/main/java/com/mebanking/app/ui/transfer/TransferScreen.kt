@@ -4,6 +4,7 @@ import android.app.Activity
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -91,6 +92,7 @@ import com.mebanking.app.ui.common.FaceVerificationDialog
 import com.mebanking.app.ui.common.OtpVerificationDialog
 import com.mebanking.app.ui.common.QrScannerDialog
 import com.mebanking.app.ui.common.ReceiptDialog
+import com.mebanking.app.ui.common.TransactionReceipt
 import com.mebanking.app.ui.common.label
 import com.mebanking.app.ui.home.MEBankingIcons
 import com.mebanking.app.ui.theme.ChampagneMetallicStart
@@ -103,14 +105,18 @@ import com.mebanking.app.ui.theme.CosmicEmeraldBg
 import com.mebanking.app.ui.theme.CosmicViolet
 import com.mebanking.app.ui.theme.HairlineBorder
 import com.mebanking.app.ui.theme.HairlineBorderSelected
+import com.mebanking.app.ui.theme.IceMist
 import com.mebanking.app.ui.theme.IncomeEmerald
 import com.mebanking.app.ui.theme.MEbankingTheme
 import com.mebanking.app.ui.theme.NebulaAccentGradient
 import com.mebanking.app.ui.theme.NebulaAmber
 import com.mebanking.app.ui.theme.NebulaViolet
+import com.mebanking.app.ui.theme.PlatinumIce
 import com.mebanking.app.ui.theme.PrimaryCtaGradient
+import com.mebanking.app.ui.theme.SapphireGlow
 import com.mebanking.app.ui.theme.SpaceNavyTop
 import com.mebanking.app.ui.theme.StellarAmber
+import com.mebanking.app.ui.theme.StellarCyan
 import com.mebanking.app.ui.theme.SunsetGlow
 import com.mebanking.app.ui.theme.TextSecondaryDark
 import com.mebanking.app.ui.theme.ThemeManager
@@ -139,7 +145,9 @@ private val ChampagneMetalGradient = NebulaAccentGradient
 
 private val ActionCtaGradient = PrimaryCtaGradient
 
-private val AvatarCosmicGradient = NebulaAccentGradient
+private val AvatarCosmicGradient = Brush.linearGradient(
+    colors = listOf(Color(0xFF1E3A8A), CosmicControlBg),
+)
 
 private val ThinWalletIcon: ImageVector by lazy {
     ImageVector.Builder(
@@ -175,6 +183,7 @@ fun TransferScreen(
     initialBankBin: String? = null,
     initialMerchantName: String? = null,
     onNavigateToBeneficiaries: () -> Unit = {},
+    onGoHome: () -> Unit = onBack,
     modifier: Modifier = Modifier,
     viewModel: TransferViewModel = viewModel(
         factory = (LocalContext.current.applicationContext as MEbankingApplication).container.viewModelFactory,
@@ -210,12 +219,16 @@ fun TransferScreen(
         onResendOtp = viewModel::onResendOtp,
         onDismissOtpDialog = viewModel::onDismissOtpDialog,
         onVerifyFace = viewModel::onVerifyFace,
+        onVerifyFaceWithPin = viewModel::onVerifyFaceWithPin,
         onDismissFaceDialog = viewModel::onDismissFaceDialog,
         onDismissReceipt = viewModel::onDismissReceipt,
+        onSaveReceiptTemplate = viewModel::saveTemplateFromReceipt,
+        onNewTransaction = viewModel::startNewTransactionAfterReceipt,
         onOpenQrScanner = { viewModel.onShowQrScanner(true) },
         onDismissQrScanner = { viewModel.onShowQrScanner(false) },
         onApplyQrCode = viewModel::onApplyQrCode,
         onNavigateToBeneficiaries = onNavigateToBeneficiaries,
+        onGoHome = onGoHome,
         modifier = modifier,
     )
 }
@@ -240,8 +253,12 @@ fun TransferContent(
     onResendOtp: () -> Unit = {},
     onDismissOtpDialog: () -> Unit = {},
     onVerifyFace: () -> Unit = {},
+    onVerifyFaceWithPin: (String) -> Unit = { _ -> onVerifyFace() },
     onDismissFaceDialog: () -> Unit = {},
     onDismissReceipt: () -> Unit = {},
+    onSaveReceiptTemplate: (TransactionReceipt) -> Unit = {},
+    onNewTransaction: () -> Unit = {},
+    onGoHome: () -> Unit = onBack,
     onOpenQrScanner: () -> Unit = {},
     onDismissQrScanner: () -> Unit = {},
     onApplyQrCode: (String, Long?, String?, String?, String?, String?) -> Unit = { _, _, _, _, _, _ -> },
@@ -452,12 +469,12 @@ fun TransferContent(
                         val fieldLabel = if (uiState.isInterbankMode) {
                             "Số tài khoản ${uiState.selectedBank?.shortName ?: "Napas"} nhận tiền"
                         } else {
-                            "Số tài khoản MEbanking nhận tiền"
+                            "Số tài khoản YourBank nhận tiền"
                         }
                         val supportText = if (uiState.isInterbankMode) {
                             "Chuyển liên ngân hàng Napas 24/7 nhận ngay trong 3 giây"
                         } else {
-                            "Tài khoản nội bộ MEbanking (ví dụ: 200123456789)"
+                            "Tài khoản nội bộ YourBank (ví dụ: 200123456789)"
                         }
 
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -517,6 +534,32 @@ fun TransferContent(
                                 color = MutedSilver,
                                 modifier = Modifier.padding(horizontal = 4.dp),
                             )
+                            if (uiState.isLookingUpBeneficiary) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                                ) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(16.dp),
+                                        strokeWidth = 2.dp,
+                                        color = ChampagneRose,
+                                    )
+                                    Text(
+                                        text = "Đang tra cứu tên người thụ hưởng...",
+                                        fontSize = 12.sp,
+                                        color = MutedSilver,
+                                    )
+                                }
+                            } else if (!uiState.beneficiaryLookupError.isNullOrBlank()) {
+                                Text(
+                                    text = uiState.beneficiaryLookupError,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFFDC2626),
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                                )
+                            }
                         }
                     }
 
@@ -638,7 +681,7 @@ fun TransferContent(
                                         },
                                         fontSize = 12.sp,
                                         fontWeight = if (balance != null) FontWeight.SemiBold else FontWeight.Normal,
-                                        color = if (balance != null) EmeraldText else MutedSilver,
+                                        color = if (balance != null) ChampagneRoseLight else MutedSilver,
                                         style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                                     )
                                 }
@@ -856,7 +899,7 @@ fun TransferContent(
                                                 text = if (uiState.isInterbankMode) {
                                                     "${uiState.selectedBank?.shortName ?: "Napas 24/7"} • ${uiState.toAccountNumber}"
                                                 } else {
-                                                    "MEbanking • ${uiState.toAccountNumber}"
+                                                    "YourBank • ${uiState.toAccountNumber}"
                                                 },
                                                 fontSize = 12.sp,
                                                 color = MutedSilver,
@@ -970,24 +1013,26 @@ fun TransferContent(
         }
     }
 
-    if (uiState.showOtpDialog) {
-        OtpVerificationDialog(
+    if (uiState.showOtpDialog || uiState.showFaceDialog) {
+        com.mebanking.app.ui.common.TransactionAuthSheet(
+            transactionTitle = if (uiState.isInterbankMode) {
+                "Chuyển tiền Napas 24/7"
+            } else {
+                "Chuyển tiền nội bộ YourBank"
+            },
+            amount = uiState.parsedAmount ?: 0L,
+            requiresBiometricFirst = uiState.showFaceDialog,
             simulatedOtpCode = uiState.simulatedOtpCode,
-            isVerifying = uiState.isVerifyingOtp,
-            errorMessage = uiState.otpErrorMessage,
-            onConfirm = onVerifyOtp,
-            onResend = onResendOtp,
-            onDismiss = onDismissOtpDialog,
-        )
-    }
-
-    if (uiState.showFaceDialog) {
-        FaceVerificationDialog(
-            amountText = uiState.parsedAmount?.let { CurrencyFormatter.formatVnd(it) } ?: "",
-            isVerifying = uiState.isVerifyingFace,
-            errorMessage = uiState.faceErrorMessage,
-            onConfirmScan = onVerifyFace,
-            onDismiss = onDismissFaceDialog,
+            isVerifying = uiState.isVerifyingOtp || uiState.isVerifyingFace || uiState.isSubmitting,
+            errorMessage = uiState.otpErrorMessage ?: uiState.faceErrorMessage,
+            reasonText = uiState.faceReasonMessage,
+            onResendOtp = onResendOtp,
+            onVerifyPinOrOtp = onVerifyOtp,
+            onVerifyBiometricAndPin = onVerifyFaceWithPin,
+            onDismiss = {
+                onDismissOtpDialog()
+                onDismissFaceDialog()
+            },
         )
     }
 
@@ -995,6 +1040,13 @@ fun TransferContent(
         ReceiptDialog(
             receipt = receipt,
             onDismiss = onDismissReceipt,
+            onSaveTemplate = { onSaveReceiptTemplate(receipt) },
+            onNewTransaction = onNewTransaction,
+            onGoHome = {
+                onDismissReceipt()
+                onGoHome()
+            },
+            saveTemplateLabel = "Lưu danh bạ",
         )
     }
 
@@ -1076,7 +1128,7 @@ private fun TransferCosmicTopBar(
         }
         Column {
             Text(
-                text = "Chuyển tiền MEbanking",
+                text = "Chuyển tiền YourBank",
                 fontWeight = FontWeight.Bold,
                 fontSize = 20.sp,
                 color = Color.White,
@@ -1130,7 +1182,7 @@ private fun TransferChannelSegmentedControl(
                     .padding(vertical = 11.dp, horizontal = 8.dp),
             ) {
                 Text(
-                    text = "Nội bộ MEbanking",
+                    text = "Nội bộ YourBank",
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp,
                     color = if (!isInterbankMode) Color.White else MutedSilver,
@@ -1204,8 +1256,8 @@ private fun SourceAccountRow(
         AccountType.MORTGAGE -> MEBankingIcons.Home
     }
     val iconTint = when {
-        selected -> ChampagneRoseLight
-        isPositive -> ChampagneRose.copy(alpha = 0.72f)
+        selected -> IceMist
+        isPositive -> PlatinumIce
         else -> MutedSilver
     }
 
@@ -1231,7 +1283,7 @@ private fun SourceAccountRow(
                 color = SoftNebulaInnerBg,
                 border = BorderStroke(
                     width = 1.dp,
-                    color = if (selected) CosmicBorderActive else CosmicViolet.copy(alpha = 0.22f),
+                    color = if (selected) StellarCyan.copy(alpha = 0.55f) else SapphireGlow.copy(alpha = 0.22f),
                 ),
                 modifier = Modifier.size(44.dp),
             ) {
@@ -1267,19 +1319,31 @@ private fun SourceAccountRow(
                     color = MutedSilver,
                 )
                 Spacer(Modifier.height(4.dp))
+                val pillBg = when {
+                    selected && isPositive -> Color(0xFF0284C7).copy(alpha = 0.22f)
+                    isPositive -> SoftNebulaControlBg
+                    else -> SoftNebulaControlBg.copy(alpha = 0.68f)
+                }
+                val pillBorder = when {
+                    selected && isPositive -> BorderStroke(1.dp, ChampagneRose.copy(alpha = 0.50f))
+                    isPositive -> BorderStroke(0.8.dp, Color(0xFF60A5FA).copy(alpha = 0.22f))
+                    else -> BorderStroke(0.8.dp, Color.White.copy(alpha = 0.06f))
+                }
+                val pillFg = when {
+                    selected && isPositive -> Color(0xFFE0F2FE)
+                    isPositive -> BodySlate
+                    else -> MutedSilver
+                }
                 Surface(
                     shape = RoundedCornerShape(50),
-                    color = if (isPositive) EmeraldBadgeBg else SoftNebulaControlBg,
-                    border = BorderStroke(
-                        width = 0.8.dp,
-                        color = if (isPositive) EmeraldText.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.08f),
-                    ),
+                    color = pillBg,
+                    border = pillBorder,
                 ) {
                     Text(
                         text = CurrencyFormatter.formatVnd(account.balance),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (isPositive) EmeraldText else MutedSilver,
+                        color = pillFg,
                         style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                     )
@@ -1325,7 +1389,7 @@ private fun BeneficiaryCarouselRow(
                 color = if (isSelected) SoftNebulaCardBgActive else SoftNebulaCardBg,
                 border = BorderStroke(
                     width = if (isSelected) 1.5.dp else 1.dp,
-                    color = ChampagneRose.copy(alpha = if (isSelected) 1f else 0.22f),
+                    color = SapphireGlow.copy(alpha = if (isSelected) 0.90f else 0.24f),
                 ),
             ) {
                 Row(
@@ -1336,14 +1400,19 @@ private fun BeneficiaryCarouselRow(
                         modifier = Modifier
                             .size(40.dp)
                             .clip(CircleShape)
-                            .background(AvatarCosmicGradient),
+                            .background(AvatarCosmicGradient)
+                            .border(
+                                width = 1.dp,
+                                color = if (isSelected) StellarCyan.copy(alpha = 0.65f) else SapphireGlow.copy(alpha = 0.34f),
+                                shape = CircleShape,
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = initial,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White,
+                            color = IceMist,
                         )
                     }
                     Spacer(Modifier.width(10.dp))

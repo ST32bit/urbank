@@ -48,7 +48,7 @@ object HomeSampleData {
     val cards = listOf(
         HomeCardSample(
             id = "obsidian_vip",
-            title = "ME BANKING",
+            title = "YOURBANK",
             accountLabel = "Tài khoản thanh toán",
             accountNumber = "1903 8829 1024",
             tierBadge = "SWIFT VIP • 24/7",
@@ -72,13 +72,26 @@ object HomeSampleData {
             gradientColors = listOf(Color(0xFF064E3B), Color(0xFF065F46), Color(0xFF0F172A)),
             balanceOverride = 101_000_000L,
         ),
+        HomeCardSample(
+            id = "sapphire_mortgage",
+            title = "ME MORTGAGE",
+            accountLabel = "Tài khoản vay thế chấp",
+            accountNumber = "3001 2345 6789",
+            tierBadge = "DƯ NỢ 8.5%/NĂM",
+            fullNumber = "9704 3300 8821 6789",
+            last4 = "6789",
+            expiry = "12/35",
+            cvv = "518",
+            gradientColors = listOf(Color(0xFF1E1B4B), Color(0xFF312E81), Color(0xFF0F172A)),
+            balanceOverride = 500_000_000L,
+        ),
     )
 
     val promos = listOf(
         PromoBannerSample(
             id = "rewards",
             tag = "VIP REWARDS",
-            title = "Đặc quyền ME Banking Rewards",
+            title = "Đặc quyền YourBank Rewards",
             subtitle = "Hoàn tiền 10% nạp tiền & hóa đơn • Miễn phí chuyển khoản 24/7",
             accent = Color(0xFFF59E0B),
         ),

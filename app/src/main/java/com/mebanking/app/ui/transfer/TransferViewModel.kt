@@ -3,12 +3,16 @@ package com.mebanking.app.ui.transfer
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mebanking.app.data.local.dao.ExternalBankDao
+import com.mebanking.app.data.local.dao.UserDao
 import com.mebanking.app.data.repository.AccountRepository
 import com.mebanking.app.data.repository.BeneficiaryRepository
 import com.mebanking.app.data.repository.SecurityRepository
+import com.mebanking.app.data.repository.TransactionRepository
 import com.mebanking.app.domain.model.Account
 import com.mebanking.app.domain.model.Beneficiary
 import com.mebanking.app.domain.model.ExternalBank
+import com.mebanking.app.domain.model.TransactionStatus
+import com.mebanking.app.domain.model.TransactionType
 import com.mebanking.app.domain.model.TransferRequest
 import com.mebanking.app.domain.model.UserSession
 import com.mebanking.app.domain.model.toDomainError
@@ -18,6 +22,8 @@ import com.mebanking.app.domain.service.SessionManager
 import com.mebanking.app.domain.service.TransactionService
 import com.mebanking.app.ui.common.TransactionReceipt
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -43,6 +49,7 @@ data class TransferUiState(
     val selectedBankCode: String? = null,
     val beneficiaryName: String? = null,
     val isLookingUpBeneficiary: Boolean = false,
+    val beneficiaryLookupError: String? = null,
     val saveToBeneficiaryBook: Boolean = false,
     val savedBeneficiaries: List<Beneficiary> = emptyList(),
 
@@ -55,6 +62,7 @@ data class TransferUiState(
     val showFaceDialog: Boolean = false,
     val isVerifyingFace: Boolean = false,
     val faceErrorMessage: String? = null,
+    val faceReasonMessage: String? = null,
 
     // Receipt and QR states
     val completedReceipt: TransactionReceipt? = null,
@@ -71,6 +79,8 @@ data class TransferUiState(
 
     val canSubmit: Boolean
         get() = !isSubmitting &&
+            !isLookingUpBeneficiary &&
+            beneficiaryLookupError == null &&
             selectedFromAccountId != null &&
             toAccountNumber.isNotBlank() &&
             (!isInterbankMode || selectedBankCode != null) &&
@@ -88,6 +98,9 @@ class TransferViewModel(
     private val beneficiaryRepository: BeneficiaryRepository? = null,
     private val externalBankDao: ExternalBankDao? = null,
     private val securityRepository: SecurityRepository? = null,
+    private val simulatorService: com.mebanking.app.domain.service.SimulatorService? = null,
+    private val transactionRepository: TransactionRepository? = null,
+    private val userDao: UserDao? = null,
 ) : ViewModel() {
 
     private val defaultNapasBanks = listOf(
@@ -108,6 +121,7 @@ class TransferViewModel(
     val uiState: StateFlow<TransferUiState> = _uiState.asStateFlow()
 
     private var idempotencyKey: String? = null
+    private var lookupJob: Job? = null
 
     init {
         loadAccounts()
@@ -239,38 +253,150 @@ class TransferViewModel(
         accountNumber: String,
         preferredMerchantName: String? = null,
     ) {
+        lookupJob?.cancel()
         val trimmed = accountNumber.trim()
-        if (trimmed.length < 5) {
-            _uiState.update { it.copy(beneficiaryName = null, isLookingUpBeneficiary = false) }
+        if (trimmed.isEmpty()) {
+            _uiState.update {
+                it.copy(
+                    beneficiaryName = null,
+                    beneficiaryLookupError = null,
+                    isLookingUpBeneficiary = false,
+                )
+            }
             return
         }
 
-        // 1. Check in saved beneficiaries
+        val isLegacyCode = trimmed == "9991-CHK" || trimmed == "3001-CHK"
+        val isAllDigits = trimmed.all { it.isDigit() }
+        if (!isLegacyCode && (!isAllDigits || trimmed.length !in 8..14)) {
+            _uiState.update {
+                it.copy(
+                    beneficiaryName = null,
+                    isLookingUpBeneficiary = false,
+                    beneficiaryLookupError = if (trimmed.length >= 4) {
+                        "Số tài khoản phải gồm 8–14 chữ số"
+                    } else {
+                        null
+                    },
+                )
+            }
+            return
+        }
+
+        // 1. Check in saved beneficiaries immediately
         val saved = _uiState.value.savedBeneficiaries.firstOrNull {
             it.accountNumber.equals(trimmed, ignoreCase = true)
         }
         if (saved != null) {
-            _uiState.update { it.copy(beneficiaryName = saved.recipientName, isLookingUpBeneficiary = false) }
+            _uiState.update {
+                it.copy(
+                    beneficiaryName = saved.recipientName,
+                    beneficiaryLookupError = null,
+                    isLookingUpBeneficiary = false,
+                )
+            }
             return
         }
 
-        // 2. Simulated Auto-Lookup via Napas 24/7 or Internal Directory
-        val state = _uiState.value
-        val merchantFallback = preferredMerchantName?.trim()?.takeIf { it.isNotEmpty() }
-        val name = when {
-            trimmed == "100123456789" -> "PHẠM MINH QUÂN"
-            trimmed == "200123456789" -> "TRẦN VĂN B"
-            trimmed == "999123456789" || trimmed == "9991-CHK" -> "LÊ CÁN BỘ"
-            trimmed == "300123456789" || trimmed == "3001-CHK" -> "ME STORE TIỆN ÍCH"
-            merchantFallback != null -> merchantFallback
-            state.isInterbankMode -> {
-                val bank = state.selectedBank?.shortName ?: "NAPAS 24/7"
-                "CHỦ TK THỤ HƯỞNG • $bank"
-            }
-            else -> "NGUYỄN VĂN A • MEBANKING"
+        _uiState.update {
+            it.copy(
+                beneficiaryName = null,
+                beneficiaryLookupError = null,
+                isLookingUpBeneficiary = true,
+            )
         }
 
-        _uiState.update { it.copy(beneficiaryName = name, isLookingUpBeneficiary = false) }
+        lookupJob = viewModelScope.launch {
+            delay(500L)
+            val state = _uiState.value
+            val merchantFallback = preferredMerchantName?.trim()?.takeIf { it.isNotEmpty() }
+
+            if (!state.isInterbankMode) {
+                val roomAccount = runCatching { accountRepository.getAccountByNumber(trimmed) }.getOrNull()
+                if (roomAccount != null) {
+                    if (!roomAccount.status.equals("ACTIVE", ignoreCase = true)) {
+                        _uiState.update {
+                            it.copy(
+                                beneficiaryName = null,
+                                beneficiaryLookupError = "Tài khoản thụ hưởng đang bị khóa hoặc chưa kích hoạt",
+                                isLookingUpBeneficiary = false,
+                            )
+                        }
+                        return@launch
+                    }
+                    val ownerName = runCatching {
+                        userDao?.getById(roomAccount.userId)?.fullName
+                    }.getOrNull()
+                    if (!ownerName.isNullOrBlank()) {
+                        _uiState.update {
+                            it.copy(
+                                beneficiaryName = normalizeUpperAscii(ownerName),
+                                beneficiaryLookupError = null,
+                                isLookingUpBeneficiary = false,
+                            )
+                        }
+                        return@launch
+                    }
+                }
+            } else {
+                // Locked/blocked Napas test accounts
+                if (trimmed == "00000000" || trimmed == "99999999" || trimmed.startsWith("00000000")) {
+                    _uiState.update {
+                        it.copy(
+                            beneficiaryName = null,
+                            beneficiaryLookupError = "Tài khoản thụ hưởng đang bị khóa hoặc không hợp lệ",
+                            isLookingUpBeneficiary = false,
+                        )
+                    }
+                    return@launch
+                }
+            }
+
+            val name = when {
+                trimmed == "100123456789" -> "PHẠM MINH QUÂN"
+                trimmed == "200123456789" -> "TRẦN VĂN B"
+                trimmed == "999123456789" || trimmed == "9991-CHK" -> "LÊ CÁN BỘ"
+                trimmed == "300123456789" || trimmed == "3001-CHK" -> "ME STORE TIỆN ÍCH"
+                trimmed == "9999888877" -> "LE HOANG NAM"
+                trimmed == "1903556677" -> "TRAN MINH THU"
+                merchantFallback != null -> merchantFallback
+                state.isInterbankMode -> {
+                    val bank = state.selectedBank?.shortName ?: "NAPAS 24/7"
+                    val mapped = mapNapasPrefixName(trimmed, state.selectedBankCode)
+                    "$mapped • $bank"
+                }
+                else -> "KHÁCH HÀNG • MEBANKING"
+            }
+
+            _uiState.update {
+                it.copy(
+                    beneficiaryName = name,
+                    beneficiaryLookupError = null,
+                    isLookingUpBeneficiary = false,
+                )
+            }
+        }
+    }
+
+    private fun mapNapasPrefixName(accountNumber: String, bankCode: String?): String {
+        val prefix = accountNumber.take(2)
+        return when (bankCode?.uppercase()) {
+            "VCB" -> if (prefix == "01" || prefix == "10") "NGUYEN QUOC HUY" else "PHAM THANH THAO"
+            "BIDV" -> if (prefix == "12" || prefix == "21") "TRAN DUC ANH" else "CHỦ TK THỤ HƯỞNG"
+            "TCB" -> "LE HOANG BAO"
+            "MB" -> "VO MINH KHOA"
+            "CTG" -> "DANG THI MAI"
+            "ACB" -> "HOANG GIA BAO"
+            else -> "CHỦ TK THỤ HƯỞNG"
+        }
+    }
+
+    private fun normalizeUpperAscii(input: String): String {
+        val normalized = java.text.Normalizer.normalize(input.trim(), java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{M}+"), "")
+            .replace('đ', 'd')
+            .replace('Đ', 'D')
+        return normalized.uppercase(java.util.Locale.US)
     }
 
     fun onAmountChanged(value: String) {
@@ -333,6 +459,51 @@ class TransferViewModel(
         _uiState.update { it.copy(completedReceipt = null) }
     }
 
+    fun startNewTransactionAfterReceipt() {
+        resetIdempotency()
+        _uiState.update {
+            it.copy(
+                completedReceipt = null,
+                toAccountNumber = "",
+                beneficiaryName = null,
+                amountInput = "",
+                note = "",
+                errorMessage = null,
+                successMessage = null,
+            )
+        }
+    }
+
+    fun saveTemplateFromReceipt(receipt: TransactionReceipt) {
+        val session = sessionManager.currentSession ?: return
+        val targetAcc = receipt.toAccountNumber.trim()
+        if (targetAcc.isBlank()) return
+        val repo = beneficiaryRepository ?: return
+        viewModelScope.launch {
+            val alreadyExists = _uiState.value.savedBeneficiaries.any { it.accountNumber == targetAcc }
+            if (!alreadyExists) {
+                val displayName = receipt.toAccountName.trim()
+                    .ifBlank { "Mẫu chuyển $targetAcc" }
+                repo.addBeneficiary(
+                    Beneficiary(
+                        id = UUID.randomUUID().toString(),
+                        userId = session.userId,
+                        accountNumber = targetAcc,
+                        recipientName = displayName,
+                        nickname = displayName,
+                        bankName = if (receipt.bankName == "ME Banking") "MEbanking Nội bộ" else receipt.bankName,
+                        bankBin = com.mebanking.app.domain.util.VietQrPayload.MEBANK_BIN,
+                        avatarEmoji = "⭐",
+                        isFavorite = true,
+                    )
+                )
+            }
+            _uiState.update {
+                it.copy(successMessage = "Đã lưu mẫu chuyển tiền $targetAcc vào Danh bạ")
+            }
+        }
+    }
+
     fun onDismissOtpDialog() {
         _uiState.update { it.copy(showOtpDialog = false, isVerifyingOtp = false, otpErrorMessage = null) }
     }
@@ -386,13 +557,33 @@ class TransferViewModel(
             return
         }
 
-        // Apply 2FA Security policy by threshold
-        if (amount > DefaultTransactionAuthenticationPolicy.HIGH_VALUE_THRESHOLD) {
-            _uiState.update { it.copy(showFaceDialog = true, faceErrorMessage = null) }
-        } else {
-            val otp = otpService
-            if (otp != null) {
-                viewModelScope.launch {
+        viewModelScope.launch {
+            val biometricEnabled = securityRepository?.observeSettings(session.userId)
+                ?.firstOrNull()?.biometricTransactionEnabled ?: true
+            val isSingleHighValue = amount > DefaultTransactionAuthenticationPolicy.HIGH_VALUE_THRESHOLD
+            val todayTotal = computeTodayOutgoingTotal(session.userId, state.accounts)
+            val isDailyCumulativeHighValue =
+                (todayTotal + amount) > DefaultTransactionAuthenticationPolicy.DAILY_CUMULATIVE_THRESHOLD
+
+            if (biometricEnabled && (isSingleHighValue || isDailyCumulativeHighValue)) {
+                val reason = if (isSingleHighValue) {
+                    "Giao dịch vượt ngưỡng 10.000.000 ₫ theo QĐ 2345/QĐ-NHNN. Vui lòng quét khuôn mặt và nhập Smart OTP để xác thực."
+                } else {
+                    "Tổng giao dịch trong ngày vượt 20.000.000 ₫ theo QĐ 2345/QĐ-NHNN. Yêu cầu xác thực khuôn mặt và Smart OTP bổ sung."
+                }
+                val challenge = otpService?.generateOtp(session.userId)?.getOrNull()
+                _uiState.update {
+                    it.copy(
+                        showFaceDialog = true,
+                        simulatedOtpCode = challenge?.code ?: "123456",
+                        faceErrorMessage = null,
+                        otpErrorMessage = null,
+                        faceReasonMessage = reason,
+                    )
+                }
+            } else {
+                val otp = otpService
+                if (otp != null) {
                     val challenge = otp.generateOtp(session.userId).getOrNull()
                     _uiState.update {
                         it.copy(
@@ -401,25 +592,53 @@ class TransferViewModel(
                             otpErrorMessage = null,
                         )
                     }
+                } else {
+                    submit()
                 }
-            } else {
-                submit()
             }
         }
+    }
+
+    private suspend fun computeTodayOutgoingTotal(
+        userId: Long,
+        accounts: List<Account>,
+    ): Long {
+        val repo = transactionRepository ?: return 0L
+        val ownedIds = accounts.map { it.id }.toSet()
+        val cal = java.util.Calendar.getInstance().apply {
+            set(java.util.Calendar.HOUR_OF_DAY, 0)
+            set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }
+        val startOfDay = cal.timeInMillis
+        val list = repo.getTransactionsForUser(userId).firstOrNull().orEmpty()
+        return list.filter { tx ->
+            tx.timestamp >= startOfDay &&
+                tx.status == TransactionStatus.SUCCESS &&
+                (
+                    tx.type == TransactionType.INTERBANK_TRANSFER ||
+                        tx.type == TransactionType.BILL_PAYMENT ||
+                        tx.type == TransactionType.WITHDRAWAL ||
+                        (tx.type == TransactionType.INTERNAL_TRANSFER && tx.fromAccountId in ownedIds && tx.toAccountId !in ownedIds)
+                    )
+        }.sumOf { it.amount }
     }
 
     fun onVerifyOtp(code: String) {
         val session = sessionManager.currentSession ?: return
         val otp = otpService
-        if (otp == null) {
+        val trimmed = code.trim()
+        if (otp == null && securityRepository == null) {
             _uiState.update { it.copy(showOtpDialog = false) }
             submit()
             return
         }
         viewModelScope.launch {
             _uiState.update { it.copy(isVerifyingOtp = true, otpErrorMessage = null) }
-            val result = otp.verifyOtp(session.userId, code.trim())
-            if (result.isSuccess && result.getOrNull() == true) {
+            val pinValid = securityRepository?.verifySmartOtpPin(session.userId, trimmed) == true
+            val otpValid = otp?.verifyOtp(session.userId, trimmed)?.getOrNull() == true
+            if (pinValid || otpValid) {
                 val key = idempotencyKey ?: UUID.randomUUID().toString().also { idempotencyKey = it }
                 transactionService.authenticationPolicy.preAuthorize(key)
                 _uiState.update { it.copy(isVerifyingOtp = false, showOtpDialog = false) }
@@ -428,7 +647,7 @@ class TransferViewModel(
                 _uiState.update {
                     it.copy(
                         isVerifyingOtp = false,
-                        otpErrorMessage = "Mã OTP không chính xác hoặc đã hết hạn",
+                        otpErrorMessage = "Mã PIN Smart OTP không chính xác hoặc đã hết hạn",
                     )
                 }
             }
@@ -442,6 +661,30 @@ class TransferViewModel(
             transactionService.authenticationPolicy.preAuthorize(key)
             _uiState.update { it.copy(isVerifyingFace = false, showFaceDialog = false) }
             submit()
+        }
+    }
+
+    fun onVerifyFaceWithPin(code: String) {
+        val session = sessionManager.currentSession ?: return
+        val trimmed = code.trim()
+        viewModelScope.launch {
+            _uiState.update { it.copy(isVerifyingFace = true, faceErrorMessage = null, otpErrorMessage = null) }
+            val pinValid = securityRepository?.verifySmartOtpPin(session.userId, trimmed) == true
+            val otpValid = otpService?.verifyOtp(session.userId, trimmed)?.getOrNull() == true
+            val fallbackValid = otpService == null && securityRepository == null && trimmed.length == 6
+            if (pinValid || otpValid || fallbackValid) {
+                val key = idempotencyKey ?: UUID.randomUUID().toString().also { idempotencyKey = it }
+                transactionService.authenticationPolicy.preAuthorize(key)
+                _uiState.update { it.copy(isVerifyingFace = false, showFaceDialog = false) }
+                submit()
+            } else {
+                _uiState.update {
+                    it.copy(
+                        isVerifyingFace = false,
+                        otpErrorMessage = "Mã PIN Smart OTP không chính xác hoặc đã hết hạn",
+                    )
+                }
+            }
         }
     }
 
@@ -481,53 +724,71 @@ class TransferViewModel(
                     _uiState.update {
                         it.copy(
                             isSubmitting = false,
-                            errorMessage = "🚨 Tài khoản đang ở chế độ Khóa Khẩn Cấp (Panic Freeze). Vui lòng mở khóa tại Trung tâm Bảo mật VIP trước khi chuyển tiền.",
+                            errorMessage = "Tài khoản đang ở chế độ Khóa Khẩn Cấp (Panic Freeze). Vui lòng mở khóa tại Trung tâm Bảo mật VIP trước khi chuyển tiền.",
                         )
                     }
                     return@launch
                 }
-                // Find or map target account ID
-                val targetAccount = accountRepository.getAccountByNumber(state.toAccountNumber.trim())
-                if (!state.isInterbankMode && targetAccount == null) {
+                securityRepository?.checkTransferAllowed(session.userId, amount)?.onFailure { err ->
                     _uiState.update {
                         it.copy(
                             isSubmitting = false,
-                            errorMessage = "Không tìm thấy tài khoản đích trong hệ thống MEbanking",
+                            errorMessage = err.message ?: "Giao dịch vượt hạn mức cho phép",
                         )
                     }
                     return@launch
                 }
-                val targetId = targetAccount?.id ?: 2L // Default to account 2 if interbank or demo
 
                 val key = idempotencyKey ?: UUID.randomUUID().toString().also { idempotencyKey = it }
                 val noteText = if (state.isInterbankMode) {
                     val bank = state.selectedBank?.shortName ?: "NAPAS"
                     "[Napas 24/7 - $bank] ${state.note.ifBlank { "Chuyển tiền nhanh liên ngân hàng" }}"
                 } else {
-                    state.note.ifBlank { "Chuyển tiền nội bộ MEbanking" }
+                    state.note.ifBlank { "Chuyển tiền nội bộ YourBank" }
                 }
 
-                val request = TransferRequest(
-                    fromAccountId = fromId,
-                    toAccountId = targetId,
-                    amount = amount,
-                    idempotencyKey = key,
-                    note = noteText,
-                )
-
-                val result = transactionService.executeTransfer(request, session)
+                val result = if (state.isInterbankMode && simulatorService != null) {
+                    simulatorService.simulateInterbankTransfer(
+                        fromAccountId = fromId,
+                        bankCode = state.selectedBankCode ?: "VCB",
+                        toAccountNo = state.toAccountNumber.trim(),
+                        amount = amount,
+                        idempotencyKey = key,
+                        session = session,
+                    )
+                } else {
+                    val targetAccount = accountRepository.getAccountByNumber(state.toAccountNumber.trim())
+                    if (!state.isInterbankMode && targetAccount == null) {
+                        _uiState.update {
+                            it.copy(
+                                isSubmitting = false,
+                                errorMessage = "Không tìm thấy tài khoản đích trong hệ thống YourBank",
+                            )
+                        }
+                        return@launch
+                    }
+                    val targetId = targetAccount?.id ?: 2L
+                    val request = TransferRequest(
+                        fromAccountId = fromId,
+                        toAccountId = targetId,
+                        amount = amount,
+                        idempotencyKey = key,
+                        note = noteText,
+                    )
+                    transactionService.executeTransfer(request, session)
+                }
                 result
                     .onSuccess { tx ->
                         idempotencyKey = null
                         val receipt = TransactionReceipt(
                             transactionId = tx.transactionId,
                             amount = amount,
-                            transactionType = if (state.isInterbankMode) "Chuyển tiền Napas 24/7" else "Chuyển tiền nội bộ MEbanking",
+                            transactionType = if (state.isInterbankMode) "Chuyển tiền Napas 24/7" else "Chuyển tiền nội bộ YourBank",
                             fromAccountNumber = state.selectedFromAccount?.accountNumber ?: "",
                             fromAccountName = session.fullName,
                             toAccountNumber = state.toAccountNumber,
                             toAccountName = state.beneficiaryName ?: state.toAccountNumber,
-                            bankName = if (state.isInterbankMode) (state.selectedBank?.shortName ?: "Liên ngân hàng") else "ME Banking",
+                            bankName = if (state.isInterbankMode) (state.selectedBank?.shortName ?: "Liên ngân hàng") else "YourBank",
                             timestamp = tx.timestamp,
                             note = noteText,
                         )

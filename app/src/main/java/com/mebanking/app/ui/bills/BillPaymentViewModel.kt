@@ -6,11 +6,15 @@ import com.mebanking.app.data.local.dao.BillDao
 import com.mebanking.app.data.local.entity.BillEntity
 import com.mebanking.app.data.repository.AccountRepository
 import com.mebanking.app.data.repository.SecurityRepository
+import com.mebanking.app.data.repository.TransactionRepository
 import com.mebanking.app.domain.model.Account
 import com.mebanking.app.domain.model.Bill
 import com.mebanking.app.domain.model.BillStatus
 import com.mebanking.app.domain.model.BillType
+import com.mebanking.app.domain.model.TransactionStatus
+import com.mebanking.app.domain.model.TransactionType
 import com.mebanking.app.domain.model.toDomainError
+import com.mebanking.app.domain.service.DefaultTransactionAuthenticationPolicy
 import com.mebanking.app.domain.service.OtpService
 import com.mebanking.app.domain.service.SessionManager
 import com.mebanking.app.domain.service.SimulatorService
@@ -25,10 +29,17 @@ import kotlinx.coroutines.launch
 import java.util.UUID
 
 enum class BillHubTab(val title: String) {
-    UTILITIES("⚡ Hóa đơn dịch vụ"),
-    TOPUP("📱 Nạp tiền ĐT"),
-    HISTORY("📜 Lịch sử đã đóng"),
+    UTILITIES("Hóa đơn dịch vụ"),
+    TOPUP("Nạp tiền ĐT"),
+    HISTORY("Lịch sử đã đóng"),
 }
+
+data class SavedBillCode(
+    val code: String,
+    val type: BillType,
+    val label: String,
+    val autoDebitEnabled: Boolean = false,
+)
 
 data class TelcoProvider(
     val id: String,
@@ -82,19 +93,30 @@ data class BillPaymentUiState(
     ),
     val selectedDenomination: Long = 100_000L,
 
-    // Bill Quick Search
+    // Bill Quick Search & Auto-Debit
     val searchCustomerCode: String = "",
     val searchCategory: BillType = BillType.ELECTRICITY,
     val isSearchingBill: Boolean = false,
+    val savedCustomerCodes: List<SavedBillCode> = listOf(
+        SavedBillCode("PE020084512", BillType.ELECTRICITY, "EVN Miền Nam", autoDebitEnabled = true),
+        SavedBillCode("PE010029384", BillType.WATER, "Nước SAWACO", autoDebitEnabled = false),
+        SavedBillCode("VHM-P1208", BillType.APARTMENT, "Chung cư Vinhomes", autoDebitEnabled = false),
+    ),
 
-    // 2FA Smart OTP
+    // 2FA Smart OTP & QĐ 2345 Face Auth
     val showOtpDialog: Boolean = false,
     val simulatedOtpCode: String = "123456",
     val isVerifyingOtp: Boolean = false,
     val otpErrorMessage: String? = null,
+    val showFaceDialog: Boolean = false,
+    val isVerifyingFace: Boolean = false,
+    val faceErrorMessage: String? = null,
+    val faceReasonMessage: String? = null,
+    val facePendingAmount: Long = 0L,
 
     // Digital Receipt
     val receipt: BillReceiptData? = null,
+    val completedReceipt: com.mebanking.app.ui.common.TransactionReceipt? = null,
 ) {
     val selectedBill: Bill?
         get() = unpaidBills.firstOrNull { it.id == selectedBillId }
@@ -131,6 +153,7 @@ class BillPaymentViewModel(
     private val otpService: OtpService? = null,
     private val billDao: BillDao? = null,
     private val securityRepository: SecurityRepository? = null,
+    private val transactionRepository: TransactionRepository? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(BillPaymentUiState())
@@ -276,13 +299,24 @@ class BillPaymentViewModel(
                 BillType.ELECTRICITY -> "EVN Miền Nam • Mã $code"
                 BillType.WATER -> "SAWACO • Mã $code"
                 BillType.INTERNET -> "FPT Telecom • HĐ $code"
-                BillType.PHONE -> "Viettel Postpaid • $code"
+                BillType.PHONE -> "Học phí / Cước ĐT • $code"
+                BillType.APARTMENT -> "Ban QL Chung cư • Căn hộ $code"
             }
             val mockAmount = when (state.searchCategory) {
                 BillType.ELECTRICITY -> 680_000L
                 BillType.WATER -> 145_000L
                 BillType.INTERNET -> 275_000L
                 BillType.PHONE -> 200_000L
+                BillType.APARTMENT -> 1_650_000L
+            }
+
+            val shortTitle = providerName.substringBefore(" •")
+            _uiState.update { cur ->
+                val exists = cur.savedCustomerCodes.any { it.code.equals(code, ignoreCase = true) }
+                val updatedSaved = if (exists) cur.savedCustomerCodes else {
+                    listOf(SavedBillCode(code, state.searchCategory, shortTitle)) + cur.savedCustomerCodes
+                }
+                cur.copy(savedCustomerCodes = updatedSaved)
             }
 
             if (billDao != null) {
@@ -301,7 +335,7 @@ class BillPaymentViewModel(
                         isSearchingBill = false,
                         searchCustomerCode = "",
                         selectedBillId = newBillId,
-                        successMessage = "Đã tìm thấy hóa đơn: $providerName",
+                        successMessage = "Đã tìm thấy hóa đơn: $providerName (đã lưu mã)",
                     )
                 }
             } else {
@@ -312,6 +346,39 @@ class BillPaymentViewModel(
                     )
                 }
             }
+        }
+    }
+
+    fun onSelectSavedCode(saved: SavedBillCode) {
+        _uiState.update {
+            it.copy(
+                searchCategory = saved.type,
+                searchCustomerCode = saved.code,
+                errorMessage = null,
+            )
+        }
+        onLookupBill()
+    }
+
+    fun onToggleAutoDebit(code: String) {
+        var nextEnabled = false
+        _uiState.update { state ->
+            val updated = state.savedCustomerCodes.map { item ->
+                if (item.code == code) {
+                    nextEnabled = !item.autoDebitEnabled
+                    item.copy(autoDebitEnabled = nextEnabled)
+                } else {
+                    item
+                }
+            }
+            state.copy(
+                savedCustomerCodes = updated,
+                successMessage = if (nextEnabled) {
+                    "Đã bật Auto-Debit tự động thanh toán hàng tháng cho mã $code"
+                } else {
+                    "Đã tắt Auto-Debit cho mã $code"
+                },
+            )
         }
     }
 
@@ -332,21 +399,11 @@ class BillPaymentViewModel(
             return
         }
 
-        val otp = otpService
-        val session = sessionManager.currentSession
-        if (otp != null && session != null) {
-            viewModelScope.launch {
-                val challenge = otp.generateOtp(session.userId).getOrNull()
-                _uiState.update {
-                    it.copy(
-                        showOtpDialog = true,
-                        simulatedOtpCode = challenge?.code ?: "123456",
-                        otpErrorMessage = null,
-                    )
-                }
-            }
-        } else {
-            paySelectedBill()
+        viewModelScope.launch {
+            proceedWithSecurityCheck(
+                amount = bill.amount,
+                onDirectExecute = ::paySelectedBill,
+            )
         }
     }
 
@@ -371,35 +428,139 @@ class BillPaymentViewModel(
             return
         }
 
+        viewModelScope.launch {
+            proceedWithSecurityCheck(
+                amount = state.topupFinalAmount,
+                onDirectExecute = ::executeTopup,
+            )
+        }
+    }
+
+    private suspend fun proceedWithSecurityCheck(
+        amount: Long,
+        onDirectExecute: () -> Unit,
+    ) {
+        val session = sessionManager.currentSession
+        val biometricEnabled = session?.let {
+            securityRepository?.observeSettings(it.userId)?.firstOrNull()?.biometricTransactionEnabled
+        } ?: true
+        val isSingleHigh = amount > DefaultTransactionAuthenticationPolicy.HIGH_VALUE_THRESHOLD
+        val todayTotal = session?.let { computeTodayOutgoingTotal(it.userId) } ?: 0L
+        val isDailyCumulativeHigh =
+            (todayTotal + amount) > DefaultTransactionAuthenticationPolicy.DAILY_CUMULATIVE_THRESHOLD
+
+        if (biometricEnabled && (isSingleHigh || isDailyCumulativeHigh)) {
+            val reason = if (isSingleHigh) {
+                "Giao dịch hóa đơn vượt 10.000.000 ₫ theo QĐ 2345/QĐ-NHNN. Vui lòng quét khuôn mặt và nhập Smart OTP."
+            } else {
+                "Tổng giao dịch trong ngày vượt 20.000.000 ₫ theo QĐ 2345/QĐ-NHNN. Vui lòng quét khuôn mặt và nhập Smart OTP."
+            }
+            val challenge = session?.let { otpService?.generateOtp(it.userId)?.getOrNull() }
+            _uiState.update {
+                it.copy(
+                    showFaceDialog = true,
+                    simulatedOtpCode = challenge?.code ?: "123456",
+                    faceErrorMessage = null,
+                    otpErrorMessage = null,
+                    faceReasonMessage = reason,
+                    facePendingAmount = amount,
+                )
+            }
+            return
+        }
+
         val otp = otpService
-        if (otp != null) {
-            viewModelScope.launch {
-                val challenge = otp.generateOtp(session.userId).getOrNull()
+        if (otp != null && session != null) {
+            val challenge = otp.generateOtp(session.userId).getOrNull()
+            _uiState.update {
+                it.copy(
+                    showOtpDialog = true,
+                    simulatedOtpCode = challenge?.code ?: "123456",
+                    facePendingAmount = amount,
+                    otpErrorMessage = null,
+                )
+            }
+        } else {
+            onDirectExecute()
+        }
+    }
+
+    private suspend fun computeTodayOutgoingTotal(userId: Long): Long {
+        val repo = transactionRepository ?: return 0L
+        val ownedIds = _uiState.value.accounts.map { it.id }.toSet()
+        val cal = java.util.Calendar.getInstance().apply {
+            set(java.util.Calendar.HOUR_OF_DAY, 0)
+            set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }
+        val startOfDay = cal.timeInMillis
+        val list = repo.getTransactionsForUser(userId).firstOrNull().orEmpty()
+        return list.filter { tx ->
+            tx.timestamp >= startOfDay &&
+                tx.status == TransactionStatus.SUCCESS &&
+                (
+                    tx.type == TransactionType.INTERBANK_TRANSFER ||
+                        tx.type == TransactionType.BILL_PAYMENT ||
+                        tx.type == TransactionType.WITHDRAWAL ||
+                        (tx.type == TransactionType.INTERNAL_TRANSFER && tx.fromAccountId in ownedIds && tx.toAccountId !in ownedIds)
+                    )
+        }.sumOf { it.amount }
+    }
+
+    fun onVerifyFace() {
+        _uiState.update { it.copy(showFaceDialog = false, isVerifyingFace = false, faceErrorMessage = null) }
+        if (_uiState.value.selectedTab == BillHubTab.TOPUP) {
+            executeTopup()
+        } else {
+            paySelectedBill()
+        }
+    }
+
+    fun onVerifyFaceWithPin(code: String) {
+        val session = sessionManager.currentSession ?: return
+        val trimmed = code.trim()
+        viewModelScope.launch {
+            _uiState.update { it.copy(isVerifyingFace = true, faceErrorMessage = null, otpErrorMessage = null) }
+            val pinValid = securityRepository?.verifySmartOtpPin(session.userId, trimmed) == true
+            val otpValid = otpService?.verifyOtp(session.userId, trimmed)?.getOrNull() == true
+            val fallbackValid = otpService == null && securityRepository == null && trimmed.length == 6
+            if (pinValid || otpValid || fallbackValid) {
+                _uiState.update { it.copy(showFaceDialog = false, isVerifyingFace = false, faceErrorMessage = null) }
+                if (_uiState.value.selectedTab == BillHubTab.TOPUP) {
+                    executeTopup()
+                } else {
+                    paySelectedBill()
+                }
+            } else {
                 _uiState.update {
                     it.copy(
-                        showOtpDialog = true,
-                        simulatedOtpCode = challenge?.code ?: "123456",
-                        otpErrorMessage = null,
+                        isVerifyingFace = false,
+                        otpErrorMessage = "Mã PIN Smart OTP không chính xác hoặc đã hết hạn",
                     )
                 }
             }
-        } else {
-            executeTopup()
         }
+    }
+
+    fun dismissFaceDialog() {
+        _uiState.update { it.copy(showFaceDialog = false, isVerifyingFace = false, faceErrorMessage = null) }
     }
 
     fun onVerifyOtp(code: String) {
         val session = sessionManager.currentSession ?: return
         val otp = otpService
-        if (otp == null) {
+        val trimmed = code.trim()
+        if (otp == null && securityRepository == null) {
             _uiState.update { it.copy(showOtpDialog = false) }
             if (_uiState.value.selectedTab == BillHubTab.TOPUP) executeTopup() else paySelectedBill()
             return
         }
         viewModelScope.launch {
             _uiState.update { it.copy(isVerifyingOtp = true, otpErrorMessage = null) }
-            val result = otp.verifyOtp(session.userId, code.trim())
-            if (result.isSuccess && result.getOrNull() == true) {
+            val pinValid = securityRepository?.verifySmartOtpPin(session.userId, trimmed) == true
+            val otpValid = otp?.verifyOtp(session.userId, trimmed)?.getOrNull() == true
+            if (pinValid || otpValid) {
                 _uiState.update { it.copy(isVerifyingOtp = false, showOtpDialog = false) }
                 if (_uiState.value.selectedTab == BillHubTab.TOPUP) {
                     executeTopup()
@@ -410,7 +571,7 @@ class BillPaymentViewModel(
                 _uiState.update {
                     it.copy(
                         isVerifyingOtp = false,
-                        otpErrorMessage = "Mã Smart OTP không chính xác hoặc đã hết hạn",
+                        otpErrorMessage = "Mã PIN Smart OTP không chính xác hoặc đã hết hạn",
                     )
                 }
             }
@@ -438,7 +599,28 @@ class BillPaymentViewModel(
     }
 
     fun dismissReceipt() {
-        _uiState.update { it.copy(receipt = null) }
+        _uiState.update { it.copy(receipt = null, completedReceipt = null) }
+    }
+
+    fun saveTemplateFromReceipt() {
+        val state = _uiState.value
+        val receipt = state.completedReceipt ?: return
+        val codeToSave = receipt.toAccountNumber.trim().ifBlank { state.phoneNumber }
+        if (codeToSave.isBlank()) return
+        val typeToSave = if (receipt.transactionType.contains("Nạp tiền")) BillType.PHONE else state.searchCategory
+        val labelToSave = receipt.toAccountName.trim().ifBlank { codeToSave }
+        _uiState.update { current ->
+            val exists = current.savedCustomerCodes.any { it.code.equals(codeToSave, ignoreCase = true) }
+            val updated = if (exists) {
+                current.savedCustomerCodes
+            } else {
+                listOf(SavedBillCode(codeToSave, typeToSave, labelToSave, autoDebitEnabled = false)) + current.savedCustomerCodes
+            }
+            current.copy(
+                savedCustomerCodes = updated,
+                successMessage = "Đã lưu mẫu $labelToSave ($codeToSave) vào danh sách thanh toán nhanh",
+            )
+        }
     }
 
     fun clearMessages() {
@@ -457,7 +639,7 @@ class BillPaymentViewModel(
                     _uiState.update {
                         it.copy(
                             isSubmitting = false,
-                            errorMessage = "🚨 Tài khoản đang ở chế độ Khóa Khẩn Cấp (Panic Freeze). Vui lòng mở khóa tại Trung tâm Bảo mật VIP trước khi nạp tiền.",
+                            errorMessage = "Tài khoản đang ở chế độ Khóa Khẩn Cấp (Panic Freeze). Vui lòng mở khóa tại Trung tâm Bảo mật VIP trước khi nạp tiền.",
                         )
                     }
                     return@launch
@@ -501,11 +683,25 @@ class BillPaymentViewModel(
                         fromAccountNumber = account.accountNumber,
                         newBalance = newBalance,
                     )
+                    val unifiedReceipt = com.mebanking.app.ui.common.TransactionReceipt(
+                        transactionId = result.transactionId,
+                        referenceCode = receiptData.referenceCode,
+                        amount = finalAmount,
+                        transactionType = "Nạp tiền điện thoại",
+                        fromAccountNumber = account.accountNumber,
+                        fromAccountName = session.fullName,
+                        toAccountNumber = state.phoneNumber,
+                        toAccountName = state.selectedTelco.name,
+                        bankName = state.selectedTelco.shortName,
+                        timestamp = receiptData.timestamp,
+                        note = providerTitle,
+                    )
                     _uiState.update {
                         it.copy(
                             isSubmitting = false,
                             successMessage = "Nạp tiền điện thoại thành công! Mã giao dịch #${result.transactionId}",
                             receipt = receiptData,
+                            completedReceipt = unifiedReceipt,
                         )
                     }
                     refreshAccounts(session.userId)
@@ -559,7 +755,7 @@ class BillPaymentViewModel(
                     _uiState.update {
                         it.copy(
                             isSubmitting = false,
-                            errorMessage = "🚨 Tài khoản đang ở chế độ Khóa Khẩn Cấp (Panic Freeze). Vui lòng mở khóa tại Trung tâm Bảo mật VIP trước khi thanh toán.",
+                            errorMessage = "Tài khoản đang ở chế độ Khóa Khẩn Cấp (Panic Freeze). Vui lòng mở khóa tại Trung tâm Bảo mật VIP trước khi thanh toán.",
                         )
                     }
                     return@launch
@@ -584,11 +780,25 @@ class BillPaymentViewModel(
                             fromAccountNumber = account?.accountNumber ?: "—",
                             newBalance = newBal,
                         )
+                        val unifiedReceipt = com.mebanking.app.ui.common.TransactionReceipt(
+                            transactionId = result.transactionId,
+                            referenceCode = receiptData.referenceCode,
+                            amount = bill.amount,
+                            transactionType = "Thanh toán hóa đơn",
+                            fromAccountNumber = account?.accountNumber ?: "—",
+                            fromAccountName = session.fullName,
+                            toAccountNumber = bill.provider,
+                            toAccountName = bill.provider,
+                            bankName = bill.billType.name,
+                            timestamp = receiptData.timestamp,
+                            note = "Thanh toán ${bill.provider}",
+                        )
                         _uiState.update {
                             it.copy(
                                 isSubmitting = false,
                                 successMessage = "Đã thanh toán ${bill.provider}. Mã giao dịch #${result.transactionId}",
                                 receipt = receiptData,
+                                completedReceipt = unifiedReceipt,
                             )
                         }
                         refreshAccounts(session.userId)

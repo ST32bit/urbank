@@ -38,15 +38,15 @@ private val LightColorScheme = lightColorScheme(
 )
 
 private val DarkColorScheme = darkColorScheme(
-    primary = StellarAmber,
+    primary = StellarCyan,
     onPrimary = SpaceNavyTop,
-    primaryContainer = CosmicViolet.copy(alpha = 0.22f),
-    onPrimaryContainer = ChampagneMetallicStart,
-    secondary = CosmicViolet,
+    primaryContainer = SapphireGlow.copy(alpha = 0.20f),
+    onPrimaryContainer = IceMist,
+    secondary = SapphireGlow,
     onSecondary = TextPrimary,
     secondaryContainer = CosmicControlBg,
     onSecondaryContainer = TextPrimary,
-    tertiary = SunsetGlow,
+    tertiary = IceMist,
     onTertiary = SpaceNavyTop,
     background = SpaceNavyTop,
     onBackground = TextPrimary,
@@ -54,7 +54,7 @@ private val DarkColorScheme = darkColorScheme(
     onSurface = TextPrimary,
     surfaceVariant = CosmicControlBg,
     onSurfaceVariant = TextSecondary,
-    outline = CosmicViolet.copy(alpha = 0.30f),
+    outline = SapphireGlow.copy(alpha = 0.28f),
     outlineVariant = Color.White.copy(alpha = 0.08f),
     error = CosmicCrimsonAlert,
     onError = Color.White,
@@ -73,7 +73,7 @@ fun rememberIsDarkTheme(): Boolean {
 }
 
 /**
- * Brand theme for MEbanking — Light Private Wealth Slate & Dark Universe Deep Blue (Amber & Violet).
+ * Brand theme for MEbanking — Light Private Wealth Slate & Dark Universe Sapphire / Platinum Ice.
  */
 @Composable
 fun MEbankingTheme(

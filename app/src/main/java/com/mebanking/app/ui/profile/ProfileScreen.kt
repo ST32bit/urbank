@@ -1,5 +1,6 @@
 package com.mebanking.app.ui.profile
 
+import android.app.Activity
 import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -39,12 +40,14 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Diamond
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Face
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.TabletMac
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -53,7 +56,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -65,10 +67,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -79,11 +83,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -91,46 +97,41 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mebanking.app.MEbankingApplication
 import com.mebanking.app.domain.util.CurrencyFormatter
+import com.mebanking.app.ui.auth.DeviceAuthenticationResult
+import com.mebanking.app.ui.auth.DeviceBiometricHelper
+import kotlinx.coroutines.launch
 import com.mebanking.app.ui.theme.ChampagneMetallicStart
 import com.mebanking.app.ui.theme.ChampagneRose
-import com.mebanking.app.ui.theme.CosmicAmberGold
-import com.mebanking.app.ui.theme.CosmicBorderActive
 import com.mebanking.app.ui.theme.CosmicBorderSubtle
 import com.mebanking.app.ui.theme.CosmicCardSolid
 import com.mebanking.app.ui.theme.CosmicCardSurface
 import com.mebanking.app.ui.theme.CosmicControlBg
-import com.mebanking.app.ui.theme.CosmicEmeraldBg
-import com.mebanking.app.ui.theme.CosmicEmeraldText
 import com.mebanking.app.ui.theme.CosmicNebulaBackground
 import com.mebanking.app.ui.theme.CosmicTopBar
 import com.mebanking.app.ui.theme.CosmicTwilightTop
-import com.mebanking.app.ui.theme.NebulaCelestialBlue
-import com.mebanking.app.ui.theme.NebulaDustyViolet
+import com.mebanking.app.ui.theme.HairlineBorder
+import com.mebanking.app.ui.theme.IceMist
+import com.mebanking.app.ui.theme.PlatinumIce
+import com.mebanking.app.ui.theme.StellarCyan
 import com.mebanking.app.ui.theme.TextOnChampagne
 import com.mebanking.app.ui.theme.TextSecondaryDark
 import com.mebanking.app.ui.theme.ThemeMode
-import com.mebanking.app.ui.theme.cosmicOutlinedTextFieldColors
 import com.mebanking.app.ui.theme.cosmicSwitchColors
-import kotlin.math.PI
-import kotlin.math.sin
 
 private val MidnightNavy = Color(0xFF0F172A)
 private val RoyalBlue = Color(0xFF1E3A8A)
-private val ActiveBlue = Color(0xFF2563EB)
-private val ChampagneGold = Color(0xFFD97706)
-private val ChampagneGoldLight = Color(0xFFFCD34D)
-private val ChampagneGoldCream = Color(0xFFFEF3C7)
-private val EmeraldMint = Color(0xFF10B981)
-private val EmeraldSoftText = Color(0xFFA7F3D0)
+private val LightBackdrop = Color(0xFFF1F5F9)
+private val LightBorder = Color(0xFFE2E8F0)
 
 private data class ProfilePalette(
     val isDark: Boolean,
     val backdrop: Color,
-    val guilloche: Color,
     val cardSurface: Color,
     val cardBorder: Color,
     val divider: Color,
@@ -148,33 +149,31 @@ private data class ProfilePalette(
 
 private val LightProfilePalette = ProfilePalette(
     isDark = false,
-    backdrop = Color(0xFFF1F5F9),
-    guilloche = Color(0xFFE2E8F0),
+    backdrop = LightBackdrop,
     cardSurface = Color.White,
-    cardBorder = Color(0xFFE2E8F0),
+    cardBorder = LightBorder,
     divider = Color(0xFFF1F5F9),
     primaryText = MidnightNavy,
     secondaryText = Color(0xFF64748B),
-    sectionTitle = RoyalBlue,
+    sectionTitle = MidnightNavy,
     actionAccent = RoyalBlue,
     pillBorder = Color(0xFFCBD5E1),
     chipUnselectedBg = Color(0xFFF8FAFC),
     chipSelectedBg = Color(0xFFEFF6FF),
     switchOffTrack = Color(0xFFCBD5E1),
-    logoutBg = Color(0xFFFEE2E2),
+    logoutBg = Color(0xFFFEF2F2),
     logoutText = Color(0xFFDC2626),
 )
 
 private val DarkProfilePalette = ProfilePalette(
     isDark = true,
     backdrop = CosmicTwilightTop,
-    guilloche = ChampagneRose.copy(alpha = 0.08f),
     cardSurface = CosmicCardSurface,
     cardBorder = CosmicBorderSubtle,
-    divider = Color.White.copy(alpha = 0.06f),
+    divider = Color.White.copy(alpha = 0.07f),
     primaryText = Color.White,
     secondaryText = TextSecondaryDark,
-    sectionTitle = ChampagneRose,
+    sectionTitle = Color.White,
     actionAccent = ChampagneRose,
     pillBorder = CosmicBorderSubtle,
     chipUnselectedBg = CosmicCardSolid,
@@ -197,6 +196,10 @@ fun ProfileScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val activity = context as? FragmentActivity
+    val coroutineScope = rememberCoroutineScope()
+    var showFaceEkycDialog by remember { mutableStateOf(false) }
+    val view = LocalView.current
     val avatarBitmap by AvatarManager.avatarBitmap.collectAsStateWithLifecycle()
 
     val isDark = when (uiState.themeMode) {
@@ -205,6 +208,15 @@ fun ProfileScreen(
         ThemeMode.LIGHT -> false
     }
     val palette = if (isDark) DarkProfilePalette else LightProfilePalette
+
+    if (!view.isInEditMode) {
+        DisposableEffect(isDark) {
+            val window = (view.context as? Activity)?.window
+            val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+            controller?.isAppearanceLightStatusBars = !isDark
+            onDispose {}
+        }
+    }
 
     LaunchedEffect(Unit) {
         AvatarManager.loadAvatar(context)
@@ -243,18 +255,11 @@ fun ProfileScreen(
                         .padding(innerPadding)
                         .then(if (isDark) Modifier else Modifier.background(palette.backdrop)),
                 ) {
-                    if (!isDark) {
-                        ProfileGuillocheBackdrop(
-                            lineColor = palette.guilloche,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    }
-
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
                         .navigationBarsPadding(),
-                    contentPadding = PaddingValues(top = 16.dp, bottom = 28.dp),
+                    contentPadding = PaddingValues(top = 10.dp, bottom = 28.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     // 1. Thẻ Khách Hàng Đặc Quyền (VIP Profile Card)
@@ -284,9 +289,52 @@ fun ProfileScreen(
                     item {
                         SecurityAuthCard(
                             uiState = uiState,
-                            onChangePin = viewModel::openChangePinDialog,
+                            onChangePin = {
+                                if (activity == null) {
+                                    viewModel.openChangePinDialog()
+                                } else {
+                                    coroutineScope.launch {
+                                        when (
+                                            DeviceBiometricHelper(activity).authenticate(
+                                                title = "Xác thực đổi mã PIN Smart OTP",
+                                                subtitle = "Yêu cầu vân tay hoặc Face ID trước khi đổi PIN",
+                                            )
+                                        ) {
+                                            DeviceAuthenticationResult.Authenticated,
+                                            is DeviceAuthenticationResult.Unavailable -> viewModel.openChangePinDialog()
+                                            else -> android.widget.Toast.makeText(
+                                                context,
+                                                "Cần xác thực sinh trắc học để đổi mã PIN.",
+                                                android.widget.Toast.LENGTH_SHORT,
+                                            ).show()
+                                        }
+                                    }
+                                }
+                            },
                             onToggleBiometrics = viewModel::toggleBiometrics,
-                            onOpenLimit = viewModel::openLimitDialog,
+                            onOpenFaceScan = { showFaceEkycDialog = true },
+                            onOpenLimit = {
+                                if (activity == null) {
+                                    viewModel.openLimitDialog()
+                                } else {
+                                    coroutineScope.launch {
+                                        when (
+                                            DeviceBiometricHelper(activity).authenticate(
+                                                title = "Xác thực thay đổi hạn mức",
+                                                subtitle = "Yêu cầu vân tay hoặc Face ID trước khi điều chỉnh hạn mức ngày",
+                                            )
+                                        ) {
+                                            DeviceAuthenticationResult.Authenticated,
+                                            is DeviceAuthenticationResult.Unavailable -> viewModel.openLimitDialog()
+                                            else -> android.widget.Toast.makeText(
+                                                context,
+                                                "Cần xác thực sinh trắc học để thay đổi hạn mức.",
+                                                android.widget.Toast.LENGTH_SHORT,
+                                            ).show()
+                                        }
+                                    }
+                                }
+                            },
                             onTogglePrivacy = viewModel::togglePrivacyMode,
                             modifier = Modifier.padding(horizontal = 16.dp),
                         )
@@ -393,6 +441,23 @@ fun ProfileScreen(
             )
         }
 
+        if (showFaceEkycDialog) {
+            com.mebanking.app.ui.common.FaceVerificationDialog(
+                amountText = "eKYC Cấp độ 2",
+                isVerifying = false,
+                reasonText = "Kiểm tra và cập nhật dữ liệu khuôn mặt eKYC Cấp độ 2 theo chuẩn QĐ 2345/QĐ-NHNN.",
+                onConfirmScan = {
+                    showFaceEkycDialog = false
+                    android.widget.Toast.makeText(
+                        context,
+                        "Xác thực khuôn mặt eKYC QĐ 2345 thành công!",
+                        android.widget.Toast.LENGTH_SHORT,
+                    ).show()
+                },
+                onDismiss = { showFaceEkycDialog = false },
+            )
+        }
+
         if (uiState.showLogoutConfirmDialog) {
             AlertDialog(
                 onDismissRequest = viewModel::dismissLogoutDialog,
@@ -400,7 +465,7 @@ fun ProfileScreen(
                 titleContentColor = palette.primaryText,
                 textContentColor = palette.secondaryText,
                 title = { Text("Xác nhận đăng xuất", fontWeight = FontWeight.Bold) },
-                text = { Text("Bạn có chắc chắn muốn đăng xuất khỏi ứng dụng MEbanking?") },
+                text = { Text("Bạn có chắc chắn muốn đăng xuất khỏi ứng dụng YourBank?") },
                 confirmButton = {
                     Button(
                         onClick = {
@@ -428,61 +493,6 @@ fun ProfileScreen(
 }
 
 @Composable
-private fun ProfileGuillocheBackdrop(
-    lineColor: Color,
-    modifier: Modifier = Modifier,
-) {
-    Canvas(modifier = modifier) {
-        val width = size.width
-        val height = size.height
-        val lineCount = 12
-        val baseY = height * 0.18f
-        val strokeColor = lineColor.copy(alpha = 0.5f)
-
-        for (i in 0 until lineCount) {
-            val path = Path()
-            val offsetY = baseY + i * 24f
-            val amplitude = 28f + (i % 4) * 8f
-            val phase = i * 0.35f
-            path.moveTo(0f, offsetY)
-            val steps = 36
-            for (s in 1..steps) {
-                val x = (s.toFloat() / steps) * width
-                val angle = (s.toFloat() / steps) * (2.2f * PI.toFloat()) + phase
-                val y = offsetY + sin(angle) * amplitude
-                path.lineTo(x, y)
-            }
-            drawPath(
-                path = path,
-                color = strokeColor,
-                style = Stroke(width = 1.2f),
-            )
-        }
-
-        val lowerBaseY = height * 0.72f
-        for (i in 0 until 8) {
-            val path = Path()
-            val offsetY = lowerBaseY + i * 22f
-            val amplitude = 22f + (i % 3) * 7f
-            val phase = i * 0.42f + 1.2f
-            path.moveTo(0f, offsetY)
-            val steps = 32
-            for (s in 1..steps) {
-                val x = (s.toFloat() / steps) * width
-                val angle = (s.toFloat() / steps) * (2.0f * PI.toFloat()) + phase
-                val y = offsetY + sin(angle) * amplitude
-                path.lineTo(x, y)
-            }
-            drawPath(
-                path = path,
-                color = strokeColor,
-                style = Stroke(width = 1.0f),
-            )
-        }
-    }
-}
-
-@Composable
 fun ProfileSecurityTopBar(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -491,37 +501,54 @@ fun ProfileSecurityTopBar(
     if (palette.isDark) {
         CosmicTopBar(
             title = "Hồ sơ & Bảo mật",
+            subtitle = "Tài khoản Private Wealth",
             onBack = onBack,
             modifier = modifier,
         )
     } else {
         Surface(
             modifier = modifier.fillMaxWidth(),
-            color = MidnightNavy,
-            shape = RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp),
-            shadowElevation = 4.dp,
+            color = LightBackdrop,
+            shadowElevation = 0.dp,
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(horizontal = 8.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Quay lại",
-                        tint = Color.White,
+                Surface(
+                    onClick = onBack,
+                    shape = CircleShape,
+                    color = Color.White,
+                    border = BorderStroke(1.dp, LightBorder),
+                    modifier = Modifier.size(38.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = "Quay lại",
+                            tint = MidnightNavy,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+                Column {
+                    Text(
+                        text = "Hồ sơ & Bảo mật",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 20.sp,
+                        color = MidnightNavy,
+                    )
+                    Text(
+                        text = "Tài khoản Private Wealth",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = palette.secondaryText,
                     )
                 }
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    text = "Hồ sơ & Bảo mật",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp,
-                    color = Color.White,
-                )
             }
         }
     }
@@ -537,19 +564,35 @@ fun VipProfileCard(
     val palette = LocalProfilePalette.current
     val cardShape = RoundedCornerShape(24.dp)
     val cardBgColors = if (palette.isDark) {
-        listOf(CosmicCardSolid, NebulaCelestialBlue.copy(alpha = 0.72f), NebulaDustyViolet.copy(alpha = 0.65f))
+        listOf(Color(0xFF0A142D), Color(0xFF132550), Color(0xFF1B3573))
     } else {
-        listOf(MidnightNavy, RoyalBlue)
+        listOf(Color(0xFF09132C), Color(0xFF132654), Color(0xFF1E3A8A))
     }
+    val cardBorder = if (palette.isDark) {
+        BorderStroke(1.dp, HairlineBorder)
+    } else {
+        BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.24f))
+    }
+
     Card(
         shape = cardShape,
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (palette.isDark) 0.dp else 6.dp),
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (palette.isDark) ChampagneRose.copy(alpha = 0.45f) else ChampagneGold.copy(alpha = 0.6f),
-        ),
-        modifier = modifier.fillMaxWidth(),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = cardBorder,
+        modifier = modifier
+            .fillMaxWidth()
+            .then(
+                if (palette.isDark) {
+                    Modifier
+                } else {
+                    Modifier.shadow(
+                        elevation = 10.dp,
+                        shape = cardShape,
+                        ambientColor = RoyalBlue.copy(alpha = 0.16f),
+                        spotColor = RoyalBlue.copy(alpha = 0.18f),
+                    )
+                },
+            ),
     ) {
         Box(
             modifier = Modifier
@@ -558,7 +601,7 @@ fun VipProfileCard(
                     brush = Brush.linearGradient(
                         colors = cardBgColors,
                         start = Offset(0f, 0f),
-                        end = Offset(1000f, 900f),
+                        end = Offset(1100f, 700f),
                     ),
                 ),
         ) {
@@ -566,160 +609,217 @@ fun VipProfileCard(
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            Color.White.copy(alpha = 0.12f),
+                            Color(0xFF38BDF8).copy(alpha = 0.16f),
                             Color.Transparent,
                         ),
-                        center = Offset(size.width * 0.85f, size.height * 0.12f),
-                        radius = size.width * 0.55f,
+                        center = Offset(size.width * 0.90f, size.height * 0.12f),
+                        radius = size.width * 0.52f,
                     ),
-                    center = Offset(size.width * 0.85f, size.height * 0.12f),
-                    radius = size.width * 0.55f,
+                    center = Offset(size.width * 0.90f, size.height * 0.12f),
+                    radius = size.width * 0.52f,
                 )
-                for (i in 0..4) {
-                    val path = Path()
-                    val yBase = size.height * (0.45f + i * 0.08f)
-                    path.moveTo(0f, yBase)
-                    path.cubicTo(
-                        size.width * 0.3f,
-                        yBase - 36f,
-                        size.width * 0.7f,
-                        yBase + 36f,
+                val upperArc = Path().apply {
+                    moveTo(size.width * 0.22f, size.height)
+                    cubicTo(
+                        size.width * 0.45f,
+                        size.height * 0.52f,
+                        size.width * 0.72f,
+                        size.height * 0.68f,
                         size.width,
-                        yBase - 12f,
-                    )
-                    drawPath(
-                        path = path,
-                        color = ChampagneGoldLight.copy(alpha = 0.07f),
-                        style = Stroke(width = 1.2f),
+                        size.height * 0.22f,
                     )
                 }
+                drawPath(
+                    path = upperArc,
+                    color = Color(0xFF7DD3FC).copy(alpha = 0.09f),
+                    style = Stroke(width = 1.2.dp.toPx(), cap = StrokeCap.Round),
+                )
+                val subtleWave = Path().apply {
+                    moveTo(0f, size.height * 0.78f)
+                    cubicTo(
+                        size.width * 0.34f,
+                        size.height * 0.58f,
+                        size.width * 0.68f,
+                        size.height * 0.96f,
+                        size.width,
+                        size.height * 0.62f,
+                    )
+                }
+                drawPath(
+                    path = subtleWave,
+                    color = Color.White.copy(alpha = 0.055f),
+                    style = Stroke(width = 1.dp.toPx(), cap = StrokeCap.Round),
+                )
             }
 
             Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(20.dp),
+                    .padding(18.dp),
             ) {
-                Box(
-                    contentAlignment = Alignment.BottomEnd,
-                    modifier = Modifier
-                        .size(88.dp)
-                        .clickable(onClick = onPickAvatar),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Box(
-                        contentAlignment = Alignment.Center,
+                        contentAlignment = Alignment.BottomEnd,
                         modifier = Modifier
-                            .size(84.dp)
-                            .align(Alignment.Center)
-                            .clip(CircleShape)
-                            .background(
-                                Brush.linearGradient(
-                                    colors = listOf(ChampagneGoldCream, ChampagneGoldLight, ChampagneGold),
-                                ),
-                            )
-                            .padding(3.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFF1E293B)),
+                            .size(72.dp)
+                            .clickable(onClick = onPickAvatar),
                     ) {
-                        if (avatarBitmap != null) {
-                            Image(
-                                bitmap = avatarBitmap.asImageBitmap(),
-                                contentDescription = "Ảnh đại diện",
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        } else {
-                            val displayName = uiState.fullName.ifBlank { "Phạm Minh Quân" }
-                            val initial = displayName.trim().split(" ").lastOrNull()?.take(1) ?: "Q"
-                            Text(
-                                text = initial.uppercase(),
-                                fontSize = 30.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = ChampagneGoldCream,
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(68.dp)
+                                .align(Alignment.Center)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.linearGradient(
+                                        colors = listOf(
+                                            Color.White.copy(alpha = 0.55f),
+                                            Color(0xFF7DD3FC).copy(alpha = 0.45f),
+                                        ),
+                                    ),
+                                )
+                                .padding(1.5.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.linearGradient(
+                                        colors = listOf(Color(0xFF172D5C), Color(0xFF0D1836)),
+                                    ),
+                                ),
+                        ) {
+                            if (avatarBitmap != null) {
+                                Image(
+                                    bitmap = avatarBitmap.asImageBitmap(),
+                                    contentDescription = "Ảnh đại diện",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            } else {
+                                val displayName = uiState.fullName.ifBlank { "Phạm Minh Quân" }
+                                val initial = displayName.trim().split(" ").lastOrNull()?.take(1) ?: "Q"
+                                Text(
+                                    text = initial.uppercase(),
+                                    fontSize = 26.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = PlatinumIce,
+                                )
+                            }
+                        }
+
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF0B142E))
+                                .border(1.dp, IceMist.copy(alpha = 0.72f), CircleShape),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.CameraAlt,
+                                contentDescription = "Đổi ảnh đại diện",
+                                tint = IceMist,
+                                modifier = Modifier.size(12.dp),
                             )
                         }
                     }
 
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .background(RoyalBlue)
-                            .border(1.5.dp, ChampagneGoldLight, CircleShape),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.CameraAlt,
-                            contentDescription = "Đổi ảnh đại diện",
-                            tint = ChampagneGoldLight,
-                            modifier = Modifier.size(14.dp),
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "YOURBANK PRIVATE WEALTH",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 1.1.sp,
+                            color = Color(0xFF93C5FD),
                         )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = uiState.fullName.ifBlank { "Phạm Minh Quân" },
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.horizontalGradient(
+                                        colors = listOf(
+                                            Color.White.copy(alpha = 0.14f),
+                                            Color(0xFF38BDF8).copy(alpha = 0.18f),
+                                        ),
+                                    ),
+                                )
+                                .border(0.9.dp, IceMist.copy(alpha = 0.45f), CircleShape)
+                                .padding(horizontal = 12.dp, vertical = 5.dp),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Diamond,
+                                    contentDescription = null,
+                                    tint = IceMist,
+                                    modifier = Modifier.size(13.dp),
+                                )
+                                Text(
+                                    text = uiState.membershipTier.replace("👑", "").trim().uppercase(),
+                                    fontSize = 11.sp,
+                                    letterSpacing = 0.7.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFFF0F9FF),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
                     }
                 }
 
                 Spacer(Modifier.height(14.dp))
-
-                Text(
-                    text = uiState.fullName.ifBlank { "Phạm Minh Quân" },
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                )
-
-                Spacer(Modifier.height(10.dp))
-
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(
-                            Brush.horizontalGradient(
-                                colors = listOf(
-                                    ChampagneGoldCream,
-                                    ChampagneGoldLight,
-                                    Color(0xFFF59E0B),
-                                ),
-                            ),
-                        )
-                        .border(0.8.dp, Color.White.copy(alpha = 0.5f), CircleShape)
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.Diamond,
-                            contentDescription = null,
-                            tint = MidnightNavy,
-                            modifier = Modifier.size(14.dp),
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = uiState.membershipTier.replace("👑", "").trim().uppercase(),
-                            fontSize = 12.sp,
-                            letterSpacing = 0.6.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MidnightNavy,
-                        )
-                    }
-                }
-
+                HorizontalDivider(color = Color.White.copy(alpha = 0.10f), thickness = 1.dp)
                 Spacer(Modifier.height(12.dp))
 
                 Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.CheckCircle,
-                        contentDescription = null,
-                        tint = EmeraldMint,
-                        modifier = Modifier.size(14.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = Color(0xFF0284C7).copy(alpha = 0.24f),
+                        border = BorderStroke(0.8.dp, StellarCyan.copy(alpha = 0.45f)),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.VerifiedUser,
+                                contentDescription = null,
+                                tint = Color(0xFF7DD3FC),
+                                modifier = Modifier.size(13.dp),
+                            )
+                            Text(
+                                text = "eKYC Cấp độ 2",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFFE0F2FE),
+                            )
+                        }
+                    }
                     Text(
-                        text = "eKYC Cấp độ 2 • QĐ 2345/QĐ-NHNN",
-                        fontSize = 11.sp,
+                        text = "QĐ 2345/QĐ-NHNN",
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Medium,
-                        color = EmeraldSoftText,
+                        color = Color(0xFFCBD5E1),
                     )
                 }
             }
@@ -750,7 +850,7 @@ fun AccountInfoCard(
         HorizontalDivider(color = palette.divider, thickness = 1.dp)
         AccountInfoRow(
             label = "Email liên hệ",
-            value = uiState.email.ifBlank { "khach.nguyen@example.com" },
+            value = uiState.email.ifBlank { "quan.pham@mebanking.vn" },
         )
         HorizontalDivider(color = palette.divider, thickness = 1.dp)
         AccountInfoRow(
@@ -794,19 +894,22 @@ fun SecurityAuthCard(
     uiState: ProfileUiState,
     onChangePin: () -> Unit,
     onToggleBiometrics: (Boolean) -> Unit,
+    onOpenFaceScan: () -> Unit = {},
     onOpenLimit: () -> Unit,
     onTogglePrivacy: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalProfilePalette.current
+    val unifiedIconBg = if (palette.isDark) CosmicControlBg.copy(alpha = 0.75f) else Color(0xFFEFF6FF)
+    val unifiedIconTint = if (palette.isDark) PlatinumIce else RoyalBlue
     LuxuryWhiteSectionCard(
         title = "Trung tâm Bảo mật & Xác thực",
         modifier = modifier,
     ) {
         SecurityActionRow(
             icon = Icons.Rounded.Lock,
-            iconBg = if (palette.isDark) CosmicControlBg.copy(alpha = 0.75f) else Color(0xFFFEF3C7),
-            iconTint = if (palette.isDark) CosmicAmberGold else ChampagneGold,
+            iconBg = unifiedIconBg,
+            iconTint = unifiedIconTint,
             title = "Mã PIN Smart OTP (6 số)",
             subtitle = "Xác thực duyệt giao dịch tài chính",
             actionText = "Đổi PIN",
@@ -816,8 +919,8 @@ fun SecurityAuthCard(
 
         SecuritySwitchRow(
             icon = Icons.Rounded.Fingerprint,
-            iconBg = if (palette.isDark) CosmicControlBg.copy(alpha = 0.75f) else Color(0xFFD1FAE5),
-            iconTint = if (palette.isDark) CosmicEmeraldText else Color(0xFF059669),
+            iconBg = unifiedIconBg,
+            iconTint = unifiedIconTint,
             title = "Sinh trắc học Face ID / Vân tay",
             subtitle = "Đăng nhập và xác thực không cần nhập mật khẩu",
             checked = uiState.isBiometricsEnabled,
@@ -826,9 +929,44 @@ fun SecurityAuthCard(
         HorizontalDivider(color = palette.divider, thickness = 1.dp)
 
         SecurityActionRow(
+            icon = Icons.Rounded.Face,
+            iconBg = unifiedIconBg,
+            iconTint = unifiedIconTint,
+            title = "Quét khuôn mặt & Cập nhật eKYC",
+            subtitle = "Xác thực khuôn mặt Cấp độ 2 · QĐ 2345/QĐ-NHNN",
+            actionText = "Quét mặt",
+            onClick = onOpenFaceScan,
+        )
+        HorizontalDivider(color = palette.divider, thickness = 1.dp)
+
+        val cloudApp = LocalContext.current.applicationContext as com.mebanking.app.MEbankingApplication
+        val cloudStatus by cloudApp.container.cloudSyncService.status.collectAsStateWithLifecycle()
+        SecurityActionRow(
+            icon = Icons.Rounded.VerifiedUser,
+            iconBg = unifiedIconBg,
+            iconTint = unifiedIconTint,
+            title = "Đồng bộ Cloud (Google Firebase)",
+            subtitle = if (cloudStatus.isFirebaseConfigured) {
+                "Đã kết nối Firestore" + (cloudStatus.lastSyncedAt?.let { " • Đồng bộ $it" } ?: "")
+            } else {
+                "Offline-First Room SQLite • Chờ google-services.json"
+            },
+            actionText = if (cloudStatus.isFirebaseConfigured) "Đã bật" else "Cấu hình",
+            onClick = {
+                val msg = if (cloudStatus.isFirebaseConfigured) {
+                    "Firebase Auth, Cloud Firestore & Storage đang hoạt động."
+                } else {
+                    "Thêm file google-services.json vào app/ để kích hoạt đồng bộ Google Firebase."
+                }
+                android.widget.Toast.makeText(cloudApp, msg, android.widget.Toast.LENGTH_LONG).show()
+            },
+        )
+        HorizontalDivider(color = palette.divider, thickness = 1.dp)
+
+        SecurityActionRow(
             icon = Icons.Rounded.Speed,
-            iconBg = if (palette.isDark) CosmicControlBg.copy(alpha = 0.75f) else Color(0xFFEFF6FF),
-            iconTint = if (palette.isDark) ChampagneRose else ActiveBlue,
+            iconBg = unifiedIconBg,
+            iconTint = unifiedIconTint,
             title = "Hạn mức chuyển khoản / ngày",
             subtitle = CurrencyFormatter.formatVnd(uiState.dailyTransferLimit),
             subtitleTabular = true,
@@ -839,8 +977,8 @@ fun SecurityAuthCard(
 
         SecuritySwitchRow(
             icon = Icons.Rounded.VisibilityOff,
-            iconBg = if (palette.isDark) CosmicControlBg.copy(alpha = 0.75f) else Color(0xFFF3E8FF),
-            iconTint = if (palette.isDark) ChampagneMetallicStart else Color(0xFF7C3AED),
+            iconBg = unifiedIconBg,
+            iconTint = unifiedIconTint,
             title = "Chế độ riêng tư (Privacy Shield)",
             subtitle = "Tự động che số dư tài khoản khi mở ứng dụng",
             checked = uiState.isPrivacyModeEnabled,
@@ -931,7 +1069,7 @@ private fun LuxuryWhiteSectionCard(
     Card(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = palette.cardSurface),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (palette.isDark) 0.dp else 3.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         border = BorderStroke(1.dp, palette.cardBorder),
         modifier = modifier
             .fillMaxWidth()
@@ -940,9 +1078,9 @@ private fun LuxuryWhiteSectionCard(
                     Modifier
                 } else {
                     Modifier.shadow(
-                        elevation = 2.dp,
+                        elevation = 3.dp,
                         shape = RoundedCornerShape(20.dp),
-                        ambientColor = MidnightNavy.copy(alpha = 0.06f),
+                        ambientColor = MidnightNavy.copy(alpha = 0.05f),
                         spotColor = MidnightNavy.copy(alpha = 0.06f),
                     )
                 },
@@ -1124,8 +1262,8 @@ private fun SecuritySwitchRow(
             } else {
                 SwitchDefaults.colors(
                     checkedThumbColor = Color.White,
-                    checkedTrackColor = ActiveBlue,
-                    checkedBorderColor = ActiveBlue,
+                    checkedTrackColor = RoyalBlue,
+                    checkedBorderColor = RoyalBlue,
                     uncheckedThumbColor = Color.White,
                     uncheckedTrackColor = palette.switchOffTrack,
                     uncheckedBorderColor = palette.switchOffTrack,
@@ -1182,13 +1320,17 @@ private fun TrustedDeviceRow(
                         Spacer(Modifier.width(8.dp))
                         Surface(
                             shape = RoundedCornerShape(6.dp),
-                            color = if (palette.isDark) Color(0xFF10B981).copy(alpha = 0.2f) else Color(0xFFD1FAE5),
+                            color = if (palette.isDark) Color(0xFF0284C7).copy(alpha = 0.22f) else Color(0xFFEFF6FF),
+                            border = BorderStroke(
+                                0.8.dp,
+                                if (palette.isDark) StellarCyan.copy(alpha = 0.45f) else RoyalBlue.copy(alpha = 0.25f),
+                            ),
                         ) {
                             Text(
                                 text = "Thiết bị này",
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (palette.isDark) Color(0xFF34D399) else Color(0xFF059669),
+                                color = if (palette.isDark) Color(0xFFE0F2FE) else RoyalBlue,
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                             )
                         }

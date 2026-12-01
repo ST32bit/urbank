@@ -5,10 +5,16 @@ import androidx.lifecycle.viewModelScope
 import com.mebanking.app.data.local.entity.lifestyle.OrderEntity
 import com.mebanking.app.data.local.entity.lifestyle.ProductEntity
 import com.mebanking.app.data.repository.AccountRepository
+import com.mebanking.app.data.repository.SecurityRepository
+import com.mebanking.app.data.repository.TransactionRepository
 import com.mebanking.app.data.repository.lifestyle.LifestyleRepository
 import com.mebanking.app.domain.model.Account
 import com.mebanking.app.domain.model.DomainError
+import com.mebanking.app.domain.model.UserState
+import com.mebanking.app.domain.service.OtpService
 import com.mebanking.app.domain.service.SessionManager
+import com.mebanking.app.ui.common.CoreBankingAuthSupport
+import com.mebanking.app.ui.common.TransactionReceipt
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,6 +33,16 @@ data class ShopUiState(
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
     val successOrder: OrderEntity? = null,
+    val showOtpDialog: Boolean = false,
+    val simulatedOtpCode: String = "123456",
+    val isVerifyingOtp: Boolean = false,
+    val otpErrorMessage: String? = null,
+    val showFaceDialog: Boolean = false,
+    val isVerifyingFace: Boolean = false,
+    val faceErrorMessage: String? = null,
+    val faceReasonMessage: String? = null,
+    val pendingAmount: Long = 0L,
+    val completedReceipt: TransactionReceipt? = null,
 ) {
     val totalCartAmount: Long
         get() = cartItems.values.sumOf { (prod, qty) -> prod.price * qty }
@@ -39,6 +55,9 @@ class ShopViewModel(
     private val lifestyleRepository: LifestyleRepository,
     private val accountRepository: AccountRepository,
     private val sessionManager: SessionManager,
+    private val otpService: OtpService? = null,
+    private val securityRepository: SecurityRepository? = null,
+    private val transactionRepository: TransactionRepository? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ShopUiState())
@@ -130,6 +149,106 @@ class ShopViewModel(
         _uiState.update { it.copy(selectedAccount = account) }
     }
 
+    fun requestAuthAndCheckout() {
+        val state = _uiState.value
+        val items = state.cartItems.values.toList()
+        val account = state.selectedAccount
+        val session = sessionManager.currentSession
+
+        if (items.isEmpty()) {
+            _uiState.update { it.copy(errorMessage = "Giỏ hàng đang trống") }
+            return
+        }
+        if (account == null || session == null) {
+            _uiState.update { it.copy(errorMessage = "Vui lòng chọn tài khoản thanh toán") }
+            return
+        }
+        val total = state.totalCartAmount
+        if (account.balance < total) {
+            _uiState.update { it.copy(errorMessage = "Số dư không đủ để thanh toán đơn hàng") }
+            return
+        }
+
+        viewModelScope.launch {
+            val challenge = CoreBankingAuthSupport.evaluateAuthChallenge(
+                userId = session.userId,
+                amount = total,
+                accounts = state.accounts,
+                otpService = otpService,
+                securityRepository = securityRepository,
+                transactionRepository = transactionRepository,
+            )
+            if (challenge.requiresAuth) {
+                _uiState.update {
+                    it.copy(
+                        pendingAmount = total,
+                        simulatedOtpCode = challenge.simulatedOtpCode,
+                        showFaceDialog = challenge.requiresBiometricFirst,
+                        showOtpDialog = !challenge.requiresBiometricFirst,
+                        faceReasonMessage = challenge.reasonText,
+                        otpErrorMessage = null,
+                        faceErrorMessage = null,
+                    )
+                }
+            } else {
+                checkout()
+            }
+        }
+    }
+
+    fun onVerifyOtp(code: String) {
+        val session = sessionManager.currentSession ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isVerifyingOtp = true, otpErrorMessage = null) }
+            if (CoreBankingAuthSupport.verifySmartOtpOrPin(session.userId, code, otpService, securityRepository)) {
+                _uiState.update { it.copy(isVerifyingOtp = false, showOtpDialog = false) }
+                checkout()
+            } else {
+                _uiState.update {
+                    it.copy(
+                        isVerifyingOtp = false,
+                        otpErrorMessage = "Mã PIN Smart OTP không chính xác hoặc đã hết hạn",
+                    )
+                }
+            }
+        }
+    }
+
+    fun onVerifyFaceWithPin(code: String) {
+        val session = sessionManager.currentSession ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isVerifyingFace = true, faceErrorMessage = null, otpErrorMessage = null) }
+            if (CoreBankingAuthSupport.verifySmartOtpOrPin(session.userId, code, otpService, securityRepository)) {
+                _uiState.update { it.copy(isVerifyingFace = false, showFaceDialog = false) }
+                checkout()
+            } else {
+                _uiState.update {
+                    it.copy(
+                        isVerifyingFace = false,
+                        otpErrorMessage = "Mã PIN Smart OTP không chính xác hoặc đã hết hạn",
+                    )
+                }
+            }
+        }
+    }
+
+    fun onResendOtp() {
+        val session = sessionManager.currentSession ?: return
+        viewModelScope.launch {
+            CoreBankingAuthSupport.resendOtp(session.userId, otpService)?.let { code ->
+                _uiState.update { it.copy(simulatedOtpCode = code, otpErrorMessage = null) }
+            }
+        }
+    }
+
+    fun dismissOtpDialog() {
+        _uiState.update { it.copy(showOtpDialog = false, isVerifyingOtp = false, otpErrorMessage = null) }
+    }
+
+    fun dismissFaceDialog() {
+        _uiState.update { it.copy(showFaceDialog = false, isVerifyingFace = false, faceErrorMessage = null, otpErrorMessage = null) }
+    }
+
     fun checkout() {
         val state = _uiState.value
         val items = state.cartItems.values.toList()
@@ -163,12 +282,25 @@ class ShopViewModel(
             )
 
             result.onSuccess { order ->
+                val receipt = TransactionReceipt(
+                    transactionId = order.id.takeIf { it > 0L } ?: (System.currentTimeMillis() % 1_000_000L),
+                    amount = order.totalAmount,
+                    transactionType = "Thanh toán ME-Shop",
+                    fromAccountNumber = account.accountNumber,
+                    fromAccountName = session.fullName.ifBlank { UserState.DEFAULT_HOLDER_NAME },
+                    toAccountNumber = order.orderCode,
+                    toAccountName = "ME-Shop (${order.itemCount} sản phẩm)",
+                    bankName = "ME-Shop • Luxury Store",
+                    timestamp = System.currentTimeMillis(),
+                    note = "Đơn ${order.orderCode} • ${order.itemCount} món • Giao tới ${order.shippingAddress}",
+                )
                 _uiState.update {
                     it.copy(
                         isLoading = false,
                         isCartOpen = false,
                         cartItems = emptyMap(),
                         successOrder = order,
+                        completedReceipt = receipt,
                     )
                 }
             }.onFailure { error ->
@@ -182,7 +314,7 @@ class ShopViewModel(
     }
 
     fun dismissSuccess() {
-        _uiState.update { it.copy(successOrder = null) }
+        _uiState.update { it.copy(successOrder = null, completedReceipt = null) }
     }
 
     fun clearError() {

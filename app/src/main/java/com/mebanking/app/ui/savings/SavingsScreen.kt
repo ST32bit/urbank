@@ -3,6 +3,7 @@ package com.mebanking.app.ui.savings
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -102,12 +103,16 @@ import com.mebanking.app.ui.theme.CosmicEmeraldText
 import com.mebanking.app.ui.theme.CosmicInputBg
 import com.mebanking.app.ui.theme.CosmicNebulaScaffold
 import com.mebanking.app.ui.theme.CosmicTopBar
-import com.mebanking.app.ui.theme.NebulaCelestialBlue
-import com.mebanking.app.ui.theme.NebulaDustyViolet
+import com.mebanking.app.ui.theme.HairlineBorderSelected
+import com.mebanking.app.ui.theme.IceMist
+import com.mebanking.app.ui.theme.IncomeEmerald
+import com.mebanking.app.ui.theme.PlatinumIce
+import com.mebanking.app.ui.theme.SapphireGlow
 import com.mebanking.app.ui.theme.SoftNebulaCard
 import com.mebanking.app.ui.theme.TextOnChampagne
 import com.mebanking.app.ui.theme.TextPrimaryDark
 import com.mebanking.app.ui.theme.TextSecondaryDark
+import com.mebanking.app.ui.theme.UniverseProgressGradient
 import com.mebanking.app.ui.theme.cosmicOutlinedTextFieldColors
 import com.mebanking.app.ui.theme.rememberIsDarkTheme
 import java.text.SimpleDateFormat
@@ -127,6 +132,7 @@ private val SavingsGoldText = Color(0xFFFCD34D)
 @Composable
 fun SavingsScreen(
     onBack: () -> Unit,
+    onGoHome: () -> Unit = onBack,
     modifier: Modifier = Modifier,
     viewModel: SavingsViewModel = run {
         val app = LocalContext.current.applicationContext as MEbankingApplication
@@ -235,17 +241,18 @@ fun SavingsScreen(
             topBar = {
                 CosmicTopBar(
                     title = "Tiết kiệm & Tích lũy",
+                    subtitle = "Mục tiêu & Sổ tiết kiệm trực tuyến",
                     onBack = onBack,
                     actions = {
                         Surface(
                             onClick = topActionClick,
                             shape = RoundedCornerShape(999.dp),
-                            color = ChampagneRose.copy(alpha = 0.18f),
-                            border = BorderStroke(1.dp, ChampagneRose.copy(alpha = 0.65f)),
+                            color = CosmicControlBg,
+                            border = BorderStroke(1.dp, SapphireGlow.copy(alpha = 0.45f)),
                         ) {
                             Text(
                                 text = actionLabel,
-                                color = ChampagneRose,
+                                color = IceMist,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 12.sp,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -265,27 +272,44 @@ fun SavingsScreen(
                 Column {
                     TopAppBar(
                         title = {
-                            Text(
-                                text = "Tiết kiệm & Tích lũy",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 18.sp,
-                                color = SavingsMidnightNavy,
-                            )
+                            Column {
+                                Text(
+                                    text = "Tiết kiệm & Tích lũy",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 18.sp,
+                                    color = SavingsMidnightNavy,
+                                )
+                                Text(
+                                    text = "Mục tiêu & Sổ tiết kiệm trực tuyến",
+                                    fontSize = 11.5.sp,
+                                    color = Color(0xFF64748B),
+                                )
+                            }
                         },
                         navigationIcon = {
                             IconButton(onClick = onBack) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                    contentDescription = "Quay lại",
-                                    tint = SavingsMidnightNavy,
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFFF1F5F9))
+                                        .border(0.8.dp, Color(0xFFE2E8F0), CircleShape),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                        contentDescription = "Quay lại",
+                                        tint = SavingsMidnightNavy,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
                             }
                         },
                         actions = {
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
                                 color = SavingsSoftBlueBg,
-                                border = BorderStroke(1.dp, Color(0xFFDBEAFE)),
+                                border = BorderStroke(1.dp, Color(0xFFBFDBFE)),
                                 modifier = Modifier
                                     .padding(end = 12.dp)
                                     .clip(RoundedCornerShape(999.dp))
@@ -293,9 +317,9 @@ fun SavingsScreen(
                             ) {
                                 Text(
                                     text = actionLabel,
-                                    color = pillInk,
+                                    color = SavingsPrimaryBlue,
                                     fontWeight = FontWeight.SemiBold,
-                                    fontSize = 13.sp,
+                                    fontSize = 12.5.sp,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                                 )
                             }
@@ -304,7 +328,7 @@ fun SavingsScreen(
                             containerColor = Color.White,
                         ),
                     )
-                    HorizontalDivider(thickness = 1.dp, color = SavingsCardBorder)
+                    HorizontalDivider(thickness = 0.8.dp, color = SavingsCardBorder)
                 }
             },
             content = savingsBody,
@@ -331,7 +355,7 @@ fun SavingsScreen(
             accounts = uiState.accounts,
             onDismiss = { viewModel.showDepositGoalDialog(null, false) },
             onConfirm = { sourceId, amount ->
-                viewModel.depositToGoal(uiState.selectedGoalForDeposit!!.id, sourceId, amount)
+                viewModel.initiateDepositGoal(uiState.selectedGoalForDeposit!!, sourceId, amount)
             },
             isSubmitting = uiState.isSubmitting,
         )
@@ -358,7 +382,7 @@ fun SavingsScreen(
             accounts = uiState.accounts,
             onDismiss = { viewModel.showOpenDepositDialog(false) },
             onConfirm = { sourceId, principal, termMonths, rollover ->
-                viewModel.openTermDeposit(sourceId, principal, termMonths, rollover)
+                viewModel.initiateOpenTermDeposit(sourceId, principal, termMonths, rollover)
             },
             isSubmitting = uiState.isSubmitting,
         )
@@ -377,6 +401,41 @@ fun SavingsScreen(
             isSubmitting = uiState.isSubmitting,
         )
     }
+
+    // Unified Smart OTP / QĐ 2345 Auth Sheet
+    if (uiState.showOtpDialog || uiState.showFaceDialog) {
+        com.mebanking.app.ui.common.TransactionAuthSheet(
+            transactionTitle = uiState.pendingAuthTitle,
+            amount = uiState.pendingAuthAmount,
+            requiresBiometricFirst = uiState.showFaceDialog,
+            simulatedOtpCode = uiState.simulatedOtpCode,
+            isVerifying = uiState.isVerifyingOtp || uiState.isVerifyingFace || uiState.isSubmitting,
+            errorMessage = uiState.otpErrorMessage ?: uiState.faceErrorMessage,
+            reasonText = uiState.faceReasonMessage,
+            onResendOtp = viewModel::onResendOtp,
+            onVerifyPinOrOtp = viewModel::onVerifyOtp,
+            onVerifyBiometricAndPin = viewModel::onVerifyFaceWithPin,
+            onDismiss = {
+                viewModel.dismissOtpDialog()
+                viewModel.dismissFaceDialog()
+            },
+        )
+    }
+
+    // Unified E-Slip Receipt Dialog
+    uiState.completedReceipt?.let { receipt ->
+        com.mebanking.app.ui.common.ReceiptDialog(
+            receipt = receipt,
+            onDismiss = viewModel::dismissReceipt,
+            onSaveTemplate = viewModel::saveTemplateFromReceipt,
+            onNewTransaction = viewModel::dismissReceipt,
+            onGoHome = {
+                viewModel.dismissReceipt()
+                onGoHome()
+            },
+            saveTemplateLabel = "Lưu danh mục",
+        )
+    }
 }
 
 @Composable
@@ -392,9 +451,9 @@ private fun SavingsSummaryBanner(
     val bannerBrush = if (isDark) {
         Brush.linearGradient(
             listOf(
-                CosmicCardSolid,
-                NebulaCelestialBlue.copy(alpha = 0.82f),
-                NebulaDustyViolet.copy(alpha = 0.65f),
+                Color(0xFF0A142D),
+                Color(0xFF15295E),
+                Color(0xFF1E3A8A),
             ),
         )
     } else {
@@ -405,7 +464,7 @@ private fun SavingsSummaryBanner(
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = Color.Transparent,
-        border = if (isDark) BorderStroke(1.dp, ChampagneRose.copy(alpha = 0.42f)) else null,
+        border = if (isDark) BorderStroke(1.dp, HairlineBorderSelected) else null,
         shadowElevation = if (isDark) 0.dp else 4.dp,
         modifier = modifier.fillMaxWidth(),
     ) {
@@ -473,12 +532,15 @@ private fun SavingsSummaryBanner(
 
                     Surface(
                         shape = RoundedCornerShape(999.dp),
-                        color = if (isDark) ChampagneRose.copy(alpha = 0.18f) else SavingsGold.copy(alpha = 0.15f),
-                        border = BorderStroke(1.dp, if (isDark) ChampagneRose else SavingsGold),
+                        color = if (isDark) IncomeEmerald.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.14f),
+                        border = BorderStroke(
+                            1.dp,
+                            if (isDark) IncomeEmerald.copy(alpha = 0.50f) else Color(0xFF7DD3FC).copy(alpha = 0.55f),
+                        ),
                     ) {
                         Text(
-                            text = "Lãi suất tới 6.5%",
-                            color = if (isDark) ChampagneMetallicStart else SavingsGoldText,
+                            text = "Lãi suất tới 6.8%",
+                            color = if (isDark) Color(0xFF6EE7B7) else Color(0xFFE0F2FE),
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 11.sp,
                             style = TextStyle(fontFeatureSettings = "tnum"),
@@ -572,7 +634,9 @@ private fun SavingsSegmentedControl(
                         .clip(RoundedCornerShape(12.dp))
                         .then(
                             when {
-                                isDark && isSelected -> Modifier.background(ChampagneMetallicGradient)
+                                isDark && isSelected -> Modifier.background(
+                                    Brush.horizontalGradient(listOf(Color(0xFF1D4ED8), Color(0xFF0284C7))),
+                                )
                                 !isDark && isSelected -> Modifier.background(Color.White)
                                 else -> Modifier
                             },
@@ -590,7 +654,7 @@ private fun SavingsSegmentedControl(
                             imageVector = icon,
                             contentDescription = null,
                             tint = when {
-                                isDark && isSelected -> TextOnChampagne
+                                isDark && isSelected -> Color.White
                                 isDark -> TextSecondaryDark
                                 isSelected -> SavingsPrimaryBlue
                                 else -> Color(0xFF64748B)
@@ -603,7 +667,7 @@ private fun SavingsSegmentedControl(
                             fontSize = 13.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                             color = when {
-                                isDark && isSelected -> TextOnChampagne
+                                isDark && isSelected -> Color.White
                                 isDark -> TextSecondaryDark
                                 isSelected -> SavingsMidnightNavy
                                 else -> Color(0xFF64748B)
@@ -646,7 +710,7 @@ private fun GoalSavingsTabContent(
                     Icon(
                         imageVector = MEBankingIcons.Savings,
                         contentDescription = null,
-                        tint = if (isDark) ChampagneRose else SavingsPrimaryBlue,
+                        tint = if (isDark) PlatinumIce else SavingsPrimaryBlue,
                         modifier = Modifier.size(34.dp),
                     )
                 }
@@ -713,12 +777,12 @@ private fun SavingsGoalCard(
     val primaryInk = if (isDark) TextPrimaryDark else SavingsMidnightNavy
     val secondaryInk = if (isDark) TextSecondaryDark else Color(0xFF64748B)
     val tintBg = if (isDark) CosmicControlBg.copy(alpha = 0.75f) else SavingsSoftBlueBg
-    val tintInk = if (isDark) ChampagneRose else SavingsPrimaryBlue
+    val tintInk = if (isDark) PlatinumIce else SavingsPrimaryBlue
     val isNearCompletion = goal.isCompleted || goal.progressPercent >= 0.82f
     val progressBarColor = if (isNearCompletion) {
         if (isDark) CosmicEmeraldText else SavingsEmerald
     } else {
-        if (isDark) ChampagneRose else SavingsPrimaryBlue
+        if (isDark) SapphireGlow else SavingsPrimaryBlue
     }
     val progressTrackColor = if (isDark) CosmicControlBg else Color(0xFFE2E8F0)
 
@@ -785,16 +849,25 @@ private fun SavingsGoalCard(
                         color = if (goal.isCompleted) {
                             if (isDark) CosmicEmeraldBg else Color(0xFFECFDF5)
                         } else if (isDark) {
-                            ChampagneRose.copy(alpha = 0.18f)
+                            CosmicControlBg
                         } else {
                             tintBg
                         },
-                        border = if (isDark) BorderStroke(0.8.dp, if (goal.isCompleted) CosmicEmeraldText.copy(alpha = 0.4f) else CosmicBorderSubtle) else null,
+                        border = if (isDark) {
+                            BorderStroke(
+                                0.8.dp,
+                                if (goal.isCompleted) CosmicEmeraldText.copy(alpha = 0.4f) else SapphireGlow.copy(alpha = 0.30f),
+                            )
+                        } else {
+                            null
+                        },
                     ) {
                         Text(
                             text = if (goal.isCompleted) "Hoàn thành" else "$percentInt%",
                             color = if (goal.isCompleted) {
                                 if (isDark) CosmicEmeraldText else SavingsEmerald
+                            } else if (isDark) {
+                                IceMist
                             } else {
                                 tintInk
                             },
@@ -852,15 +925,39 @@ private fun SavingsGoalCard(
             Spacer(Modifier.height(14.dp))
 
             // 8dp Progress Bar
-            LinearProgressIndicator(
-                progress = { goal.progressPercent },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(8.dp)
-                    .clip(RoundedCornerShape(4.dp)),
-                color = progressBarColor,
-                trackColor = progressTrackColor,
-            )
+            if (isDark) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(progressTrackColor),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(goal.progressPercent.coerceIn(0f, 1f))
+                            .height(8.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(
+                                if (isNearCompletion) {
+                                    Brush.horizontalGradient(listOf(Color(0xFF10B981), IncomeEmerald))
+                                } else {
+                                    UniverseProgressGradient
+                                },
+                            ),
+                    )
+                }
+            } else {
+                LinearProgressIndicator(
+                    progress = { goal.progressPercent },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(4.dp)),
+                    color = progressBarColor,
+                    trackColor = progressTrackColor,
+                )
+            }
 
             Spacer(Modifier.height(12.dp))
 
@@ -985,7 +1082,7 @@ private fun TermDepositTabContent(
                     Icon(
                         imageVector = MEBankingIcons.Landmark,
                         contentDescription = null,
-                        tint = if (isDark) ChampagneRose else SavingsPrimaryBlue,
+                        tint = if (isDark) PlatinumIce else SavingsPrimaryBlue,
                         modifier = Modifier.size(34.dp),
                     )
                 }
@@ -997,10 +1094,12 @@ private fun TermDepositTabContent(
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Mở sổ tiết kiệm online nhận lãi suất tới 6.5%/năm chỉ từ 1.000.000 ₫!",
+                    "Mở sổ tiết kiệm online nhận lãi suất tới 6.8%/năm chỉ từ 1.000.000 ₫!",
                     style = MaterialTheme.typography.bodySmall,
                     color = if (isDark) TextSecondaryDark else Color(0xFF64748B),
                 )
+                Spacer(Modifier.height(16.dp))
+                SavingsInterestRateTableCard(isDark = isDark)
                 Spacer(Modifier.height(16.dp))
                 Button(
                     onClick = onOpenNewClick,
@@ -1019,6 +1118,12 @@ private fun TermDepositTabContent(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            item(key = "rate-table") {
+                SavingsInterestRateTableCard(
+                    isDark = isDark,
+                    onOpenNewClick = onOpenNewClick,
+                )
+            }
             items(deposits, key = { it.id }) { deposit ->
                 TermDepositCard(
                     deposit = deposit,
@@ -1026,6 +1131,112 @@ private fun TermDepositTabContent(
                     isDark = isDark,
                     onSettleClick = { onSettleClick(deposit) },
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SavingsInterestRateTableCard(
+    isDark: Boolean,
+    onOpenNewClick: (() -> Unit)? = null,
+) {
+    val rates = remember {
+        listOf(
+            Triple(1, "4.0%", false),
+            Triple(3, "4.6%", false),
+            Triple(6, "5.6%", false),
+            Triple(12, "6.5%", false),
+            Triple(18, "6.8%", true),
+        )
+    }
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = if (isDark) CosmicCardSurface else Color.White,
+        border = BorderStroke(1.dp, if (isDark) CosmicBorderSubtle else SavingsCardBorder),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column {
+                    Text(
+                        text = "Bảng lãi suất Tiết kiệm Online",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.5.sp,
+                        color = if (isDark) TextPrimaryDark else SavingsMidnightNavy,
+                    )
+                    Text(
+                        text = "Cộng thêm lãi suất ưu đãi • Tái tục linh hoạt",
+                        fontSize = 11.sp,
+                        color = if (isDark) TextSecondaryDark else Color(0xFF64748B),
+                    )
+                }
+                if (onOpenNewClick != null) {
+                    TextButton(onClick = onOpenNewClick) {
+                        Text(
+                            text = "+ Mở sổ",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.5.sp,
+                            color = if (isDark) ChampagneRose else SavingsPrimaryBlue,
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                rates.forEach { (months, rateLabel, isTop) ->
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = when {
+                            isDark && isTop -> ChampagneRose.copy(alpha = 0.16f)
+                            isDark -> CosmicControlBg
+                            isTop -> SavingsSoftBlueBg
+                            else -> Color(0xFFF8FAFC)
+                        },
+                        border = BorderStroke(
+                            width = if (isTop) 1.2.dp else 0.8.dp,
+                            color = when {
+                                isDark && isTop -> ChampagneRose.copy(alpha = 0.7f)
+                                isDark -> CosmicBorderSubtle
+                                isTop -> SavingsPrimaryBlue.copy(alpha = 0.55f)
+                                else -> SavingsCardBorder
+                            },
+                        ),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 2.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(
+                                text = "${months}T",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isDark) TextSecondaryDark else Color(0xFF475569),
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = rateLabel,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = when {
+                                    isDark && isTop -> ChampagneMetallicStart
+                                    isDark -> CosmicEmeraldText
+                                    isTop -> SavingsPrimaryBlue
+                                    else -> SavingsMidnightNavy
+                                },
+                                style = TextStyle(fontFeatureSettings = "tnum"),
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -1048,7 +1259,7 @@ private fun TermDepositCard(
     val primaryInk = if (isDark) TextPrimaryDark else SavingsMidnightNavy
     val secondaryInk = if (isDark) TextSecondaryDark else Color(0xFF64748B)
     val tintBg = if (isDark) CosmicControlBg.copy(alpha = 0.75f) else SavingsSoftBlueBg
-    val tintInk = if (isDark) ChampagneRose else SavingsPrimaryBlue
+    val tintInk = if (isDark) PlatinumIce else SavingsPrimaryBlue
 
     Surface(
         shape = RoundedCornerShape(18.dp),
@@ -1092,16 +1303,23 @@ private fun TermDepositCard(
                 Surface(
                     shape = RoundedCornerShape(999.dp),
                     color = if (isActive) {
-                        if (isDark) ChampagneRose.copy(alpha = 0.18f) else Color(0xFFFEF3C7)
+                        if (isDark) CosmicEmeraldBg else Color(0xFFFEF3C7)
                     } else {
                         if (isDark) CosmicControlBg else Color(0xFFF1F5F9)
                     },
-                    border = if (isDark) BorderStroke(0.8.dp, CosmicBorderSubtle) else null,
+                    border = if (isDark) {
+                        BorderStroke(
+                            0.8.dp,
+                            if (isActive) IncomeEmerald.copy(alpha = 0.45f) else CosmicBorderSubtle,
+                        )
+                    } else {
+                        null
+                    },
                 ) {
                     Text(
                         text = if (isActive) "Lãi ${deposit.interestRate}%/năm" else "Đã tất toán",
                         color = if (isActive) {
-                            if (isDark) CosmicAmberGold else Color(0xFFB45309)
+                            if (isDark) Color(0xFF6EE7B7) else Color(0xFFB45309)
                         } else {
                             secondaryInk
                         },
@@ -1594,12 +1812,13 @@ private fun OpenTermDepositDialog(
         3 -> 4.6
         6 -> 5.6
         12 -> 6.5
+        18 -> 6.8
         else -> 5.0
     }
     val estimatedInterest = (principal * (rate / 100.0) * (selectedTermMonths / 12.0)).toLong()
     val totalPayout = principal + estimatedInterest
 
-    val termRates = listOf(1 to 4.0, 3 to 4.6, 6 to 5.6, 12 to 6.5)
+    val termRates = listOf(1 to 4.0, 3 to 4.6, 6 to 5.6, 12 to 6.5, 18 to 6.8)
     val textFieldColors = if (isDark) cosmicOutlinedTextFieldColors() else OutlinedTextFieldDefaults.colors()
 
     AlertDialog(
@@ -1649,42 +1868,51 @@ private fun OpenTermDepositDialog(
                 )
 
                 Text("Chọn kỳ hạn gửi:", style = MaterialTheme.typography.labelSmall)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    termRates.forEach { (months, r) ->
-                        val selected = selectedTermMonths == months
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = when {
-                                isDark && selected -> ChampagneRose.copy(alpha = 0.20f)
-                                isDark -> CosmicControlBg
-                                selected -> MaterialTheme.colorScheme.primaryContainer
-                                else -> MaterialTheme.colorScheme.surfaceVariant
-                            },
-                            border = if (isDark) BorderStroke(1.dp, if (selected) ChampagneRose else CosmicBorderSubtle) else null,
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable { selectedTermMonths = months },
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    termRates.chunked(3).forEach { rowRates ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Column(
-                                modifier = Modifier.padding(vertical = 8.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                Text(
-                                    "$months tháng",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 12.sp,
-                                    color = if (isDark) TextPrimaryDark else SavingsMidnightNavy,
-                                )
-                                Text(
-                                    "$r%/năm",
-                                    color = if (isDark) ChampagneRose else SavingsPrimaryBlue,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    style = TextStyle(fontFeatureSettings = "tnum"),
-                                )
+                            rowRates.forEach { (months, r) ->
+                                val selected = selectedTermMonths == months
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = when {
+                                        isDark && selected -> ChampagneRose.copy(alpha = 0.20f)
+                                        isDark -> CosmicControlBg
+                                        selected -> MaterialTheme.colorScheme.primaryContainer
+                                        else -> MaterialTheme.colorScheme.surfaceVariant
+                                    },
+                                    border = if (isDark) BorderStroke(1.dp, if (selected) ChampagneRose else CosmicBorderSubtle) else null,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clickable { selectedTermMonths = months },
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(vertical = 8.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                    ) {
+                                        Text(
+                                            "$months tháng",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 12.sp,
+                                            color = if (isDark) TextPrimaryDark else SavingsMidnightNavy,
+                                        )
+                                        Text(
+                                            "$r%/năm",
+                                            color = if (isDark) ChampagneRose else SavingsPrimaryBlue,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            style = TextStyle(fontFeatureSettings = "tnum"),
+                                        )
+                                    }
+                                }
+                            }
+                            if (rowRates.size < 3) {
+                                repeat(3 - rowRates.size) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
                             }
                         }
                     }

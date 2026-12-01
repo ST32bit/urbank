@@ -1,6 +1,10 @@
 package com.mebanking.app.ui.officer
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -38,13 +42,32 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.sp
-import com.mebanking.app.ui.theme.ForestDark
-import com.mebanking.app.ui.theme.ForestPrimary
-import com.mebanking.app.ui.theme.MintNeon
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mebanking.app.ui.profile.AvatarManager
+import com.mebanking.app.ui.theme.CosmicActionBlue
+import com.mebanking.app.ui.theme.CosmicCardSolid
+import com.mebanking.app.ui.theme.CosmicEmeraldText
+import com.mebanking.app.ui.theme.CosmicNebulaBackground
+import com.mebanking.app.ui.theme.IceMist
+import com.mebanking.app.ui.theme.SpaceNavyTop
+import com.mebanking.app.ui.theme.TextPrimaryDark
+import com.mebanking.app.ui.theme.rememberIsDarkTheme
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Group
+import androidx.compose.material.icons.rounded.PersonAdd
+import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.Icon
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -99,6 +122,11 @@ fun OfficerDashboardScreen(
         onCloseModifyInterestDialog = viewModel::closeModifyInterestDialog,
         onInterestRateInputChanged = viewModel::onInterestRateInputChanged,
         onSaveInterestRate = viewModel::saveInterestRate,
+        onGlobalRateChanged = viewModel::onGlobalSavingRateChanged,
+        onApplyGlobalRate = viewModel::applyGlobalSavingRate,
+        onEkycVerified = viewModel::markCustomerEkycVerified,
+        onApprovePendingAccount = viewModel::approvePendingAccount,
+        onRejectPendingAccount = viewModel::rejectPendingAccount,
         modifier = modifier,
     )
 }
@@ -129,52 +157,99 @@ fun OfficerDashboardContent(
     onInterestRateInputChanged: (String) -> Unit,
     onSaveInterestRate: () -> Unit,
     modifier: Modifier = Modifier,
+    onGlobalRateChanged: (String) -> Unit = {},
+    onApplyGlobalRate: () -> Unit = {},
+    onEkycVerified: (UserEntity) -> Unit = {},
+    onApprovePendingAccount: (Account) -> Unit = {},
+    onRejectPendingAccount: (Account) -> Unit = {},
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
+    val isDark = rememberIsDarkTheme()
 
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            text = "Cổng Giao dịch viên (Officer)",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 18.sp,
-                        )
-                        Text(
-                            text = "Quản lý hồ sơ khách hàng & lãi suất",
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                },
-                actions = {
-                    TextButton(onClick = onLogout) {
-                        Text("Đăng xuất", fontWeight = FontWeight.SemiBold)
-                    }
-                },
-            )
-        },
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-        ) {
-            PrimaryTabRow(selectedTabIndex = selectedTab) {
-                Tab(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                    text = { Text("👥 Khách hàng (${uiState.customers.size})", fontWeight = FontWeight.SemiBold) },
+    Box(modifier = modifier.fillMaxSize()) {
+        if (isDark) {
+            CosmicNebulaBackground(modifier = Modifier.fillMaxSize())
+        }
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = if (isDark) Color.Transparent else Color(0xFFF1F5F9),
+            topBar = {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = if (isDark) CosmicCardSolid else Color.White,
+                    ),
+                    title = {
+                        Column {
+                            Text(
+                                text = "Cổng Giao dịch viên (Officer)",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 18.sp,
+                                color = if (isDark) TextPrimaryDark else Color(0xFF0F172A),
+                            )
+                            Text(
+                                text = "Quản lý hồ sơ khách hàng & lãi suất",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    },
+                    actions = {
+                        TextButton(onClick = onLogout) {
+                            Text("Đăng xuất", fontWeight = FontWeight.SemiBold)
+                        }
+                    },
                 )
-                Tab(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    text = { Text("➕ Mở tài khoản", fontWeight = FontWeight.SemiBold) },
-                )
-            }
+            },
+        ) { innerPadding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+            ) {
+                PrimaryTabRow(
+                    selectedTabIndex = selectedTab,
+                    containerColor = if (isDark) CosmicCardSolid else Color.White,
+                ) {
+                    Tab(
+                        selected = selectedTab == 0,
+                        onClick = { selectedTab = 0 },
+                        text = {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Icon(Icons.Rounded.Group, null, modifier = Modifier.size(16.dp))
+                                Text("Khách hàng (${uiState.customers.size})", fontWeight = FontWeight.SemiBold)
+                            }
+                        },
+                    )
+                    Tab(
+                        selected = selectedTab == 1,
+                        onClick = { selectedTab = 1 },
+                        text = {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Icon(Icons.Rounded.PersonAdd, null, modifier = Modifier.size(16.dp))
+                                Text("Mở tài khoản", fontWeight = FontWeight.SemiBold)
+                            }
+                        },
+                    )
+                    Tab(
+                        selected = selectedTab == 2,
+                        onClick = { selectedTab = 2 },
+                        text = {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Icon(Icons.Rounded.VerifiedUser, null, modifier = Modifier.size(16.dp))
+                                Text("Duyệt (${uiState.pendingAccounts.size})", fontWeight = FontWeight.SemiBold)
+                            }
+                        },
+                    )
+                }
 
             if (uiState.errorMessage != null) {
                 Card(
@@ -220,6 +295,9 @@ fun OfficerDashboardContent(
                     onCustomerSelected = onCustomerSelected,
                     onOpenEditDialog = onOpenEditCustomerDialog,
                     onOpenInterestDialog = onOpenModifyInterestDialog,
+                    onGlobalRateChanged = onGlobalRateChanged,
+                    onApplyGlobalRate = onApplyGlobalRate,
+                    onEkycVerified = onEkycVerified,
                 )
                 1 -> CreateCustomerTab(
                     uiState = uiState,
@@ -231,8 +309,14 @@ fun OfficerDashboardContent(
                     onKycChanged = onNewKycChanged,
                     onSubmit = onCreateCustomer,
                 )
+                2 -> PendingApprovalsTab(
+                    uiState = uiState,
+                    onApprove = onApprovePendingAccount,
+                    onReject = onRejectPendingAccount,
+                )
             }
         }
+    }
     }
 
     if (uiState.showEditCustomerDialog) {
@@ -266,7 +350,37 @@ private fun CustomerListTab(
     onCustomerSelected: (UserEntity) -> Unit,
     onOpenEditDialog: () -> Unit,
     onOpenInterestDialog: (Account) -> Unit,
+    onGlobalRateChanged: (String) -> Unit = {},
+    onApplyGlobalRate: () -> Unit = {},
+    onEkycVerified: (UserEntity) -> Unit = {},
 ) {
+    val context = LocalContext.current
+    val ekycPhotos by AvatarManager.ekycPhotos.collectAsStateWithLifecycle()
+    var ekycTargetCustomer by remember { mutableStateOf<UserEntity?>(null) }
+    var livenessTargetCustomer by remember { mutableStateOf<UserEntity?>(null) }
+
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicturePreview(),
+    ) { bitmap ->
+        val target = ekycTargetCustomer
+        if (bitmap != null && target != null) {
+            AvatarManager.saveEkycPhotoBitmap(context, target.id, bitmap)
+            onEkycVerified(target)
+        }
+        ekycTargetCustomer = null
+    }
+
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        val target = ekycTargetCustomer
+        if (uri != null && target != null) {
+            AvatarManager.saveEkycPhotoUri(context, target.id, uri)
+            onEkycVerified(target)
+        }
+        ekycTargetCustomer = null
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -281,7 +395,7 @@ private fun CustomerListTab(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Brush.linearGradient(listOf(ForestPrimary, ForestDark)))
+                    .background(Brush.linearGradient(listOf(SpaceNavyTop, CosmicActionBlue)))
                     .padding(16.dp),
             ) {
                 Row(
@@ -290,19 +404,51 @@ private fun CustomerListTab(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column {
-                        Text("Tổng khách hàng", color = MintNeon, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        Text("Tổng khách hàng", color = IceMist, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                         Text("${uiState.customers.size}", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
                     }
                     Column(horizontalAlignment = Alignment.End) {
                         Text("Đã xác thực eKYC", color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp)
                         val verifiedCount = uiState.customers.count { it.kycVerified }
-                        Text("$verifiedCount / ${uiState.customers.size} hồ sơ", color = MintNeon, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text("$verifiedCount / ${uiState.customers.size} hồ sơ", color = CosmicEmeraldText, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // Profitable Rates Policy Card (syncs across all customer Saving accounts)
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlinedTextField(
+                    value = uiState.globalSavingRateInput,
+                    onValueChange = onGlobalRateChanged,
+                    label = { Text("Lãi suất Tiết kiệm (%/năm)", fontSize = 11.sp) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.weight(1f),
+                )
+                Button(
+                    onClick = onApplyGlobalRate,
+                    enabled = !uiState.isSubmitting,
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    Text("Đồng bộ", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
 
         OutlinedTextField(
             value = uiState.searchQuery,
@@ -332,7 +478,7 @@ private fun CustomerListTab(
                         ),
                         border = BorderStroke(
                             width = if (isSelected) 1.5.dp else 1.dp,
-                            color = if (isSelected) ForestPrimary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
                         ),
                         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
                         modifier = Modifier.fillMaxWidth(),
@@ -352,13 +498,13 @@ private fun CustomerListTab(
                                         modifier = Modifier
                                             .size(38.dp)
                                             .clip(CircleShape)
-                                            .background(ForestPrimary.copy(alpha = 0.14f)),
+                                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Text(
                                             text = customer.fullName.firstOrNull()?.uppercase() ?: "K",
                                             fontWeight = FontWeight.Bold,
-                                            color = ForestPrimary,
+                                            color = MaterialTheme.colorScheme.primary,
                                         )
                                     }
                                     Column {
@@ -378,13 +524,24 @@ private fun CustomerListTab(
                                     shape = RoundedCornerShape(8.dp),
                                     color = if (customer.kycVerified) Color(0xFFDCFCE7) else Color(0xFFFEE2E2),
                                 ) {
-                                    Text(
-                                        text = if (customer.kycVerified) "✓ eKYC Đạt" else "⚠ Chưa eKYC",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (customer.kycVerified) Color(0xFF047857) else Color(0xFFDC2626),
-                                        fontWeight = FontWeight.Bold,
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    )
+                                    ) {
+                                        Icon(
+                                            imageVector = if (customer.kycVerified) Icons.Rounded.VerifiedUser else Icons.Rounded.Warning,
+                                            contentDescription = null,
+                                            tint = if (customer.kycVerified) Color(0xFF047857) else Color(0xFFDC2626),
+                                            modifier = Modifier.size(13.dp),
+                                        )
+                                        Text(
+                                            text = if (customer.kycVerified) "eKYC Đạt" else "Chưa eKYC",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (customer.kycVerified) Color(0xFF047857) else Color(0xFFDC2626),
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                    }
                                 }
                             }
                             Spacer(modifier = Modifier.height(6.dp))
@@ -409,8 +566,37 @@ private fun CustomerListTab(
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Bold,
                                     )
-                                    OutlinedButton(onClick = onOpenEditDialog) {
-                                        Text("Sửa hồ sơ")
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlinedButton(onClick = { ekycTargetCustomer = customer }) {
+                                            Text("Ảnh eKYC", fontSize = 12.sp)
+                                        }
+                                        OutlinedButton(onClick = onOpenEditDialog) {
+                                            Text("Sửa hồ sơ", fontSize = 12.sp)
+                                        }
+                                    }
+                                }
+                                LaunchedEffect(customer.id) {
+                                    AvatarManager.loadEkycPhoto(context, customer.id)
+                                }
+                                ekycPhotos[customer.id]?.let { bmp ->
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Image(
+                                            bitmap = bmp.asImageBitmap(),
+                                            contentDescription = "Ảnh eKYC",
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier
+                                                .size(36.dp)
+                                                .clip(CircleShape),
+                                        )
+                                        Text(
+                                            text = "Đã lưu dữ liệu khuôn mặt gốc eKYC",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = Color(0xFF059669),
+                                        )
                                     }
                                 }
 
@@ -457,6 +643,70 @@ private fun CustomerListTab(
                 }
             }
         }
+    }
+
+    ekycTargetCustomer?.let { target ->
+        val isDarkDialog = rememberIsDarkTheme()
+        AlertDialog(
+            onDismissRequest = { ekycTargetCustomer = null },
+            containerColor = if (isDarkDialog) CosmicCardSolid else Color.White,
+            titleContentColor = if (isDarkDialog) Color.White else Color(0xFF0F172A),
+            textContentColor = if (isDarkDialog) Color(0xFFCBD5E1) else Color(0xFF475569),
+            shape = RoundedCornerShape(22.dp),
+            title = { Text("Đăng ký sinh trắc học eKYC", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Quét khuôn mặt Liveness 3D (QĐ 2345), chụp ảnh trực tiếp hoặc chọn ảnh từ thư viện để hoàn tất eKYC cho ${target.fullName}.")
+                    Button(
+                        onClick = {
+                            livenessTargetCustomer = target
+                            ekycTargetCustomer = null
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                            containerColor = if (isDarkDialog) CosmicActionBlue else Color(0xFF1E3A8A),
+                            contentColor = Color.White,
+                        ),
+                    ) {
+                        Text("Quét khuôn mặt Liveness 3D (CameraX)")
+                    }
+                }
+            },
+            confirmButton = {
+                OutlinedButton(
+                    onClick = { cameraLauncher.launch(null) },
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    Text("Chụp Camera")
+                }
+            },
+            dismissButton = {
+                OutlinedButton(
+                    onClick = {
+                        photoPickerLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                        )
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    Text("Chọn từ thư viện")
+                }
+            },
+        )
+    }
+
+    livenessTargetCustomer?.let { target ->
+        com.mebanking.app.ui.common.FaceLivenessScannerSheet(
+            title = "eKYC Khách hàng: ${target.fullName}",
+            subtitle = "Nhân viên ngân hàng hỗ trợ quét khuôn mặt Liveness 3D chuẩn QĐ 2345/QĐ-NHNN cho tài khoản @${target.username}.",
+            onAuthenticated = {
+                com.mebanking.app.domain.service.SecurityGatekeeper.markEkycVerified()
+                onEkycVerified(target)
+                livenessTargetCustomer = null
+            },
+            onDismiss = { livenessTargetCustomer = null },
+        )
     }
 }
 
@@ -588,9 +838,14 @@ private fun EditCustomerDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val isDarkDialog = rememberIsDarkTheme()
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Cập nhật thông tin khách hàng") },
+        containerColor = if (isDarkDialog) CosmicCardSolid else Color.White,
+        titleContentColor = if (isDarkDialog) Color.White else Color(0xFF0F172A),
+        textContentColor = if (isDarkDialog) Color(0xFFCBD5E1) else Color(0xFF475569),
+        shape = RoundedCornerShape(22.dp),
+        title = { Text("Cập nhật thông tin khách hàng", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
@@ -599,6 +854,7 @@ private fun EditCustomerDialog(
                     label = { Text("Họ và tên") },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
                 )
                 OutlinedTextField(
                     value = uiState.editEmail,
@@ -606,6 +862,7 @@ private fun EditCustomerDialog(
                     label = { Text("Email") },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
                 )
                 OutlinedTextField(
                     value = uiState.editPhone,
@@ -613,6 +870,7 @@ private fun EditCustomerDialog(
                     label = { Text("Số điện thoại") },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(
@@ -624,7 +882,15 @@ private fun EditCustomerDialog(
             }
         },
         confirmButton = {
-            Button(onClick = onConfirm, enabled = !uiState.isSubmitting) {
+            Button(
+                onClick = onConfirm,
+                enabled = !uiState.isSubmitting,
+                shape = RoundedCornerShape(12.dp),
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                    containerColor = if (isDarkDialog) CosmicActionBlue else Color(0xFF1E3A8A),
+                    contentColor = Color.White,
+                ),
+            ) {
                 Text("Lưu thay đổi")
             }
         },
@@ -645,9 +911,14 @@ private fun ModifyInterestDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val isDarkDialog = rememberIsDarkTheme()
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Điều chỉnh lãi suất tiết kiệm") },
+        containerColor = if (isDarkDialog) CosmicCardSolid else Color.White,
+        titleContentColor = if (isDarkDialog) Color.White else Color(0xFF0F172A),
+        textContentColor = if (isDarkDialog) Color(0xFFCBD5E1) else Color(0xFF475569),
+        shape = RoundedCornerShape(22.dp),
+        title = { Text("Điều chỉnh lãi suất tiết kiệm", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
@@ -665,13 +936,22 @@ private fun ModifyInterestDialog(
                     label = { Text("Lãi suất mới (%/năm)") },
                     placeholder = { Text("Ví dụ: 6.5") },
                     singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
         },
         confirmButton = {
-            Button(onClick = onConfirm, enabled = !isSubmitting) {
+            Button(
+                onClick = onConfirm,
+                enabled = !isSubmitting,
+                shape = RoundedCornerShape(12.dp),
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                    containerColor = if (isDarkDialog) CosmicActionBlue else Color(0xFF1E3A8A),
+                    contentColor = Color.White,
+                ),
+            ) {
                 Text("Cập nhật")
             }
         },
@@ -681,4 +961,106 @@ private fun ModifyInterestDialog(
             }
         },
     )
+}
+
+@Composable
+private fun PendingApprovalsTab(
+    uiState: OfficerUiState,
+    onApprove: (Account) -> Unit,
+    onReject: (Account) -> Unit,
+) {
+    val context = LocalContext.current
+    val ekycPhotos by AvatarManager.ekycPhotos.collectAsStateWithLifecycle()
+
+    if (uiState.pendingAccounts.isEmpty()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(24.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "Hiện không có hồ sơ mở tài khoản & eKYC nào đang chờ duyệt.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        return
+    }
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        items(uiState.pendingAccounts, key = { it.id }) { pending ->
+            val owner = uiState.customers.firstOrNull { it.id == pending.userId }
+            LaunchedEffect(pending.userId) {
+                AvatarManager.loadEkycPhoto(context, pending.userId)
+            }
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = owner?.fullName ?: "Khách hàng #${pending.userId}",
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            Text(
+                                text = "${pending.accountType.label()} • ${pending.accountNumber}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Text(
+                                text = "Số tiền: ${CurrencyFormatter.formatVnd(pending.balance)}",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                        ekycPhotos[pending.userId]?.let { bmp ->
+                            Image(
+                                bitmap = bmp.asImageBitmap(),
+                                contentDescription = "Ảnh eKYC",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape),
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Button(
+                            onClick = { onApprove(pending) },
+                            enabled = !uiState.isSubmitting,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Phê duyệt", fontWeight = FontWeight.Bold)
+                        }
+                        OutlinedButton(
+                            onClick = { onReject(pending) },
+                            enabled = !uiState.isSubmitting,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Từ chối", color = Color(0xFFDC2626))
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

@@ -7,6 +7,8 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.WindowCompat
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
@@ -41,6 +43,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -75,6 +79,9 @@ import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Face
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.ShoppingBag
 import androidx.compose.material.icons.rounded.SmartToy
@@ -82,11 +89,13 @@ import androidx.compose.material.icons.rounded.SouthWest
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -97,11 +106,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -162,13 +175,20 @@ import com.mebanking.app.domain.util.CurrencyFormatter
 import com.mebanking.app.domain.util.VietQrPayload
 import com.mebanking.app.ui.common.QrScannerDialog
 import com.mebanking.app.ui.profile.AvatarManager
+import com.mebanking.app.ui.theme.CosmicBorderSubtle
+import com.mebanking.app.ui.theme.CosmicCardSolid
 import com.mebanking.app.ui.theme.CosmicCardSurface
 import com.mebanking.app.ui.theme.CosmicControlBg
-import com.mebanking.app.ui.theme.CosmicViolet
 import com.mebanking.app.ui.theme.HairlineBorder
+import com.mebanking.app.ui.theme.IceMist
 import com.mebanking.app.ui.theme.MEDesignTokens
 import com.mebanking.app.ui.theme.MEbankingTheme
+import com.mebanking.app.ui.theme.NebulaSapphire
+import com.mebanking.app.ui.theme.PlatinumIce
+import com.mebanking.app.ui.theme.SapphireGlow
 import com.mebanking.app.ui.theme.StellarAmber
+import com.mebanking.app.ui.theme.StellarCyan
+import com.mebanking.app.ui.theme.TextSecondaryDark
 import com.mebanking.app.ui.theme.ThemeManager
 import com.mebanking.app.ui.theme.ThemeMode
 import java.util.Calendar
@@ -242,6 +262,8 @@ fun HomeScreen(
         onNavigateToSecurityCenter = onNavigateToSecurityCenter,
         onNavigateToWealth = onNavigateToWealth,
         onNavigateToAccountDetail = onNavigateToAccountDetail,
+        onSubmitEkycAccountRequest = viewModel::submitEkycAccountRequest,
+        onClearAccountOpenMessage = viewModel::clearAccountOpenMessage,
         onLogout = onLogout,
         isCustomer = isCustomer,
         modifier = modifier,
@@ -281,6 +303,8 @@ fun HomeScreen(
     onNavigateToSecurityCenter: () -> Unit = {},
     onNavigateToWealth: () -> Unit = {},
     onNavigateToAccountDetail: (Long) -> Unit = {},
+    onSubmitEkycAccountRequest: (com.mebanking.app.domain.model.AccountType, Long, Boolean) -> Unit = { _, _, _ -> },
+    onClearAccountOpenMessage: () -> Unit = {},
     onLogout: () -> Unit = {},
     isCustomer: Boolean = true,
 ) {
@@ -328,6 +352,7 @@ fun HomeScreen(
     var showAiSheet by remember { mutableStateOf(false) }
     var showSearchSheet by remember { mutableStateOf(false) }
     var showQrScanner by remember { mutableStateOf(false) }
+    var selectedRecentTx by remember { mutableStateOf<com.mebanking.app.data.local.entity.TransactionEntity?>(null) }
     var isRefreshing by remember { mutableStateOf(false) }
     LaunchedEffect(uiState.isLoading) {
         if (!uiState.isLoading) isRefreshing = false
@@ -346,7 +371,8 @@ fun HomeScreen(
                     CosmicGreetingHeader(
                         avatarBitmap = avatarBitmap,
                         isCustomer = isCustomer,
-                        hasUnreadNotifications = true,
+                        hasUnreadNotifications = uiState.unreadNotificationCount > 0,
+                        userFullName = uiState.userFullName,
                         onNavigateToQr = {
                             if (isCustomer) {
                                 showQrScanner = true
@@ -361,7 +387,8 @@ fun HomeScreen(
                     DashboardGreetingHeader(
                         avatarBitmap = avatarBitmap,
                         isCustomer = isCustomer,
-                        hasUnreadNotifications = true,
+                        hasUnreadNotifications = uiState.unreadNotificationCount > 0,
+                        userFullName = uiState.userFullName,
                         onNavigateToQr = {
                             if (isCustomer) {
                                 showQrScanner = true
@@ -401,11 +428,22 @@ fun HomeScreen(
                     .fillMaxSize()
                     .padding(innerPadding),
             ) {
+            val pullRefreshState = rememberPullToRefreshState()
             PullToRefreshBox(
                 isRefreshing = isRefreshing,
+                state = pullRefreshState,
                 onRefresh = {
                     isRefreshing = true
                     onRetry()
+                },
+                indicator = {
+                    PullToRefreshDefaults.Indicator(
+                        state = pullRefreshState,
+                        isRefreshing = isRefreshing,
+                        containerColor = if (isDark) CosmicControlBg else Color.White,
+                        color = if (isDark) StellarCyan else Color(0xFF1E3A8A),
+                        modifier = Modifier.align(Alignment.TopCenter),
+                    )
                 },
                 modifier = Modifier.fillMaxSize(),
             ) {
@@ -418,7 +456,7 @@ fun HomeScreen(
 
                     else -> AccountsContent(
                         uiState = uiState,
-                        isBlurredForPrivacy = isAppInBackground,
+                        isBlurredForPrivacy = isAppInBackground || uiState.isPrivacyModeEnabled,
                         onNavigateToBranchLocator = onNavigateToBranchLocator,
                         onNavigateToTransfer = onNavigateToTransfer,
                         onNavigateToDeposit = onNavigateToDeposit,
@@ -444,12 +482,76 @@ fun HomeScreen(
                         onNavigateToSecurityCenter = onNavigateToSecurityCenter,
                         onNavigateToWealth = onNavigateToWealth,
                         onNavigateToAccountDetail = onNavigateToAccountDetail,
+                        onSubmitEkycAccountRequest = onSubmitEkycAccountRequest,
+                        onClearAccountOpenMessage = onClearAccountOpenMessage,
+                        onRecentTransactionClick = { index ->
+                            selectedRecentTx = uiState.recentTransactions.getOrNull(index)
+                                ?: HomeSampleData.recentTransactions.getOrNull(index)?.let { sample ->
+                                    val primaryAcc = uiState.accounts.firstOrNull()
+                                    com.mebanking.app.data.local.entity.TransactionEntity(
+                                        id = index.toLong() + 1L,
+                                        fromAccountId = if (sample.isIncome) null else primaryAcc?.id?.toLongOrNull(),
+                                        toAccountId = if (sample.isIncome) primaryAcc?.id?.toLongOrNull() else null,
+                                        toAccountNo = if (sample.isIncome) primaryAcc?.iban else null,
+                                        amount = sample.amount,
+                                        type = if (sample.isIncome) {
+                                            com.mebanking.app.domain.model.TransactionType.DEPOSIT
+                                        } else {
+                                            com.mebanking.app.domain.model.TransactionType.INTERBANK_TRANSFER
+                                        },
+                                        status = com.mebanking.app.domain.model.TransactionStatus.SUCCESS,
+                                        note = sample.title,
+                                        timestamp = System.currentTimeMillis() - (index + 1) * 3_600_000L,
+                                    )
+                                }
+                        },
                         isCustomer = isCustomer,
                     )
                 }
             }
         }
     }
+    }
+
+    selectedRecentTx?.let { tx ->
+        val ownedIds = uiState.accounts.mapNotNull { it.id.toLongOrNull() }.toSet()
+        val isIncome = when (tx.type) {
+            com.mebanking.app.domain.model.TransactionType.DEPOSIT -> true
+            com.mebanking.app.domain.model.TransactionType.INTERNAL_TRANSFER ->
+                tx.toAccountId != null && tx.toAccountId in ownedIds && tx.fromAccountId !in ownedIds
+            else -> false
+        }
+        val primaryAccountNo = uiState.accounts.firstOrNull()?.iban ?: "190368889999"
+        val sourceAccount = uiState.accounts.firstOrNull { it.id.toLongOrNull() == tx.fromAccountId }
+        com.mebanking.app.ui.common.TransactionDetailBottomSheet(
+            transaction = tx,
+            fromLabel = if (isIncome) {
+                "Đối tác chuyển đến"
+            } else {
+                uiState.userFullName.ifBlank { "Phạm Minh Quân" }
+            },
+            fromAccountNumber = sourceAccount?.iban ?: if (isIncome) "Napas 24/7" else primaryAccountNo,
+            toLabel = if (isIncome) {
+                uiState.userFullName.ifBlank { "Phạm Minh Quân" }
+            } else {
+                tx.note?.takeIf { it.isNotBlank() } ?: "Người thụ hưởng"
+            },
+            toAccountNumber = tx.toAccountNo ?: if (isIncome) primaryAccountNo else "Napas 24/7",
+            isIncome = isIncome,
+            onDismiss = { selectedRecentTx = null },
+            onRetransfer = if (isCustomer) {
+                { targetAccount, amount, note ->
+                    selectedRecentTx = null
+                    onNavigateToTransferWithQr(
+                        targetAccount,
+                        amount.takeIf { it > 0L },
+                        note,
+                        null,
+                        null,
+                    )
+                }
+            } else null,
+        )
     }
 
     if (showAiSheet) {
@@ -678,7 +780,11 @@ fun DashboardGreetingHeader(
     onNavigateToNotifications: () -> Unit,
     onNavigateToProfile: () -> Unit,
     modifier: Modifier = Modifier,
+    userFullName: String = com.mebanking.app.domain.model.UserState.DEFAULT_HOLDER_NAME,
 ) {
+    val resolvedName = userFullName.trim()
+        .ifBlank { com.mebanking.app.domain.model.UserState.DEFAULT_HOLDER_NAME }
+    val avatarLetter = resolvedName.split(" ").lastOrNull()?.take(1)?.uppercase() ?: "Q"
     val greeting = remember {
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         when {
@@ -808,7 +914,7 @@ fun DashboardGreetingHeader(
                         )
                     } else {
                         Text(
-                            text = "Q",
+                            text = avatarLetter,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = champagneLight,
@@ -879,7 +985,7 @@ fun DashboardGreetingHeader(
                 }
                 Spacer(Modifier.height(3.dp))
                 Text(
-                    text = "Phạm Minh Quân",
+                    text = resolvedName,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color.White,
@@ -1080,9 +1186,13 @@ private fun AccountsContent(
     onNavigateToSecurityCenter: () -> Unit,
     onNavigateToWealth: () -> Unit,
     onNavigateToAccountDetail: (Long) -> Unit,
+    onSubmitEkycAccountRequest: (com.mebanking.app.domain.model.AccountType, Long, Boolean) -> Unit = { _, _, _ -> },
+    onClearAccountOpenMessage: () -> Unit = {},
+    onRecentTransactionClick: (Int) -> Unit = {},
     isCustomer: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    var showOpenAccountEkycDialog by remember { mutableStateOf(false) }
     val animatorsEnabled = remember { Build.VERSION.SDK_INT < Build.VERSION_CODES.O || ValueAnimator.areAnimatorsEnabled() }
     val entranceProgress = remember { Animatable(if (animatorsEnabled) 0f else 1f) }
     LaunchedEffect(Unit) {
@@ -1109,8 +1219,8 @@ private fun AccountsContent(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(108.dp)
-                            .clip(RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp))
+                            .height(130.dp)
+                            .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
                             .background(
                                 Brush.verticalGradient(
                                     listOf(MEDesignTokens.HeaderNavyMid, MEDesignTokens.HeaderNavyBottom)
@@ -1127,16 +1237,82 @@ private fun AccountsContent(
                     }
                 }
                 Box(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp)) {
-                    BalanceCardPager(
-                        uiState = uiState,
-                        isBlurredForPrivacy = isBlurredForPrivacy,
-                        onNavigateToTransfer = onNavigateToTransfer,
-                        onNavigateToDeposit = onNavigateToDeposit,
-                        onNavigateToBills = onNavigateToBills,
-                        onNavigateToMyQr = onNavigateToMyQr,
-                        onNavigateToHistory = onNavigateToHistory,
-                        onNavigateToCards = onNavigateToCards,
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        BalanceCardPager(
+                            uiState = uiState,
+                            isBlurredForPrivacy = isBlurredForPrivacy,
+                            onNavigateToTransfer = onNavigateToTransfer,
+                            onNavigateToDeposit = onNavigateToDeposit,
+                            onNavigateToBills = onNavigateToBills,
+                            onNavigateToMyQr = onNavigateToMyQr,
+                            onNavigateToHistory = onNavigateToHistory,
+                            onNavigateToAccountDetail = onNavigateToAccountDetail,
+                            onNavigateToSavings = onNavigateToSavings,
+                        )
+                        if (isCustomer) {
+                            val isDarkCard = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+                            Surface(
+                                onClick = { showOpenAccountEkycDialog = true },
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (isDarkCard) CosmicControlBg.copy(alpha = 0.72f) else Color(0xFFEFF6FF),
+                                border = BorderStroke(
+                                    0.8.dp,
+                                    if (isDarkCard) SapphireGlow.copy(alpha = 0.25f) else Color(0xFFBFDBFE),
+                                ),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = "Mở tài khoản mới + Xác thực khuôn mặt eKYC",
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (isDarkCard) IceMist else Color(0xFF1E3A8A),
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Rounded.ChevronRight,
+                                        contentDescription = null,
+                                        tint = if (isDarkCard) StellarCyan else Color(0xFF1E3A8A),
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                            uiState.pendingApprovalAccounts.forEach { pending ->
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (isDarkCard) Color(0xFF78350F).copy(alpha = 0.35f) else Color(0xFFFFFBEB),
+                                    border = BorderStroke(0.8.dp, Color(0xFFF59E0B).copy(alpha = 0.45f)),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = "${pending.accountType.name} • ${pending.accountNumber}",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (isDarkCard) Color.White else Color(0xFF78350F),
+                                        )
+                                        Text(
+                                            text = "Chờ duyệt eKYC",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFFD97706),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -1165,12 +1341,38 @@ private fun AccountsContent(
             }
             item {
                 Box(modifier = Modifier.padding(horizontal = 16.dp)) {
-                    MonthlySpendingMiniCard(onClick = onNavigateToAnalytics)
+                    val hasSeededData = uiState.recentTransactions.isNotEmpty()
+                    val displaySpent = if (hasSeededData) {
+                        uiState.monthlyExpenseVnd
+                    } else {
+                        HomeSampleData.monthlySpentAmount
+                    }
+                    val displayIncome = if (hasSeededData) {
+                        uiState.monthlyIncomeVnd
+                    } else {
+                        28_500_000L
+                    }
+                    MonthlySpendingMiniCard(
+                        spent = displaySpent,
+                        income = displayIncome,
+                        budget = uiState.monthlyBudgetVnd,
+                        isBlurred = isBlurredForPrivacy,
+                        onClick = onNavigateToAnalytics,
+                        onNavigateToSplitBill = onNavigateToSplitBill,
+                        onNavigateToSavings = onNavigateToSavings,
+                        onNavigateToScheduledTransfer = onNavigateToScheduledTransfer,
+                    )
                 }
             }
             item {
                 Box(modifier = Modifier.padding(horizontal = 16.dp)) {
-                    RecentTransactionsSection(onViewAll = onNavigateToHistory)
+                    RecentTransactionsSection(
+                        displayTransactions = uiState.recentTransactions.toRecentSamples(
+                            ownedAccountIds = uiState.accounts.mapNotNull { it.id.toLongOrNull() }.toSet(),
+                        ),
+                        onViewAll = onNavigateToHistory,
+                        onTransactionClick = onRecentTransactionClick,
+                    )
                 }
             }
             item {
@@ -1179,7 +1381,11 @@ private fun AccountsContent(
                 }
             }
             item {
-                PromoCarousel()
+                PromoCarousel(
+                    onNavigateToRewards = onNavigateToRewards,
+                    onNavigateToSavings = onNavigateToSavings,
+                    onNavigateToFxRates = onNavigateToFxRates,
+                )
             }
             item {
                 LifestyleCarouselSection(
@@ -1247,6 +1453,457 @@ private fun AccountsContent(
             }
         }
     }
+
+    if (showOpenAccountEkycDialog) {
+        OpenAccountEkycDialog(
+            onDismiss = { showOpenAccountEkycDialog = false },
+            onSubmit = { type, amount, verified ->
+                showOpenAccountEkycDialog = false
+                onSubmitEkycAccountRequest(type, amount, verified)
+            },
+        )
+    }
+
+    uiState.accountOpenMessage?.let { msg ->
+        val isDarkMsg = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+        AlertDialog(
+            onDismissRequest = onClearAccountOpenMessage,
+            containerColor = if (isDarkMsg) CosmicCardSolid else Color.White,
+            titleContentColor = if (isDarkMsg) Color.White else Color(0xFF0F172A),
+            textContentColor = if (isDarkMsg) Color(0xFFCBD5E1) else Color(0xFF475569),
+            shape = RoundedCornerShape(22.dp),
+            icon = {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(if (isDarkMsg) Color(0xFF064E3B).copy(alpha = 0.5f) else Color(0xFFECFDF5)),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.CheckCircle,
+                        contentDescription = null,
+                        tint = Color(0xFF10B981),
+                        modifier = Modifier.size(26.dp),
+                    )
+                }
+            },
+            title = { Text("Đã gửi hồ sơ eKYC", fontWeight = FontWeight.Bold, fontSize = 17.sp) },
+            text = { Text(msg, fontSize = 13.sp, lineHeight = 19.sp) },
+            confirmButton = {
+                Button(
+                    onClick = onClearAccountOpenMessage,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (isDarkMsg) NebulaSapphire else Color(0xFF1E3A8A),
+                        contentColor = Color.White,
+                    ),
+                ) {
+                    Text("Đã hiểu", fontWeight = FontWeight.SemiBold)
+                }
+            },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun OpenAccountEkycDialog(
+    onDismiss: () -> Unit,
+    onSubmit: (com.mebanking.app.domain.model.AccountType, Long, Boolean) -> Unit,
+) {
+    val context = LocalContext.current
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    var selectedType by remember { mutableStateOf(com.mebanking.app.domain.model.AccountType.SAVING) }
+    var amountInput by remember { mutableStateOf("5000000") }
+    var faceVerified by remember { mutableStateOf(false) }
+    var showLivenessSheet by remember { mutableStateOf(false) }
+
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicturePreview(),
+    ) { bitmap ->
+        if (bitmap != null) {
+            AvatarManager.saveEkycPhotoBitmap(context, 1L, bitmap)
+            faceVerified = true
+        }
+    }
+
+    val sheetBg = if (isDark) CosmicCardSolid else Color.White
+    val cardBg = if (isDark) CosmicControlBg else Color(0xFFF8FAFC)
+    val primaryInk = if (isDark) Color.White else Color(0xFF0F172A)
+    val secondaryInk = if (isDark) TextSecondaryDark else Color(0xFF64748B)
+    val accentColor = if (isDark) StellarCyan else Color(0xFF1E3A8A)
+    val borderSubtle = if (isDark) CosmicBorderSubtle else Color(0xFFE2E8F0)
+    val emerald = if (isDark) Color(0xFF34D399) else Color(0xFF059669)
+
+    val parsedAmount = amountInput.toLongOrNull() ?: 0L
+    val accountTypes = remember {
+        listOf(
+            Triple(com.mebanking.app.domain.model.AccountType.CHECKING, "Thanh toán", "Đầu số 1001 · 24/7"),
+            Triple(com.mebanking.app.domain.model.AccountType.SAVING, "Tiết kiệm", "Lãi 5.8%/năm"),
+            Triple(com.mebanking.app.domain.model.AccountType.MORTGAGE, "Thế chấp", "Lãi 8.5%/năm"),
+        )
+    }
+
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = sheetBg,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            // Header Pill + Title
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = if (isDark) CosmicControlBg else Color(0xFFEFF6FF),
+                border = BorderStroke(0.9.dp, accentColor.copy(alpha = 0.38f)),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.VerifiedUser,
+                        contentDescription = null,
+                        tint = accentColor,
+                        modifier = Modifier.size(13.dp),
+                    )
+                    Text(
+                        text = "eKYC CẤP ĐỘ 2 • QĐ 2345/QĐ-NHNN",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.4.sp,
+                        color = accentColor,
+                    )
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = "Mở tài khoản trực tuyến",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = primaryInk,
+                )
+                Text(
+                    text = "Chọn loại tài khoản, nhập hạn mức khởi tạo và xác thực khuôn mặt Liveness 3D để gửi cán bộ ngân hàng phê duyệt.",
+                    fontSize = 12.5.sp,
+                    color = secondaryInk,
+                    lineHeight = 18.sp,
+                )
+            }
+
+            // 1. Account Type Cards
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "LOẠI TÀI KHOẢN",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.6.sp,
+                    color = secondaryInk,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    accountTypes.forEach { (type, title, sub) ->
+                        val active = selectedType == type
+                        Surface(
+                            onClick = { selectedType = type },
+                            shape = RoundedCornerShape(14.dp),
+                            color = when {
+                                active && isDark -> SapphireGlow.copy(alpha = 0.24f)
+                                active -> Color(0xFFEFF6FF)
+                                else -> cardBg
+                            },
+                            border = BorderStroke(
+                                width = if (active) 1.4.dp else 0.8.dp,
+                                color = if (active) accentColor else borderSubtle,
+                            ),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 11.dp),
+                                verticalArrangement = Arrangement.spacedBy(3.dp),
+                            ) {
+                                Text(
+                                    text = title,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (active) accentColor else primaryInk,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = sub,
+                                    fontSize = 10.5.sp,
+                                    color = secondaryInk,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 2. Amount Input + Quick Chips
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = if (selectedType == com.mebanking.app.domain.model.AccountType.MORTGAGE) {
+                            "HẠN MỨC VAY ĐỀ XUẤT"
+                        } else {
+                            "SỐ DƯ KHỞI TẠO (VND)"
+                        },
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.6.sp,
+                        color = secondaryInk,
+                    )
+                    if (parsedAmount > 0L) {
+                        Text(
+                            text = CurrencyFormatter.formatVnd(parsedAmount),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = accentColor,
+                        )
+                    }
+                }
+
+                OutlinedTextField(
+                    value = amountInput,
+                    onValueChange = { amountInput = it.filter(Char::isDigit).take(12) },
+                    placeholder = { Text("Nhập số tiền (VND)", fontSize = 13.sp, color = secondaryInk) },
+                    trailingIcon = {
+                        Text(
+                            text = "VNĐ",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = accentColor,
+                            modifier = Modifier.padding(end = 12.dp),
+                        )
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
+                    ),
+                    colors = if (isDark) {
+                        com.mebanking.app.ui.theme.cosmicOutlinedTextFieldColors()
+                    } else {
+                        OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = Color(0xFFF8FAFC),
+                            unfocusedContainerColor = Color(0xFFF8FAFC),
+                            focusedBorderColor = Color(0xFF1E3A8A),
+                            unfocusedBorderColor = Color(0xFFE2E8F0),
+                            focusedTextColor = Color(0xFF0F172A),
+                            unfocusedTextColor = Color(0xFF0F172A),
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    listOf(
+                        5_000_000L to "5 triệu",
+                        20_000_000L to "20 triệu",
+                        100_000_000L to "100 triệu",
+                    ).forEach { (preset, label) ->
+                        val isPresetSelected = parsedAmount == preset
+                        Surface(
+                            onClick = { amountInput = preset.toString() },
+                            shape = RoundedCornerShape(50),
+                            color = if (isPresetSelected) accentColor.copy(alpha = 0.14f) else cardBg,
+                            border = BorderStroke(
+                                0.8.dp,
+                                if (isPresetSelected) accentColor else borderSubtle,
+                            ),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(
+                                text = label,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isPresetSelected) accentColor else secondaryInk,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(vertical = 7.dp),
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 3. eKYC Face Liveness 3D Card
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = if (faceVerified) {
+                    if (isDark) Color(0xFF064E3B).copy(alpha = 0.28f) else Color(0xFFECFDF5)
+                } else {
+                    cardBg
+                },
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = if (faceVerified) emerald.copy(alpha = 0.65f) else borderSubtle,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(
+                                    if (faceVerified) emerald.copy(alpha = 0.16f) else accentColor.copy(alpha = 0.14f),
+                                ),
+                        ) {
+                            Icon(
+                                imageVector = if (faceVerified) Icons.Rounded.CheckCircle else Icons.Rounded.Face,
+                                contentDescription = null,
+                                tint = if (faceVerified) emerald else accentColor,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (faceVerified) "Đã xác thực khuôn mặt eKYC" else "Xác thực khuôn mặt eKYC",
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (faceVerified) emerald else primaryInk,
+                            )
+                            Text(
+                                text = if (faceVerified) {
+                                    "Dữ liệu Liveness 3D hợp lệ, sẵn sàng gửi phê duyệt."
+                                } else {
+                                    "Bắt buộc quét khuôn mặt trước khi mở tài khoản mới."
+                                },
+                                fontSize = 11.5.sp,
+                                color = secondaryInk,
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = { showLivenessSheet = true },
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, accentColor.copy(alpha = 0.55f)),
+                            modifier = Modifier.weight(1.45f),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Face,
+                                contentDescription = null,
+                                tint = accentColor,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = if (faceVerified) "Quét lại Liveness 3D" else "Quét Liveness 3D",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = accentColor,
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = { cameraLauncher.launch(null) },
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, borderSubtle),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.CameraAlt,
+                                contentDescription = null,
+                                tint = secondaryInk,
+                                modifier = Modifier.size(15.dp),
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                text = "Chụp ảnh",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = primaryInk,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 4. Footer Action Buttons
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                OutlinedButton(
+                    onClick = onDismiss,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, borderSubtle),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp),
+                ) {
+                    Text("Hủy", color = secondaryInk, fontWeight = FontWeight.SemiBold)
+                }
+
+                Button(
+                    onClick = { onSubmit(selectedType, parsedAmount, faceVerified) },
+                    enabled = faceVerified && parsedAmount > 0L,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (isDark) NebulaSapphire else Color(0xFF1E3A8A),
+                        contentColor = Color.White,
+                        disabledContainerColor = if (isDark) CosmicControlBg else Color(0xFFE2E8F0),
+                        disabledContentColor = secondaryInk,
+                    ),
+                    modifier = Modifier
+                        .weight(1.6f)
+                        .height(48.dp),
+                ) {
+                    Text("Gửi hồ sơ phê duyệt", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                }
+            }
+        }
+    }
+
+    if (showLivenessSheet) {
+        com.mebanking.app.ui.common.FaceLivenessScannerSheet(
+            title = "eKYC Mở tài khoản mới",
+            subtitle = "Quét khuôn mặt Liveness 3D theo chuẩn QĐ 2345/QĐ-NHNN để hoàn tất hồ sơ.",
+            onAuthenticated = {
+                com.mebanking.app.domain.service.SecurityGatekeeper.markEkycVerified()
+                faceVerified = true
+                showLivenessSheet = false
+            },
+            onDismiss = { showLivenessSheet = false },
+        )
+    }
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -1262,9 +1919,42 @@ private fun BalanceCardPager(
     onNavigateToBills: () -> Unit,
     onNavigateToMyQr: () -> Unit,
     onNavigateToHistory: () -> Unit,
-    onNavigateToCards: () -> Unit,
+    onNavigateToAccountDetail: (Long) -> Unit,
+    onNavigateToSavings: () -> Unit,
 ) {
-    val cards = HomeSampleData.cards
+    val baseCards = HomeSampleData.cards
+    val checkingAccount = uiState.accounts.firstOrNull { it.iban.startsWith("1") }
+        ?: uiState.accounts.firstOrNull()
+    val savingAccount = uiState.accounts.firstOrNull { it.iban.startsWith("2") }
+        ?: uiState.accounts.getOrNull(1)
+    val mortgageAccount = uiState.accounts.firstOrNull { it.iban.startsWith("3") }
+        ?: uiState.accounts.getOrNull(2)
+
+    val cards = baseCards.mapIndexed { idx, sample ->
+        when (idx) {
+            0 -> if (checkingAccount != null) {
+                sample.copy(
+                    accountNumber = checkingAccount.iban.chunked(4).joinToString(" "),
+                    balanceOverride = checkingAccount.balance,
+                )
+            } else sample
+            1 -> if (savingAccount != null) {
+                sample.copy(
+                    accountNumber = savingAccount.iban.chunked(4).joinToString(" "),
+                    balanceOverride = savingAccount.balance + uiState.savingsExtraVnd,
+                )
+            } else sample.copy(
+                balanceOverride = (sample.balanceOverride ?: 0L) + uiState.savingsExtraVnd,
+            )
+            2 -> if (mortgageAccount != null) {
+                sample.copy(
+                    accountNumber = mortgageAccount.iban.chunked(4).joinToString(" "),
+                    balanceOverride = if (mortgageAccount.balance > 0L) mortgageAccount.balance else 500_000_000L,
+                )
+            } else sample
+            else -> sample
+        }
+    }
     val pagerState = rememberPagerState(pageCount = { cards.size })
 
     Column(
@@ -1287,7 +1977,15 @@ private fun BalanceCardPager(
                 onNavigateToDeposit = onNavigateToDeposit,
                 onNavigateToBills = onNavigateToBills,
                 onNavigateToMyQr = onNavigateToMyQr,
-                onNavigateToDetail = if (page == 0) onNavigateToHistory else onNavigateToCards,
+                onNavigateToDetail = when (page) {
+                    0 -> onNavigateToHistory
+                    1 -> {
+                        { savingAccount?.id?.toLongOrNull()?.let(onNavigateToAccountDetail) ?: onNavigateToSavings() }
+                    }
+                    else -> {
+                        { mortgageAccount?.id?.toLongOrNull()?.let(onNavigateToAccountDetail) ?: Unit }
+                    }
+                },
             )
         }
 
@@ -1349,166 +2047,299 @@ private fun HeroAccountCard(
     val displayedBalance = (balance.toDouble() * countProgress.value.toDouble()).toLong()
 
     Card(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (isDark) CosmicCardSurface else MaterialTheme.colorScheme.surface,
+            containerColor = if (isDark) CosmicCardSurface else Color.White,
         ),
         border = bankingCardBorder(isDark),
         modifier = Modifier
             .fillMaxWidth()
-            .bankingCardShadow(RoundedCornerShape(20.dp), isDark),
+            .bankingCardShadow(RoundedCornerShape(22.dp), isDark),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            // Top Section: Account Info, Copy, History/Card Detail CTA & Large Balance + Eye Toggle
-            Column(
+            // Top Showcase Zone: Sculpted Metallic Banking Card Deck (both Light & Dark Modes)
+            val cardFaceBrush = when {
+                isDark && isPrimaryAccount -> Brush.linearGradient(
+                    colors = listOf(Color(0xFF0E2356), Color(0xFF1D4ED8), Color(0xFF0284C7)),
+                )
+                isDark -> Brush.linearGradient(
+                    colors = listOf(Color(0xFF0C243E), Color(0xFF0F766E), Color(0xFF0284C7)),
+                )
+                isPrimaryAccount -> Brush.linearGradient(
+                    colors = listOf(Color(0xFF0B1C47), Color(0xFF1E3A8A), Color(0xFF2563EB)),
+                )
+                else -> Brush.linearGradient(
+                    colors = listOf(Color(0xFF0B253A), Color(0xFF0F4C5C), Color(0xFF0E7490)),
+                )
+            }
+            val cardRimColor = if (isPrimaryAccount) Color(0xFF93C5FD) else Color(0xFF67E8F9)
+
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 16.dp),
+                    .padding(start = 10.dp, end = 10.dp, top = 10.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(cardFaceBrush)
+                    .border(
+                        width = 1.dp,
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.42f),
+                                cardRimColor.copy(alpha = 0.55f),
+                                Color.White.copy(alpha = 0.14f),
+                            ),
+                        ),
+                        shape = RoundedCornerShape(18.dp),
+                    ),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = card.accountLabel,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .clickable {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    clipboard.setPrimaryClip(
-                                        ClipData.newPlainText("Account Number", card.accountNumber.replace(" ", ""))
-                                    )
-                                    Toast.makeText(context, "Đã sao chép số tài khoản", Toast.LENGTH_SHORT).show()
-                                }
-                                .padding(vertical = 2.dp),
-                        ) {
-                            Text(
-                                text = card.accountNumber,
-                                fontSize = 13.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                            )
-                            Icon(
-                                imageVector = MEBankingIcons.Copy,
-                                contentDescription = "Sao chép số tài khoản",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(14.dp),
+                // Luxury micro-guilloche waves + radial light sheen + metallic corner aura
+                Canvas(modifier = Modifier.matchParentSize()) {
+                    val w = size.width
+                    val h = size.height
+
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                cardRimColor.copy(alpha = 0.28f),
+                                Color.Transparent,
+                            ),
+                            center = Offset(w * 0.90f, h * 0.12f),
+                            radius = w * 0.58f,
+                        ),
+                        center = Offset(w * 0.90f, h * 0.12f),
+                        radius = w * 0.58f,
+                    )
+
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.14f),
+                                Color.Transparent,
+                            ),
+                            center = Offset(w * 0.08f, h * 0.92f),
+                            radius = w * 0.45f,
+                        ),
+                        center = Offset(w * 0.08f, h * 0.92f),
+                        radius = w * 0.45f,
+                    )
+
+                    for (i in 0..4) {
+                        val baseY = h * (0.34f + i * 0.12f)
+                        val wave = Path().apply {
+                            moveTo(0f, baseY)
+                            cubicTo(
+                                w * 0.30f, baseY - 18f + i * 3f,
+                                w * 0.70f, baseY + 22f - i * 3f,
+                                w, baseY - 6f,
                             )
                         }
-                    }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable(role = Role.Button, onClick = onNavigateToDetail)
-                            .padding(horizontal = 6.dp, vertical = 4.dp),
-                    ) {
-                        Text(
-                            text = if (isPrimaryAccount) "Lịch sử" else "Chi tiết thẻ",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (isDark) StellarAmber else Color(0xFF1E3A8A),
-                        )
-                        Icon(
-                            imageVector = Icons.Rounded.ChevronRight,
-                            contentDescription = null,
-                            tint = if (isDark) StellarAmber else Color(0xFF1E3A8A),
-                            modifier = Modifier.size(15.dp),
+                        drawPath(
+                            path = wave,
+                            color = Color.White.copy(alpha = 0.09f),
+                            style = Stroke(width = 1.1f),
                         )
                     }
                 }
 
-                Spacer(Modifier.height(12.dp))
-
-                // Middle Left: Large 27sp Bold Balance + Eye Toggle (tap balance or eye to mask)
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                Column(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            balanceVisible = !balanceVisible
-                        }
-                        .padding(vertical = 2.dp),
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
                 ) {
-                    AnimatedContent(
-                        targetState = balanceVisible && !isBlurredForPrivacy,
-                        transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(150)) },
-                        label = "heroBalanceToggle",
-                    ) { showAmount ->
-                        if (showAmount) {
+                    // Row 1: Metallic EMV Chip + Tier Label + Detail Action Pill
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            // Sculpted Miniature Platinum-Gold EMV Chip
+                            Canvas(
+                                modifier = Modifier
+                                    .size(width = 24.dp, height = 18.dp)
+                                    .clip(RoundedCornerShape(4.dp)),
+                            ) {
+                                val cw = size.width
+                                val ch = size.height
+                                drawRoundRect(
+                                    brush = Brush.linearGradient(
+                                        listOf(Color(0xFFFDE68A), Color(0xFFF59E0B), Color(0xFFFEF3C7)),
+                                    ),
+                                    cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
+                                )
+                                val gridColor = Color(0xFF78350F).copy(alpha = 0.45f)
+                                drawLine(gridColor, Offset(0f, ch * 0.5f), Offset(cw, ch * 0.5f), strokeWidth = 0.9f)
+                                drawLine(gridColor, Offset(cw * 0.35f, 0f), Offset(cw * 0.35f, ch), strokeWidth = 0.9f)
+                                drawLine(gridColor, Offset(cw * 0.65f, 0f), Offset(cw * 0.65f, ch), strokeWidth = 0.9f)
+                            }
                             Text(
-                                text = CurrencyFormatter.formatVnd(displayedBalance),
-                                fontSize = if (isDark) 30.sp else 27.sp,
-                                lineHeight = if (isDark) 35.sp else 32.sp,
-                                fontWeight = if (isDark) FontWeight.ExtraBold else FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
-                                modifier = if (isBlurredForPrivacy) Modifier.blur(8.dp) else Modifier,
+                                text = card.accountLabel,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White.copy(alpha = 0.92f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
-                        } else {
+                        }
+
+                        Surface(
+                            onClick = onNavigateToDetail,
+                            shape = RoundedCornerShape(999.dp),
+                            color = Color.White.copy(alpha = 0.16f),
+                            border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.28f)),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            ) {
+                                Text(
+                                    text = if (isPrimaryAccount) "Lịch sử" else "Chi tiết tài khoản",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White,
+                                )
+                                Spacer(Modifier.width(2.dp))
+                                Icon(
+                                    imageVector = Icons.Rounded.ChevronRight,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(10.dp))
+
+                    // Row 2: Copyable Account Number Capsule + Contactless Wave
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Surface(
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                clipboard.setPrimaryClip(
+                                    ClipData.newPlainText("Account Number", card.accountNumber.replace(" ", ""))
+                                )
+                                Toast.makeText(context, "Đã sao chép số tài khoản", Toast.LENGTH_SHORT).show()
+                            },
+                            shape = RoundedCornerShape(999.dp),
+                            color = Color.Black.copy(alpha = 0.18f),
+                            border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.18f)),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            ) {
+                                Text(
+                                    text = card.accountNumber,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFFE0F2FE),
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                                )
+                                Icon(
+                                    imageVector = MEBankingIcons.Copy,
+                                    contentDescription = "Sao chép số tài khoản",
+                                    tint = Color(0xFFBAE6FD),
+                                    modifier = Modifier.size(13.dp),
+                                )
+                            }
+                        }
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF34D399)),
+                            )
                             Text(
-                                text = "•••••••• ₫",
-                                fontSize = if (isDark) 30.sp else 27.sp,
-                                lineHeight = if (isDark) 35.sp else 32.sp,
-                                fontWeight = if (isDark) FontWeight.ExtraBold else FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                style = MaterialTheme.typography.headlineMedium,
+                                text = if (isPrimaryAccount) "ME PRIORITY" else "SAVINGS PLUS",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.8.sp,
+                                color = Color(0xFFBAE6FD),
                             )
                         }
                     }
 
-                    Box(
+                    Spacer(Modifier.height(12.dp))
+
+                    // Row 3: Luminous Large Balance + Frosted Eye Toggle
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier
-                            .size(30.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (isDark) CosmicControlBg else Color(0xFFF1F5F9),
-                            )
-                            .then(
-                                if (isDark) {
-                                    Modifier.border(
-                                        width = 1.dp,
-                                        color = CosmicViolet.copy(alpha = 0.22f),
-                                        shape = CircleShape,
-                                    )
-                                } else {
-                                    Modifier
-                                },
-                            ),
-                        contentAlignment = Alignment.Center,
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                balanceVisible = !balanceVisible
+                            }
+                            .padding(vertical = 2.dp),
                     ) {
-                        Icon(
-                            imageVector = if (balanceVisible) MEBankingIcons.EyeOff else MEBankingIcons.Eye,
-                            contentDescription = if (balanceVisible) "Ẩn số dư" else "Hiện số dư",
-                            tint = if (isDark) StellarAmber else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp),
-                        )
+                        AnimatedContent(
+                            targetState = balanceVisible && !isBlurredForPrivacy,
+                            transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(150)) },
+                            label = "heroBalanceToggle",
+                        ) { showAmount ->
+                            if (showAmount) {
+                                Text(
+                                    text = CurrencyFormatter.formatVnd(displayedBalance),
+                                    fontSize = 29.sp,
+                                    lineHeight = 34.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
+                                    modifier = if (isBlurredForPrivacy) Modifier.blur(8.dp) else Modifier,
+                                )
+                            } else {
+                                Text(
+                                    text = "•••••••• ₫",
+                                    fontSize = 29.sp,
+                                    lineHeight = 34.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.headlineMedium,
+                                )
+                            }
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.16f))
+                                .border(
+                                    width = 0.8.dp,
+                                    color = Color.White.copy(alpha = 0.25f),
+                                    shape = CircleShape,
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = if (balanceVisible) MEBankingIcons.EyeOff else MEBankingIcons.Eye,
+                                contentDescription = if (balanceVisible) "Ẩn số dư" else "Hiện số dư",
+                                tint = Color.White,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
                     }
                 }
             }
 
-            // Hairline separator (#F1F5F9 in light mode)
-            HorizontalDivider(
-                thickness = 1.dp,
-                color = if (isDark) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f) else Color(0xFFF1F5F9),
-            )
-
-            // Bottom Section: 4 Core Actions (Chuyển tiền, Nạp tiền, Hóa đơn, Mã QR nhận tiền)
+            // Bottom Quick-Action Dock: 4 Core Actions
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1560,8 +2391,13 @@ private fun HeroCoreActionItem(
         label = "heroActionScale",
     )
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val circleBg = if (isDark) CosmicControlBg else Color(0xFFEFF6FF)
-    val iconTint = if (isDark) StellarAmber else Color(0xFF1E3A8A)
+    val tileBrush = if (isDark) {
+        Brush.linearGradient(listOf(CosmicControlBg, Color(0xFF1E3261)))
+    } else {
+        Brush.linearGradient(listOf(Color(0xFFF0F6FF), Color(0xFFDBEAFE)))
+    }
+    val tileBorderColor = if (isDark) SapphireGlow.copy(alpha = 0.30f) else Color(0xFFBFDBFE)
+    val iconTint = if (isDark) IceMist else Color(0xFF1E3A8A)
 
     Column(
         modifier = modifier
@@ -1583,19 +2419,13 @@ private fun HeroCoreActionItem(
     ) {
         Box(
             modifier = Modifier
-                .size(if (isDark) 44.dp else 42.dp)
-                .clip(RoundedCornerShape(if (isDark) 14.dp else 12.dp))
-                .background(circleBg)
-                .then(
-                    if (isDark) {
-                        Modifier.border(
-                            width = 1.dp,
-                            color = CosmicViolet.copy(alpha = 0.22f),
-                            shape = RoundedCornerShape(14.dp),
-                        )
-                    } else {
-                        Modifier
-                    },
+                .size(46.dp)
+                .clip(RoundedCornerShape(15.dp))
+                .background(tileBrush)
+                .border(
+                    width = 1.dp,
+                    color = tileBorderColor,
+                    shape = RoundedCornerShape(15.dp),
                 ),
             contentAlignment = Alignment.Center,
         ) {
@@ -1603,7 +2433,7 @@ private fun HeroCoreActionItem(
                 imageVector = icon,
                 contentDescription = label,
                 tint = iconTint,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(21.dp),
             )
         }
         Text(
@@ -1623,14 +2453,35 @@ private fun HeroCoreActionItem(
 // ═════════════════════════════════════════════════════════════════════════════
 
 @Composable
-private fun PromoCarousel() {
+private fun PromoCarousel(
+    onNavigateToRewards: () -> Unit,
+    onNavigateToSavings: () -> Unit,
+    onNavigateToFxRates: () -> Unit,
+) {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val haptic = LocalHapticFeedback.current
     LazyRow(
         contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         items(HomeSampleData.promos, key = { it.id }) { promo ->
+            val onPromoClick: () -> Unit = when (promo.id) {
+                "rewards" -> onNavigateToRewards
+                "savings" -> onNavigateToSavings
+                "fx" -> onNavigateToFxRates
+                else -> onNavigateToRewards
+            }
+            val promoIcon = when (promo.id) {
+                "rewards" -> Icons.Rounded.CardGiftcard
+                "savings" -> Icons.Rounded.Savings
+                "fx" -> Icons.Rounded.SwapHoriz
+                else -> Icons.Rounded.CardGiftcard
+            }
             Card(
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onPromoClick()
+                },
                 shape = RoundedCornerShape(22.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = if (isDark) CosmicCardSurface else MaterialTheme.colorScheme.surface,
@@ -1663,15 +2514,15 @@ private fun PromoCarousel() {
                             )
                             .border(
                                 width = 1.dp,
-                                color = if (isDark) CosmicViolet.copy(alpha = 0.22f) else promo.accent.copy(alpha = 0.30f),
+                                color = if (isDark) SapphireGlow.copy(alpha = 0.22f) else promo.accent.copy(alpha = 0.30f),
                                 shape = RoundedCornerShape(if (isDark) 14.dp else 12.dp),
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.CardGiftcard,
-                            contentDescription = null,
-                            tint = if (isDark) StellarAmber else promo.accent,
+                            imageVector = promoIcon,
+                            contentDescription = promo.title,
+                            tint = if (isDark) PlatinumIce else promo.accent,
                             modifier = Modifier.size(20.dp),
                         )
                     }
@@ -1693,6 +2544,12 @@ private fun PromoCarousel() {
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
                 }
             }
         }
@@ -1700,171 +2557,93 @@ private fun PromoCarousel() {
 }
 
 @Composable
-private fun MonthlySpendingMiniCard(onClick: () -> Unit) {
+private fun MonthlySpendingMiniCard(
+    onClick: () -> Unit,
+    spent: Long = HomeSampleData.monthlySpentAmount,
+    income: Long = 28_500_000L,
+    budget: Long = HomeSampleData.monthlyBudgetAmount,
+    isBlurred: Boolean = false,
+    onNavigateToSplitBill: () -> Unit = {},
+    onNavigateToSavings: () -> Unit = {},
+    onNavigateToScheduledTransfer: () -> Unit = {},
+) {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     if (isDark) {
-        CosmicSpendingCard(onClick = onClick)
+        CosmicSpendingCard(
+            onClick = onClick,
+            spent = spent,
+            income = income,
+            budget = budget,
+            isBlurred = isBlurred,
+            onNavigateToSplitBill = onNavigateToSplitBill,
+            onNavigateToSavings = onNavigateToSavings,
+            onNavigateToScheduledTransfer = onNavigateToScheduledTransfer,
+        )
         return
     }
-    val spent = HomeSampleData.monthlySpentAmount
-    val budget = HomeSampleData.monthlyBudgetAmount
-    val ratio = (spent.toFloat() / budget.toFloat()).coerceIn(0f, 1f)
-    val percent = (ratio * 100).toInt()
-    val sparkColor = if (isDark) Color(0xFF60A5FA) else Color(0xFF2563EB)
-    val barColor = if (isDark) Color(0xFF3B82F6) else Color(0xFF1E3A8A)
-    val baselineColor = MaterialTheme.colorScheme.outlineVariant
+
+    val lightPalette = remember {
+        PfmSpendingPalette(
+            serviceIconBg = Color(0xFFEFF6FF),
+            serviceIconBorder = Color(0xFFBFDBFE),
+            serviceIconTint = Color(0xFF1D4ED8),
+            titleColor = Color(0xFF0F172A),
+            mutedColor = Color(0xFF64748B),
+            amountColor = Color(0xFF0F172A),
+            ctaBg = Color(0xFFEFF6FF),
+            ctaBorder = Color(0xFFBFDBFE),
+            ctaTextColor = Color(0xFF1D4ED8),
+            progressTrackColor = Color(0xFFF1F5F9),
+            normalProgressColors = listOf(Color(0xFF1E3A8A), Color(0xFF2563EB)),
+            sparkBg = Color(0xFFF8FAFC),
+            sparkBorder = Color(0xFFE2E8F0),
+            sparkGridColor = Color(0xFFCBD5E1).copy(alpha = 0.55f),
+            sparkLineColors = listOf(Color(0xFF1D4ED8), Color(0xFF2563EB)),
+            sparkAreaTopAlpha = 0.22f,
+            sparkDotHalo = Color(0xFF2563EB).copy(alpha = 0.22f),
+            sparkDotRing = Color.White,
+            sparkDotCore = Color(0xFF2563EB),
+            tileBg = Color(0xFFF8FAFC),
+            tileBorder = Color(0xFFE2E8F0),
+            incomeAccentBg = Color(0xFFECFDF5),
+            incomeAccentColor = Color(0xFF059669),
+            remainingAccentBg = Color(0xFFEFF6FF),
+            remainingAccentColor = Color(0xFF1E3A8A),
+            statusHealthyBg = Color(0xFFECFDF5),
+            statusHealthyFg = Color(0xFF059669),
+            statusWarnBg = Color(0xFFFFFBEB),
+            statusWarnFg = Color(0xFFD97706),
+            statusOverBg = Color(0xFFFEF2F2),
+            statusOverFg = Color(0xFFDC2626),
+            dividerColor = Color(0xFFE2E8F0),
+            actionPillBg = Color(0xFFF1F5F9).copy(alpha = 0.85f),
+            actionPillBorder = Color(0xFFE2E8F0),
+            actionPillIconTint = Color(0xFF1E3A8A),
+            actionPillTextTint = Color(0xFF1E293B),
+        )
+    }
 
     Card(
         onClick = onClick,
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = bankingCardBorder(isDark),
+        border = bankingCardBorder(isDark = false),
         modifier = Modifier
             .fillMaxWidth()
-            .bankingCardShadow(RoundedCornerShape(20.dp), isDark),
+            .bankingCardShadow(RoundedCornerShape(20.dp), isDark = false),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // Left Column: Title, 20sp SemiBold Amount, 6dp Progress Bar + Budget text
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = "Chi tiêu tháng 11",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    text = CurrencyFormatter.formatVnd(spent),
-                    fontSize = 20.sp,
-                    lineHeight = 26.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(CircleShape)
-                            .background(if (isDark) MaterialTheme.colorScheme.surfaceVariant else Color(0xFFF1F5F9)),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(ratio)
-                                .height(6.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    Brush.horizontalGradient(listOf(barColor, sparkColor))
-                                ),
-                        )
-                    }
-                    Text(
-                        text = "$percent% của ${CurrencyFormatter.formatVnd(budget)}",
-                        fontSize = 11.5.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                    )
-                }
-            }
-
-            // Right Column: Smooth Spline Chart with Gradient Shadow & Glowing Current-Day Dot
-            val surfaceBg = MaterialTheme.colorScheme.surface
-            Canvas(
-                modifier = Modifier
-                    .width(124.dp)
-                    .height(72.dp),
-            ) {
-                val points = HomeSampleData.monthlySparkline
-                if (points.size < 2) return@Canvas
-
-                val padTop = 8.dp.toPx()
-                val padBottom = 6.dp.toPx()
-                val padHorizontal = 6.dp.toPx()
-                val usableWidth = (size.width - padHorizontal * 2f).coerceAtLeast(1f)
-                val usableHeight = (size.height - padTop - padBottom).coerceAtLeast(1f)
-                val stepX = usableWidth / (points.size - 1)
-                val axisY = size.height - 2.dp.toPx()
-
-                drawLine(
-                    color = baselineColor.copy(alpha = 0.55f),
-                    start = Offset(padHorizontal, axisY),
-                    end = Offset(size.width - padHorizontal, axisY),
-                    strokeWidth = 0.8.dp.toPx(),
-                )
-
-                val coords = points.mapIndexed { idx, value ->
-                    Offset(
-                        x = padHorizontal + idx * stepX,
-                        y = padTop + usableHeight * (1f - value.coerceIn(0f, 1f)),
-                    )
-                }
-
-                val linePath = Path().apply {
-                    moveTo(coords.first().x, coords.first().y)
-                    for (i in 0 until coords.lastIndex) {
-                        val p0 = coords[i]
-                        val p1 = coords[i + 1]
-                        val cx = (p0.x + p1.x) / 2f
-                        cubicTo(cx, p0.y, cx, p1.y, p1.x, p1.y)
-                    }
-                }
-
-                val fillPath = Path().apply {
-                    addPath(linePath)
-                    lineTo(coords.last().x, axisY)
-                    lineTo(coords.first().x, axisY)
-                    close()
-                }
-
-                drawPath(
-                    path = fillPath,
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            sparkColor.copy(alpha = if (isDark) 0.34f else 0.24f),
-                            sparkColor.copy(alpha = 0.04f),
-                            Color.Transparent,
-                        ),
-                        startY = padTop,
-                        endY = axisY,
-                    ),
-                )
-
-                drawPath(
-                    path = linePath,
-                    color = sparkColor,
-                    style = Stroke(
-                        width = 2.2.dp.toPx(),
-                        cap = StrokeCap.Round,
-                        join = StrokeJoin.Round,
-                    ),
-                )
-
-                val last = coords.last()
-                drawCircle(
-                    color = sparkColor.copy(alpha = 0.25f),
-                    radius = 7.5.dp.toPx(),
-                    center = last,
-                )
-                drawCircle(
-                    color = surfaceBg,
-                    radius = 4.2.dp.toPx(),
-                    center = last,
-                )
-                drawCircle(
-                    color = sparkColor,
-                    radius = 2.8.dp.toPx(),
-                    center = last,
-                )
-            }
+        Box(modifier = Modifier.padding(16.dp)) {
+            PfmSpendingHubContent(
+                palette = lightPalette,
+                spent = spent,
+                income = income,
+                budget = budget,
+                isBlurred = isBlurred,
+                onClick = onClick,
+                onNavigateToSplitBill = onNavigateToSplitBill,
+                onNavigateToSavings = onNavigateToSavings,
+                onNavigateToScheduledTransfer = onNavigateToScheduledTransfer,
+            )
         }
     }
 }
@@ -2011,9 +2790,9 @@ private fun CompactGridAction(
         label = "gridScale",
     )
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val resolvedTint = if (isDark) StellarAmber else accentColor
+    val resolvedTint = if (isDark) PlatinumIce else accentColor
     val containerBg = if (isDark) CosmicControlBg else Color(0xFFEFF6FF)
-    val containerBorder = if (isDark) CosmicViolet.copy(alpha = 0.22f) else Color(0xFFDBEAFE)
+    val containerBorder = if (isDark) SapphireGlow.copy(alpha = 0.22f) else Color(0xFFDBEAFE)
 
     Column(
         modifier = modifier
@@ -2068,11 +2847,58 @@ private fun CompactGridAction(
 // 7. RECENT TRANSACTIONS (5 ROWS, SIGNED +/- ACCESSIBLE)
 // ═════════════════════════════════════════════════════════════════════════════
 
+private fun List<com.mebanking.app.data.local.entity.TransactionEntity>.toRecentSamples(
+    ownedAccountIds: Set<Long>,
+): List<RecentTransactionSample> {
+    if (isEmpty()) return HomeSampleData.recentTransactions
+    val fmt = java.text.SimpleDateFormat("dd/MM, HH:mm", java.util.Locale.getDefault())
+    return take(5).map { tx ->
+        val isIncome = when (tx.type) {
+            com.mebanking.app.domain.model.TransactionType.DEPOSIT -> true
+            com.mebanking.app.domain.model.TransactionType.INTERNAL_TRANSFER ->
+                tx.toAccountId != null && tx.toAccountId in ownedAccountIds && tx.fromAccountId !in ownedAccountIds
+            else -> false
+        }
+        val categoryLabel = when (tx.type) {
+            com.mebanking.app.domain.model.TransactionType.INTERNAL_TRANSFER -> "Chuyển tiền nội bộ"
+            com.mebanking.app.domain.model.TransactionType.INTERBANK_TRANSFER -> "Chuyển tiền Napas 24/7"
+            com.mebanking.app.domain.model.TransactionType.BILL_PAYMENT -> "Thanh toán hóa đơn"
+            com.mebanking.app.domain.model.TransactionType.DEPOSIT -> "Nạp tiền / Hoàn tiền"
+            com.mebanking.app.domain.model.TransactionType.WITHDRAWAL -> "Chi tiêu & Rút tiền"
+        }
+        val titleText = tx.note?.takeIf { it.isNotBlank() }
+            ?: tx.toAccountNo?.let { "STK $it" }
+            ?: categoryLabel
+        RecentTransactionSample(
+            id = "db_tx_${tx.id}",
+            title = titleText,
+            category = categoryLabel,
+            dateTime = fmt.format(java.util.Date(tx.timestamp)),
+            amount = tx.amount,
+            isIncome = isIncome,
+            icon = when (tx.type) {
+                com.mebanking.app.domain.model.TransactionType.BILL_PAYMENT -> MEBankingIcons.Zap
+                com.mebanking.app.domain.model.TransactionType.DEPOSIT -> Icons.Rounded.AccountBalanceWallet
+                com.mebanking.app.domain.model.TransactionType.WITHDRAWAL -> Icons.AutoMirrored.Rounded.ReceiptLong
+                else -> MEBankingIcons.Transfer
+            },
+        )
+    }
+}
+
 @Composable
-private fun RecentTransactionsSection(onViewAll: () -> Unit) {
+private fun RecentTransactionsSection(
+    onViewAll: () -> Unit,
+    displayTransactions: List<RecentTransactionSample> = HomeSampleData.recentTransactions,
+    onTransactionClick: ((Int) -> Unit)? = null,
+) {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     if (isDark) {
-        CosmicRecentTransactionsSection(onViewAll = onViewAll)
+        CosmicRecentTransactionsSection(
+            onViewAll = onViewAll,
+            displayTransactions = displayTransactions,
+            onTransactionClick = onTransactionClick,
+        )
         return
     }
 
@@ -2119,7 +2945,7 @@ private fun RecentTransactionsSection(onViewAll: () -> Unit) {
                 .bankingCardShadow(RoundedCornerShape(20.dp), isDark),
         ) {
             Column(modifier = Modifier.padding(vertical = 6.dp)) {
-                HomeSampleData.recentTransactions.forEachIndexed { index, tx ->
+                displayTransactions.forEachIndexed { index, tx ->
                     val amountColor = if (tx.isIncome) {
                         if (isDark) Color(0xFF34D399) else Color(0xFF059669)
                     } else {
@@ -2127,39 +2953,31 @@ private fun RecentTransactionsSection(onViewAll: () -> Unit) {
                     }
                     val signPrefix = if (tx.isIncome) "+" else "-"
                     val isGoldTx = tx.category.contains("hóa đơn", ignoreCase = true)
-                    val iconTint = if (isGoldTx) {
-                        if (isDark) Color(0xFFFBBF24) else Color(0xFFB45309)
-                    } else {
-                        if (isDark) Color(0xFF60A5FA) else Color(0xFF1D4ED8)
-                    }
-                    val iconBoxBg = when {
-                        isDark && isGoldTx -> Color(0xFF78350F).copy(alpha = 0.25f)
-                        isDark -> Color(0xFF1E3A8A).copy(alpha = 0.28f)
-                        isGoldTx -> Color(0xFFFFFBEB)
-                        else -> Color(0xFFEFF6FF)
-                    }
-                    val iconBoxBorder = when {
-                        isDark && isGoldTx -> Color(0xFFF59E0B).copy(alpha = 0.30f)
-                        isDark -> Color(0xFF3B82F6).copy(alpha = 0.30f)
-                        isGoldTx -> Color(0xFFFDE68A)
-                        else -> Color(0xFFDBEAFE)
-                    }
+                    val iconTint = if (isDark) PlatinumIce else Color(0xFF1E3A8A)
+                    val iconBoxBg = if (isDark) CosmicControlBg else Color(0xFFEFF6FF)
+                    val iconBoxBorder = if (isDark) SapphireGlow.copy(alpha = 0.22f) else Color(0xFFDBEAFE)
+                    val iconBoxSize = if (isDark) 44.dp else 42.dp
+                    val iconBoxCorner = if (isDark) 14.dp else 12.dp
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .clickable(
+                                enabled = onTransactionClick != null,
+                                role = Role.Button,
+                            ) { onTransactionClick?.invoke(index) }
                             .padding(horizontal = 14.dp, vertical = 11.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(42.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .size(iconBoxSize)
+                                .clip(RoundedCornerShape(iconBoxCorner))
                                 .background(iconBoxBg)
                                 .border(
-                                    width = 0.8.dp,
+                                    width = if (isDark) 1.dp else 0.8.dp,
                                     color = iconBoxBorder,
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = RoundedCornerShape(iconBoxCorner),
                                 ),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -2194,7 +3012,7 @@ private fun RecentTransactionsSection(onViewAll: () -> Unit) {
                             color = amountColor,
                         )
                     }
-                    if (index < HomeSampleData.recentTransactions.lastIndex) {
+                    if (index < displayTransactions.lastIndex) {
                         HorizontalDivider(
                             modifier = Modifier.padding(horizontal = 14.dp),
                             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
@@ -2320,14 +3138,14 @@ private fun LifestyleCarouselCard(
 ) {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val isGold = accentColor == Color(0xFFB45309)
-    val iconTint = if (isDark) StellarAmber else adaptiveHomeIconTint(accentColor, false)
+    val iconTint = if (isDark) PlatinumIce else adaptiveHomeIconTint(accentColor, false)
     val containerBg = when {
         isDark -> CosmicControlBg
         isGold -> Color(0xFFFFFBEB)
         else -> Color(0xFFEFF6FF)
     }
     val containerBorder = when {
-        isDark -> CosmicViolet.copy(alpha = 0.22f)
+        isDark -> SapphireGlow.copy(alpha = 0.22f)
         isGold -> Color(0xFFFDE68A)
         else -> Color(0xFFDBEAFE)
     }
@@ -2487,7 +3305,7 @@ private fun AccountRow(
                         if (isDark) {
                             Modifier.border(
                                 width = 1.dp,
-                                color = CosmicViolet.copy(alpha = 0.22f),
+                                color = SapphireGlow.copy(alpha = 0.22f),
                                 shape = RoundedCornerShape(14.dp),
                             )
                         } else {
@@ -2499,7 +3317,7 @@ private fun AccountRow(
                 Icon(
                     imageVector = iconVector,
                     contentDescription = typeLabel,
-                    tint = if (isDark) StellarAmber else lightIconTint,
+                    tint = if (isDark) PlatinumIce else lightIconTint,
                     modifier = Modifier.size(20.dp),
                 )
             }

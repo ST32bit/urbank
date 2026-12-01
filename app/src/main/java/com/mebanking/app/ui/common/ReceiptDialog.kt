@@ -23,10 +23,21 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.scale
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -53,6 +64,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.mebanking.app.domain.util.CurrencyFormatter
 import com.mebanking.app.ui.theme.ChampagneRose
+import com.mebanking.app.ui.theme.CosmicActionBlue
 import com.mebanking.app.ui.theme.CosmicActionGradient
 import com.mebanking.app.ui.theme.CosmicBorderSubtle
 import com.mebanking.app.ui.theme.CosmicCardSolid
@@ -63,7 +75,11 @@ import com.mebanking.app.ui.theme.ForestDark
 import com.mebanking.app.ui.theme.ForestPrimary
 import com.mebanking.app.ui.theme.MintLight
 import com.mebanking.app.ui.theme.MintNeon
+import com.mebanking.app.ui.theme.NebulaSapphire
+import com.mebanking.app.ui.theme.PlatinumIce
+import com.mebanking.app.ui.theme.SapphireGlow
 import com.mebanking.app.ui.theme.SpaceNavyTop
+import com.mebanking.app.ui.theme.StellarCyan
 import com.mebanking.app.ui.theme.TextPrimaryDark
 import com.mebanking.app.ui.theme.TextSecondaryDark
 import com.mebanking.app.ui.theme.rememberIsDarkTheme
@@ -90,12 +106,23 @@ data class TransactionReceipt(
 fun ReceiptDialog(
     receipt: TransactionReceipt,
     onDismiss: () -> Unit,
+    onSaveTemplate: (() -> Unit)? = null,
+    onNewTransaction: (() -> Unit)? = null,
+    onGoHome: (() -> Unit)? = null,
+    saveTemplateLabel: String = "Lưu mẫu",
 ) {
     val context = LocalContext.current
     val isDark = rememberIsDarkTheme()
     val dateFormatter = remember { SimpleDateFormat("HH:mm:ss • dd/MM/yyyy", Locale.getDefault()) }
     val formattedTime = remember(receipt.timestamp) { dateFormatter.format(Date(receipt.timestamp)) }
     val dividerColor = if (isDark) CosmicBorderSubtle else Color(0xFFF1F5F9)
+    var badgeVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(receipt.transactionId) { badgeVisible = true }
+    val badgeScale by animateFloatAsState(
+        targetValue = if (badgeVisible) 1f else 0.45f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "receiptCheckSpring",
+    )
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -122,7 +149,7 @@ fun ReceiptDialog(
                         .background(
                             brush = Brush.linearGradient(
                                 if (isDark) {
-                                    listOf(Color(0xFF1A223D), Color(0xFF281D37))
+                                    listOf(SpaceNavyTop, Color(0xFF1E3A8A))
                                 } else {
                                     listOf(ForestPrimary, ForestDark)
                                 },
@@ -137,7 +164,7 @@ fun ReceiptDialog(
                             shape = RoundedCornerShape(8.dp),
                         ) {
                             Text(
-                                text = "ME BANKING • BIÊN LAI ĐIỆN TỬ",
+                                text = "YOURBANK • BIÊN LAI ĐIỆN TỬ",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (isDark) ChampagneRose else MintNeon,
@@ -147,11 +174,12 @@ fun ReceiptDialog(
 
                         Spacer(Modifier.height(14.dp))
 
-                        // Success checkmark badge with glow
+                        // Success checkmark badge with spring bounce
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
                                 .size(68.dp)
+                                .scale(badgeScale)
                                 .clip(CircleShape)
                                 .background(if (isDark) CosmicEmeraldBg else Color.White.copy(alpha = 0.12f))
                                 .padding(5.dp)
@@ -309,62 +337,132 @@ fun ReceiptDialog(
 
                     Spacer(Modifier.height(20.dp))
 
-                    // Action buttons
-                    Row(
+                    // Action buttons (Share E-Slip PNG, Save Template, New TX, Done)
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        OutlinedButton(
-                            onClick = { shareReceipt(context, receipt, formattedTime) },
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, if (isDark) ChampagneRose.copy(alpha = 0.6f) else ForestPrimary),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(46.dp),
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Share,
-                                contentDescription = null,
-                                tint = if (isDark) ChampagneRose else ForestPrimary,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = "Chia sẻ",
-                                color = if (isDark) ChampagneRose else ForestPrimary,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
-
-                        if (isDark) {
-                            Surface(
-                                onClick = onDismiss,
+                            OutlinedButton(
+                                onClick = {
+                                    DocumentExportHelper.shareReceiptImage(context, receipt, formattedTime)
+                                        .onFailure { shareReceipt(context, receipt, formattedTime) }
+                                },
                                 shape = RoundedCornerShape(12.dp),
-                                color = Color.Transparent,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isDark) SapphireGlow.copy(alpha = 0.6f) else ForestPrimary,
+                                ),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(46.dp),
+                                    .height(44.dp),
                             ) {
-                                Box(
-                                    contentAlignment = Alignment.Center,
+                                Icon(
+                                    imageVector = Icons.Rounded.Share,
+                                    contentDescription = null,
+                                    tint = if (isDark) StellarCyan else ForestPrimary,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = "Chia sẻ biên lai",
+                                    color = if (isDark) PlatinumIce else ForestPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.5.sp,
+                                )
+                            }
+
+                            if (onSaveTemplate != null) {
+                                OutlinedButton(
+                                    onClick = {
+                                        onSaveTemplate()
+                                        Toast.makeText(context, "Đã lưu mẫu vào Danh bạ", Toast.LENGTH_SHORT).show()
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (isDark) ChampagneRose.copy(alpha = 0.55f) else Color(0xFF1E3A8A),
+                                    ),
                                     modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(46.dp)
-                                        .background(CosmicActionGradient),
+                                        .weight(1f)
+                                        .height(44.dp),
                                 ) {
-                                    Text("Hoàn tất", color = Color.White, fontWeight = FontWeight.Bold)
+                                    Icon(
+                                        imageVector = Icons.Rounded.BookmarkAdd,
+                                        contentDescription = null,
+                                        tint = if (isDark) ChampagneRose else Color(0xFF1E3A8A),
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Spacer(Modifier.width(5.dp))
+                                    Text(
+                                        text = saveTemplateLabel,
+                                        color = if (isDark) ChampagneRose else Color(0xFF1E3A8A),
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.5.sp,
+                                    )
                                 }
                             }
-                        } else {
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            if (onNewTransaction != null) {
+                                OutlinedButton(
+                                    onClick = onNewTransaction,
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (isDark) CosmicBorderSubtle else Color(0xFFCBD5E1),
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(46.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Refresh,
+                                        contentDescription = null,
+                                        tint = if (isDark) TextPrimaryDark else CosmicActionBlue,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Spacer(Modifier.width(5.dp))
+                                    Text(
+                                        text = "Giao dịch mới",
+                                        color = if (isDark) TextPrimaryDark else CosmicActionBlue,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.5.sp,
+                                    )
+                                }
+                            }
+
                             Button(
-                                onClick = onDismiss,
-                                colors = ButtonDefaults.buttonColors(containerColor = ForestPrimary),
+                                onClick = onGoHome ?: onDismiss,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (isDark) NebulaSapphire else ForestPrimary,
+                                    contentColor = Color.White,
+                                ),
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(46.dp),
                             ) {
-                                Text("Hoàn tất", fontWeight = FontWeight.Bold)
+                                if (onGoHome != null) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Home,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Spacer(Modifier.width(5.dp))
+                                }
+                                Text(
+                                    text = if (onGoHome != null) "Về Trang chủ" else "Hoàn tất",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                )
                             }
                         }
                     }

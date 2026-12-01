@@ -6,10 +6,16 @@ import com.mebanking.app.data.local.entity.lifestyle.CinemaBookingEntity
 import com.mebanking.app.data.local.entity.lifestyle.CinemaEntity
 import com.mebanking.app.data.local.entity.lifestyle.MovieEntity
 import com.mebanking.app.data.repository.AccountRepository
+import com.mebanking.app.data.repository.SecurityRepository
+import com.mebanking.app.data.repository.TransactionRepository
 import com.mebanking.app.data.repository.lifestyle.LifestyleRepository
 import com.mebanking.app.domain.model.Account
 import com.mebanking.app.domain.model.DomainError
+import com.mebanking.app.domain.model.UserState
+import com.mebanking.app.domain.service.OtpService
 import com.mebanking.app.domain.service.SessionManager
+import com.mebanking.app.ui.common.CoreBankingAuthSupport
+import com.mebanking.app.ui.common.TransactionReceipt
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,12 +35,25 @@ data class CinemaBookingUiState(
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
     val successBooking: CinemaBookingEntity? = null,
+    val showOtpDialog: Boolean = false,
+    val simulatedOtpCode: String = "123456",
+    val isVerifyingOtp: Boolean = false,
+    val otpErrorMessage: String? = null,
+    val showFaceDialog: Boolean = false,
+    val isVerifyingFace: Boolean = false,
+    val faceErrorMessage: String? = null,
+    val faceReasonMessage: String? = null,
+    val pendingAmount: Long = 0L,
+    val completedReceipt: TransactionReceipt? = null,
 )
 
 class CinemaBookingViewModel(
     private val lifestyleRepository: LifestyleRepository,
     private val accountRepository: AccountRepository,
     private val sessionManager: SessionManager,
+    private val otpService: OtpService? = null,
+    private val securityRepository: SecurityRepository? = null,
+    private val transactionRepository: TransactionRepository? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CinemaBookingUiState())
@@ -144,6 +163,107 @@ class CinemaBookingViewModel(
         _uiState.update { it.copy(selectedAccount = account) }
     }
 
+    fun requestAuthAndBook() {
+        val state = _uiState.value
+        val cinema = state.selectedCinema ?: return
+        val seats = state.selectedSeats.toList()
+        val account = state.selectedAccount
+        val session = sessionManager.currentSession
+
+        if (seats.isEmpty()) {
+            _uiState.update { it.copy(errorMessage = "Vui lòng chọn ít nhất 1 ghế") }
+            return
+        }
+        if (account == null || session == null) {
+            _uiState.update { it.copy(errorMessage = "Vui lòng chọn tài khoản thanh toán") }
+            return
+        }
+        val totalAmount = cinema.pricePerSeat * seats.size
+        if (account.balance < totalAmount) {
+            _uiState.update { it.copy(errorMessage = "Số dư không đủ để thanh toán vé xem phim") }
+            return
+        }
+
+        viewModelScope.launch {
+            val challenge = CoreBankingAuthSupport.evaluateAuthChallenge(
+                userId = session.userId,
+                amount = totalAmount,
+                accounts = state.accounts,
+                otpService = otpService,
+                securityRepository = securityRepository,
+                transactionRepository = transactionRepository,
+            )
+            if (challenge.requiresAuth) {
+                _uiState.update {
+                    it.copy(
+                        pendingAmount = totalAmount,
+                        simulatedOtpCode = challenge.simulatedOtpCode,
+                        showFaceDialog = challenge.requiresBiometricFirst,
+                        showOtpDialog = !challenge.requiresBiometricFirst,
+                        faceReasonMessage = challenge.reasonText,
+                        otpErrorMessage = null,
+                        faceErrorMessage = null,
+                    )
+                }
+            } else {
+                bookTickets()
+            }
+        }
+    }
+
+    fun onVerifyOtp(code: String) {
+        val session = sessionManager.currentSession ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isVerifyingOtp = true, otpErrorMessage = null) }
+            if (CoreBankingAuthSupport.verifySmartOtpOrPin(session.userId, code, otpService, securityRepository)) {
+                _uiState.update { it.copy(isVerifyingOtp = false, showOtpDialog = false) }
+                bookTickets()
+            } else {
+                _uiState.update {
+                    it.copy(
+                        isVerifyingOtp = false,
+                        otpErrorMessage = "Mã PIN Smart OTP không chính xác hoặc đã hết hạn",
+                    )
+                }
+            }
+        }
+    }
+
+    fun onVerifyFaceWithPin(code: String) {
+        val session = sessionManager.currentSession ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isVerifyingFace = true, faceErrorMessage = null, otpErrorMessage = null) }
+            if (CoreBankingAuthSupport.verifySmartOtpOrPin(session.userId, code, otpService, securityRepository)) {
+                _uiState.update { it.copy(isVerifyingFace = false, showFaceDialog = false) }
+                bookTickets()
+            } else {
+                _uiState.update {
+                    it.copy(
+                        isVerifyingFace = false,
+                        otpErrorMessage = "Mã PIN Smart OTP không chính xác hoặc đã hết hạn",
+                    )
+                }
+            }
+        }
+    }
+
+    fun onResendOtp() {
+        val session = sessionManager.currentSession ?: return
+        viewModelScope.launch {
+            CoreBankingAuthSupport.resendOtp(session.userId, otpService)?.let { code ->
+                _uiState.update { it.copy(simulatedOtpCode = code, otpErrorMessage = null) }
+            }
+        }
+    }
+
+    fun dismissOtpDialog() {
+        _uiState.update { it.copy(showOtpDialog = false, isVerifyingOtp = false, otpErrorMessage = null) }
+    }
+
+    fun dismissFaceDialog() {
+        _uiState.update { it.copy(showFaceDialog = false, isVerifyingFace = false, faceErrorMessage = null, otpErrorMessage = null) }
+    }
+
     fun bookTickets() {
         val state = _uiState.value
         val movie = state.selectedMovie ?: return
@@ -182,10 +302,23 @@ class CinemaBookingViewModel(
             )
 
             result.onSuccess { booking ->
+                val receipt = TransactionReceipt(
+                    transactionId = booking.id.takeIf { it > 0L } ?: (System.currentTimeMillis() % 1_000_000L),
+                    amount = booking.totalAmount,
+                    transactionType = "Đặt vé xem phim",
+                    fromAccountNumber = account.accountNumber,
+                    fromAccountName = session.fullName.ifBlank { UserState.DEFAULT_HOLDER_NAME },
+                    toAccountNumber = booking.bookingCode,
+                    toAccountName = "${movie.title} • ${cinema.name}",
+                    bankName = "ME Cinema • E-Ticket",
+                    timestamp = System.currentTimeMillis(),
+                    note = "${movie.title} • Suất ${booking.showtime} • Ghế ${booking.seats}",
+                )
                 _uiState.update {
                     it.copy(
                         isLoading = false,
                         successBooking = booking,
+                        completedReceipt = receipt,
                         selectedMovie = null,
                         selectedSeats = emptySet(),
                     )
@@ -202,7 +335,7 @@ class CinemaBookingViewModel(
     }
 
     fun dismissSuccess() {
-        _uiState.update { it.copy(successBooking = null) }
+        _uiState.update { it.copy(successBooking = null, completedReceipt = null) }
     }
 
     fun clearError() {

@@ -4,11 +4,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mebanking.app.data.repository.AccountRepository
 import com.mebanking.app.data.repository.SecurityRepository
+import com.mebanking.app.data.repository.TransactionRepository
 import com.mebanking.app.domain.model.Account
 import com.mebanking.app.domain.model.UserSession
+import com.mebanking.app.domain.model.UserState
 import com.mebanking.app.domain.model.toDomainError
+import com.mebanking.app.domain.service.OtpService
 import com.mebanking.app.domain.service.SessionManager
 import com.mebanking.app.domain.service.TransactionService
+import com.mebanking.app.ui.common.CoreBankingAuthSupport
+import com.mebanking.app.ui.common.TransactionReceipt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,6 +36,16 @@ data class WithdrawUiState(
     val atmCode: String? = null,
     val atmExpiresAt: Long? = null,
     val isAtmCodeActive: Boolean = false,
+    val showOtpDialog: Boolean = false,
+    val simulatedOtpCode: String = "123456",
+    val isVerifyingOtp: Boolean = false,
+    val otpErrorMessage: String? = null,
+    val showFaceDialog: Boolean = false,
+    val isVerifyingFace: Boolean = false,
+    val faceErrorMessage: String? = null,
+    val faceReasonMessage: String? = null,
+    val pendingAmount: Long = 0L,
+    val completedReceipt: TransactionReceipt? = null,
 ) {
     val selectedAccount: Account?
         get() = accounts.firstOrNull { it.id == selectedAccountId }
@@ -57,6 +72,8 @@ class WithdrawViewModel(
     private val accountRepository: AccountRepository,
     private val sessionManager: SessionManager,
     private val securityRepository: SecurityRepository? = null,
+    private val otpService: OtpService? = null,
+    private val transactionRepository: TransactionRepository? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(WithdrawUiState())
@@ -164,6 +181,114 @@ class WithdrawViewModel(
         }
     }
 
+    fun requestAuthAndSubmit() {
+        val state = _uiState.value
+        if (state.isSubmitting) return
+        val session = sessionManager.currentSession
+        if (session == null) {
+            _uiState.update { it.copy(errorMessage = "Phiên đăng nhập đã hết hạn") }
+            return
+        }
+        val accountId = state.selectedAccountId
+        if (accountId == null) {
+            _uiState.update { it.copy(errorMessage = "Vui lòng chọn tài khoản nguồn") }
+            return
+        }
+        val amount = state.parsedAmount
+        if (amount == null || amount <= 0L) {
+            _uiState.update { it.copy(errorMessage = "Số tiền rút phải lớn hơn 0") }
+            return
+        }
+        val account = state.selectedAccount
+        if (account != null && amount > account.balance) {
+            _uiState.update { it.copy(errorMessage = "Số dư không đủ để rút tiền") }
+            return
+        }
+
+        viewModelScope.launch {
+            val challenge = CoreBankingAuthSupport.evaluateAuthChallenge(
+                userId = session.userId,
+                amount = amount,
+                accounts = state.accounts,
+                otpService = otpService,
+                securityRepository = securityRepository,
+                transactionRepository = transactionRepository,
+            )
+            if (challenge.requiresAuth) {
+                _uiState.update {
+                    it.copy(
+                        pendingAmount = amount,
+                        simulatedOtpCode = challenge.simulatedOtpCode,
+                        showFaceDialog = challenge.requiresBiometricFirst,
+                        showOtpDialog = !challenge.requiresBiometricFirst,
+                        faceReasonMessage = challenge.reasonText,
+                        otpErrorMessage = null,
+                        faceErrorMessage = null,
+                    )
+                }
+            } else {
+                submit()
+            }
+        }
+    }
+
+    fun onVerifyOtp(code: String) {
+        val session = sessionManager.currentSession ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isVerifyingOtp = true, otpErrorMessage = null) }
+            if (CoreBankingAuthSupport.verifySmartOtpOrPin(session.userId, code, otpService, securityRepository)) {
+                _uiState.update { it.copy(isVerifyingOtp = false, showOtpDialog = false) }
+                submit()
+            } else {
+                _uiState.update {
+                    it.copy(
+                        isVerifyingOtp = false,
+                        otpErrorMessage = "Mã PIN Smart OTP không chính xác hoặc đã hết hạn",
+                    )
+                }
+            }
+        }
+    }
+
+    fun onVerifyFaceWithPin(code: String) {
+        val session = sessionManager.currentSession ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isVerifyingFace = true, faceErrorMessage = null, otpErrorMessage = null) }
+            if (CoreBankingAuthSupport.verifySmartOtpOrPin(session.userId, code, otpService, securityRepository)) {
+                _uiState.update { it.copy(isVerifyingFace = false, showFaceDialog = false) }
+                submit()
+            } else {
+                _uiState.update {
+                    it.copy(
+                        isVerifyingFace = false,
+                        otpErrorMessage = "Mã PIN Smart OTP không chính xác hoặc đã hết hạn",
+                    )
+                }
+            }
+        }
+    }
+
+    fun onResendOtp() {
+        val session = sessionManager.currentSession ?: return
+        viewModelScope.launch {
+            CoreBankingAuthSupport.resendOtp(session.userId, otpService)?.let { code ->
+                _uiState.update { it.copy(simulatedOtpCode = code, otpErrorMessage = null) }
+            }
+        }
+    }
+
+    fun dismissOtpDialog() {
+        _uiState.update { it.copy(showOtpDialog = false, isVerifyingOtp = false, otpErrorMessage = null) }
+    }
+
+    fun dismissFaceDialog() {
+        _uiState.update { it.copy(showFaceDialog = false, isVerifyingFace = false, faceErrorMessage = null, otpErrorMessage = null) }
+    }
+
+    fun dismissReceipt() {
+        _uiState.update { it.copy(completedReceipt = null) }
+    }
+
     fun submit() {
         val state = _uiState.value
         if (state.isSubmitting) return
@@ -196,7 +321,7 @@ class WithdrawViewModel(
                     _uiState.update {
                         it.copy(
                             isSubmitting = false,
-                            errorMessage = "🚨 Tài khoản đang ở chế độ Khóa Khẩn Cấp (Panic Freeze). Vui lòng mở khóa tại Trung tâm Bảo mật VIP trước khi rút tiền.",
+                            errorMessage = "Tài khoản đang ở chế độ Khóa Khẩn Cấp (Panic Freeze). Vui lòng mở khóa tại Trung tâm Bảo mật VIP trước khi rút tiền.",
                         )
                     }
                     return@launch
@@ -211,10 +336,23 @@ class WithdrawViewModel(
                 result
                     .onSuccess { tx ->
                         idempotencyKey = null
+                        val receipt = TransactionReceipt(
+                            transactionId = tx.transactionId,
+                            amount = amount,
+                            transactionType = if (state.isAtmMode) "Rút tiền ATM không thẻ" else "Rút tiền tại quầy",
+                            fromAccountNumber = account?.accountNumber.orEmpty(),
+                            fromAccountName = session.fullName.ifBlank { UserState.DEFAULT_HOLDER_NAME },
+                            toAccountNumber = state.atmCode ?: "ATM / Quầy MEbanking",
+                            toAccountName = if (state.isAtmMode) "Cây ATM MEbanking 24/7" else "Quầy giao dịch MEbanking",
+                            bankName = "MEbanking • Cash Service",
+                            timestamp = System.currentTimeMillis(),
+                            note = state.note.ifBlank { "Rút tiền mặt ${if (state.isAtmMode) "ATM" else "Quầy"}" },
+                        )
                         _uiState.update {
                             it.copy(
                                 isSubmitting = false,
                                 successMessage = "Rút tiền thành công! Mã giao dịch #${tx.transactionId}",
+                                completedReceipt = receipt,
                                 amountInput = "",
                                 note = "",
                             )

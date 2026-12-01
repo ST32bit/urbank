@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mebanking.app.data.local.entity.TransactionEntity
 import com.mebanking.app.data.repository.AccountRepository
+import com.mebanking.app.data.repository.SavingsRepository
+import com.mebanking.app.data.repository.SecurityRepository
 import com.mebanking.app.data.repository.TransactionRepository
 import com.mebanking.app.domain.model.Account
 import com.mebanking.app.domain.model.TransactionType
@@ -17,6 +19,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 data class SpendingCategory(
     val id: String,
@@ -89,6 +94,7 @@ data class SpendingAnalyticsUiState(
     // E-Statement Export
     val statementPreview: EStatementData? = null,
     val isExportingStatement: Boolean = false,
+    val periodTransactions: List<TransactionEntity> = emptyList(),
 ) {
     val budgetProgress: Float
         get() = if (monthlyBudget > 0) (totalExpense.toFloat() / monthlyBudget.toFloat()).coerceIn(0f, 1f) else 0f
@@ -108,6 +114,8 @@ class SpendingAnalyticsViewModel(
     private val transactionRepository: TransactionRepository,
     private val accountRepository: AccountRepository,
     private val sessionManager: SessionManager,
+    private val savingsRepository: SavingsRepository? = null,
+    private val securityRepository: SecurityRepository? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -162,6 +170,47 @@ class SpendingAnalyticsViewModel(
                 val accounts = accountRepository.getAccountsByUserIdSync(session.userId)
                 _uiState.update { it.copy(accounts = accounts) }
 
+                viewModelScope.launch {
+                    accountRepository.observeAccountsByUserId(session.userId)
+                        .catch { /* preserve snapshot */ }
+                        .collect { liveAccounts ->
+                            _uiState.update { it.copy(accounts = liveAccounts) }
+                        }
+                }
+
+                if (savingsRepository != null) {
+                    val dateFmt = SimpleDateFormat("MM/yyyy", Locale.getDefault())
+                    viewModelScope.launch {
+                        savingsRepository.observeSavingsGoals(session.userId)
+                            .catch { /* keep fallback goals */ }
+                            .collect { repoGoals ->
+                                if (repoGoals.isNotEmpty()) {
+                                    val mapped = repoGoals.map { g ->
+                                        SavingsGoal(
+                                            id = g.id,
+                                            title = g.name,
+                                            targetAmount = g.targetAmount,
+                                            currentAmount = g.currentAmount,
+                                            emoji = g.categoryIcon,
+                                            deadline = dateFmt.format(Date(g.targetDate)),
+                                        )
+                                    }
+                                    _uiState.update { it.copy(savingsGoals = mapped) }
+                                }
+                            }
+                    }
+                }
+
+                if (securityRepository != null) {
+                    viewModelScope.launch {
+                        securityRepository.observeMonthlyBudget(session.userId)
+                            .catch { /* keep default budget */ }
+                            .collect { savedBudget ->
+                                _uiState.update { it.copy(monthlyBudget = savedBudget) }
+                            }
+                    }
+                }
+
                 observeJob?.cancel()
                 observeJob = viewModelScope.launch {
                     transactionRepository.getTransactionsForUser(session.userId)
@@ -200,10 +249,38 @@ class SpendingAnalyticsViewModel(
         if (amount <= 0) return
 
         val state = _uiState.value
-        val checkingAccount = state.accounts.firstOrNull()
+        val checkingAccount = state.accounts.firstOrNull {
+            it.accountType == com.mebanking.app.domain.model.AccountType.CHECKING
+        } ?: state.accounts.firstOrNull()
 
         if (checkingAccount != null && checkingAccount.balance < amount) {
             _uiState.update { it.copy(errorMessage = "Số dư tài khoản không đủ để tích lũy") }
+            return
+        }
+
+        val targetGoal = state.savingsGoals.firstOrNull { it.id == goalId }
+        val goalName = targetGoal?.title ?: "mục tiêu"
+
+        if (savingsRepository != null && checkingAccount != null) {
+            viewModelScope.launch {
+                savingsRepository.depositToGoal(
+                    goalId = goalId,
+                    sourceAccountId = checkingAccount.id,
+                    amount = amount,
+                ).onSuccess {
+                    _uiState.update {
+                        it.copy(
+                            activeDepositGoal = null,
+                            errorMessage = null,
+                            successMessage = "Đã tích lũy thành công vào \"$goalName\"!",
+                        )
+                    }
+                }.onFailure { err ->
+                    _uiState.update {
+                        it.copy(errorMessage = err.message ?: "Không thể tích lũy vào mục tiêu")
+                    }
+                }
+            }
             return
         }
 
@@ -214,9 +291,6 @@ class SpendingAnalyticsViewModel(
                 goal
             }
         }
-
-        val targetGoal = state.savingsGoals.firstOrNull { it.id == goalId }
-        val goalName = targetGoal?.title ?: "mục tiêu"
 
         _uiState.update {
             it.copy(
@@ -235,6 +309,12 @@ class SpendingAnalyticsViewModel(
                 monthlyBudget = newBudget,
                 successMessage = "Đã cập nhật hạn mức ngân sách tháng!",
             )
+        }
+        val userId = sessionManager.currentSession?.userId
+        if (securityRepository != null && userId != null) {
+            viewModelScope.launch {
+                securityRepository.setMonthlyBudget(userId, newBudget)
+            }
         }
     }
 
@@ -339,45 +419,44 @@ class SpendingAnalyticsViewModel(
         val totalExpense = billAmount + foodAmount + shopAmount + cashAmount + transferAmount
         val netSavings = totalIncome - totalExpense
 
-        // Build categories
+        // Build categories cleanly (empty list when totalExpense == 0L; zero division guarded)
         val categories = mutableListOf<SpendingCategory>()
-        if (foodAmount > 0 || totalExpense == 0L) {
-            val amt = if (totalExpense == 0L) 3_500_000L else foodAmount
-            categories.add(
-                SpendingCategory("cat_food", "Ăn uống & Giải trí", "🍔", amt, if (totalExpense > 0) amt.toFloat() / totalExpense else 0.35f, 0xFFF59E0B, if (foodCount > 0) foodCount else 8)
-            )
-        }
-        if (billAmount > 0 || totalExpense == 0L) {
-            val amt = if (totalExpense == 0L) 2_500_000L else billAmount
-            categories.add(
-                SpendingCategory("cat_bills", "Hóa đơn & Tiện ích", "💡", amt, if (totalExpense > 0) amt.toFloat() / totalExpense else 0.25f, 0xFF0284C7, if (billCount > 0) billCount else 4)
-            )
-        }
-        if (shopAmount > 0 || totalExpense == 0L) {
-            val amt = if (totalExpense == 0L) 2_000_000L else shopAmount
-            categories.add(
-                SpendingCategory("cat_shop", "Mua sắm & Tiêu dùng", "🛍️", amt, if (totalExpense > 0) amt.toFloat() / totalExpense else 0.20f, 0xFFEC4899, if (shopCount > 0) shopCount else 3)
-            )
-        }
-        if (transferAmount > 0 || totalExpense == 0L) {
-            val amt = if (totalExpense == 0L) 1_500_000L else transferAmount
-            categories.add(
-                SpendingCategory("cat_transfer", "Chuyển tiền cá nhân", "↗️", amt, if (totalExpense > 0) amt.toFloat() / totalExpense else 0.15f, 0xFF00B4CC, if (transferCount > 0) transferCount else 2)
-            )
-        }
-        if (cashAmount > 0) {
-            categories.add(
-                SpendingCategory("cat_cash", "Rút tiền mặt", "🏧", cashAmount, cashAmount.toFloat() / totalExpense, 0xFF8B5CF6, cashCount)
-            )
+        if (totalExpense > 0L) {
+            if (foodAmount > 0L) {
+                categories.add(
+                    SpendingCategory("cat_food", "Ăn uống & Giải trí", "🍔", foodAmount, foodAmount.toFloat() / totalExpense, 0xFFF59E0B, foodCount)
+                )
+            }
+            if (billAmount > 0L) {
+                categories.add(
+                    SpendingCategory("cat_bills", "Hóa đơn & Tiện ích", "💡", billAmount, billAmount.toFloat() / totalExpense, 0xFF0284C7, billCount)
+                )
+            }
+            if (shopAmount > 0L) {
+                categories.add(
+                    SpendingCategory("cat_shop", "Mua sắm & Tiêu dùng", "🛍️", shopAmount, shopAmount.toFloat() / totalExpense, 0xFFEC4899, shopCount)
+                )
+            }
+            if (transferAmount > 0L) {
+                categories.add(
+                    SpendingCategory("cat_transfer", "Chuyển tiền cá nhân", "↗️", transferAmount, transferAmount.toFloat() / totalExpense, 0xFF00B4CC, transferCount)
+                )
+            }
+            if (cashAmount > 0L) {
+                categories.add(
+                    SpendingCategory("cat_cash", "Rút tiền mặt", "🏧", cashAmount, cashAmount.toFloat() / totalExpense, 0xFF8B5CF6, cashCount)
+                )
+            }
         }
 
         _uiState.update {
             it.copy(
                 isLoading = false,
-                totalIncome = if (totalIncome > 0) totalIncome else 25_000_000L,
-                totalExpense = if (totalExpense > 0) totalExpense else 9_500_000L,
-                netSavings = if (totalIncome > 0) netSavings else 15_500_000L,
+                totalIncome = totalIncome,
+                totalExpense = totalExpense,
+                netSavings = netSavings,
                 categories = categories.sortedByDescending { c -> c.totalAmount },
+                periodTransactions = periodTransactions,
                 errorMessage = null,
             )
         }

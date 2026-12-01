@@ -1,5 +1,6 @@
 package com.mebanking.app.ui.analytics
 
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -28,8 +29,10 @@ import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.NorthEast
+import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.SouthWest
+import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -79,7 +82,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mebanking.app.MEbankingApplication
+import com.mebanking.app.data.local.entity.TransactionEntity
 import com.mebanking.app.domain.util.CurrencyFormatter
+import com.mebanking.app.ui.common.DocumentExportHelper
 import com.mebanking.app.ui.home.MEBankingIcons
 import com.mebanking.app.ui.theme.ChampagneMetallicGradient
 import com.mebanking.app.ui.theme.ChampagneMetallicStart
@@ -390,6 +395,8 @@ fun SpendingAnalyticsScreen(
         OfficialEStatementDialog(
             isDark = isDark,
             statement = stmt,
+            transactions = uiState.periodTransactions,
+            ownedAccountIds = uiState.accounts.map { it.id }.toSet(),
             onDismiss = viewModel::dismissEStatement,
         )
     }
@@ -926,6 +933,20 @@ fun SpendingBreakdownCard(
                         }
                     }
                 }
+            } else {
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    text = "Chưa có dữ liệu chi tiêu trong kỳ",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = primaryInk,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "Các giao dịch chi tiêu mới của bạn sẽ được phân tích tự động tại đây.",
+                    fontSize = 12.sp,
+                    color = secondaryInk,
+                )
             }
         }
     }
@@ -1334,8 +1355,11 @@ private fun BudgetAdjustDialog(
 private fun OfficialEStatementDialog(
     isDark: Boolean,
     statement: EStatementData,
+    transactions: List<TransactionEntity> = emptyList(),
+    ownedAccountIds: Set<Long> = emptySet(),
     onDismiss: () -> Unit,
 ) {
+    val context = LocalContext.current
     val primaryInk = if (isDark) TextPrimaryDark else MidnightNavy
     val secondaryInk = if (isDark) TextSecondaryDark else CoolGray
     val accentColor = if (isDark) ChampagneRose else RoyalBlue
@@ -1345,18 +1369,76 @@ private fun OfficialEStatementDialog(
         containerColor = if (isDark) CosmicCardSolid else Color.White,
         shape = RoundedCornerShape(24.dp),
         confirmButton = {
-            Button(
-                onClick = onDismiss,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isDark) ChampagneMetallicStart else RoyalBlue,
-                    contentColor = if (isDark) TextOnChampagne else Color.White,
-                ),
-                shape = RoundedCornerShape(50),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("Hoàn tất & Đóng", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Button(
+                        onClick = {
+                            DocumentExportHelper.exportTransactionsPdf(
+                                context = context,
+                                title = "BẢN SAO KÊ TÀI CHÍNH ĐIỆN TỬ",
+                                accountLabel = statement.accountNumber,
+                                accountHolder = statement.accountHolder,
+                                filterLabel = statement.periodLabel,
+                                totalIncome = statement.totalIncome,
+                                totalExpense = statement.totalExpense,
+                                closingBalance = statement.closingBalance,
+                                statementCode = statement.statementCode,
+                                transactions = transactions,
+                                ownedAccountIds = ownedAccountIds,
+                            ).onFailure {
+                                Toast.makeText(context, "Không thể xuất PDF: ${it.message}", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (isDark) ChampagneMetallicStart else RoyalBlue,
+                            contentColor = if (isDark) TextOnChampagne else Color.White,
+                        ),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(44.dp),
+                    ) {
+                        Icon(Icons.Rounded.PictureAsPdf, null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Xuất PDF", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = {
+                            DocumentExportHelper.exportTransactionsCsv(
+                                context = context,
+                                accountLabel = statement.accountNumber,
+                                accountHolder = statement.accountHolder,
+                                transactions = transactions,
+                                ownedAccountIds = ownedAccountIds,
+                            ).onFailure {
+                                Toast.makeText(context, "Không thể xuất CSV: ${it.message}", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.6f)),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(44.dp),
+                    ) {
+                        Icon(Icons.Rounded.TableChart, null, tint = accentColor, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Xuất CSV", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = accentColor)
+                    }
+                }
+
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Đóng sao kê", fontWeight = FontWeight.SemiBold, color = secondaryInk)
+                }
             }
         },
         title = {
@@ -1389,7 +1471,7 @@ private fun OfficialEStatementDialog(
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "MEbanking DIGITAL E-STATEMENT",
+                    text = "YOURBANK DIGITAL E-STATEMENT",
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     color = accentColor,

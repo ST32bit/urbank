@@ -37,6 +37,7 @@ data class SecurityCenterUiState(
     ),
     val showPanicFreezeConfirmDialog: Boolean = false,
     val showUnfreezeDialog: Boolean = false,
+    val showAliasDialog: Boolean = false,
     val userMessage: String? = null,
     val errorMessage: String? = null,
 ) {
@@ -94,6 +95,7 @@ class SecurityCenterViewModel(
                     healthScore = computedScore,
                     showPanicFreezeConfirmDialog = _uiState.value.showPanicFreezeConfirmDialog,
                     showUnfreezeDialog = _uiState.value.showUnfreezeDialog,
+                    showAliasDialog = _uiState.value.showAliasDialog,
                     userMessage = _uiState.value.userMessage,
                     errorMessage = _uiState.value.errorMessage,
                 )
@@ -122,7 +124,7 @@ class SecurityCenterViewModel(
                     it.copy(
                         showPanicFreezeConfirmDialog = false,
                         isPanicFreezeActive = true,
-                        userMessage = "🚨 Đã kích hoạt Khóa Khẩn Cấp: Đóng băng $lockedCount thẻ & hạ hạn mức về 0đ!",
+                        userMessage = "Đã kích hoạt Khóa Khẩn Cấp: Đóng băng $lockedCount thẻ & hạ hạn mức về 0 ₫!",
                         errorMessage = null,
                     )
                 }
@@ -156,7 +158,7 @@ class SecurityCenterViewModel(
                         it.copy(
                             showUnfreezeDialog = false,
                             isPanicFreezeActive = false,
-                            userMessage = "🔓 Đã mở khóa an toàn tài khoản, thẻ và khôi phục hạn mức!",
+                            userMessage = "Đã mở khóa an toàn tài khoản, thẻ và khôi phục hạn mức!",
                             errorMessage = null,
                         )
                     }
@@ -202,6 +204,35 @@ class SecurityCenterViewModel(
                                 "Đã tạm tắt bảo vệ QĐ 2345 cho giao dịch lớn"
                             },
                         )
+                    }
+                }
+        }
+    }
+
+    fun openAliasDialog() {
+        _uiState.update { it.copy(showAliasDialog = true, errorMessage = null) }
+    }
+
+    fun dismissAliasDialog() {
+        _uiState.update { it.copy(showAliasDialog = false, errorMessage = null) }
+    }
+
+    fun updateAccountAlias(rawAlias: String) {
+        val userId = sessionManager.currentSession?.userId ?: return
+        viewModelScope.launch {
+            securityRepository.setAccountAlias(userId, rawAlias)
+                .onSuccess { savedAlias ->
+                    _uiState.update {
+                        it.copy(
+                            showAliasDialog = false,
+                            errorMessage = null,
+                            userMessage = "Đã thiết lập biệt danh @$savedAlias thành công",
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(errorMessage = err.message ?: "Biệt danh không hợp lệ")
                     }
                 }
         }

@@ -5,10 +5,16 @@ import androidx.lifecycle.viewModelScope
 import com.mebanking.app.data.local.entity.lifestyle.FlightBookingEntity
 import com.mebanking.app.data.local.entity.lifestyle.FlightEntity
 import com.mebanking.app.data.repository.AccountRepository
+import com.mebanking.app.data.repository.SecurityRepository
+import com.mebanking.app.data.repository.TransactionRepository
 import com.mebanking.app.data.repository.lifestyle.LifestyleRepository
 import com.mebanking.app.domain.model.Account
 import com.mebanking.app.domain.model.DomainError
+import com.mebanking.app.domain.model.UserState
+import com.mebanking.app.domain.service.OtpService
 import com.mebanking.app.domain.service.SessionManager
+import com.mebanking.app.ui.common.CoreBankingAuthSupport
+import com.mebanking.app.ui.common.TransactionReceipt
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,12 +33,25 @@ data class FlightBookingUiState(
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
     val successBooking: FlightBookingEntity? = null,
+    val showOtpDialog: Boolean = false,
+    val simulatedOtpCode: String = "123456",
+    val isVerifyingOtp: Boolean = false,
+    val otpErrorMessage: String? = null,
+    val showFaceDialog: Boolean = false,
+    val isVerifyingFace: Boolean = false,
+    val faceErrorMessage: String? = null,
+    val faceReasonMessage: String? = null,
+    val pendingAmount: Long = 0L,
+    val completedReceipt: TransactionReceipt? = null,
 )
 
 class FlightBookingViewModel(
     private val lifestyleRepository: LifestyleRepository,
     private val accountRepository: AccountRepository,
     private val sessionManager: SessionManager,
+    private val otpService: OtpService? = null,
+    private val securityRepository: SecurityRepository? = null,
+    private val transactionRepository: TransactionRepository? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(FlightBookingUiState())
@@ -103,6 +122,105 @@ class FlightBookingViewModel(
         _uiState.update { it.copy(selectedAccount = account) }
     }
 
+    fun requestAuthAndBook() {
+        val state = _uiState.value
+        val flight = state.selectedFlight ?: return
+        val account = state.selectedAccount
+        val session = sessionManager.currentSession
+
+        if (account == null || session == null) {
+            _uiState.update { it.copy(errorMessage = "Vui lòng chọn tài khoản thanh toán") }
+            return
+        }
+        if (state.passengerName.isBlank()) {
+            _uiState.update { it.copy(errorMessage = "Vui lòng nhập tên hành khách") }
+            return
+        }
+        if (account.balance < flight.price) {
+            _uiState.update { it.copy(errorMessage = "Số dư tài khoản không đủ để thanh toán vé máy bay") }
+            return
+        }
+
+        viewModelScope.launch {
+            val challenge = CoreBankingAuthSupport.evaluateAuthChallenge(
+                userId = session.userId,
+                amount = flight.price,
+                accounts = state.accounts,
+                otpService = otpService,
+                securityRepository = securityRepository,
+                transactionRepository = transactionRepository,
+            )
+            if (challenge.requiresAuth) {
+                _uiState.update {
+                    it.copy(
+                        pendingAmount = flight.price,
+                        simulatedOtpCode = challenge.simulatedOtpCode,
+                        showFaceDialog = challenge.requiresBiometricFirst,
+                        showOtpDialog = !challenge.requiresBiometricFirst,
+                        faceReasonMessage = challenge.reasonText,
+                        otpErrorMessage = null,
+                        faceErrorMessage = null,
+                    )
+                }
+            } else {
+                bookFlight()
+            }
+        }
+    }
+
+    fun onVerifyOtp(code: String) {
+        val session = sessionManager.currentSession ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isVerifyingOtp = true, otpErrorMessage = null) }
+            if (CoreBankingAuthSupport.verifySmartOtpOrPin(session.userId, code, otpService, securityRepository)) {
+                _uiState.update { it.copy(isVerifyingOtp = false, showOtpDialog = false) }
+                bookFlight()
+            } else {
+                _uiState.update {
+                    it.copy(
+                        isVerifyingOtp = false,
+                        otpErrorMessage = "Mã PIN Smart OTP không chính xác hoặc đã hết hạn",
+                    )
+                }
+            }
+        }
+    }
+
+    fun onVerifyFaceWithPin(code: String) {
+        val session = sessionManager.currentSession ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isVerifyingFace = true, faceErrorMessage = null, otpErrorMessage = null) }
+            if (CoreBankingAuthSupport.verifySmartOtpOrPin(session.userId, code, otpService, securityRepository)) {
+                _uiState.update { it.copy(isVerifyingFace = false, showFaceDialog = false) }
+                bookFlight()
+            } else {
+                _uiState.update {
+                    it.copy(
+                        isVerifyingFace = false,
+                        otpErrorMessage = "Mã PIN Smart OTP không chính xác hoặc đã hết hạn",
+                    )
+                }
+            }
+        }
+    }
+
+    fun onResendOtp() {
+        val session = sessionManager.currentSession ?: return
+        viewModelScope.launch {
+            CoreBankingAuthSupport.resendOtp(session.userId, otpService)?.let { code ->
+                _uiState.update { it.copy(simulatedOtpCode = code, otpErrorMessage = null) }
+            }
+        }
+    }
+
+    fun dismissOtpDialog() {
+        _uiState.update { it.copy(showOtpDialog = false, isVerifyingOtp = false, otpErrorMessage = null) }
+    }
+
+    fun dismissFaceDialog() {
+        _uiState.update { it.copy(showFaceDialog = false, isVerifyingFace = false, faceErrorMessage = null, otpErrorMessage = null) }
+    }
+
     fun bookFlight() {
         val state = _uiState.value
         val flight = state.selectedFlight ?: return
@@ -136,10 +254,23 @@ class FlightBookingViewModel(
                 seatNumber = seat,
             )
             result.onSuccess { booking ->
+                val receipt = TransactionReceipt(
+                    transactionId = booking.id.takeIf { it > 0L } ?: (System.currentTimeMillis() % 1_000_000L),
+                    amount = booking.totalAmount,
+                    transactionType = "Đặt vé máy bay",
+                    fromAccountNumber = account.accountNumber,
+                    fromAccountName = session.fullName.ifBlank { UserState.DEFAULT_HOLDER_NAME },
+                    toAccountNumber = booking.bookingCode,
+                    toAccountName = "${flight.airline} (${flight.departureCity} → ${flight.arrivalCity})",
+                    bankName = "ME Travel • Aviation",
+                    timestamp = System.currentTimeMillis(),
+                    note = "PNR ${booking.bookingCode} • Ghế ${booking.seatNumber} • ${booking.passengerName}",
+                )
                 _uiState.update {
                     it.copy(
                         isLoading = false,
                         successBooking = booking,
+                        completedReceipt = receipt,
                         selectedFlight = null,
                         selectedSeat = null,
                     )
@@ -155,7 +286,7 @@ class FlightBookingViewModel(
     }
 
     fun dismissSuccess() {
-        _uiState.update { it.copy(successBooking = null) }
+        _uiState.update { it.copy(successBooking = null, completedReceipt = null) }
     }
 
     fun clearError() {

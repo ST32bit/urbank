@@ -91,24 +91,29 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mebanking.app.MEbankingApplication
 import com.mebanking.app.domain.model.BankCard
 import com.mebanking.app.domain.model.CardSkin
 import com.mebanking.app.domain.util.CurrencyFormatter
+import com.mebanking.app.ui.auth.DeviceAuthenticationResult
+import com.mebanking.app.ui.auth.DeviceBiometricHelper
 import com.mebanking.app.ui.home.MEBankingIcons
 import com.mebanking.app.ui.theme.CosmicCardSolid
 import com.mebanking.app.ui.theme.CosmicCardSurface
 import com.mebanking.app.ui.theme.CosmicControlBg
+import com.mebanking.app.ui.theme.CosmicSwitchOnTrack
 import com.mebanking.app.ui.theme.CosmicViolet
 import com.mebanking.app.ui.theme.HairlineBorder
 import com.mebanking.app.ui.theme.HairlineBorderSelected
+import com.mebanking.app.ui.theme.PlatinumIce
 import com.mebanking.app.ui.theme.SpaceNavyTop
 import com.mebanking.app.ui.theme.StellarAmber
-import com.mebanking.app.ui.theme.SunsetGlow
 import com.mebanking.app.ui.theme.TextSecondaryDark
 import com.mebanking.app.ui.theme.UniverseBackground
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private val CosmicBgTop = SpaceNavyTop
@@ -116,10 +121,10 @@ private val RoseBronze = StellarAmber
 private val SoftGlassSurface = CosmicCardSurface
 private val SoftGlassSolid = CosmicCardSolid
 private val SquircleBg = CosmicControlBg
-private val SwitchActiveTrack = StellarAmber
+private val SwitchActiveTrack = CosmicSwitchOnTrack
 private val DividerSoft = Color.White.copy(alpha = 0.08f)
 private val MutedSlate = TextSecondaryDark
-private val WarningAmber = SunsetGlow
+private val WarningAmber = Color(0xFFF59E0B)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -134,7 +139,17 @@ fun CardManagementScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
+    val activity = context as? FragmentActivity
     val coroutineScope = rememberCoroutineScope()
+
+    // Auto-hide full card number & CVV after 30 seconds
+    LaunchedEffect(uiState.isCardNumberVisible, uiState.isCvvVisible) {
+        if (uiState.isCardNumberVisible || uiState.isCvvVisible) {
+            delay(30_000L)
+            if (uiState.isCardNumberVisible) viewModel.toggleCardNumberVisibility()
+            if (uiState.isCvvVisible) viewModel.toggleCvvVisibility()
+        }
+    }
 
     LaunchedEffect(uiState.successMessage, uiState.errorMessage) {
         uiState.successMessage?.let {
@@ -260,7 +275,24 @@ fun CardManagementScreen(
                                     card = card,
                                     isCardNumberVisible = isActivePage && uiState.isCardNumberVisible,
                                     isCvvVisible = isActivePage && uiState.isCvvVisible,
-                                    onToggleCardNumber = viewModel::toggleCardNumberVisibility,
+                                    onToggleCardNumber = {
+                                        if (uiState.isCardNumberVisible || activity == null) {
+                                            viewModel.toggleCardNumberVisibility()
+                                        } else {
+                                            coroutineScope.launch {
+                                                when (
+                                                    DeviceBiometricHelper(activity).authenticate(
+                                                        title = "Xem đầy đủ số thẻ",
+                                                        subtitle = "Xác thực sinh trắc học để hiển thị 16 số thẻ trong 30 giây",
+                                                    )
+                                                ) {
+                                                    DeviceAuthenticationResult.Authenticated,
+                                                    is DeviceAuthenticationResult.Unavailable -> viewModel.toggleCardNumberVisibility()
+                                                    else -> snackbarHostState.showSnackbar("Cần xác thực sinh trắc học để xem số thẻ.")
+                                                }
+                                            }
+                                        }
+                                    },
                                     onCopyCardNumber = {
                                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                         cm.setPrimaryClip(ClipData.newPlainText("card_number", card.cardNumber))
@@ -268,7 +300,24 @@ fun CardManagementScreen(
                                             snackbarHostState.showSnackbar("Đã sao chép số thẻ ${card.maskedNumber}")
                                         }
                                     },
-                                    onToggleCvv = viewModel::toggleCvvVisibility,
+                                    onToggleCvv = {
+                                        if (uiState.isCvvVisible || activity == null) {
+                                            viewModel.toggleCvvVisibility()
+                                        } else {
+                                            coroutineScope.launch {
+                                                when (
+                                                    DeviceBiometricHelper(activity).authenticate(
+                                                        title = "Xem mã bảo mật CVV",
+                                                        subtitle = "Xác thực sinh trắc học để hiển thị mã CVV trong 30 giây",
+                                                    )
+                                                ) {
+                                                    DeviceAuthenticationResult.Authenticated,
+                                                    is DeviceAuthenticationResult.Unavailable -> viewModel.toggleCvvVisibility()
+                                                    else -> snackbarHostState.showSnackbar("Cần xác thực sinh trắc học để xem mã CVV.")
+                                                }
+                                            }
+                                        }
+                                    },
                                 )
                             }
 
@@ -383,7 +432,7 @@ fun CardManagementScreen(
                         ) {
                             CardSettingRow(
                                 icon = if (selectedCard.isLocked) MEBankingIcons.Lock else MEBankingIcons.LockOpen,
-                                iconTint = if (selectedCard.isLocked) WarningAmber else RoseBronze,
+                                iconTint = if (selectedCard.isLocked) WarningAmber else PlatinumIce,
                                 title = if (selectedCard.isLocked) "Thẻ đang tạm khóa" else "Khóa thẻ an toàn",
                                 titleColor = if (selectedCard.isLocked) WarningAmber else Color.White,
                                 subtitle = if (selectedCard.isLocked) "Chạm để kích hoạt lại thẻ ngay" else "Tạm ngưng mọi giao dịch thanh toán",
@@ -392,7 +441,24 @@ fun CardManagementScreen(
                                 trailing = {
                                     CosmicSwitch(
                                         checked = selectedCard.isLocked,
-                                        onCheckedChange = { viewModel.toggleCardLock(selectedCard.id) },
+                                        onCheckedChange = {
+                                            if (!selectedCard.isLocked || activity == null) {
+                                                viewModel.toggleCardLock(selectedCard.id)
+                                            } else {
+                                                coroutineScope.launch {
+                                                    when (
+                                                        DeviceBiometricHelper(activity).authenticate(
+                                                            title = "Mở khóa thẻ an toàn",
+                                                            subtitle = "Xác thực sinh trắc học trước khi kích hoạt lại thẻ",
+                                                        )
+                                                    ) {
+                                                        DeviceAuthenticationResult.Authenticated,
+                                                        is DeviceAuthenticationResult.Unavailable -> viewModel.toggleCardLock(selectedCard.id)
+                                                        else -> snackbarHostState.showSnackbar("Đã hủy mở khóa thẻ.")
+                                                    }
+                                                }
+                                            }
+                                        },
                                         activeTrack = WarningAmber,
                                     )
                                 },
@@ -406,7 +472,7 @@ fun CardManagementScreen(
 
                             CardSettingRow(
                                 icon = MEBankingIcons.Globe,
-                                iconTint = RoseBronze,
+                                iconTint = PlatinumIce,
                                 title = "Thanh toán trực tuyến",
                                 titleColor = Color.White,
                                 subtitle = "Chi tiêu trực tuyến trong nước",
@@ -428,7 +494,7 @@ fun CardManagementScreen(
 
                             CardSettingRow(
                                 icon = MEBankingIcons.Plane,
-                                iconTint = RoseBronze,
+                                iconTint = PlatinumIce,
                                 title = "Thanh toán quốc tế",
                                 titleColor = Color.White,
                                 subtitle = "Chi tiêu POS & online ngoại tệ",
@@ -452,7 +518,7 @@ fun CardManagementScreen(
                         ) {
                             CardSettingRow(
                                 icon = MEBankingIcons.Sliders,
-                                iconTint = RoseBronze,
+                                iconTint = PlatinumIce,
                                 title = "Hạn mức chi tiêu ngày",
                                 titleColor = Color.White,
                                 subtitle = CurrencyFormatter.formatVnd(selectedCard.dailyLimit),
@@ -475,7 +541,7 @@ fun CardManagementScreen(
 
                             CardSettingRow(
                                 icon = MEBankingIcons.KeyRound,
-                                iconTint = RoseBronze,
+                                iconTint = PlatinumIce,
                                 title = "Đổi mã PIN thẻ ATM",
                                 titleColor = Color.White,
                                 subtitle = "Thiết lập lại PIN rút tiền tại cây ATM",
@@ -1171,8 +1237,8 @@ private fun VisualBankCard(
 private fun MeBankingWordmark(fontSize: Int) {
     Text(
         text = buildAnnotatedString {
-            withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold)) { append("ME") }
-            withStyle(SpanStyle(fontWeight = FontWeight.Light)) { append("banking") }
+            withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold)) { append("Your") }
+            withStyle(SpanStyle(fontWeight = FontWeight.Light)) { append("Bank") }
         },
         color = Color.White,
         fontSize = fontSize.sp,

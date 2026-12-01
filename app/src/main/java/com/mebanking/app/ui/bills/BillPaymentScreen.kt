@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,6 +27,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.Apartment
+import androidx.compose.material.icons.rounded.AutoMode
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Celebration
 import androidx.compose.material.icons.rounded.Check
@@ -53,10 +56,14 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import com.mebanking.app.ui.common.FaceVerificationDialog
+import com.mebanking.app.ui.common.OtpVerificationDialog
+import com.mebanking.app.ui.theme.cosmicSwitchColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -104,6 +111,9 @@ import com.mebanking.app.ui.theme.CosmicEmeraldText
 import com.mebanking.app.ui.theme.CosmicInputBg
 import com.mebanking.app.ui.theme.CosmicNebulaBackground
 import com.mebanking.app.ui.theme.CosmicTopBar
+import com.mebanking.app.ui.theme.IceMist
+import com.mebanking.app.ui.theme.PlatinumIce
+import com.mebanking.app.ui.theme.SapphireGlow
 import com.mebanking.app.ui.theme.TextOnChampagne
 import com.mebanking.app.ui.theme.TextPlaceholderDark
 import com.mebanking.app.ui.theme.TextPrimaryDark
@@ -150,6 +160,7 @@ fun MobileTopUpScreen(
 @Composable
 fun BillPaymentScreen(
     onBack: () -> Unit,
+    onGoHome: () -> Unit = onBack,
     modifier: Modifier = Modifier,
     viewModel: BillPaymentViewModel = run {
         val app = LocalContext.current.applicationContext as MEbankingApplication
@@ -185,10 +196,17 @@ fun BillPaymentScreen(
         onSearchCustomerCodeChanged = viewModel::onSearchCustomerCodeChanged,
         onSearchCategoryChanged = viewModel::onSearchCategoryChanged,
         onLookupBill = viewModel::onLookupBill,
+        onSelectSavedCode = viewModel::onSelectSavedCode,
+        onToggleAutoDebit = viewModel::onToggleAutoDebit,
         onVerifyOtp = viewModel::onVerifyOtp,
         onResendOtp = viewModel::onResendOtp,
         onDismissOtp = viewModel::dismissOtpDialog,
+        onVerifyFace = viewModel::onVerifyFace,
+        onVerifyFaceWithPin = viewModel::onVerifyFaceWithPin,
+        onDismissFace = viewModel::dismissFaceDialog,
+        onSaveReceiptTemplate = viewModel::saveTemplateFromReceipt,
         onDismissReceipt = viewModel::dismissReceipt,
+        onGoHome = onGoHome,
         snackbarHostState = snackbarHostState,
         modifier = modifier,
     )
@@ -211,10 +229,17 @@ fun BillPaymentContent(
     onSearchCustomerCodeChanged: (String) -> Unit,
     onSearchCategoryChanged: (BillType) -> Unit,
     onLookupBill: () -> Unit,
+    onSelectSavedCode: (SavedBillCode) -> Unit = {},
+    onToggleAutoDebit: (String) -> Unit = {},
     onVerifyOtp: (String) -> Unit,
     onResendOtp: () -> Unit,
     onDismissOtp: () -> Unit,
+    onVerifyFace: () -> Unit = {},
+    onVerifyFaceWithPin: (String) -> Unit = { _ -> onVerifyFace() },
+    onDismissFace: () -> Unit = {},
+    onSaveReceiptTemplate: () -> Unit = {},
     onDismissReceipt: () -> Unit,
+    onGoHome: () -> Unit = onBack,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     modifier: Modifier = Modifier,
 ) {
@@ -451,6 +476,8 @@ fun BillPaymentContent(
                             onSearchCustomerCodeChanged = onSearchCustomerCodeChanged,
                             onSearchCategoryChanged = onSearchCategoryChanged,
                             onLookupBill = onLookupBill,
+                            onSelectSavedCode = onSelectSavedCode,
+                            onToggleAutoDebit = onToggleAutoDebit,
                         )
                         BillHubTab.TOPUP -> TopupTabContent(
                             uiState = uiState,
@@ -572,7 +599,7 @@ fun BillPaymentContent(
                                 text = CurrencyFormatter.formatVnd(account.balance),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp,
-                                color = if (isDark) CosmicEmeraldText else RoyalNavy,
+                                color = if (isDark) IceMist else RoyalNavy,
                                 style = TextStyle(fontFeatureSettings = "tnum"),
                             )
                         }
@@ -582,25 +609,56 @@ fun BillPaymentContent(
         }
     }
 
-    // Smart OTP Verification Dialog
-    if (uiState.showOtpDialog) {
-        BillOtpDialog(
-            isDark = isDark,
-            code = uiState.simulatedOtpCode,
-            isVerifying = uiState.isVerifyingOtp,
-            errorMessage = uiState.otpErrorMessage,
-            onVerify = onVerifyOtp,
-            onResend = onResendOtp,
-            onDismiss = onDismissOtp,
+    if (uiState.showOtpDialog || uiState.showFaceDialog) {
+        val pendingAmount = uiState.facePendingAmount.takeIf { it > 0L }
+            ?: if (uiState.selectedTab == BillHubTab.TOPUP) uiState.topupFinalAmount else (uiState.selectedBill?.amount ?: 0L)
+        com.mebanking.app.ui.common.TransactionAuthSheet(
+            transactionTitle = if (uiState.selectedTab == BillHubTab.TOPUP) {
+                "Nạp tiền điện thoại"
+            } else {
+                "Thanh toán hóa đơn dịch vụ"
+            },
+            amount = pendingAmount,
+            requiresBiometricFirst = uiState.showFaceDialog,
+            simulatedOtpCode = uiState.simulatedOtpCode,
+            isVerifying = uiState.isVerifyingOtp || uiState.isVerifyingFace || uiState.isSubmitting,
+            errorMessage = uiState.otpErrorMessage ?: uiState.faceErrorMessage,
+            reasonText = uiState.faceReasonMessage,
+            onResendOtp = onResendOtp,
+            onVerifyPinOrOtp = onVerifyOtp,
+            onVerifyBiometricAndPin = onVerifyFaceWithPin,
+            onDismiss = {
+                onDismissOtp()
+                onDismissFace()
+            },
         )
     }
 
-    // Digital Luxury Receipt Modal
-    uiState.receipt?.let { receipt ->
-        BillReceiptModal(
-            isDark = isDark,
+    // Unified Digital Luxury Receipt (E-Slip)
+    val activeUnifiedReceipt = uiState.completedReceipt ?: uiState.receipt?.let { legacy ->
+        com.mebanking.app.ui.common.TransactionReceipt(
+            transactionId = legacy.transactionId,
+            referenceCode = legacy.referenceCode,
+            amount = legacy.finalAmount,
+            transactionType = legacy.title,
+            fromAccountNumber = legacy.fromAccountNumber,
+            toAccountNumber = legacy.subtitle,
+            toAccountName = legacy.subtitle,
+            timestamp = legacy.timestamp,
+            note = legacy.subtitle,
+        )
+    }
+    activeUnifiedReceipt?.let { receipt ->
+        com.mebanking.app.ui.common.ReceiptDialog(
             receipt = receipt,
             onDismiss = onDismissReceipt,
+            onSaveTemplate = onSaveReceiptTemplate,
+            onNewTransaction = onDismissReceipt,
+            onGoHome = {
+                onDismissReceipt()
+                onGoHome()
+            },
+            saveTemplateLabel = if (uiState.selectedTab == BillHubTab.TOPUP) "Lưu SĐT mẫu" else "Lưu mã KH",
         )
     }
 }
@@ -615,6 +673,8 @@ private fun UtilitiesTabContent(
     onSearchCustomerCodeChanged: (String) -> Unit,
     onSearchCategoryChanged: (BillType) -> Unit,
     onLookupBill: () -> Unit,
+    onSelectSavedCode: (SavedBillCode) -> Unit,
+    onToggleAutoDebit: (String) -> Unit,
 ) {
     val primaryInk = if (isDark) TextPrimaryDark else MidnightSlate
     val secondaryInk = if (isDark) TextSecondaryDark else CoolGray
@@ -721,38 +781,55 @@ private fun UtilitiesTabContent(
                     )
                     Spacer(Modifier.height(12.dp))
 
-                    Row(
+                    LazyRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        CategoryShortcutItem(
-                            icon = Icons.Rounded.Bolt,
-                            title = "Điện EVN",
-                            isSelected = uiState.searchCategory == BillType.ELECTRICITY,
-                            isDark = isDark,
-                            onClick = { onSearchCategoryChanged(BillType.ELECTRICITY) },
-                        )
-                        CategoryShortcutItem(
-                            icon = Icons.Rounded.WaterDrop,
-                            title = "Nước sạch",
-                            isSelected = uiState.searchCategory == BillType.WATER,
-                            isDark = isDark,
-                            onClick = { onSearchCategoryChanged(BillType.WATER) },
-                        )
-                        CategoryShortcutItem(
-                            icon = Icons.Rounded.Language,
-                            title = "Internet/Cáp",
-                            isSelected = uiState.searchCategory == BillType.INTERNET,
-                            isDark = isDark,
-                            onClick = { onSearchCategoryChanged(BillType.INTERNET) },
-                        )
-                        CategoryShortcutItem(
-                            icon = Icons.Rounded.School,
-                            title = "Học phí",
-                            isSelected = uiState.searchCategory == BillType.PHONE,
-                            isDark = isDark,
-                            onClick = { onSearchCategoryChanged(BillType.PHONE) },
-                        )
+                        item {
+                            CategoryShortcutItem(
+                                icon = Icons.Rounded.Bolt,
+                                title = "Điện EVN",
+                                isSelected = uiState.searchCategory == BillType.ELECTRICITY,
+                                isDark = isDark,
+                                onClick = { onSearchCategoryChanged(BillType.ELECTRICITY) },
+                            )
+                        }
+                        item {
+                            CategoryShortcutItem(
+                                icon = Icons.Rounded.WaterDrop,
+                                title = "Nước sạch",
+                                isSelected = uiState.searchCategory == BillType.WATER,
+                                isDark = isDark,
+                                onClick = { onSearchCategoryChanged(BillType.WATER) },
+                            )
+                        }
+                        item {
+                            CategoryShortcutItem(
+                                icon = Icons.Rounded.Language,
+                                title = "Internet/Cáp",
+                                isSelected = uiState.searchCategory == BillType.INTERNET,
+                                isDark = isDark,
+                                onClick = { onSearchCategoryChanged(BillType.INTERNET) },
+                            )
+                        }
+                        item {
+                            CategoryShortcutItem(
+                                icon = Icons.Rounded.Apartment,
+                                title = "Chung cư",
+                                isSelected = uiState.searchCategory == BillType.APARTMENT,
+                                isDark = isDark,
+                                onClick = { onSearchCategoryChanged(BillType.APARTMENT) },
+                            )
+                        }
+                        item {
+                            CategoryShortcutItem(
+                                icon = Icons.Rounded.School,
+                                title = "Học phí",
+                                isSelected = uiState.searchCategory == BillType.PHONE,
+                                isDark = isDark,
+                                onClick = { onSearchCategoryChanged(BillType.PHONE) },
+                            )
+                        }
                     }
 
                     Spacer(Modifier.height(14.dp))
@@ -762,6 +839,7 @@ private fun UtilitiesTabContent(
                         BillType.WATER -> "Nhập mã danh bộ (PE0100...)"
                         BillType.INTERNET -> "Nhập mã hợp đồng FTTH..."
                         BillType.PHONE -> "Nhập mã sinh viên / VNPAY..."
+                        BillType.APARTMENT -> "Nhập mã căn hộ (VD: VHM-P1208)..."
                     }
                     val hasCode = uiState.searchCustomerCode.isNotBlank()
 
@@ -863,6 +941,88 @@ private fun UtilitiesTabContent(
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 13.sp,
                                 )
+                            }
+                        }
+                    }
+
+                    if (uiState.savedCustomerCodes.isNotEmpty()) {
+                        Spacer(Modifier.height(14.dp))
+                        HorizontalDivider(
+                            color = if (isDark) Color.White.copy(alpha = 0.06f) else CardBorder,
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoMode,
+                                contentDescription = null,
+                                tint = if (isDark) ChampagneRose else RoyalNavy,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                text = "Mã đã lưu & Thanh toán tự động (Auto-Debit)",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = primaryInk,
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            uiState.savedCustomerCodes.take(4).forEach { saved ->
+                                Surface(
+                                    onClick = { onSelectSavedCode(saved) },
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (isDark) CosmicInputBg else Color(0xFFF8FAFC),
+                                    border = BorderStroke(
+                                        0.8.dp,
+                                        if (isDark) CosmicBorderSubtle else CardBorder,
+                                    ),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "${saved.label} • ${saved.code}",
+                                                fontSize = 12.5.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = primaryInk,
+                                            )
+                                            Text(
+                                                text = if (saved.autoDebitEnabled) {
+                                                    "Auto-Debit hàng tháng đang bật • Chạm để tra cứu"
+                                                } else {
+                                                    "Chạm để tra cứu nhanh 1 chạm"
+                                                },
+                                                fontSize = 11.sp,
+                                                color = if (saved.autoDebitEnabled) {
+                                                    if (isDark) CosmicEmeraldText else Color(0xFF059669)
+                                                } else {
+                                                    secondaryInk
+                                                },
+                                            )
+                                        }
+                                        Switch(
+                                            checked = saved.autoDebitEnabled,
+                                            onCheckedChange = { onToggleAutoDebit(saved.code) },
+                                            colors = if (isDark) {
+                                                cosmicSwitchColors()
+                                            } else {
+                                                androidx.compose.material3.SwitchDefaults.colors(
+                                                    checkedThumbColor = Color.White,
+                                                    checkedTrackColor = RoyalNavy,
+                                                )
+                                            },
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -1251,143 +1411,8 @@ private fun customerCodeForBill(bill: Bill): String {
         BillType.ELECTRICITY -> "PE020084512"
         BillType.INTERNET -> "VNPT8829104"
         BillType.PHONE -> "VP20260018"
+        BillType.APARTMENT -> "VHM-P1208"
     }
-}
-
-@Composable
-private fun BillOtpDialog(
-    isDark: Boolean,
-    code: String,
-    isVerifying: Boolean,
-    errorMessage: String?,
-    onVerify: (String) -> Unit,
-    onResend: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var otpInput by remember { mutableStateOf("") }
-    val primaryInk = if (isDark) TextPrimaryDark else MidnightSlate
-    val secondaryInk = if (isDark) TextSecondaryDark else CoolGray
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = if (isDark) CosmicCardSolid else Color.White,
-        title = {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(54.dp)
-                        .clip(CircleShape)
-                        .background(if (isDark) CosmicControlBg else SoftBlueTint)
-                        .then(
-                            if (isDark) Modifier.border(1.dp, CosmicBorderSubtle, CircleShape) else Modifier,
-                        ),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Shield,
-                        contentDescription = null,
-                        tint = if (isDark) ChampagneRose else RoyalNavy,
-                        modifier = Modifier.size(26.dp),
-                    )
-                }
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    text = "Xác thực Smart OTP 2FA",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp,
-                    color = primaryInk,
-                )
-                Text(
-                    text = "Mã xác thực giao dịch an toàn",
-                    fontSize = 12.sp,
-                    color = secondaryInk,
-                )
-            }
-        },
-        text = {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (isDark) CosmicControlBg else RoyalNavy,
-                    border = if (isDark) BorderStroke(1.dp, CosmicBorderActive) else null,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { otpInput = code },
-                ) {
-                    Column(
-                        modifier = Modifier.padding(12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text(
-                            text = "MÃ XÁC THỰC SIMULATOR (CHẠM ĐỂ ĐIỀN)",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isDark) ChampagneRose else Color(0xFFBFDBFE),
-                        )
-                        Text(
-                            text = code,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 24.sp,
-                            color = Color.White,
-                            letterSpacing = 4.sp,
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(14.dp))
-
-                OutlinedTextField(
-                    value = otpInput,
-                    onValueChange = { if (it.length <= 6) otpInput = it },
-                    label = { Text("Nhập mã OTP 6 số") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = if (isDark) {
-                        cosmicOutlinedTextFieldColors()
-                    } else {
-                        OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = RoyalNavy,
-                            unfocusedBorderColor = CardBorder,
-                        )
-                    },
-                )
-
-                if (errorMessage != null) {
-                    Text(
-                        text = errorMessage,
-                        color = CosmicCrimsonAlert,
-                        fontSize = 12.sp,
-                        modifier = Modifier.padding(top = 6.dp),
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onVerify(otpInput.ifBlank { code }) },
-                enabled = !isVerifying,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isDark) ChampagneMetallicStart else RoyalNavy,
-                    contentColor = if (isDark) TextOnChampagne else Color.White,
-                ),
-                shape = RoundedCornerShape(12.dp),
-            ) {
-                if (isVerifying) {
-                    CircularProgressIndicator(Modifier.size(18.dp), color = if (isDark) TextOnChampagne else Color.White)
-                } else {
-                    Text("Xác nhận", fontWeight = FontWeight.Bold)
-                }
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Hủy", color = secondaryInk)
-            }
-        },
-    )
 }
 
 @Composable
@@ -1495,7 +1520,7 @@ private fun BillReceiptModal(
                     ReceiptDetailRow("Tài khoản trích nợ:", receipt.fromAccountNumber, isDark)
                     ReceiptDetailRow("Số dư khả dụng mới:", CurrencyFormatter.formatVnd(receipt.newBalance), isDark)
                     ReceiptDetailRow("Thời gian:", formatDate(receipt.timestamp), isDark)
-                    ReceiptDetailRow("Bảo chứng giao dịch:", "MEbanking Verified", isDark)
+                    ReceiptDetailRow("Bảo chứng giao dịch:", "YourBank Verified", isDark)
                 }
             }
         },
@@ -1503,22 +1528,14 @@ private fun BillReceiptModal(
 }
 
 private fun billTypeVisuals(type: BillType, isDark: Boolean = false): Triple<ImageVector, Color, Color> {
-    val bg = if (isDark) CosmicControlBg.copy(alpha = 0.75f) else SoftBlueTint
-    val tint = if (isDark) {
-        when (type) {
-            BillType.ELECTRICITY -> CosmicAmberGold
-            BillType.WATER -> ChampagneRose
-            BillType.INTERNET -> ChampagneMetallicStart
-            BillType.PHONE -> CosmicEmeraldText
-        }
-    } else {
-        RoyalNavy
-    }
+    val bg = if (isDark) CosmicControlBg else SoftBlueTint
+    val tint = if (isDark) PlatinumIce else RoyalNavy
     val icon = when (type) {
         BillType.ELECTRICITY -> Icons.Rounded.Bolt
         BillType.WATER -> Icons.Rounded.WaterDrop
         BillType.INTERNET -> Icons.Rounded.Language
         BillType.PHONE -> Icons.Rounded.PhoneAndroid
+        BillType.APARTMENT -> Icons.Rounded.Apartment
     }
     return Triple(icon, tint, bg)
 }

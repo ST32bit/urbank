@@ -11,7 +11,7 @@ enum class ThemeMode(val displayName: String, val icon: String) {
 }
 
 object ThemeManager {
-    private val _themeMode = MutableStateFlow(ThemeMode.DARK)
+    private val _themeMode = MutableStateFlow(ThemeMode.LIGHT)
     val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
 
     fun setThemeMode(mode: ThemeMode) {

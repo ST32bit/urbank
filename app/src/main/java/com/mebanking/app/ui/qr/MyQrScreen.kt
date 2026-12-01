@@ -134,6 +134,7 @@ fun MyQrScreen(
         onBack = onBack,
         onSelectAccount = viewModel::onSelectAccount,
         onAmountChanged = viewModel::onAmountInputChanged,
+        onToggleAliasMode = viewModel::onToggleAliasMode,
         onCopied = viewModel::onCopied,
         onDismissCopiedMessage = viewModel::onDismissCopiedMessage,
         modifier = modifier,
@@ -146,6 +147,7 @@ fun MyQrContent(
     onBack: () -> Unit,
     onSelectAccount: (Long) -> Unit,
     onAmountChanged: (String) -> Unit,
+    onToggleAliasMode: (Boolean) -> Unit = {},
     onCopied: (String) -> Unit,
     onDismissCopiedMessage: () -> Unit,
     modifier: Modifier = Modifier,
@@ -461,12 +463,23 @@ fun MyQrContent(
                                 if (acc != null) {
                                     Spacer(Modifier.height(6.dp))
                                     val formattedNumber = acc.accountNumber.chunked(4).joinToString(" ")
+                                    val usingAlias = uiState.useAliasMode && !uiState.accountAlias.isNullOrBlank()
+                                    val idText = if (usingAlias) {
+                                        "Biệt danh: @${uiState.accountAlias}"
+                                    } else {
+                                        "STK: $formattedNumber"
+                                    }
+                                    val copyValue = if (usingAlias) {
+                                        "@${uiState.accountAlias}"
+                                    } else {
+                                        acc.accountNumber
+                                    }
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
                                         Text(
-                                            text = "STK: $formattedNumber",
+                                            text = idText,
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.Medium,
                                             color = if (isDark) TextSecondaryDark else Color(0xFF475569),
@@ -474,8 +487,11 @@ fun MyQrContent(
                                         )
                                         Surface(
                                             onClick = {
-                                                copyToClipboard(context, acc.accountNumber)
-                                                onCopied("Đã sao chép số tài khoản: ${acc.accountNumber}")
+                                                copyToClipboard(context, copyValue)
+                                                onCopied(
+                                                    if (usingAlias) "Đã sao chép biệt danh: $copyValue"
+                                                    else "Đã sao chép số tài khoản: ${acc.accountNumber}",
+                                                )
                                             },
                                             shape = RoundedCornerShape(50),
                                             color = if (isDark) ChampagneRose.copy(alpha = 0.18f) else SoftBlueTint,
@@ -526,6 +542,56 @@ fun MyQrContent(
                             .padding(horizontal = 20.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
+                        if (!uiState.accountAlias.isNullOrBlank()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                val aliasOptions = listOf(false to "Số tài khoản", true to "Biệt danh @${uiState.accountAlias}")
+                                aliasOptions.forEach { (isAliasOpt, optLabel) ->
+                                    val isSel = uiState.useAliasMode == isAliasOpt
+                                    Surface(
+                                        onClick = { onToggleAliasMode(isAliasOpt) },
+                                        shape = RoundedCornerShape(50),
+                                        color = when {
+                                            isDark && isSel -> CosmicControlBg
+                                            isDark -> CosmicCardSolid
+                                            isSel -> SoftBlueTint
+                                            else -> Color.White
+                                        },
+                                        border = BorderStroke(
+                                            1.dp,
+                                            if (isSel) {
+                                                if (isDark) ChampagneMetallicStart else RoyalBlue
+                                            } else {
+                                                if (isDark) CosmicBorderSubtle else CardBorder
+                                            },
+                                        ),
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        Box(
+                                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 8.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Text(
+                                                text = optLabel,
+                                                fontSize = 11.5.sp,
+                                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                                color = when {
+                                                    isDark && isSel -> ChampagneRose
+                                                    isDark -> TextSecondaryDark
+                                                    isSel -> RoyalBlue
+                                                    else -> CoolGray
+                                                },
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
                         if (receivingAccounts.isNotEmpty()) {
                             Text(
                                 text = "Chọn tài khoản nhận:",
@@ -841,6 +907,7 @@ private fun copyToClipboard(context: Context, text: String) {
 
 private fun shareQrInfo(context: Context, state: MyQrUiState) {
     val acc = state.selectedAccount?.accountNumber ?: ""
+    val aliasLine = if (!state.accountAlias.isNullOrBlank()) "Biệt danh: @${state.accountAlias}\n" else ""
     val amt = state.requestedAmountInput.toLongOrNull()
     val amtText = if (amt != null && amt > 0) "Số tiền: ${CurrencyFormatter.formatVnd(amt)}\n" else ""
     val text = """
@@ -850,7 +917,7 @@ private fun shareQrInfo(context: Context, state: MyQrUiState) {
         Ngân hàng: TMCP ME Banking
         Chủ tài khoản: ${state.fullName.ifBlank { "PHẠM MINH QUÂN" }.uppercase()}
         Số tài khoản: $acc
-        ${amtText}Mã liên kết VietQR: ${state.qrPayload}
+        $aliasLine${amtText}Mã liên kết VietQR: ${state.qrPayload}
         ══════════════════════════════
     """.trimIndent()
 

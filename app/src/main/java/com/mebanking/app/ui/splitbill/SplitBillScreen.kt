@@ -1,6 +1,10 @@
 package com.mebanking.app.ui.splitbill
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -20,17 +24,24 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -74,9 +85,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mebanking.app.data.local.entity.TransactionEntity
 import com.mebanking.app.domain.model.SplitBillGroup
+import com.mebanking.app.domain.model.SplitMode
 import com.mebanking.app.domain.model.SplitParticipant
 import com.mebanking.app.domain.util.CurrencyFormatter
+import com.mebanking.app.ui.qr.VietQrImage
 import com.mebanking.app.ui.theme.ChampagneMetallicEnd
 import com.mebanking.app.ui.theme.ChampagneMetallicStart
 import com.mebanking.app.ui.theme.ChampagneRose
@@ -84,6 +98,7 @@ import com.mebanking.app.ui.theme.CosmicActionBlue
 import com.mebanking.app.ui.theme.CosmicActionGradient
 import com.mebanking.app.ui.theme.CosmicAmberGold
 import com.mebanking.app.ui.theme.CosmicBorderSubtle
+import com.mebanking.app.ui.theme.CosmicCardElevated
 import com.mebanking.app.ui.theme.CosmicCardSolid
 import com.mebanking.app.ui.theme.CosmicCardSurface
 import com.mebanking.app.ui.theme.CosmicControlBg
@@ -93,7 +108,12 @@ import com.mebanking.app.ui.theme.CosmicEmeraldText
 import com.mebanking.app.ui.theme.CosmicNavBarSurface
 import com.mebanking.app.ui.theme.CosmicNebulaBackground
 import com.mebanking.app.ui.theme.CosmicTopBar
-import com.mebanking.app.ui.theme.NebulaRoseCopper
+import com.mebanking.app.ui.theme.IceMist
+import com.mebanking.app.ui.theme.NebulaSapphire
+import com.mebanking.app.ui.theme.PlatinumIce
+import com.mebanking.app.ui.theme.SapphireGlow
+import com.mebanking.app.ui.theme.SpaceNavyTop
+import com.mebanking.app.ui.theme.StellarCyan
 import com.mebanking.app.ui.theme.TextOnChampagne
 import com.mebanking.app.ui.theme.TextPrimaryDark
 import com.mebanking.app.ui.theme.TextSecondaryDark
@@ -346,6 +366,9 @@ fun SplitBillScreen(
                                     }
                                     context.startActivity(Intent.createChooser(intent, "Gửi nhắc thanh toán"))
                                 },
+                                onOpenParticipantQr = { participant ->
+                                    viewModel.openParticipantQr(bill, participant)
+                                },
                                 onDelete = { viewModel.deleteBill(bill.id) },
                                 isDark = isDark,
                             )
@@ -361,9 +384,20 @@ fun SplitBillScreen(
                 onDismiss = { viewModel.onShowCreateDialog(false) },
                 onTitleChanged = viewModel::onDraftTitleChanged,
                 onAmountChanged = viewModel::onDraftAmountChanged,
+                onPickTransaction = viewModel::onPickRecentTransaction,
+                onSplitModeChanged = viewModel::onSplitModeChanged,
+                onCustomAmountChanged = viewModel::onCustomAmountChanged,
                 onToggleIncludeSelf = viewModel::onToggleIncludeSelf,
                 onToggleBeneficiary = viewModel::onToggleBeneficiarySelection,
                 onConfirm = viewModel::createSplitBill,
+                isDark = isDark,
+            )
+        }
+
+        uiState.activeQrRequest?.let { req ->
+            SplitParticipantQrDialog(
+                request = req,
+                onDismiss = viewModel::dismissParticipantQr,
                 isDark = isDark,
             )
         }
@@ -378,7 +412,7 @@ private fun SplitBillSummaryBanner(
 ) {
     Card(
         shape = RoundedCornerShape(24.dp),
-        border = if (isDark) BorderStroke(1.dp, ChampagneRose.copy(alpha = 0.42f)) else null,
+        border = if (isDark) BorderStroke(1.dp, SapphireGlow.copy(alpha = 0.34f)) else null,
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         modifier = Modifier
             .fillMaxWidth()
@@ -401,7 +435,7 @@ private fun SplitBillSummaryBanner(
                 .background(
                     Brush.linearGradient(
                         colors = if (isDark) {
-                            listOf(Color(0xFF1A223D), Color(0xFF281D38))
+                            listOf(SpaceNavyTop, CosmicCardSolid, CosmicCardElevated)
                         } else {
                             listOf(MidnightNavy, RoyalNavy, Color(0xFF1D4ED8))
                         },
@@ -416,8 +450,8 @@ private fun SplitBillSummaryBanner(
                     colors = if (isDark) {
                         listOf(
                             Color.Transparent,
-                            NebulaRoseCopper.copy(alpha = 0.22f),
-                            ChampagneRose.copy(alpha = 0.14f),
+                            SapphireGlow.copy(alpha = 0.22f),
+                            StellarCyan.copy(alpha = 0.14f),
                             Color.Transparent,
                         )
                     } else {
@@ -453,7 +487,7 @@ private fun SplitBillSummaryBanner(
             ) {
                 Text(
                     text = "TỔNG TIỀN CẦN THU",
-                    color = if (isDark) ChampagneRose else Color(0xFFBFDBFE),
+                    color = if (isDark) IceMist else Color(0xFFBFDBFE),
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 1.sp,
@@ -482,6 +516,7 @@ private fun SplitBillGroupCard(
     bill: SplitBillGroup,
     onTogglePaid: (String) -> Unit,
     onShareReminder: (SplitParticipant) -> Unit,
+    onOpenParticipantQr: (SplitParticipant) -> Unit,
     onDelete: () -> Unit,
     isDark: Boolean,
 ) {
@@ -547,19 +582,26 @@ private fun SplitBillGroupCard(
                 ) {
                     val statusBg = when {
                         bill.isFullySettled && isDark -> CosmicEmeraldBg
-                        bill.isFullySettled -> Color(0xFFDCFCE7)
-                        isDark -> CosmicAmberGold.copy(alpha = 0.16f)
-                        else -> Color(0xFFFEF3C7)
+                        bill.isFullySettled -> Color(0xFFECFDF5)
+                        isDark -> CosmicControlBg
+                        else -> Color(0xFFFDF8EE)
+                    }
+                    val statusBorder = when {
+                        bill.isFullySettled && isDark -> CosmicEmeraldText.copy(alpha = 0.28f)
+                        bill.isFullySettled -> Color(0xFFA7F3D0)
+                        isDark -> SapphireGlow.copy(alpha = 0.28f)
+                        else -> Color(0xFFF3E8D2)
                     }
                     val statusFg = when {
                         bill.isFullySettled && isDark -> CosmicEmeraldText
-                        bill.isFullySettled -> Color(0xFF15803D)
-                        isDark -> CosmicAmberGold
-                        else -> Color(0xFFB45309)
+                        bill.isFullySettled -> Color(0xFF047857)
+                        isDark -> IceMist
+                        else -> Color(0xFF92400E)
                     }
                     Surface(
                         shape = RoundedCornerShape(50),
                         color = statusBg,
+                        border = BorderStroke(0.8.dp, statusBorder),
                     ) {
                         Text(
                             text = if (bill.isFullySettled) "Đã xong" else "Chờ thu",
@@ -637,7 +679,7 @@ private fun SplitBillGroupCard(
                     drawRoundRect(
                         brush = Brush.horizontalGradient(
                             colors = if (isDark) {
-                                listOf(CosmicActionBlue, ChampagneRose, CosmicAmberGold)
+                                listOf(Color(0xFF2563EB), SapphireGlow, StellarCyan)
                             } else {
                                 listOf(RoyalNavy, SapphireBlue, Color(0xFF38BDF8))
                             },
@@ -648,7 +690,7 @@ private fun SplitBillGroupCard(
                     )
                     val dotX = fillWidth.coerceIn(trackHeight / 2f, size.width - trackHeight / 2f)
                     drawCircle(
-                        color = if (isDark) ChampagneRose else Color(0xFF38BDF8),
+                        color = if (isDark) StellarCyan else Color(0xFF38BDF8),
                         radius = 4.5.dp.toPx(),
                         center = Offset(dotX, size.height / 2f),
                     )
@@ -682,7 +724,7 @@ private fun SplitBillGroupCard(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         val initial = participant.name.trim().split(" ").lastOrNull()?.take(1)?.uppercase() ?: "?"
-                        val avatarGrad = participantAvatarGradient(initial)
+                        val avatarVisual = participantAvatarVisual(participant.isCurrentUser, isDark)
                         Box(
                             modifier = Modifier
                                 .size(38.dp)
@@ -691,23 +733,23 @@ private fun SplitBillGroupCard(
                                         Modifier
                                     } else {
                                         Modifier.shadow(
-                                            elevation = 3.dp,
+                                            elevation = 2.dp,
                                             shape = CircleShape,
-                                            ambientColor = MidnightNavy.copy(alpha = 0.12f),
-                                            spotColor = MidnightNavy.copy(alpha = 0.12f),
+                                            ambientColor = MidnightNavy.copy(alpha = 0.08f),
+                                            spotColor = MidnightNavy.copy(alpha = 0.08f),
                                         )
                                     },
                                 )
                                 .clip(CircleShape)
-                                .background(avatarGrad)
-                                .border(1.dp, Color.White.copy(alpha = 0.45f), CircleShape),
+                                .background(avatarVisual.fill)
+                                .border(1.dp, avatarVisual.borderColor, CircleShape),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
                                 text = initial,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color.White,
+                                color = avatarVisual.letterColor,
                             )
                         }
 
@@ -722,7 +764,7 @@ private fun SplitBillGroupCard(
                                 text = CurrencyFormatter.formatVnd(participant.amountVnd),
                                 style = TextStyle(
                                     fontSize = 12.sp,
-                                    color = if (isDark) ChampagneRose else RoyalNavy,
+                                    color = if (isDark) IceMist else RoyalNavy,
                                     fontWeight = FontWeight.Bold,
                                     fontFeatureSettings = "tnum",
                                 ),
@@ -731,9 +773,42 @@ private fun SplitBillGroupCard(
 
                         if (!participant.isCurrentUser && !participant.isPaid) {
                             Surface(
+                                onClick = { onOpenParticipantQr(participant) },
+                                shape = RoundedCornerShape(50),
+                                color = if (isDark) NebulaSapphire.copy(alpha = 0.25f) else IceBlueTint,
+                                border = BorderStroke(
+                                    0.8.dp,
+                                    if (isDark) StellarCyan.copy(alpha = 0.45f) else RoyalNavy.copy(alpha = 0.35f),
+                                ),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.QrCode2,
+                                        contentDescription = "QR thu tiền",
+                                        tint = if (isDark) StellarCyan else RoyalNavy,
+                                        modifier = Modifier.size(12.dp),
+                                    )
+                                    Text(
+                                        text = "QR",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isDark) StellarCyan else RoyalNavy,
+                                    )
+                                }
+                            }
+
+                            Surface(
                                 onClick = { onShareReminder(participant) },
                                 shape = RoundedCornerShape(50),
-                                color = if (isDark) ChampagneRose.copy(alpha = 0.16f) else IceBlueTint,
+                                color = if (isDark) CosmicCardSolid else IceBlueTint,
+                                border = BorderStroke(
+                                    0.8.dp,
+                                    if (isDark) SapphireGlow.copy(alpha = 0.30f) else Color(0xFFBFDBFE),
+                                ),
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
@@ -743,14 +818,14 @@ private fun SplitBillGroupCard(
                                     Icon(
                                         imageVector = Icons.Rounded.NotificationsActive,
                                         contentDescription = "Nhắc trả",
-                                        tint = if (isDark) ChampagneRose else RoyalNavy,
+                                        tint = if (isDark) IceMist else RoyalNavy,
                                         modifier = Modifier.size(12.dp),
                                     )
                                     Text(
                                         text = "Nhắc",
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = if (isDark) ChampagneRose else RoyalNavy,
+                                        color = if (isDark) IceMist else RoyalNavy,
                                     )
                                 }
                             }
@@ -758,19 +833,26 @@ private fun SplitBillGroupCard(
 
                         val paidBg = when {
                             participant.isPaid && isDark -> CosmicEmeraldBg
-                            participant.isPaid -> Color(0xFFDCFCE7)
-                            isDark -> CosmicCrimsonAlert.copy(alpha = 0.16f)
-                            else -> Color(0xFFFEE2E2)
+                            participant.isPaid -> Color(0xFFECFDF5)
+                            isDark -> Color(0xFF450A0A).copy(alpha = 0.55f)
+                            else -> Color(0xFFFEF2F2)
+                        }
+                        val paidBorder = when {
+                            participant.isPaid && isDark -> CosmicEmeraldText.copy(alpha = 0.28f)
+                            participant.isPaid -> Color(0xFFA7F3D0)
+                            isDark -> Color(0xFFF87171).copy(alpha = 0.32f)
+                            else -> Color(0xFFFECACA)
                         }
                         val paidFg = when {
                             participant.isPaid && isDark -> CosmicEmeraldText
-                            participant.isPaid -> Color(0xFF15803D)
-                            isDark -> CosmicCrimsonAlert
-                            else -> Color(0xFFDC2626)
+                            participant.isPaid -> Color(0xFF047857)
+                            isDark -> Color(0xFFFCA5A5)
+                            else -> Color(0xFFB91C1C)
                         }
                         Surface(
                             shape = RoundedCornerShape(50),
                             color = paidBg,
+                            border = BorderStroke(0.8.dp, paidBorder),
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
@@ -800,16 +882,33 @@ private fun SplitBillGroupCard(
     }
 }
 
-private fun participantAvatarGradient(initial: String): Brush {
-    val palettes = listOf(
-        listOf(Color(0xFF2563EB), Color(0xFF1E3A8A)),
-        listOf(Color(0xFF0D9488), Color(0xFF0F766E)),
-        listOf(Color(0xFF7C3AED), Color(0xFF5B21B6)),
-        listOf(Color(0xFFD97706), Color(0xFFB45309)),
-        listOf(Color(0xFF0284C7), Color(0xFF0369A1)),
+private data class ParticipantAvatarVisual(
+    val fill: Brush,
+    val borderColor: Color,
+    val letterColor: Color,
+)
+
+private fun participantAvatarVisual(isCurrentUser: Boolean, isDark: Boolean): ParticipantAvatarVisual = when {
+    isDark && isCurrentUser -> ParticipantAvatarVisual(
+        fill = Brush.linearGradient(listOf(Color(0xFF1E3A8A), Color(0xFF172554))),
+        borderColor = StellarCyan.copy(alpha = 0.45f),
+        letterColor = IceMist,
     )
-    val idx = (initial.firstOrNull()?.code ?: 0) % palettes.size
-    return Brush.linearGradient(palettes[idx])
+    isDark -> ParticipantAvatarVisual(
+        fill = Brush.linearGradient(listOf(CosmicCardElevated, CosmicControlBg)),
+        borderColor = SapphireGlow.copy(alpha = 0.30f),
+        letterColor = PlatinumIce,
+    )
+    isCurrentUser -> ParticipantAvatarVisual(
+        fill = Brush.linearGradient(listOf(RoyalNavy, Color(0xFF1D4ED8))),
+        borderColor = SapphireBlue.copy(alpha = 0.35f),
+        letterColor = Color.White,
+    )
+    else -> ParticipantAvatarVisual(
+        fill = Brush.linearGradient(listOf(IceBlueTint, Color(0xFFDBEAFE))),
+        borderColor = Color(0xFF93C5FD).copy(alpha = 0.7f),
+        letterColor = RoyalNavy,
+    )
 }
 
 @Composable
@@ -818,11 +917,17 @@ private fun CreateSplitBillDialog(
     onDismiss: () -> Unit,
     onTitleChanged: (String) -> Unit,
     onAmountChanged: (String) -> Unit,
+    onPickTransaction: (TransactionEntity) -> Unit,
+    onSplitModeChanged: (SplitMode) -> Unit,
+    onCustomAmountChanged: (String, String) -> Unit,
     onToggleIncludeSelf: () -> Unit,
     onToggleBeneficiary: (String) -> Unit,
     onConfirm: () -> Unit,
     isDark: Boolean,
 ) {
+    val primaryInk = if (isDark) TextPrimaryDark else MidnightNavy
+    val secondaryInk = if (isDark) TextSecondaryDark else CoolGray
+
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = if (isDark) CosmicCardSolid else Color.White,
@@ -830,11 +935,57 @@ private fun CreateSplitBillDialog(
             Text(
                 text = "Tạo hóa đơn chia tiền",
                 fontWeight = FontWeight.Bold,
-                color = if (isDark) TextPrimaryDark else MidnightNavy,
+                color = primaryInk,
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (uiState.recentExpenses.isNotEmpty()) {
+                    Text(
+                        text = "Chọn nhanh từ giao dịch gần đây:",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = secondaryInk,
+                    )
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(uiState.recentExpenses, key = { "recent-${it.id}" }) { tx ->
+                            Surface(
+                                onClick = { onPickTransaction(tx) },
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (isDark) CosmicControlBg else IceBlueTint,
+                                border = BorderStroke(
+                                    0.8.dp,
+                                    if (isDark) SapphireGlow.copy(alpha = 0.3f) else Color(0xFFBFDBFE),
+                                ),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.ReceiptLong,
+                                        contentDescription = null,
+                                        tint = if (isDark) StellarCyan else RoyalNavy,
+                                        modifier = Modifier.size(13.dp),
+                                    )
+                                    Text(
+                                        text = "${(tx.note ?: "GD #${tx.id}").take(16)} · ${CurrencyFormatter.formatVnd(tx.amount)}",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = primaryInk,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 OutlinedTextField(
                     value = uiState.draftTitle,
                     onValueChange = onTitleChanged,
@@ -854,6 +1005,43 @@ private fun CreateSplitBillDialog(
                     colors = if (isDark) cosmicOutlinedTextFieldColors() else androidx.compose.material3.OutlinedTextFieldDefaults.colors(),
                     modifier = Modifier.fillMaxWidth(),
                 )
+
+                // Split Mode Toggle: Chia đều vs Chia theo từng người
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SplitMode.entries.forEach { mode ->
+                        val selected = uiState.draftSplitMode == mode
+                        Surface(
+                            onClick = { onSplitModeChanged(mode) },
+                            shape = RoundedCornerShape(12.dp),
+                            color = when {
+                                isDark && selected -> NebulaSapphire
+                                isDark -> CosmicControlBg
+                                selected -> RoyalNavy
+                                else -> Color(0xFFF1F5F9)
+                            },
+                            border = BorderStroke(
+                                1.dp,
+                                if (selected) (if (isDark) StellarCyan else RoyalNavy) else CardBorder,
+                            ),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(vertical = 8.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = if (mode == SplitMode.EQUAL) "Chia đều" else "Theo từng người",
+                                    fontSize = 12.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) Color.White else secondaryInk,
+                                )
+                            }
+                        }
+                    }
+                }
 
                 val checkboxColors = if (isDark) {
                     CheckboxDefaults.colors(
@@ -897,7 +1085,7 @@ private fun CreateSplitBillDialog(
                                 .border(
                                     1.dp,
                                     when {
-                                        isDark && selected -> ChampagneRose
+                                        isDark && selected -> SapphireGlow
                                         isDark -> CosmicBorderSubtle
                                         selected -> RoyalNavy
                                         else -> CardBorder
@@ -913,7 +1101,27 @@ private fun CreateSplitBillDialog(
                                 onCheckedChange = { onToggleBeneficiary(ben.id) },
                                 colors = checkboxColors,
                             )
-                            Text(ben.avatarEmoji, fontSize = 16.sp)
+                            val friendInitial = ben.nickname.ifBlank { ben.recipientName }
+                                .trim().split(" ").lastOrNull()?.take(1)?.uppercase() ?: "?"
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(CircleShape)
+                                    .background(if (isDark) CosmicCardElevated else IceBlueTint)
+                                    .border(
+                                        0.8.dp,
+                                        if (isDark) SapphireGlow.copy(alpha = 0.30f) else Color(0xFFBFDBFE),
+                                        CircleShape,
+                                    ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = friendInitial,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isDark) PlatinumIce else RoyalNavy,
+                                )
+                            }
                             Spacer(Modifier.size(8.dp))
                             Column {
                                 Text(
@@ -932,6 +1140,42 @@ private fun CreateSplitBillDialog(
                                 )
                             }
                         }
+                    }
+                }
+
+                if (uiState.draftSplitMode == SplitMode.CUSTOM) {
+                    HorizontalDivider(color = if (isDark) CosmicBorderSubtle else CardBorder)
+                    val totalTarget = uiState.draftAmountInput.toLongOrNull() ?: 0L
+                    val customEntries = buildList {
+                        if (uiState.includeSelf) add("self" to "Tôi (Chủ chi)")
+                        uiState.savedBeneficiaries.filter { it.id in uiState.selectedParticipantIds }
+                            .forEach { ben -> add(ben.id to ben.nickname.ifBlank { ben.recipientName }) }
+                    }
+                    val allocatedSum = customEntries.sumOf { (id, _) ->
+                        uiState.draftCustomAmounts[id]?.toLongOrNull() ?: 0L
+                    }
+                    Text(
+                        text = "Phân bổ: ${CurrencyFormatter.formatVnd(allocatedSum)} / ${CurrencyFormatter.formatVnd(totalTarget)}",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (allocatedSum == totalTarget && totalTarget > 0L) {
+                            if (isDark) CosmicEmeraldText else Color(0xFF059669)
+                        } else {
+                            if (isDark) ChampagneRose else RoyalNavy
+                        },
+                        style = TextStyle(fontFeatureSettings = "tnum"),
+                    )
+                    customEntries.forEach { (id, labelName) ->
+                        OutlinedTextField(
+                            value = uiState.draftCustomAmounts[id].orEmpty(),
+                            onValueChange = { onCustomAmountChanged(id, it) },
+                            label = { Text("$labelName (₫)") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = if (isDark) cosmicOutlinedTextFieldColors() else androidx.compose.material3.OutlinedTextFieldDefaults.colors(),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
                 }
 
@@ -956,7 +1200,11 @@ private fun CreateSplitBillDialog(
                             .background(Brush.horizontalGradient(listOf(ChampagneMetallicStart, ChampagneMetallicEnd)))
                             .padding(horizontal = 16.dp, vertical = 9.dp),
                     ) {
-                        Text("Chia đều ngay", color = TextOnChampagne, fontWeight = FontWeight.Bold)
+                        Text(
+                            text = if (uiState.draftSplitMode == SplitMode.CUSTOM) "Chia hóa đơn" else "Chia đều ngay",
+                            color = TextOnChampagne,
+                            fontWeight = FontWeight.Bold,
+                        )
                     }
                 }
             } else {
@@ -964,13 +1212,116 @@ private fun CreateSplitBillDialog(
                     onClick = onConfirm,
                     colors = ButtonDefaults.buttonColors(containerColor = RoyalNavy),
                 ) {
-                    Text("Chia đều ngay", color = Color.White)
+                    Text(
+                        text = if (uiState.draftSplitMode == SplitMode.CUSTOM) "Chia hóa đơn" else "Chia đều ngay",
+                        color = Color.White,
+                    )
                 }
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text("Hủy", color = if (isDark) TextSecondaryDark else CoolGray)
+            }
+        },
+    )
+}
+
+@Composable
+private fun SplitParticipantQrDialog(
+    request: SplitQrRequest,
+    onDismiss: () -> Unit,
+    isDark: Boolean,
+) {
+    val context = LocalContext.current
+    val primaryInk = if (isDark) TextPrimaryDark else MidnightNavy
+    val secondaryInk = if (isDark) TextSecondaryDark else CoolGray
+    val shareLink = "https://mebanking.vn/pay?acc=${request.receiveAccountNumber}&amt=${request.participant.amountVnd}&note=${request.billTitle.replace(" ", "+")}"
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = if (isDark) CosmicCardSolid else Color.White,
+        title = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = "Mã VietQR Thu Tiền",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 17.sp,
+                    color = primaryInk,
+                )
+                Text(
+                    text = "${request.participant.name} • ${CurrencyFormatter.formatVnd(request.participant.amountVnd)}",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (isDark) StellarCyan else RoyalNavy,
+                )
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color.White,
+                    modifier = Modifier.size(210.dp),
+                ) {
+                    VietQrImage(
+                        payload = request.qrPayload,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(12.dp),
+                    )
+                }
+                Text(
+                    text = "Tài khoản nhận: ${request.receiveAccountNumber} (YourBank)",
+                    fontSize = 12.sp,
+                    color = secondaryInk,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = {
+                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                            cm?.setPrimaryClip(ClipData.newPlainText("Link thu tiền", shareLink))
+                            Toast.makeText(context, "Đã sao chép link thanh toán nhanh", Toast.LENGTH_SHORT).show()
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(Icons.Rounded.ContentCopy, null, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Copy link", fontSize = 12.sp)
+                    }
+                    Button(
+                        onClick = {
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(
+                                    Intent.EXTRA_TEXT,
+                                    "Chào ${request.participant.name}, bạn chuyển khoản ${CurrencyFormatter.formatVnd(request.participant.amountVnd)} cho hóa đơn \"${request.billTitle}\" qua TK YourBank ${request.receiveAccountNumber} hoặc link: $shareLink",
+                                )
+                            }
+                            context.startActivity(Intent.createChooser(intent, "Gửi mã QR & Link thanh toán"))
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = if (isDark) NebulaSapphire else RoyalNavy),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(Icons.Rounded.Share, null, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Gửi nhắc", fontSize = 12.sp, color = Color.White)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Đóng", color = primaryInk, fontWeight = FontWeight.Bold)
             }
         },
     )

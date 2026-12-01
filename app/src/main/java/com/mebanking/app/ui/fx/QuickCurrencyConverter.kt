@@ -59,19 +59,18 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mebanking.app.domain.model.FxCurrencyRate
-import com.mebanking.app.ui.theme.ChampagneMetallicEnd
-import com.mebanking.app.ui.theme.ChampagneMetallicStart
-import com.mebanking.app.ui.theme.ChampagneRose
-import com.mebanking.app.ui.theme.CosmicActionGradient
-import com.mebanking.app.ui.theme.CosmicAmberGold
-import com.mebanking.app.ui.theme.CosmicBorderActive
 import com.mebanking.app.ui.theme.CosmicBorderSubtle
+import com.mebanking.app.ui.theme.CosmicCardElevated
+import com.mebanking.app.ui.theme.CosmicCardSolid
 import com.mebanking.app.ui.theme.CosmicCardSurface
 import com.mebanking.app.ui.theme.CosmicControlBg
-import com.mebanking.app.ui.theme.CosmicInputBg
+import com.mebanking.app.ui.theme.IceMist
 import com.mebanking.app.ui.theme.MEbankingTheme
-import com.mebanking.app.ui.theme.NebulaRoseCopper
-import com.mebanking.app.ui.theme.TextOnChampagne
+import com.mebanking.app.ui.theme.PlatinumIce
+import com.mebanking.app.ui.theme.SapphireGlow
+import com.mebanking.app.ui.theme.StellarCyan
+import com.mebanking.app.ui.theme.SpaceNavyTop
+import com.mebanking.app.ui.theme.StellarCyan
 import com.mebanking.app.ui.theme.TextPrimaryDark
 import com.mebanking.app.ui.theme.TextSecondaryDark
 import com.mebanking.app.ui.theme.rememberIsDarkTheme
@@ -227,7 +226,7 @@ fun QuickCurrencyConverter(
             width = 1.dp,
             brush = if (isDark) {
                 Brush.linearGradient(
-                    colors = listOf(CosmicBorderSubtle, ChampagneRose.copy(alpha = 0.35f)),
+                    colors = listOf(SapphireGlow.copy(alpha = 0.34f), Color.White.copy(alpha = 0.16f)),
                 )
             } else {
                 Brush.linearGradient(
@@ -261,7 +260,7 @@ fun QuickCurrencyConverter(
                 .background(
                     if (isDark) {
                         Brush.linearGradient(
-                            colors = listOf(CosmicCardSurface, Color(0xFF1A223B).copy(alpha = 0.92f)),
+                            colors = listOf(CosmicCardSolid, Color(0xFF142144).copy(alpha = 0.94f)),
                         )
                     } else {
                         Brush.linearGradient(
@@ -300,7 +299,7 @@ fun QuickCurrencyConverter(
                 drawPath(path = wave3, color = arcColor, style = arcStroke)
 
                 drawCircle(
-                    color = (if (isDark) ChampagneRose else LuxChampagneGold).copy(alpha = 0.06f),
+                    color = (if (isDark) SapphireGlow else LuxChampagneGold).copy(alpha = 0.08f),
                     radius = w * 0.45f,
                     center = Offset(w * 0.92f, h * 0.12f),
                     style = arcStroke,
@@ -367,7 +366,7 @@ fun QuickCurrencyConverter(
                             color = if (isDark) CosmicControlBg else LuxSoftBlueTint,
                             border = BorderStroke(
                                 1.dp,
-                                if (isDark) CosmicBorderSubtle else LuxRoyalBlue.copy(alpha = 0.18f),
+                                if (isDark) SapphireGlow.copy(alpha = 0.32f) else LuxRoyalBlue.copy(alpha = 0.18f),
                             ),
                         ) {
                             Row(
@@ -378,12 +377,12 @@ fun QuickCurrencyConverter(
                                 Icon(
                                     imageVector = Icons.Rounded.SwapVert,
                                     contentDescription = "Đảo chiều tiền tệ",
-                                    tint = if (isDark) ChampagneRose else LuxRoyalBlue,
+                                    tint = if (isDark) IceMist else LuxRoyalBlue,
                                     modifier = Modifier.size(15.dp),
                                 )
                                 Text(
                                     text = "Đảo chiều",
-                                    color = if (isDark) ChampagneRose else LuxRoyalBlue,
+                                    color = if (isDark) IceMist else LuxRoyalBlue,
                                     fontSize = 12.5.sp,
                                     fontWeight = FontWeight.SemiBold,
                                 )
@@ -427,7 +426,7 @@ fun CurrencyInput(
         Modifier.border(
             width = 1.6.dp,
             brush = Brush.horizontalGradient(
-                if (isDark) listOf(ChampagneRose, CosmicAmberGold)
+                if (isDark) listOf(Color.White.copy(alpha = 0.85f), SapphireGlow, StellarCyan)
                 else listOf(LuxRoyalBlue, LuxChampagneGold),
             ),
             shape = RoundedCornerShape(16.dp),
@@ -455,10 +454,10 @@ fun CurrencyInput(
                 horizontalArrangement = Arrangement.spacedBy(7.dp),
                 modifier = Modifier.padding(end = 12.dp),
             ) {
-                CurrencyFlagBadge(currencyCode = currencyCode)
+                CurrencyFlagBadge(currencyCode = currencyCode, isDark = isDark)
                 Text(
                     text = currencyCode,
-                    color = if (isDark) TextSecondaryDark else LuxSlateSub,
+                    color = if (isDark) PlatinumIce else LuxSlateSub,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -472,13 +471,13 @@ fun CurrencyInput(
             fontFeatureSettings = "tnum",
         ),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = if (isDark) CosmicInputBg else Color.White,
-            unfocusedContainerColor = if (isDark) CosmicInputBg else Color(0xFFFCFCFD),
-            focusedBorderColor = if (isFocused) Color.Transparent else (if (isDark) CosmicBorderSubtle else LuxBorderLight),
-            unfocusedBorderColor = if (isDark) CosmicBorderSubtle else LuxBorderLight,
-            focusedLabelColor = if (isDark) ChampagneRose else LuxRoyalBlue,
+            focusedContainerColor = if (isDark) CosmicControlBg.copy(alpha = 0.90f) else Color.White,
+            unfocusedContainerColor = if (isDark) CosmicControlBg.copy(alpha = 0.72f) else Color(0xFFFCFCFD),
+            focusedBorderColor = if (isFocused) Color.Transparent else (if (isDark) SapphireGlow.copy(alpha = 0.34f) else LuxBorderLight),
+            unfocusedBorderColor = if (isDark) SapphireGlow.copy(alpha = 0.28f) else LuxBorderLight,
+            focusedLabelColor = if (isDark) IceMist else LuxRoyalBlue,
             unfocusedLabelColor = if (isDark) TextSecondaryDark else LuxSlateSub,
-            cursorColor = if (isDark) ChampagneRose else LuxRoyalBlue,
+            cursorColor = if (isDark) IceMist else LuxRoyalBlue,
         ),
         modifier = modifier
             .fillMaxWidth()
@@ -512,11 +511,11 @@ fun CurrencySelector(
             val backgroundModifier = when {
                 !isSelected -> Modifier.background(if (isDark) CosmicControlBg else LuxSlateChipBg, chipShape)
                 isDark && chipStyle == CurrencyChipStyle.PRIMARY_SAPPHIRE -> Modifier.background(
-                    brush = CosmicActionGradient,
+                    color = SapphireGlow.copy(alpha = 0.28f),
                     shape = chipShape,
                 )
                 isDark -> Modifier.background(
-                    brush = Brush.horizontalGradient(listOf(ChampagneMetallicStart, ChampagneMetallicEnd)),
+                    color = Color(0xFF0284C7).copy(alpha = 0.24f),
                     shape = chipShape,
                 )
                 chipStyle == CurrencyChipStyle.PRIMARY_SAPPHIRE -> Modifier.background(LuxRoyalBlue, chipShape)
@@ -527,17 +526,17 @@ fun CurrencySelector(
             }
 
             val borderStroke = when {
-                !isSelected -> BorderStroke(1.dp, if (isDark) CosmicBorderSubtle else LuxBorderLight)
-                isDark && chipStyle == CurrencyChipStyle.PRIMARY_SAPPHIRE -> BorderStroke(1.dp, CosmicBorderActive)
-                isDark -> BorderStroke(1.dp, ChampagneRose)
+                !isSelected -> BorderStroke(1.dp, if (isDark) SapphireGlow.copy(alpha = 0.24f) else LuxBorderLight)
+                isDark && chipStyle == CurrencyChipStyle.PRIMARY_SAPPHIRE -> BorderStroke(1.1.dp, StellarCyan.copy(alpha = 0.78f))
+                isDark -> BorderStroke(1.1.dp, Color(0xFF38BDF8).copy(alpha = 0.72f))
                 chipStyle == CurrencyChipStyle.PRIMARY_SAPPHIRE -> BorderStroke(1.dp, LuxRoyalBlue)
                 else -> BorderStroke(1.dp, LuxGoldRich.copy(alpha = 0.45f))
             }
 
             val textColor = when {
-                !isSelected -> if (isDark) TextSecondaryDark else LuxSlateChipText
-                isDark && chipStyle == CurrencyChipStyle.PRIMARY_SAPPHIRE -> Color.White
-                isDark -> TextOnChampagne
+                !isSelected -> if (isDark) PlatinumIce else LuxSlateChipText
+                isDark && chipStyle == CurrencyChipStyle.PRIMARY_SAPPHIRE -> StellarCyan
+                isDark -> Color(0xFFBAE6FD)
                 chipStyle == CurrencyChipStyle.PRIMARY_SAPPHIRE -> Color.White
                 else -> LuxMidnightNavy
             }
@@ -554,7 +553,7 @@ fun CurrencySelector(
                 Text(
                     text = code,
                     fontSize = 13.sp,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium,
                     color = textColor,
                 )
             }
@@ -594,7 +593,20 @@ private fun ConversionResultCard(
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = Color.Transparent,
-        border = if (isDark) BorderStroke(1.dp, ChampagneRose.copy(alpha = 0.42f)) else null,
+        border = if (isDark) {
+            BorderStroke(
+                1.dp,
+                Brush.linearGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.30f),
+                        SapphireGlow.copy(alpha = 0.48f),
+                        Color(0xFFF3DFB1).copy(alpha = 0.38f),
+                    ),
+                ),
+            )
+        } else {
+            null
+        },
         modifier = modifier
             .fillMaxWidth()
             .then(
@@ -617,7 +629,7 @@ private fun ConversionResultCard(
                 .background(
                     Brush.linearGradient(
                         colors = if (isDark) {
-                            listOf(Color(0xFF1A223D), Color(0xFF281D38))
+                            listOf(SpaceNavyTop, Color(0xFF132248), CosmicCardElevated)
                         } else {
                             listOf(LuxMidnightNavy, Color(0xFF172554), LuxRoyalBlue)
                         },
@@ -637,7 +649,7 @@ private fun ConversionResultCard(
                 }
                 drawPath(
                     path = sheen,
-                    color = if (isDark) NebulaRoseCopper.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.05f),
+                    color = if (isDark) SapphireGlow.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.05f),
                 )
             }
 
@@ -647,14 +659,14 @@ private fun ConversionResultCard(
             ) {
                 Text(
                     text = "Kết quả quy đổi",
-                    color = if (isDark) TextSecondaryDark else LuxResultLabel,
+                    color = if (isDark) PlatinumIce else LuxResultLabel,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
                 )
 
                 Text(
                     text = formattedResult,
-                    color = if (isDark) ChampagneRose else LuxAmberGold,
+                    color = if (isDark) Color(0xFFFAF6EB) else LuxAmberGold,
                     fontSize = 28.sp,
                     fontWeight = FontWeight.ExtraBold,
                     style = TextStyle(fontFeatureSettings = "tnum"),
@@ -662,7 +674,7 @@ private fun ConversionResultCard(
 
                 Text(
                     text = normalizedRateLabel,
-                    color = if (isDark) Color(0xFFCBD5E1) else LuxResultSub,
+                    color = if (isDark) IceMist else LuxResultSub,
                     fontSize = 12.sp,
                     fontStyle = FontStyle.Italic,
                 )
@@ -674,13 +686,14 @@ private fun ConversionResultCard(
 @Composable
 private fun CurrencyFlagBadge(
     currencyCode: String,
+    isDark: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     Canvas(
         modifier = modifier
             .size(22.dp)
             .clip(CircleShape)
-            .border(0.8.dp, LuxBorderLight, CircleShape),
+            .border(0.8.dp, if (isDark) Color.White.copy(alpha = 0.38f) else LuxBorderLight, CircleShape),
     ) {
         val w = size.width
         val h = size.height
@@ -705,9 +718,20 @@ private fun CurrencyFlagBadge(
                 }
             }
             "VND" -> {
-                // Vietnam flag: Red + central gold star
+                // Vietnam flag: Red + crisp central 5-point gold star
                 drawRect(color = Color(0xFFDA251D))
-                drawCircle(color = Color(0xFFFFCD00), radius = w * 0.22f, center = Offset(cx, cy))
+                val outerR = w * 0.28f
+                val innerR = outerR * 0.40f
+                val starPath = Path()
+                for (i in 0 until 10) {
+                    val r = if (i % 2 == 0) outerR else innerR
+                    val angle = (-90.0 + i * 36.0) * PI / 180.0
+                    val px = cx + (cos(angle) * r).toFloat()
+                    val py = cy + (sin(angle) * r).toFloat()
+                    if (i == 0) starPath.moveTo(px, py) else starPath.lineTo(px, py)
+                }
+                starPath.close()
+                drawPath(path = starPath, color = Color(0xFFFFCD00))
             }
             "USD" -> {
                 // US simplified stripes + blue canton

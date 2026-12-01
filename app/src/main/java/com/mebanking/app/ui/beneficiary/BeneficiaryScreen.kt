@@ -92,11 +92,15 @@ import com.mebanking.app.ui.theme.ChampagneMetallicStart
 import com.mebanking.app.ui.theme.ChampagneRose
 import com.mebanking.app.ui.theme.CosmicActionGradient
 import com.mebanking.app.ui.theme.CosmicBorderSubtle
+import com.mebanking.app.ui.theme.CosmicCardElevated
 import com.mebanking.app.ui.theme.CosmicCardSolid
 import com.mebanking.app.ui.theme.CosmicCardSurface
 import com.mebanking.app.ui.theme.CosmicControlBg
 import com.mebanking.app.ui.theme.CosmicNebulaBackground
 import com.mebanking.app.ui.theme.CosmicTopBar
+import com.mebanking.app.ui.theme.IceMist
+import com.mebanking.app.ui.theme.PlatinumIce
+import com.mebanking.app.ui.theme.SapphireGlow
 import com.mebanking.app.ui.theme.TextOnChampagne
 import com.mebanking.app.ui.theme.TextPrimaryDark
 import com.mebanking.app.ui.theme.TextSecondaryDark
@@ -814,15 +818,15 @@ private fun BeneficiaryCard(
                             .background(
                                 Brush.linearGradient(
                                     colors = if (isDark) {
-                                        listOf(ChampagneMetallicStart, ChampagneMetallicEnd)
+                                        listOf(CosmicCardElevated, CosmicControlBg)
                                     } else {
-                                        listOf(Color(0xFFDBEAFE), Color(0xFFC7D2FE))
+                                        listOf(Color(0xFFEFF6FF), Color(0xFFDBEAFE))
                                     },
                                 ),
                             )
                             .border(
-                                0.8.dp,
-                                if (isDark) ChampagneRose.copy(alpha = 0.5f) else Color(0xFF93C5FD).copy(alpha = 0.7f),
+                                1.dp,
+                                if (isDark) SapphireGlow.copy(alpha = 0.34f) else Color(0xFF93C5FD).copy(alpha = 0.7f),
                                 CircleShape,
                             ),
                         contentAlignment = Alignment.Center,
@@ -831,7 +835,7 @@ private fun BeneficiaryCard(
                             text = initial,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (isDark) TextOnChampagne else Color(0xFF1E3A8A),
+                            color = if (isDark) PlatinumIce else Color(0xFF1E3A8A),
                         )
                     }
 

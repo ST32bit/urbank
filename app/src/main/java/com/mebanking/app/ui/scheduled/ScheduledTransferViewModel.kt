@@ -4,11 +4,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mebanking.app.data.repository.AccountRepository
 import com.mebanking.app.data.repository.BeneficiaryRepository
+import com.mebanking.app.data.repository.ScheduledTransferRepository
 import com.mebanking.app.domain.model.Account
 import com.mebanking.app.domain.model.Beneficiary
 import com.mebanking.app.domain.model.RecurrenceFrequency
 import com.mebanking.app.domain.model.ScheduledTransfer
+import com.mebanking.app.domain.model.TransferRequest
 import com.mebanking.app.domain.service.SessionManager
+import com.mebanking.app.domain.service.SimulatorService
+import com.mebanking.app.domain.service.TransactionService
+import com.mebanking.app.domain.util.CurrencyFormatter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -91,6 +96,9 @@ class ScheduledTransferViewModel(
     private val accountRepository: AccountRepository,
     private val beneficiaryRepository: BeneficiaryRepository,
     private val sessionManager: SessionManager,
+    private val scheduledTransferRepository: ScheduledTransferRepository? = null,
+    private val transactionService: TransactionService? = null,
+    private val simulatorService: SimulatorService? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ScheduledTransferUiState())
@@ -109,6 +117,13 @@ class ScheduledTransferViewModel(
         viewModelScope.launch {
             beneficiaryRepository.observeBeneficiaries(userId).collect { list ->
                 _uiState.update { it.copy(beneficiaries = list) }
+            }
+        }
+        if (scheduledTransferRepository != null) {
+            viewModelScope.launch {
+                scheduledTransferRepository.observeScheduledTransfers(userId).collect { list ->
+                    _uiState.update { it.copy(schedules = list) }
+                }
             }
         }
     }
@@ -202,6 +217,7 @@ class ScheduledTransferViewModel(
             executionCount = 0,
         )
 
+        val userId = sessionManager.currentSession?.userId ?: 1L
         _uiState.update {
             it.copy(
                 schedules = listOf(created) + it.schedules,
@@ -214,9 +230,15 @@ class ScheduledTransferViewModel(
                 successMessage = "Đã tạo lịch chuyển tiền định kỳ \"$title\"",
             )
         }
+        if (scheduledTransferRepository != null) {
+            viewModelScope.launch {
+                scheduledTransferRepository.createSchedule(userId, created)
+            }
+        }
     }
 
     fun toggleScheduleActive(scheduleId: String) {
+        val userId = sessionManager.currentSession?.userId ?: 1L
         _uiState.update { state ->
             state.copy(
                 schedules = state.schedules.map {
@@ -224,11 +246,89 @@ class ScheduledTransferViewModel(
                 }
             )
         }
+        if (scheduledTransferRepository != null) {
+            viewModelScope.launch {
+                scheduledTransferRepository.toggleActive(userId, scheduleId)
+            }
+        }
     }
 
     fun runNow(scheduleId: String) {
+        val target = _uiState.value.schedules.firstOrNull { it.id == scheduleId } ?: return
+        val session = sessionManager.currentSession
+        if ((transactionService != null || simulatorService != null) && session != null) {
+            viewModelScope.launch {
+                val activeAccounts = accountRepository.getAccountsByUserIdSync(session.userId)
+                    .filter { it.status == "ACTIVE" }
+                val sourceAcc = activeAccounts.firstOrNull {
+                    it.accountType == com.mebanking.app.domain.model.AccountType.CHECKING
+                } ?: activeAccounts.firstOrNull()
+                if (sourceAcc == null) {
+                    _uiState.update { it.copy(errorMessage = "Không tìm thấy tài khoản thanh toán khả dụng") }
+                    return@launch
+                }
+                if (sourceAcc.balance < target.amountVnd) {
+                    _uiState.update { it.copy(errorMessage = "Số dư khả dụng không đủ để thực hiện lệnh định kỳ") }
+                    return@launch
+                }
+
+                val targetAcc = accountRepository.getAccountByNumber(target.toAccountNumber)
+                val key = "sched_${target.id}_${UUID.randomUUID()}"
+                val execResult = when {
+                    targetAcc != null && transactionService != null && targetAcc.id != sourceAcc.id -> {
+                        transactionService.executeTransfer(
+                            TransferRequest(
+                                fromAccountId = sourceAcc.id,
+                                toAccountId = targetAcc.id,
+                                amount = target.amountVnd,
+                                idempotencyKey = key,
+                                note = "Chuyển định kỳ: ${target.title}",
+                            ),
+                            session,
+                        )
+                    }
+                    simulatorService != null -> {
+                        val bankCode = resolveBankCode(target.bankName)
+                        simulatorService.simulateInterbankTransfer(
+                            fromAccountId = sourceAcc.id,
+                            bankCode = bankCode,
+                            toAccountNo = target.toAccountNumber,
+                            amount = target.amountVnd,
+                            idempotencyKey = key,
+                            session = session,
+                        )
+                    }
+                    else -> Result.failure(IllegalStateException("Không thể định tuyến tài khoản nhận"))
+                }
+
+                execResult
+                    .onSuccess {
+                        scheduledTransferRepository?.recordExecution(session.userId, scheduleId)
+                        val refreshedAccs = accountRepository.getAccountsByUserIdSync(session.userId)
+                            .filter { it.status == "ACTIVE" }
+                        _uiState.update { state ->
+                            state.copy(
+                                accounts = refreshedAccs,
+                                schedules = if (scheduledTransferRepository == null) {
+                                    state.schedules.map {
+                                        if (it.id == scheduleId) it.copy(executionCount = it.executionCount + 1) else it
+                                    }
+                                } else state.schedules,
+                                errorMessage = null,
+                                successMessage = "Đã chuyển ${CurrencyFormatter.formatVnd(target.amountVnd)} cho \"${target.title}\" thành công!",
+                            )
+                        }
+                    }
+                    .onFailure { err ->
+                        _uiState.update {
+                            it.copy(errorMessage = err.message ?: "Thực hiện lịch chuyển tiền thất bại")
+                        }
+                    }
+            }
+            return
+        }
+
         _uiState.update { state ->
-            val target = state.schedules.firstOrNull { it.id == scheduleId } ?: return@update state
             state.copy(
                 schedules = state.schedules.map {
                     if (it.id == scheduleId) it.copy(executionCount = it.executionCount + 1) else it
@@ -238,13 +338,30 @@ class ScheduledTransferViewModel(
         }
     }
 
+    private fun resolveBankCode(bankName: String): String {
+        return when {
+            bankName.contains("Techcombank", ignoreCase = true) -> "TCB"
+            bankName.contains("BIDV", ignoreCase = true) -> "BIDV"
+            bankName.contains("Vietin", ignoreCase = true) -> "CTG"
+            bankName.contains("MB", ignoreCase = true) -> "MB"
+            bankName.contains("ACB", ignoreCase = true) -> "ACB"
+            else -> "VCB"
+        }
+    }
+
     fun deleteSchedule(scheduleId: String) {
+        val userId = sessionManager.currentSession?.userId ?: 1L
         _uiState.update { state ->
             state.copy(schedules = state.schedules.filterNot { it.id == scheduleId })
+        }
+        if (scheduledTransferRepository != null) {
+            viewModelScope.launch {
+                scheduledTransferRepository.deleteSchedule(userId, scheduleId)
+            }
         }
     }
 
     fun clearSuccessMessage() {
-        _uiState.update { it.copy(successMessage = null) }
+        _uiState.update { it.copy(successMessage = null, errorMessage = null) }
     }
 }

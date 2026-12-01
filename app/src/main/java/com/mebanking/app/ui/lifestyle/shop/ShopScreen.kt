@@ -122,7 +122,7 @@ fun ShopScreen(
     val isDark = rememberIsDarkTheme()
     val screenBg = if (isDark) Color.Transparent else ShopSlateBg
     val cardBg = if (isDark) CosmicCardSurface else Color.White
-    val cardBorder = if (isDark) CosmicBorderSubtle else ShopCardBorder
+    val cardBorder = if (isDark) Color.White.copy(alpha = 0.08f) else ShopCardBorder
     val primaryInk = if (isDark) TextPrimaryDark else ShopMidnightNavy
     val secondaryInk = if (isDark) TextSecondaryDark else ShopMutedInk
 
@@ -436,7 +436,7 @@ fun ShopScreen(
                         onAddressChanged = viewModel::onAddressChanged,
                         onPhoneChanged = viewModel::onPhoneChanged,
                         onAccountSelected = viewModel::onAccountSelected,
-                        onCheckout = viewModel::checkout,
+                        onCheckout = viewModel::requestAuthAndCheckout,
                         onClose = viewModel::closeCart,
                     )
                 }
@@ -461,64 +461,52 @@ fun ShopScreen(
                 )
             }
 
-            // Success Order Dialog
-            uiState.successOrder?.let { order ->
-                AlertDialog(
-                    onDismissRequest = viewModel::dismissSuccess,
-                    containerColor = if (isDark) CosmicCardSolid else Color.White,
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Rounded.ShoppingBag,
-                            contentDescription = null,
-                            tint = if (isDark) ChampagneRose else ShopRoyalBlue,
-                            modifier = Modifier.size(36.dp),
-                        )
+            // Unified Core Banking Transaction Auth Sheet
+            if (uiState.showOtpDialog || uiState.showFaceDialog) {
+                com.mebanking.app.ui.common.TransactionAuthSheet(
+                    transactionTitle = "Thanh toán ME-Shop",
+                    amount = uiState.pendingAmount,
+                    requiresBiometricFirst = uiState.showFaceDialog,
+                    simulatedOtpCode = uiState.simulatedOtpCode,
+                    isVerifying = uiState.isVerifyingOtp || uiState.isVerifyingFace || uiState.isLoading,
+                    errorMessage = uiState.otpErrorMessage ?: uiState.faceErrorMessage,
+                    reasonText = uiState.faceReasonMessage,
+                    onResendOtp = viewModel::onResendOtp,
+                    onVerifyPinOrOtp = viewModel::onVerifyOtp,
+                    onVerifyBiometricAndPin = viewModel::onVerifyFaceWithPin,
+                    onDismiss = {
+                        viewModel.dismissOtpDialog()
+                        viewModel.dismissFaceDialog()
                     },
-                    title = { Text("Đặt hàng thành công!", fontWeight = FontWeight.Bold, color = primaryInk) },
-                    text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Mã đơn hàng: ${order.orderCode}", fontWeight = FontWeight.Bold, color = if (isDark) ChampagneRose else primaryInk)
-                            Text("Số lượng món: ${order.itemCount} sản phẩm", color = primaryInk)
-                            Text(
-                                text = "Tổng thanh toán: ${currencyFormat.format(order.totalAmount)} ₫",
-                                fontWeight = FontWeight.SemiBold,
-                                color = primaryInk,
-                                style = TextStyle(fontFeatureSettings = "tnum"),
-                            )
-                            Text("Địa chỉ giao: ${order.shippingAddress}", color = secondaryInk)
-                            Text("SĐT liên hệ: ${order.contactPhone}", color = secondaryInk)
-                            Text(
-                                text = "Trạng thái: ĐANG XỬ LÝ ĐƠN HÀNG",
-                                color = if (isDark) ChampagneRose else ShopRoyalBlue,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Text("Đơn hàng đã được thanh toán trực tiếp qua tài khoản MEbanking.", color = secondaryInk)
-                        }
+                )
+            }
+
+            // Unified Luxury E-Slip Receipt Dialog
+            val activeReceipt = uiState.completedReceipt ?: uiState.successOrder?.let { order ->
+                com.mebanking.app.ui.common.TransactionReceipt(
+                    transactionId = order.id.takeIf { it > 0L } ?: (System.currentTimeMillis() % 1_000_000L),
+                    amount = order.totalAmount,
+                    transactionType = "Thanh toán ME-Shop",
+                    fromAccountNumber = uiState.selectedAccount?.accountNumber.orEmpty(),
+                    fromAccountName = "YourBank Customer",
+                    toAccountNumber = order.orderCode,
+                    toAccountName = "ME-Shop (${order.itemCount} sản phẩm)",
+                    bankName = "ME-Shop • Luxury Store",
+                    timestamp = System.currentTimeMillis(),
+                    note = "Đơn ${order.orderCode} • ${order.itemCount} món • Giao tới ${order.shippingAddress}",
+                )
+            }
+            activeReceipt?.let { receipt ->
+                com.mebanking.app.ui.common.ReceiptDialog(
+                    receipt = receipt,
+                    onDismiss = viewModel::dismissSuccess,
+                    onSaveTemplate = viewModel::dismissSuccess,
+                    onNewTransaction = viewModel::dismissSuccess,
+                    onGoHome = {
+                        viewModel.dismissSuccess()
+                        onNavigateBack()
                     },
-                    confirmButton = {
-                        if (isDark) {
-                            Surface(
-                                onClick = viewModel::dismissSuccess,
-                                shape = RoundedCornerShape(12.dp),
-                                color = Color.Transparent,
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .background(Brush.horizontalGradient(listOf(ChampagneMetallicStart, ChampagneMetallicEnd)))
-                                        .padding(horizontal = 18.dp, vertical = 9.dp),
-                                ) {
-                                    Text("Hoàn tất", color = TextOnChampagne, fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        } else {
-                            Button(
-                                onClick = viewModel::dismissSuccess,
-                                colors = ButtonDefaults.buttonColors(containerColor = ShopRoyalBlue),
-                            ) {
-                                Text("Hoàn tất", color = Color.White)
-                            }
-                        }
-                    },
+                    saveTemplateLabel = "Lưu đơn hàng",
                 )
             }
         }
@@ -583,7 +571,9 @@ private fun ProductCard(
                     .size(88.dp)
                     .clip(RoundedCornerShape(14.dp))
                     .background(if (isDark) Color(0xFF0F172A) else ShopStudioSurface)
-                    .border(0.8.dp, cardBorder, RoundedCornerShape(14.dp)),
+                    .then(
+                        if (isDark) Modifier else Modifier.border(0.6.dp, ShopCardBorder, RoundedCornerShape(14.dp)),
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Image(
@@ -1040,7 +1030,7 @@ private fun CartSheetContent(
             item {
                 if (isDark) {
                     CosmicPrimaryButton(
-                        text = "Thanh toán 1-chạm MEbanking",
+                        text = "Thanh toán 1-chạm YourBank",
                         onClick = onCheckout,
                         enabled = !uiState.isLoading && uiState.selectedAccount != null && uiState.totalItemCount > 0,
                         isLoading = uiState.isLoading,
@@ -1062,7 +1052,7 @@ private fun CartSheetContent(
                             CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.White)
                         } else {
                             Text(
-                                text = "Thanh toán 1-chạm MEbanking",
+                                text = "Thanh toán 1-chạm YourBank",
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 15.sp,
                             )

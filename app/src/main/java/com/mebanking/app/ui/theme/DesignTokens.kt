@@ -73,16 +73,16 @@ object MEDesignTokens {
     val SurfaceVariantDark = Color(0xFF172547)
     val OutlineDark = Color(0xFF28355E)
 
-    // ── Universe Deep Blue – Amber & Violet Dark Mode Tokens ─────────────────
+    // ── Universe Sapphire & Platinum Ice Dark Mode Tokens ──────────────────
     val CosmicBgTop = Color(0xFF060B19)
     val CosmicBgBottom = Color(0xFF0C1631)
     val CosmicCard = Color(0xFF111C38).copy(alpha = 0.82f)
     val CosmicElevated = Color(0xFF172547).copy(alpha = 0.85f)
-    val ChampagneRose = Color(0xFFF59E0B)
-    val ChampagneStart = Color(0xFFFDE68A)
-    val ChampagneEnd = Color(0xFFF59E0B)
-    val CosmicBorderSubtle = Color(0xFF8B5CF6).copy(alpha = 0.22f)
-    val CosmicBorderActive = Color(0xFFF59E0B).copy(alpha = 0.75f)
+    val ChampagneRose = Color(0xFF38BDF8)
+    val ChampagneStart = Color(0xFFBAE6FD)
+    val ChampagneEnd = Color(0xFF7DD3FC)
+    val CosmicBorderSubtle = Color(0xFF60A5FA).copy(alpha = 0.22f)
+    val CosmicBorderActive = Color(0xFF38BDF8).copy(alpha = 0.72f)
 
     // ── 4/8pt Spacing Scale ─────────────────────────────────────────────────
     val Space4: Dp = 4.dp

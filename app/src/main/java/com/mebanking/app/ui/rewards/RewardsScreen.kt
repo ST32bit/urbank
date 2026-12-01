@@ -32,6 +32,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
@@ -43,14 +44,13 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.TabRowDefaults
-import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
@@ -125,9 +125,11 @@ import com.mebanking.app.ui.theme.CosmicEmeraldText
 import com.mebanking.app.ui.theme.CosmicNebulaBackground
 import com.mebanking.app.ui.theme.CosmicTopBar
 import com.mebanking.app.ui.theme.CosmicViolet
+import com.mebanking.app.ui.theme.PlatinumIce
 import com.mebanking.app.ui.theme.SpaceBlueBottom
 import com.mebanking.app.ui.theme.SpaceNavyTop
 import com.mebanking.app.ui.theme.StellarAmber
+import com.mebanking.app.ui.theme.StellarCyan
 import com.mebanking.app.ui.theme.TextOnChampagne
 import com.mebanking.app.ui.theme.TextPrimaryDark
 import com.mebanking.app.ui.theme.TextSecondaryDark
@@ -178,32 +180,53 @@ fun RewardsScreen(
                 if (isDark) {
                     CosmicTopBar(
                         title = "ME-Rewards & Hội viên",
+                        subtitle = "Điểm thưởng & Đặc quyền hội viên",
                         onBack = onBack,
                     )
                 } else {
-                    TopAppBar(
-                        title = {
-                            Text(
-                                text = "ME-Rewards & Hội viên",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 18.sp,
-                                color = Color(0xFF0F172A),
-                            )
-                        },
-                        navigationIcon = {
-                            IconButton(onClick = onBack) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                    contentDescription = "Quay lại",
-                                    tint = Color(0xFF0F172A),
-                                )
-                            }
-                        },
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = Color.White,
-                            titleContentColor = Color(0xFF0F172A),
-                        ),
-                    )
+                    Column {
+                        TopAppBar(
+                            title = {
+                                Column {
+                                    Text(
+                                        text = "ME-Rewards & Hội viên",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 18.sp,
+                                        color = Color(0xFF0F172A),
+                                    )
+                                    Text(
+                                        text = "Điểm thưởng & Đặc quyền hội viên",
+                                        fontSize = 11.5.sp,
+                                        color = Color(0xFF64748B),
+                                    )
+                                }
+                            },
+                            navigationIcon = {
+                                IconButton(onClick = onBack) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(0xFFF1F5F9))
+                                            .border(0.8.dp, Color(0xFFE2E8F0), CircleShape),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                            contentDescription = "Quay lại",
+                                            tint = Color(0xFF0F172A),
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                }
+                            },
+                            colors = TopAppBarDefaults.topAppBarColors(
+                                containerColor = Color.White,
+                                titleContentColor = Color(0xFF0F172A),
+                            ),
+                        )
+                        HorizontalDivider(thickness = 0.8.dp, color = Color(0xFFE2E8F0))
+                    }
                 }
             },
             snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -212,7 +235,7 @@ fun RewardsScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
-                    .background(if (isDark) Color.Transparent else Color(0xFFF1F5F9)),
+                    .background(if (isDark) Color.Transparent else Color(0xFFF4F7FB)),
             ) {
                 MembershipCard(
                     profile = uiState.profile,
@@ -221,27 +244,27 @@ fun RewardsScreen(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                 )
 
-                TabRow(
+                PrimaryTabRow(
                     selectedTabIndex = uiState.selectedTab.ordinal,
                     containerColor = if (isDark) CosmicCardSurface else Color.White,
-                    contentColor = if (isDark) ChampagneRose else Color(0xFF1E3A8A),
+                    contentColor = if (isDark) StellarCyan else Color(0xFF1E3A8A),
                     divider = {
                         HorizontalDivider(color = if (isDark) CosmicBorderSubtle else Color(0xFFE2E8F0))
                     },
-                    indicator = { tabPositions ->
-                        TabRowDefaults.SecondaryIndicator(
-                            modifier = Modifier.tabIndicatorOffset(tabPositions[uiState.selectedTab.ordinal]),
-                            color = if (isDark) ChampagneRose else Color(0xFF1E3A8A),
+                    indicator = {
+                        TabRowDefaults.PrimaryIndicator(
+                            modifier = Modifier.tabIndicatorOffset(uiState.selectedTab.ordinal),
+                            color = if (isDark) StellarCyan else Color(0xFF1E3A8A),
                         )
                     },
                 ) {
                     RewardsTab.entries.forEach { tab ->
                         val isSelected = uiState.selectedTab == tab
                         val (tabIcon, tabText) = when (tab) {
-                            RewardsTab.VOUCHERS -> Icons.Rounded.CardGiftcard to "Đổi Quà"
-                            RewardsTab.MY_VOUCHERS -> Icons.Rounded.ConfirmationNumber to "Quà Của Tôi"
+                            RewardsTab.VOUCHERS -> Icons.Rounded.CardGiftcard to "Đổi quà"
+                            RewardsTab.MY_VOUCHERS -> Icons.Rounded.ConfirmationNumber to "Của tôi"
                             RewardsTab.TIER_BENEFITS -> Icons.Rounded.WorkspacePremium to "Hạng"
-                            RewardsTab.HISTORY -> Icons.Rounded.History to "Lịch Sử"
+                            RewardsTab.HISTORY -> Icons.Rounded.History to "Lịch sử"
                         }
                         Tab(
                             selected = isSelected,
@@ -249,25 +272,25 @@ fun RewardsScreen(
                             text = {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp),
                                 ) {
                                     Icon(
                                         imageVector = tabIcon,
                                         contentDescription = null,
                                         tint = when {
-                                            isDark && isSelected -> ChampagneRose
+                                            isDark && isSelected -> StellarCyan
                                             isDark -> TextSecondaryDark
                                             isSelected -> Color(0xFF1E3A8A)
                                             else -> Color(0xFF64748B)
                                         },
-                                        modifier = Modifier.size(14.dp),
+                                        modifier = Modifier.size(13.dp),
                                     )
                                     Text(
                                         text = tabText,
-                                        fontSize = 11.5.sp,
+                                        fontSize = 11.sp,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                         color = when {
-                                            isDark && isSelected -> ChampagneRose
+                                            isDark && isSelected -> StellarCyan
                                             isDark -> TextSecondaryDark
                                             isSelected -> Color(0xFF1E3A8A)
                                             else -> Color(0xFF64748B)
@@ -351,9 +374,9 @@ private fun MembershipCard(
     val gradientBrush = if (isDark) {
         when (profile.tier) {
             LoyaltyTier.STANDARD -> Brush.linearGradient(listOf(SpaceNavyTop, CosmicCardSolid, SpaceBlueBottom))
-            LoyaltyTier.SILVER -> Brush.linearGradient(listOf(Color(0xFF17203A), Color(0xFF251E3E)))
-            LoyaltyTier.GOLD -> Brush.linearGradient(listOf(Color(0xFF231828), Color(0xFF3A241E), Color(0xFF281D37)))
-            LoyaltyTier.DIAMOND -> Brush.linearGradient(listOf(Color(0xFF1A223D), Color(0xFF2B1C3A), Color(0xFF17203A)))
+            LoyaltyTier.SILVER -> Brush.linearGradient(listOf(Color(0xFF0C1838), Color(0xFF1E3A8A)))
+            LoyaltyTier.GOLD -> Brush.linearGradient(listOf(Color(0xFF08142E), Color(0xFF1E3A8A), Color(0xFF0284C7)))
+            LoyaltyTier.DIAMOND -> Brush.linearGradient(listOf(Color(0xFF060E24), Color(0xFF172554), Color(0xFF1D4ED8)))
         }
     } else {
         when (profile.tier) {
@@ -755,7 +778,7 @@ private fun VoucherItemCard(
                 Icon(
                     imageVector = rewardCategoryIcon(voucher.category),
                     contentDescription = null,
-                    tint = if (isDark) StellarAmber else catColor,
+                    tint = if (isDark) PlatinumIce else catColor,
                     modifier = Modifier.size(if (isDark) 20.dp else 22.dp),
                 )
             }
@@ -816,7 +839,7 @@ private fun VoucherItemCard(
                         }
                     }
                     Text(
-                        text = "• %,dđ".format(voucher.originalValueVnd),
+                        text = "• ${com.mebanking.app.domain.util.CurrencyFormatter.formatVnd(voucher.originalValueVnd)}",
                         style = TextStyle(
                             fontSize = 11.sp,
                             color = if (isDark) TextSecondaryDark else Color(0xFF64748B),
@@ -1510,13 +1533,13 @@ private fun RedeemConfirmationDialog(
                         onExpandedChange = { dropdownExpanded = it },
                     ) {
                         OutlinedTextField(
-                            value = selectedAccount?.let { "${it.accountNumber} (%,dđ)".format(it.balance) } ?: "Chọn tài khoản",
+                            value = selectedAccount?.let { "${it.accountNumber} (${com.mebanking.app.domain.util.CurrencyFormatter.formatVnd(it.balance)})" } ?: "Chọn tài khoản",
                             onValueChange = {},
                             readOnly = true,
                             colors = if (isDark) cosmicOutlinedTextFieldColors() else androidx.compose.material3.OutlinedTextFieldDefaults.colors(),
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = dropdownExpanded) },
                             modifier = Modifier
-                                .menuAnchor()
+                                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                                 .fillMaxWidth(),
                         )
                         ExposedDropdownMenu(
@@ -1525,7 +1548,7 @@ private fun RedeemConfirmationDialog(
                         ) {
                             accounts.forEach { acc ->
                                 DropdownMenuItem(
-                                    text = { Text("${acc.accountNumber} (%,dđ)".format(acc.balance)) },
+                                    text = { Text("${acc.accountNumber} (${com.mebanking.app.domain.util.CurrencyFormatter.formatVnd(acc.balance)})") },
                                     onClick = {
                                         onAccountSelect(acc.id)
                                         dropdownExpanded = false
@@ -1672,7 +1695,7 @@ private fun VoucherDetailsDialog(
                 ) {
                     Text("Trị giá:", color = if (isDark) TextSecondaryDark else MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
-                        "%,dđ".format(voucher.valueVnd),
+                        com.mebanking.app.domain.util.CurrencyFormatter.formatVnd(voucher.valueVnd),
                         style = TextStyle(fontWeight = FontWeight.Bold, color = if (isDark) TextPrimaryDark else Color(0xFF0F172A), fontFeatureSettings = "tnum"),
                     )
                 }
@@ -1750,6 +1773,6 @@ private fun rewardCategoryColor(category: RewardCategory, isDark: Boolean): Colo
         RewardCategory.FOOD_BEVERAGE -> Color(0xFFD97706)
         RewardCategory.SHOPPING -> Color(0xFFDB2777)
         RewardCategory.TRAVEL -> Color(0xFF2563EB)
-        RewardCategory.TELCO -> Color(0xFF7C3AED)
+        RewardCategory.TELCO -> Color(0xFF0284C7)
     }
 }

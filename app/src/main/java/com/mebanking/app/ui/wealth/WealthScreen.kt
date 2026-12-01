@@ -38,7 +38,9 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.TrendingUp
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.BusinessCenter
 import androidx.compose.material.icons.rounded.Diamond
@@ -73,6 +75,12 @@ import com.mebanking.app.ui.theme.ChampagneMetallicStart
 import com.mebanking.app.ui.theme.ChampagneRose
 import com.mebanking.app.ui.theme.CosmicActionGradient
 import com.mebanking.app.ui.theme.CosmicAmberGold
+import com.mebanking.app.ui.theme.CosmicBorderActive
+import com.mebanking.app.ui.theme.CosmicControlBg
+import com.mebanking.app.ui.theme.IceMist
+import com.mebanking.app.ui.theme.NebulaSapphire
+import com.mebanking.app.ui.theme.SapphireGlow
+import com.mebanking.app.ui.theme.StellarCyan
 import com.mebanking.app.ui.theme.CosmicBorderSubtle
 import com.mebanking.app.ui.theme.CosmicCardSolid
 import com.mebanking.app.ui.theme.CosmicCardSurface
@@ -278,7 +286,40 @@ fun WealthScreen(
                 isDark = isDark,
                 onAmountChanged = viewModel::onInvestAmountChanged,
                 onDismiss = viewModel::dismissInvestDialog,
-                onConfirm = viewModel::confirmInvest,
+                onConfirm = viewModel::requestAuthAndInvest,
+            )
+        }
+
+        if (uiState.showOtpDialog || uiState.showFaceDialog) {
+            com.mebanking.app.ui.common.TransactionAuthSheet(
+                transactionTitle = "Đầu tư ${uiState.selectedProductForInvest?.ticker ?: "ME Wealth"}",
+                amount = uiState.pendingAmount,
+                requiresBiometricFirst = uiState.showFaceDialog,
+                simulatedOtpCode = uiState.simulatedOtpCode,
+                isVerifying = uiState.isVerifyingOtp || uiState.isVerifyingFace || uiState.isSubmitting,
+                errorMessage = uiState.otpErrorMessage ?: uiState.faceErrorMessage,
+                reasonText = uiState.faceReasonMessage,
+                onResendOtp = viewModel::onResendOtp,
+                onVerifyPinOrOtp = viewModel::onVerifyOtp,
+                onVerifyBiometricAndPin = viewModel::onVerifyFaceWithPin,
+                onDismiss = {
+                    viewModel.dismissOtpDialog()
+                    viewModel.dismissFaceDialog()
+                },
+            )
+        }
+
+        uiState.completedReceipt?.let { receipt ->
+            com.mebanking.app.ui.common.ReceiptDialog(
+                receipt = receipt,
+                onDismiss = viewModel::dismissReceipt,
+                onSaveTemplate = viewModel::dismissReceipt,
+                onNewTransaction = viewModel::dismissReceipt,
+                onGoHome = {
+                    viewModel.dismissReceipt()
+                    onBack()
+                },
+                saveTemplateLabel = "Lưu danh mục",
             )
         }
     }
@@ -299,7 +340,7 @@ private fun NetWorthHeroCard(uiState: WealthUiState, isDark: Boolean) {
             .background(
                 Brush.linearGradient(
                     if (isDark) {
-                        listOf(Color(0xFF1A223D), Color(0xFF281D37))
+                        listOf(Color(0xFF0A1633), Color(0xFF1E3A8A))
                     } else {
                         listOf(Color(0xFF0F172A), Color(0xFF1E3A8A))
                     },
@@ -404,6 +445,22 @@ private fun WealthTabSwitcher(
     ) {
         WealthTab.entries.forEach { tab ->
             val selected = tab == selectedTab
+            val iconVector = when (tab) {
+                WealthTab.PORTFOLIO -> Icons.Outlined.AccountBalanceWallet
+                WealthTab.MARKET -> Icons.AutoMirrored.Outlined.TrendingUp
+            }
+            val contentColor = when {
+                isDark && selected -> Color.White
+                isDark -> TextSecondaryDark
+                selected -> LightInk
+                else -> LightSub
+            }
+            val iconTint = when {
+                isDark && selected -> StellarCyan
+                isDark -> IceMist.copy(alpha = 0.78f)
+                selected -> LightRoyal
+                else -> LightSub
+            }
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
@@ -411,27 +468,38 @@ private fun WealthTabSwitcher(
                     .clip(RoundedCornerShape(12.dp))
                     .then(
                         when {
-                            isDark && selected -> Modifier.background(
-                                Brush.horizontalGradient(listOf(ChampagneMetallicStart, ChampagneMetallicEnd)),
-                            )
+                            isDark && selected -> Modifier
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(NebulaSapphire, Color(0xFF2563EB)),
+                                    ),
+                                )
+                                .border(1.dp, SapphireGlow.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
                             selected -> Modifier.background(Color.White)
                             else -> Modifier
                         }
                     )
                     .clickable { onSelectTab(tab) }
-                    .padding(vertical = 10.dp),
+                    .padding(vertical = 10.dp, horizontal = 8.dp),
             ) {
-                Text(
-                    text = tab.title,
-                    fontSize = 13.sp,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                    color = when {
-                        isDark && selected -> TextOnChampagne
-                        isDark -> TextSecondaryDark
-                        selected -> LightInk
-                        else -> LightSub
-                    },
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        imageVector = iconVector,
+                        contentDescription = null,
+                        tint = iconTint,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = tab.title,
+                        fontSize = 13.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        color = contentColor,
+                        maxLines = 1,
+                    )
+                }
             }
         }
     }

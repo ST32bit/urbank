@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.TrendingDown
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.WorkspacePremium
@@ -57,9 +58,6 @@ import com.mebanking.app.domain.model.FxCurrencyRate
 import com.mebanking.app.domain.model.FxTab
 import com.mebanking.app.domain.model.GoldRateItem
 import com.mebanking.app.domain.util.CurrencyFormatter
-import com.mebanking.app.ui.theme.ChampagneMetallicEnd
-import com.mebanking.app.ui.theme.ChampagneMetallicStart
-import com.mebanking.app.ui.theme.ChampagneRose
 import com.mebanking.app.ui.theme.CosmicAmberGold
 import com.mebanking.app.ui.theme.CosmicBorderSubtle
 import com.mebanking.app.ui.theme.CosmicCardSurface
@@ -68,7 +66,10 @@ import com.mebanking.app.ui.theme.CosmicCrimsonAlert
 import com.mebanking.app.ui.theme.CosmicEmeraldText
 import com.mebanking.app.ui.theme.CosmicNebulaBackground
 import com.mebanking.app.ui.theme.CosmicTopBar
-import com.mebanking.app.ui.theme.TextOnChampagne
+import com.mebanking.app.ui.theme.IceMist
+import com.mebanking.app.ui.theme.PlatinumIce
+import com.mebanking.app.ui.theme.SapphireGlow
+import com.mebanking.app.ui.theme.StellarCyan
 import com.mebanking.app.ui.theme.TextPrimaryDark
 import com.mebanking.app.ui.theme.TextSecondaryDark
 import com.mebanking.app.ui.theme.cosmicOutlinedTextFieldColors
@@ -110,8 +111,8 @@ fun FxRateScreen(
                                 Surface(
                                     onClick = viewModel::refreshRates,
                                     shape = RoundedCornerShape(999.dp),
-                                    color = ChampagneRose.copy(alpha = 0.16f),
-                                    border = BorderStroke(1.dp, CosmicBorderSubtle),
+                                    color = CosmicControlBg,
+                                    border = BorderStroke(1.dp, SapphireGlow.copy(alpha = 0.32f)),
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -121,14 +122,14 @@ fun FxRateScreen(
                                         Icon(
                                             imageVector = Icons.Rounded.Refresh,
                                             contentDescription = "Làm mới",
-                                            tint = ChampagneRose,
+                                            tint = IceMist,
                                             modifier = Modifier.size(15.dp),
                                         )
                                         Text(
                                             text = "Làm mới",
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = ChampagneRose,
+                                            color = IceMist,
                                         )
                                     }
                                 }
@@ -153,11 +154,21 @@ fun FxRateScreen(
                             },
                             navigationIcon = {
                                 IconButton(onClick = onNavigateBack) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                        contentDescription = "Quay lại",
-                                        tint = FxMidnightNavy,
-                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(36.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(0xFFF1F5F9))
+                                            .border(0.8.dp, Color(0xFFE2E8F0), CircleShape),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                            contentDescription = "Quay lại",
+                                            tint = FxMidnightNavy,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
                                 }
                             },
                             actions = {
@@ -216,9 +227,15 @@ fun FxRateScreen(
                                     onClick = { viewModel.onTabSelected(tab) },
                                     shape = RoundedCornerShape(12.dp),
                                     color = when {
+                                        isDark && isSelected -> SapphireGlow.copy(alpha = 0.25f)
                                         isDark -> Color.Transparent
                                         isSelected -> Color.White
                                         else -> Color.Transparent
+                                    },
+                                    border = if (isDark && isSelected) {
+                                        BorderStroke(1.dp, StellarCyan.copy(alpha = 0.6f))
+                                    } else {
+                                        null
                                     },
                                     shadowElevation = if (!isDark && isSelected) 2.dp else 0.dp,
                                     modifier = Modifier.weight(1f),
@@ -227,18 +244,6 @@ fun FxRateScreen(
                                         contentAlignment = Alignment.Center,
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .then(
-                                                if (isDark && isSelected) {
-                                                    Modifier.background(
-                                                        Brush.horizontalGradient(
-                                                            listOf(ChampagneMetallicStart, ChampagneMetallicEnd),
-                                                        ),
-                                                        RoundedCornerShape(12.dp),
-                                                    )
-                                                } else {
-                                                    Modifier
-                                                },
-                                            )
                                             .padding(vertical = 9.dp),
                                     ) {
                                         Text(
@@ -246,7 +251,7 @@ fun FxRateScreen(
                                             fontSize = 13.sp,
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                             color = when {
-                                                isDark && isSelected -> TextOnChampagne
+                                                isDark && isSelected -> StellarCyan
                                                 isDark -> TextSecondaryDark
                                                 isSelected -> FxMidnightNavy
                                                 else -> FxMutedInk
@@ -328,7 +333,7 @@ private fun CurrencyConverterAndTable(
                     Icon(
                         imageVector = Icons.Rounded.Search,
                         contentDescription = null,
-                        tint = if (isDark) ChampagneRose else FxMutedInk,
+                        tint = if (isDark) IceMist else FxMutedInk,
                         modifier = Modifier.size(19.dp),
                     )
                 },
@@ -338,6 +343,18 @@ private fun CurrencyConverterAndTable(
                         fontSize = 13.5.sp,
                         color = if (isDark) TextSecondaryDark else FxMutedInk,
                     )
+                },
+                trailingIcon = {
+                    if (uiState.searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { onSearchQueryChanged("") }) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Xóa tìm kiếm",
+                                tint = if (isDark) TextSecondaryDark else FxMutedInk,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
                 },
                 shape = RoundedCornerShape(16.dp),
                 colors = if (isDark) {
@@ -366,7 +383,7 @@ private fun CurrencyConverterAndTable(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "Bảng tỷ giá niêm yết MEbanking",
+                        text = "Bảng tỷ giá niêm yết YourBank",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = if (isDark) TextPrimaryDark else FxMidnightNavy,
@@ -459,7 +476,7 @@ private fun FxRateRow(
             text = String.format(Locale.US, "%,.0f", rate.sellVnd),
             fontSize = 12.5.sp,
             fontWeight = FontWeight.Bold,
-            color = if (isDark) ChampagneRose else FxRoyalBlue,
+            color = if (isDark) IceMist else FxRoyalBlue,
             textAlign = TextAlign.End,
             style = TextStyle(fontFeatureSettings = "tnum"),
             modifier = Modifier.weight(1f),
@@ -615,7 +632,7 @@ private fun GoldRateList(
                                 text = CurrencyFormatter.formatVnd(item.sellVnd),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 15.sp,
-                                color = if (isDark) ChampagneRose else FxRoyalBlue,
+                                color = if (isDark) IceMist else FxRoyalBlue,
                                 style = TextStyle(fontFeatureSettings = "tnum"),
                             )
                         }

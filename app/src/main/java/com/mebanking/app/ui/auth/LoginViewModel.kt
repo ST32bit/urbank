@@ -33,6 +33,7 @@ data class LoginUiState(
 class LoginViewModel(
     private val authService: AuthService,
     private val awaitDatabaseReady: suspend () -> Unit = {},
+    private val onCloudSync: suspend (userId: Long, username: String, password: String) -> Unit = { _, _, _ -> },
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -101,6 +102,14 @@ class LoginViewModel(
                     }
                 }
                 if (result.isSuccess) {
+                    val loggedInUser = result.getOrNull()
+                    val enteredPass = state.password
+                    val enteredUser = state.username.trim()
+                    if (loggedInUser != null) {
+                        viewModelScope.launch {
+                            runCatching { onCloudSync(loggedInUser.userId, enteredUser, enteredPass) }
+                        }
+                    }
                     // Clear the password from memory as soon as the session exists.
                     _uiState.update { it.copy(isSubmitting = false, password = "") }
                 }

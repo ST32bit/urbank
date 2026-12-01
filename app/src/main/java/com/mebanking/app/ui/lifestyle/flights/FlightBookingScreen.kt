@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.FlightLand
 import androidx.compose.material.icons.rounded.FlightTakeoff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -38,6 +39,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -59,6 +61,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mebanking.app.data.local.entity.lifestyle.FlightEntity
+import com.mebanking.app.ui.theme.CosmicActionBlue
+import com.mebanking.app.ui.theme.CosmicBorderSubtle
+import com.mebanking.app.ui.theme.CosmicCardSolid
+import com.mebanking.app.ui.theme.CosmicCardSurface
+import com.mebanking.app.ui.theme.CosmicControlBg
+import com.mebanking.app.ui.theme.CosmicNebulaBackground
+import com.mebanking.app.ui.theme.CosmicTopBar
+import com.mebanking.app.ui.theme.NebulaSapphire
+import com.mebanking.app.ui.theme.PlatinumIce
+import com.mebanking.app.ui.theme.SapphireGlow
+import com.mebanking.app.ui.theme.StellarCyan
+import com.mebanking.app.ui.theme.TextPrimaryDark
+import com.mebanking.app.ui.theme.TextSecondaryDark
+import com.mebanking.app.ui.theme.cosmicOutlinedTextFieldColors
+import com.mebanking.app.ui.theme.rememberIsDarkTheme
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -68,9 +85,14 @@ fun FlightBookingScreen(
     viewModel: FlightBookingViewModel,
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onGoHome: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val currencyFormat = remember { NumberFormat.getNumberInstance(Locale.GERMANY) }
+    val isDark = rememberIsDarkTheme()
+    val primaryInk = if (isDark) TextPrimaryDark else Color(0xFF0F172A)
+    val secondaryInk = if (isDark) TextSecondaryDark else Color(0xFF64748B)
+    val accentColor = if (isDark) StellarCyan else CosmicActionBlue
 
     val cities = listOf(
         "TP. Hồ Chí Minh (SGN)",
@@ -80,56 +102,71 @@ fun FlightBookingScreen(
         "Phú Quốc (PQC)",
     )
 
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text("Đặt Vé Máy Bay", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                        Text(
-                            text = "Đặt vé nội địa · Thanh toán 1-chạm",
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Medium,
-                        )
-                    }
-                },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Quay lại",
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                ),
-            )
-        },
-    ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            item {
-                Spacer(Modifier.height(4.dp))
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
-                ) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(
-                            text = "Tìm kiếm chặng bay",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                        )
+    Box(modifier = modifier.fillMaxSize()) {
+        if (isDark) {
+            CosmicNebulaBackground(modifier = Modifier.fillMaxSize())
+        }
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = if (isDark) Color.Transparent else Color(0xFFF1F5F9),
+            topBar = {
+                if (isDark) {
+                    CosmicTopBar(
+                        title = "Đặt Vé Máy Bay",
+                        subtitle = "Đặt vé nội địa · Thanh toán 1-chạm",
+                        onBack = onNavigateBack,
+                    )
+                } else {
+                    TopAppBar(
+                        title = {
+                            Column {
+                                Text("Đặt Vé Máy Bay", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color(0xFF0F172A))
+                                Text(
+                                    text = "Đặt vé nội địa · Thanh toán 1-chạm",
+                                    fontSize = 11.sp,
+                                    color = CosmicActionBlue,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                            }
+                        },
+                        navigationIcon = {
+                            IconButton(onClick = onNavigateBack) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    contentDescription = "Quay lại",
+                                    tint = Color(0xFF0F172A),
+                                )
+                            }
+                        },
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = Color.White,
+                        ),
+                    )
+                }
+            },
+        ) { innerPadding ->
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                item {
+                    Spacer(Modifier.height(4.dp))
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(containerColor = if (isDark) CosmicCardSurface else Color.White),
+                        border = BorderStroke(1.dp, if (isDark) CosmicBorderSubtle else Color(0xFFE2E8F0)),
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(
+                                text = "Tìm kiếm chặng bay",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = primaryInk,
+                            )
 
                         // Origin picker
                         var originExpanded by remember { mutableStateOf(false) }
@@ -215,38 +252,40 @@ fun FlightBookingScreen(
             }
 
             item {
-                Text(
-                    text = "Các chuyến bay khả dụng (${uiState.flights.size})",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
+                    Text(
+                        text = "Các chuyến bay khả dụng (${uiState.flights.size})",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = primaryInk,
+                    )
+                }
 
-            if (uiState.isLoading) {
-                item {
-                    Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
+                if (uiState.isLoading) {
+                    item {
+                        Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(color = accentColor)
+                        }
+                    }
+                } else if (uiState.flights.isEmpty()) {
+                    item {
+                        Text(
+                            text = "Không tìm thấy chuyến bay phù hợp cho chặng này.",
+                            color = secondaryInk,
+                            modifier = Modifier.padding(vertical = 16.dp),
+                        )
+                    }
+                } else {
+                    items(uiState.flights, key = { it.id }) { flight ->
+                        FlightCard(
+                            flight = flight,
+                            currencyFormat = currencyFormat,
+                            onClick = { viewModel.onFlightSelected(flight) },
+                        )
                     }
                 }
-            } else if (uiState.flights.isEmpty()) {
-                item {
-                    Text(
-                        text = "Không tìm thấy chuyến bay phù hợp cho chặng này.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 16.dp),
-                    )
-                }
-            } else {
-                items(uiState.flights, key = { it.id }) { flight ->
-                    FlightCard(
-                        flight = flight,
-                        currencyFormat = currencyFormat,
-                        onClick = { viewModel.onFlightSelected(flight) },
-                    )
-                }
-            }
 
-            item { Spacer(Modifier.height(32.dp)) }
+                item { Spacer(Modifier.height(32.dp)) }
+            }
         }
 
         // Booking dialog
@@ -258,16 +297,21 @@ fun FlightBookingScreen(
                 onSeatSelected = viewModel::onSeatSelected,
                 onAccountSelected = viewModel::onAccountSelected,
                 onPassengerNameChanged = viewModel::onPassengerNameChanged,
-                onConfirm = viewModel::bookFlight,
+                onConfirm = viewModel::requestAuthAndBook,
                 onDismiss = { viewModel.onFlightSelected(null) },
             )
         }
 
         // Error dialog
         uiState.errorMessage?.let { error ->
+            val isDarkDialog = com.mebanking.app.ui.theme.rememberIsDarkTheme()
             AlertDialog(
                 onDismissRequest = viewModel::clearError,
-                title = { Text("Thông báo") },
+                containerColor = if (isDarkDialog) com.mebanking.app.ui.theme.CosmicCardSolid else Color.White,
+                titleContentColor = if (isDarkDialog) Color.White else Color(0xFF0F172A),
+                textContentColor = if (isDarkDialog) Color(0xFFCBD5E1) else Color(0xFF475569),
+                shape = RoundedCornerShape(22.dp),
+                title = { Text("Thông báo", fontWeight = FontWeight.Bold) },
                 text = { Text(error) },
                 confirmButton = {
                     TextButton(onClick = viewModel::clearError) { Text("Đóng") }
@@ -275,32 +319,52 @@ fun FlightBookingScreen(
             )
         }
 
-        // Success Boarding Pass Dialog
-        uiState.successBooking?.let { booking ->
-            AlertDialog(
-                onDismissRequest = viewModel::dismissSuccess,
-                icon = {
-                    Icon(
-                        imageVector = Icons.Rounded.FlightTakeoff,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(36.dp),
-                    )
+        // Unified Core Banking Transaction Auth Sheet (Smart OTP <= 10M, QĐ 2345 Face + Smart OTP > 10M)
+        if (uiState.showOtpDialog || uiState.showFaceDialog) {
+            com.mebanking.app.ui.common.TransactionAuthSheet(
+                transactionTitle = "Đặt vé máy bay",
+                amount = uiState.pendingAmount,
+                requiresBiometricFirst = uiState.showFaceDialog,
+                simulatedOtpCode = uiState.simulatedOtpCode,
+                isVerifying = uiState.isVerifyingOtp || uiState.isVerifyingFace || uiState.isLoading,
+                errorMessage = uiState.otpErrorMessage ?: uiState.faceErrorMessage,
+                reasonText = uiState.faceReasonMessage,
+                onResendOtp = viewModel::onResendOtp,
+                onVerifyPinOrOtp = viewModel::onVerifyOtp,
+                onVerifyBiometricAndPin = viewModel::onVerifyFaceWithPin,
+                onDismiss = {
+                    viewModel.dismissOtpDialog()
+                    viewModel.dismissFaceDialog()
                 },
-                title = { Text("Đặt vé máy bay thành công!") },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Mã đặt chỗ (PNR): ${booking.bookingCode}", fontWeight = FontWeight.Bold)
-                        Text("Hành khách: ${booking.passengerName}")
-                        Text("Số ghế: ${booking.seatNumber}", fontWeight = FontWeight.SemiBold)
-                        Text("Tổng thanh toán: ${currencyFormat.format(booking.totalAmount)} VND")
-                        Text("Trạng thái: ĐÃ XÁC NHẬN VÉ", color = MaterialTheme.colorScheme.primary)
-                        Text("Thẻ lên máy bay điện tử đã được lưu vào hệ thống MEbanking.")
-                    }
+            )
+        }
+
+        // Unified Luxury E-Slip Receipt Dialog
+        val activeReceipt = uiState.completedReceipt ?: uiState.successBooking?.let { booking ->
+            com.mebanking.app.ui.common.TransactionReceipt(
+                transactionId = booking.id.takeIf { it > 0L } ?: (System.currentTimeMillis() % 1_000_000L),
+                amount = booking.totalAmount,
+                transactionType = "Đặt vé máy bay",
+                fromAccountNumber = uiState.selectedAccount?.accountNumber.orEmpty(),
+                fromAccountName = booking.passengerName,
+                toAccountNumber = booking.bookingCode,
+                toAccountName = "PNR ${booking.bookingCode}",
+                bankName = "ME Travel • Aviation",
+                timestamp = System.currentTimeMillis(),
+                note = "PNR ${booking.bookingCode} • Ghế ${booking.seatNumber} • ${booking.passengerName}",
+            )
+        }
+        activeReceipt?.let { receipt ->
+            com.mebanking.app.ui.common.ReceiptDialog(
+                receipt = receipt,
+                onDismiss = viewModel::dismissSuccess,
+                onSaveTemplate = viewModel::dismissSuccess,
+                onNewTransaction = viewModel::dismissSuccess,
+                onGoHome = {
+                    viewModel.dismissSuccess()
+                    onGoHome()
                 },
-                confirmButton = {
-                    Button(onClick = viewModel::dismissSuccess) { Text("Hoàn tất") }
-                },
+                saveTemplateLabel = "Lưu vé",
             )
         }
     }
@@ -312,21 +376,18 @@ private fun FlightCard(
     currencyFormat: NumberFormat,
     onClick: () -> Unit,
 ) {
-    val (airlineBg, airlineFg) = remember(flight.airline) {
-        when {
-            flight.airline.contains("Vietjet", ignoreCase = true) -> Color(0xFFEF4444) to Color(0xFFFCA5A5)
-            flight.airline.contains("Bamboo", ignoreCase = true) -> Color(0xFF10B981) to Color(0xFF34D399)
-            else -> Color(0xFF38BDF8) to Color(0xFF7DD3FC)
-        }
-    }
+    val isDark = rememberIsDarkTheme()
+    val iconBoxBg = if (isDark) CosmicControlBg else Color(0xFFEFF6FF)
+    val iconBoxBorder = if (isDark) SapphireGlow.copy(alpha = 0.24f) else Color(0xFFDBEAFE)
+    val iconFg = if (isDark) PlatinumIce else Color(0xFF1E3A8A)
 
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+        colors = CardDefaults.cardColors(containerColor = if (isDark) CosmicCardSurface else Color.White),
+        border = BorderStroke(1.dp, if (isDark) CosmicBorderSubtle else Color(0xFFE2E8F0)),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -342,14 +403,14 @@ private fun FlightCard(
                         modifier = Modifier
                             .size(34.dp)
                             .clip(CircleShape)
-                            .background(airlineBg.copy(alpha = 0.14f))
-                            .border(0.8.dp, airlineBg.copy(alpha = 0.35f), CircleShape),
+                            .background(iconBoxBg)
+                            .border(0.8.dp, iconBoxBorder, CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.FlightTakeoff,
                             contentDescription = flight.airline,
-                            tint = airlineFg,
+                            tint = iconFg,
                             modifier = Modifier.size(17.dp),
                         )
                     }
@@ -453,14 +514,16 @@ private fun FlightBookingDialog(
 ) {
     val sampleSeats = listOf("1A", "1B", "2A", "2B", "3A", "3B", "4A", "4B")
 
+    val isDark = rememberIsDarkTheme()
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Xác nhận đặt vé — ${flight.flightNumber}") },
+        containerColor = if (isDark) CosmicCardSolid else Color.White,
+        title = { Text("Xác nhận đặt vé — ${flight.flightNumber}", color = if (isDark) TextPrimaryDark else Color(0xFF0F172A)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Chặng: ${flight.departureCity} ➔ ${flight.arrivalCity}")
+                Text("Chặng: ${flight.departureCity} → ${flight.arrivalCity}")
                 Text("Giờ bay: ${flight.departureTime} - ${flight.arrivalTime} (${flight.airline})")
-                Text("Giá vé: ${currencyFormat.format(flight.price)} VND", fontWeight = FontWeight.Bold)
+                Text("Giá vé: ${com.mebanking.app.domain.util.CurrencyFormatter.formatVnd(flight.price)}", fontWeight = FontWeight.Bold)
 
                 OutlinedTextField(
                     value = uiState.passengerName,

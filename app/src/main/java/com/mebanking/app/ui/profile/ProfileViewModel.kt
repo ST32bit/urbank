@@ -3,6 +3,7 @@ package com.mebanking.app.ui.profile
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mebanking.app.data.local.dao.UserDao
+import com.mebanking.app.data.repository.SecurityRepository
 import com.mebanking.app.domain.model.Role
 import com.mebanking.app.domain.model.UserSession
 import com.mebanking.app.domain.service.SessionManager
@@ -13,6 +14,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 data class TrustedDevice(
     val id: String,
@@ -35,7 +39,7 @@ data class ProfileUiState(
     val role: Role = Role.CUSTOMER,
     val isBiometricsEnabled: Boolean = true,
     val isPrivacyModeEnabled: Boolean = false,
-    val dailyTransferLimit: Long = 100_000_000L,
+    val dailyTransferLimit: Long = com.mebanking.app.domain.model.UserState.DEFAULT_DAILY_LIMIT_VND,
     val smartOtpPin: String = "123456",
     val trustedDevices: List<TrustedDevice> = listOf(
         TrustedDevice(
@@ -65,6 +69,7 @@ data class ProfileUiState(
 class ProfileViewModel(
     private val sessionManager: SessionManager,
     private val userDao: UserDao? = null,
+    private val securityRepository: SecurityRepository? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ProfileUiState())
@@ -73,6 +78,44 @@ class ProfileViewModel(
     init {
         loadUserProfile()
         observeTheme()
+        observeSecurityPersistence()
+    }
+
+    private fun observeSecurityPersistence() {
+        val repo = securityRepository ?: return
+        val userId = sessionManager.currentSession?.userId ?: return
+        val fmt = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
+        viewModelScope.launch {
+            repo.observeSettings(userId).collect { settings ->
+                _uiState.update { it.copy(isBiometricsEnabled = settings.biometricLoginEnabled) }
+            }
+        }
+        viewModelScope.launch {
+            repo.observeLimits(userId).collect { limits ->
+                _uiState.update { it.copy(dailyTransferLimit = limits.dailyTransferLimit) }
+            }
+        }
+        viewModelScope.launch {
+            repo.observePrivacyShield(userId).collect { enabled ->
+                _uiState.update { it.copy(isPrivacyModeEnabled = enabled) }
+            }
+        }
+        viewModelScope.launch {
+            repo.observeTrustedDevices(userId).collect { devices ->
+                if (devices.isNotEmpty()) {
+                    val mapped = devices.map { d ->
+                        TrustedDevice(
+                            id = d.id,
+                            deviceName = d.deviceName,
+                            osInfo = "${d.osVersion} (${d.location})",
+                            lastActive = if (d.isCurrentDevice) "Đang hoạt động" else fmt.format(Date(d.lastActive)),
+                            isCurrent = d.isCurrentDevice,
+                        )
+                    }
+                    _uiState.update { it.copy(trustedDevices = mapped) }
+                }
+            }
+        }
     }
 
     private fun observeTheme() {
@@ -105,10 +148,10 @@ class ProfileViewModel(
             it.copy(
                 userId = session.userId,
                 username = session.username,
-                fullName = session.fullName,
+                fullName = session.fullName.ifBlank { com.mebanking.app.domain.model.UserState.DEFAULT_HOLDER_NAME },
                 role = session.role,
-                phone = "0987 *** 888",
-                email = "${session.username.lowercase()}@mebanking.vn",
+                phone = "0901234567",
+                email = "quan.pham@mebanking.vn",
             )
         }
 
@@ -131,6 +174,7 @@ class ProfileViewModel(
     }
 
     fun toggleBiometrics(enabled: Boolean) {
+        val userId = sessionManager.currentSession?.userId
         _uiState.update {
             it.copy(
                 isBiometricsEnabled = enabled,
@@ -138,9 +182,15 @@ class ProfileViewModel(
                 errorMessage = null,
             )
         }
+        if (securityRepository != null && userId != null) {
+            viewModelScope.launch {
+                securityRepository.toggleBiometricLogin(userId, enabled)
+            }
+        }
     }
 
     fun togglePrivacyMode(enabled: Boolean) {
+        val userId = sessionManager.currentSession?.userId
         _uiState.update {
             it.copy(
                 isPrivacyModeEnabled = enabled,
@@ -148,10 +198,39 @@ class ProfileViewModel(
                 errorMessage = null,
             )
         }
+        if (securityRepository != null && userId != null) {
+            viewModelScope.launch {
+                securityRepository.setPrivacyShield(userId, enabled)
+            }
+        }
     }
 
     fun updateDailyLimit(newLimit: Long) {
         if (newLimit <= 0) return
+        val userId = sessionManager.currentSession?.userId
+        if (securityRepository != null && userId != null) {
+            viewModelScope.launch {
+                val perTx = newLimit.coerceAtMost(100_000_000L)
+                securityRepository.updateLimits(
+                    userId = userId,
+                    perTx = perTx,
+                    dailyTransfer = newLimit,
+                    dailyBill = (newLimit / 2).coerceAtLeast(10_000_000L),
+                ).onSuccess {
+                    _uiState.update {
+                        it.copy(
+                            dailyTransferLimit = newLimit,
+                            showLimitDialog = false,
+                            successMessage = "Cập nhật hạn mức giao dịch thành công",
+                            errorMessage = null,
+                        )
+                    }
+                }.onFailure { err ->
+                    _uiState.update { it.copy(errorMessage = err.message) }
+                }
+            }
+            return
+        }
         _uiState.update {
             it.copy(
                 dailyTransferLimit = newLimit,
@@ -163,17 +242,40 @@ class ProfileViewModel(
     }
 
     fun changeSmartOtpPin(oldPin: String, newPin: String, confirmPin: String) {
-        val currentPin = _uiState.value.smartOtpPin
-        if (oldPin != currentPin) {
-            _uiState.update { it.copy(errorMessage = "Mã PIN cũ không chính xác") }
-            return
-        }
         if (newPin.length != 6 || !newPin.all { it.isDigit() }) {
             _uiState.update { it.copy(errorMessage = "Mã PIN mới phải gồm đúng 6 chữ số") }
             return
         }
         if (newPin != confirmPin) {
             _uiState.update { it.copy(errorMessage = "Xác nhận mã PIN không trùng khớp") }
+            return
+        }
+        val userId = sessionManager.currentSession?.userId
+        if (securityRepository != null && userId != null) {
+            viewModelScope.launch {
+                securityRepository.changeSmartOtpPin(userId, oldPin, newPin)
+                    .onSuccess {
+                        _uiState.update {
+                            it.copy(
+                                smartOtpPin = newPin,
+                                showChangePinDialog = false,
+                                errorMessage = null,
+                                successMessage = "Đổi mã PIN Smart OTP thành công",
+                            )
+                        }
+                    }
+                    .onFailure { err ->
+                        _uiState.update {
+                            it.copy(errorMessage = err.message ?: "Mã PIN cũ không chính xác")
+                        }
+                    }
+            }
+            return
+        }
+
+        val currentPin = _uiState.value.smartOtpPin
+        if (oldPin != currentPin) {
+            _uiState.update { it.copy(errorMessage = "Mã PIN cũ không chính xác") }
             return
         }
 
@@ -188,6 +290,24 @@ class ProfileViewModel(
     }
 
     fun removeTrustedDevice(deviceId: String) {
+        val userId = sessionManager.currentSession?.userId
+        if (securityRepository != null && userId != null) {
+            viewModelScope.launch {
+                securityRepository.removeTrustedDevice(userId, deviceId)
+                    .onSuccess {
+                        _uiState.update {
+                            it.copy(
+                                successMessage = "Đã thu hồi quyền truy cập của thiết bị",
+                                errorMessage = null,
+                            )
+                        }
+                    }
+                    .onFailure { err ->
+                        _uiState.update { it.copy(errorMessage = err.message) }
+                    }
+            }
+            return
+        }
         _uiState.update { state ->
             val updated = state.trustedDevices.filter { it.id != deviceId }
             state.copy(
@@ -256,6 +376,7 @@ class ProfileViewModel(
                         )
                     }
                 }
+                sessionManager.updateSessionFullName(cleanName)
                 _uiState.update {
                     it.copy(
                         fullName = cleanName,

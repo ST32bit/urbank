@@ -27,12 +27,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.NorthEast
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.SouthWest
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.WorkspacePremium
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -40,6 +45,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -49,6 +55,9 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -80,6 +89,8 @@ import com.mebanking.app.ui.theme.CosmicEmeraldText
 import com.mebanking.app.ui.theme.CosmicNebulaBackground
 import com.mebanking.app.ui.theme.CosmicTopBar
 import com.mebanking.app.ui.theme.MEbankingTheme
+import com.mebanking.app.ui.theme.PlatinumIce
+import com.mebanking.app.ui.theme.SapphireGlow
 import com.mebanking.app.ui.theme.TextPrimaryDark
 import com.mebanking.app.ui.theme.TextSecondaryDark
 import com.mebanking.app.ui.theme.rememberIsDarkTheme
@@ -96,6 +107,8 @@ fun AccountDetailScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     onNavigateToTransfer: () -> Unit = {},
+    onNavigateToDeposit: () -> Unit = {},
+    onNavigateToWithdraw: () -> Unit = {},
     onNavigateToQr: () -> Unit = {},
     onNavigateToHistory: () -> Unit = {},
     viewModel: AccountDetailViewModel = viewModel(
@@ -112,6 +125,8 @@ fun AccountDetailScreen(
         uiState = uiState,
         onBack = onBack,
         onNavigateToTransfer = onNavigateToTransfer,
+        onNavigateToDeposit = onNavigateToDeposit,
+        onNavigateToWithdraw = onNavigateToWithdraw,
         onNavigateToQr = onNavigateToQr,
         onNavigateToHistory = onNavigateToHistory,
         modifier = modifier,
@@ -125,6 +140,8 @@ fun AccountDetailContent(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     onNavigateToTransfer: () -> Unit = {},
+    onNavigateToDeposit: () -> Unit = {},
+    onNavigateToWithdraw: () -> Unit = {},
     onNavigateToQr: () -> Unit = {},
     onNavigateToHistory: () -> Unit = {},
 ) {
@@ -220,7 +237,7 @@ fun AccountDetailContent(
                                     type = "text/plain"
                                     putExtra(
                                         Intent.EXTRA_TEXT,
-                                        "Thông tin tài khoản MEbanking:\n- Chủ TK: NGUYEN VAN KHACH\n- Số TK: ${uiState.account.accountNumber}\n- Ngân hàng: MEbanking (Hội Sở TP.HCM)\n- Loại TK: ${uiState.account.accountType.label()}",
+                                        "Thông tin tài khoản YourBank:\n- Chủ TK: ${uiState.accountHolderName}\n- Số TK: ${uiState.account.accountNumber}\n- Ngân hàng: YourBank (Hội Sở TP.HCM)\n- Loại TK: ${uiState.account.accountType.label()}",
                                     )
                                 }
                                 context.startActivity(Intent.createChooser(shareIntent, "Chia sẻ số tài khoản"))
@@ -228,10 +245,12 @@ fun AccountDetailContent(
                         )
                     }
 
-                    // 2. Quick Action Buttons
+                    // 2. Quick Action Buttons (Checking: Deposit, Withdraw, Transfer, QR, History)
                     item {
                         QuickActionsRow(
                             isDark = isDark,
+                            onNavigateToDeposit = onNavigateToDeposit,
+                            onNavigateToWithdraw = onNavigateToWithdraw,
                             onNavigateToTransfer = onNavigateToTransfer,
                             onNavigateToQr = onNavigateToQr,
                             onNavigateToHistory = onNavigateToHistory,
@@ -240,7 +259,12 @@ fun AccountDetailContent(
 
                     // 3. Monthly Cashflow Overview
                     item {
-                        MonthlyCashflowSummaryCard(balance = uiState.account.balance, isDark = isDark)
+                        MonthlyCashflowSummaryCard(
+                            balance = uiState.account.balance,
+                            monthlyIncome = uiState.monthlyIncomeVnd,
+                            monthlyExpense = uiState.monthlyExpenseVnd,
+                            isDark = isDark,
+                        )
                     }
 
                     // 4. Saving Card
@@ -251,18 +275,27 @@ fun AccountDetailContent(
                                 profit = uiState.savingProfit,
                                 formulaNotice = uiState.formulaNotice,
                                 isDark = isDark,
+                                onDeposit = onNavigateToDeposit,
+                                onWithdraw = onNavigateToWithdraw,
                             )
                         }
                     }
 
-                    // 5. Mortgage Card
+                    // 5. Mortgage Card (Monthly vs Bi-weekly switcher + 2FA payment)
                     uiState.mortgageDetails?.let { details ->
-                        item { MortgageCard(details = details, isDark = isDark) }
+                        item {
+                            MortgageCard(
+                                details = details,
+                                accountNumber = uiState.account.accountNumber,
+                                holderName = uiState.accountHolderName,
+                                isDark = isDark,
+                            )
+                        }
                     }
 
                     // 6. Metadata Sheet
                     item {
-                        AccountMetadataSheet(isDark = isDark)
+                        AccountMetadataSheet(uiState = uiState, isDark = isDark)
                     }
                 }
             }
@@ -300,7 +333,7 @@ private fun AccountSummaryCard(
                 .background(
                     Brush.linearGradient(
                         if (isDark) {
-                            listOf(Color(0xFF171E36), Color(0xFF221D3A), Color(0xFF2B1C34))
+                            listOf(Color(0xFF0A142D), Color(0xFF15295E), Color(0xFF1E3A8A))
                         } else {
                             listOf(Color(0xFF0F172A), Color(0xFF1E3A8A), Color(0xFF172554))
                         },
@@ -316,7 +349,7 @@ private fun AccountSummaryCard(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = ChampagneRose.copy(alpha = 0.2f),
+                        color = ChampagneRose.copy(alpha = 0.16f),
                         border = BorderStroke(0.8.dp, ChampagneRose.copy(alpha = 0.45f)),
                     ) {
                         Row(
@@ -334,12 +367,12 @@ private fun AccountSummaryCard(
                                 text = account.accountType.label(),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFFFDE68A),
+                                color = if (isDark) CosmicAmberGold else Color(0xFFFDE68A),
                             )
                         }
                     }
                     Text(
-                        text = "MEbanking VIP Platinum",
+                        text = "YourBank VIP Platinum",
                         color = Color.White.copy(alpha = 0.8f),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
@@ -471,38 +504,64 @@ private fun formatAccountNumber(num: String): String {
 @Composable
 private fun QuickActionsRow(
     isDark: Boolean,
+    onNavigateToDeposit: () -> Unit,
+    onNavigateToWithdraw: () -> Unit,
     onNavigateToTransfer: () -> Unit,
     onNavigateToQr: () -> Unit,
     onNavigateToHistory: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        QuickActionButton(
-            icon = Icons.Rounded.SwapHoriz,
-            iconTint = if (isDark) ChampagneRose else LightRoyalBlue,
-            label = "Chuyển tiền",
-            isDark = isDark,
-            modifier = Modifier.weight(1f),
-            onClick = onNavigateToTransfer,
-        )
-        QuickActionButton(
-            icon = Icons.Rounded.QrCode2,
-            iconTint = if (isDark) ChampagneRose else LightRoyalBlue,
-            label = "Mã QR nhận",
-            isDark = isDark,
-            modifier = Modifier.weight(1f),
-            onClick = onNavigateToQr,
-        )
-        QuickActionButton(
-            icon = Icons.AutoMirrored.Rounded.ReceiptLong,
-            iconTint = if (isDark) CosmicAmberGold else GoldAccent,
-            label = "Lịch sử",
-            isDark = isDark,
-            modifier = Modifier.weight(1f),
-            onClick = onNavigateToHistory,
-        )
+    val unifiedTint = if (isDark) PlatinumIce else LightRoyalBlue
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            QuickActionButton(
+                icon = Icons.Rounded.SouthWest,
+                iconTint = unifiedTint,
+                label = "Nạp tiền",
+                isDark = isDark,
+                modifier = Modifier.weight(1f),
+                onClick = onNavigateToDeposit,
+            )
+            QuickActionButton(
+                icon = Icons.Rounded.NorthEast,
+                iconTint = unifiedTint,
+                label = "Rút tiền",
+                isDark = isDark,
+                modifier = Modifier.weight(1f),
+                onClick = onNavigateToWithdraw,
+            )
+            QuickActionButton(
+                icon = Icons.Rounded.SwapHoriz,
+                iconTint = unifiedTint,
+                label = "Chuyển tiền",
+                isDark = isDark,
+                modifier = Modifier.weight(1f),
+                onClick = onNavigateToTransfer,
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            QuickActionButton(
+                icon = Icons.Rounded.QrCode2,
+                iconTint = unifiedTint,
+                label = "Mã QR nhận",
+                isDark = isDark,
+                modifier = Modifier.weight(1f),
+                onClick = onNavigateToQr,
+            )
+            QuickActionButton(
+                icon = Icons.AutoMirrored.Rounded.ReceiptLong,
+                iconTint = unifiedTint,
+                label = "Lịch sử GD",
+                isDark = isDark,
+                modifier = Modifier.weight(1f),
+                onClick = onNavigateToHistory,
+            )
+        }
     }
 }
 
@@ -530,7 +589,12 @@ private fun QuickActionButton(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(if (isDark) CosmicControlBg else iconTint.copy(alpha = 0.12f)),
+                    .background(if (isDark) CosmicControlBg else Color(0xFFEFF6FF))
+                    .border(
+                        width = if (isDark) 1.dp else 0.8.dp,
+                        color = if (isDark) SapphireGlow.copy(alpha = 0.22f) else Color(0xFFDBEAFE),
+                        shape = RoundedCornerShape(12.dp),
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -552,10 +616,18 @@ private fun QuickActionButton(
 }
 
 @Composable
-private fun MonthlyCashflowSummaryCard(balance: Long, isDark: Boolean) {
-    val estimatedIncome = (balance * 0.45).toLong().coerceAtLeast(15_000_000L)
-    val estimatedExpense = (balance * 0.22).toLong().coerceAtLeast(8_500_000L)
-    val netCashflow = estimatedIncome - estimatedExpense
+private fun MonthlyCashflowSummaryCard(
+    balance: Long,
+    monthlyIncome: Long? = null,
+    monthlyExpense: Long? = null,
+    isDark: Boolean,
+) {
+    val resolvedIncome = monthlyIncome ?: (balance * 0.45).toLong().coerceAtLeast(15_000_000L)
+    val resolvedExpense = monthlyExpense ?: (balance * 0.22).toLong().coerceAtLeast(8_500_000L)
+    val netCashflow = resolvedIncome - resolvedExpense
+    val totalVolume = (resolvedIncome + resolvedExpense).coerceAtLeast(1L)
+    val incomeWeight = (resolvedIncome.toFloat() / totalVolume.toFloat()).coerceIn(0.05f, 0.95f)
+    val expenseWeight = (1f - incomeWeight).coerceIn(0.05f, 0.95f)
     val incomeCol = if (isDark) CosmicEmeraldText else Color(0xFF059669)
     val expenseCol = if (isDark) CosmicCrimsonAlert else Color(0xFFDC2626)
 
@@ -572,7 +644,11 @@ private fun MonthlyCashflowSummaryCard(balance: Long, isDark: Boolean) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Dòng tiền tháng này (Ước tính)",
+                    text = if (monthlyIncome != null && monthlyExpense != null) {
+                        "Dòng tiền tháng này"
+                    } else {
+                        "Dòng tiền tháng này (Ước tính)"
+                    },
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = if (isDark) TextPrimaryDark else LightInk,
@@ -598,7 +674,7 @@ private fun MonthlyCashflowSummaryCard(balance: Long, isDark: Boolean) {
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        "+${CurrencyFormatter.formatVnd(estimatedIncome)}",
+                        "+${CurrencyFormatter.formatVnd(resolvedIncome)}",
                         style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                         fontWeight = FontWeight.Bold,
                         color = incomeCol,
@@ -613,7 +689,7 @@ private fun MonthlyCashflowSummaryCard(balance: Long, isDark: Boolean) {
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        "-${CurrencyFormatter.formatVnd(estimatedExpense)}",
+                        "-${CurrencyFormatter.formatVnd(resolvedExpense)}",
                         style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                         fontWeight = FontWeight.Bold,
                         color = expenseCol,
@@ -632,21 +708,23 @@ private fun MonthlyCashflowSummaryCard(balance: Long, isDark: Boolean) {
             ) {
                 Box(
                     modifier = Modifier
-                        .weight(0.65f)
+                        .weight(incomeWeight)
                         .fillMaxSize()
                         .background(incomeCol),
                 )
                 Box(
                     modifier = Modifier
-                        .weight(0.35f)
+                        .weight(expenseWeight)
                         .fillMaxSize()
                         .background(expenseCol),
                 )
             }
 
             Spacer(Modifier.height(8.dp))
+            val netSign = if (netCashflow >= 0L) "+" else "-"
+            val netAbs = kotlin.math.abs(netCashflow)
             Text(
-                text = "Tăng trưởng số dư ròng: +${CurrencyFormatter.formatVnd(netCashflow)}",
+                text = "Chênh lệch ròng tháng này: $netSign${CurrencyFormatter.formatVnd(netAbs)}",
                 style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                 color = if (isDark) Color(0xFFCBD5E1) else Color(0xFF475569),
                 fontWeight = FontWeight.Medium,
@@ -661,7 +739,10 @@ private fun SavingCard(
     profit: Long?,
     formulaNotice: String?,
     isDark: Boolean,
+    onDeposit: () -> Unit,
+    onWithdraw: () -> Unit,
 ) {
+    val monthlyProfit = profit ?: ((account.balance * account.interestRate / 100.0) / 12.0).toLong()
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
@@ -688,34 +769,34 @@ private fun SavingCard(
                 )
             }
             Spacer(Modifier.height(12.dp))
-            DetailRow("Lãi suất năm", "${account.interestRate}%", isDark)
-            DetailRow("Trạng thái", account.status, isDark)
+            DetailRow("Lãi suất hiện hành", "${account.interestRate}%/năm", isDark)
+            DetailRow("Lãi sinh lời mỗi tháng", CurrencyFormatter.formatVnd(monthlyProfit), isDark)
             DetailRow("Kỳ hạn", "12 tháng (Tự động tái tục)", isDark)
-            Spacer(Modifier.height(12.dp))
-            if (profit != null) {
-                DetailRow("Lợi nhuận tháng", CurrencyFormatter.formatVnd(profit), isDark)
-            } else {
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (isDark) CosmicAmberGold.copy(alpha = 0.14f) else Color(0xFFFEF3C7),
-                        contentColor = if (isDark) Color(0xFFFDE68A) else Color(0xFF92400E),
-                    ),
+            if (!formulaNotice.isNullOrBlank() && profit == null) {
+                Text(
+                    text = "Ước tính theo công thức: Số dư × ${account.interestRate}% / 12",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (isDark) TextSecondaryDark else LightSub,
+                )
+            }
+            Spacer(Modifier.height(14.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Button(
+                    onClick = onDeposit,
                     shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, if (isDark) CosmicAmberGold.copy(alpha = 0.45f) else Color(0xFFF59E0B)),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.weight(1f),
                 ) {
-                    Column(Modifier.padding(14.dp)) {
-                        Text(
-                            text = "Tính lợi nhuận đang tạm khóa",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = formulaNotice ?: "Công thức tính lãi định kỳ chưa được phê duyệt.",
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
+                    Text("Nạp thêm gửi", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                }
+                OutlinedButton(
+                    onClick = onWithdraw,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text("Rút tiết kiệm", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -723,7 +804,19 @@ private fun SavingCard(
 }
 
 @Composable
-private fun MortgageCard(details: MortgageAccountDetails, isDark: Boolean) {
+private fun MortgageCard(
+    details: MortgageAccountDetails,
+    accountNumber: String,
+    holderName: String,
+    isDark: Boolean,
+) {
+    var isBiweekly by remember { mutableStateOf(false) }
+    var showOtpSheet by remember { mutableStateOf(false) }
+    var paidReceipt by remember { mutableStateOf<com.mebanking.app.ui.common.TransactionReceipt?>(null) }
+
+    val periodAmount = if (isBiweekly) details.monthlyPayment / 2L else details.monthlyPayment
+    val nextDueDate = if (isBiweekly) "15/12/2026 (2 tuần tới)" else "29/12/2026 (Kỳ tháng 12)"
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
@@ -737,24 +830,106 @@ private fun MortgageCard(details: MortgageAccountDetails, isDark: Boolean) {
                 fontWeight = FontWeight.Bold,
                 color = if (isDark) TextPrimaryDark else LightInk,
             )
+            Spacer(Modifier.height(10.dp))
+
+            // Cycle switcher: Monthly vs Bi-weekly
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf(false to "Hàng tháng (Monthly)", true to "Mỗi 2 tuần (Bi-weekly)").forEach { (bi, label) ->
+                    val selected = isBiweekly == bi
+                    Surface(
+                        onClick = { isBiweekly = bi },
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (selected) {
+                            if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.6f) else Color(0xFFEFF6FF)
+                        } else {
+                            if (isDark) CosmicControlBg.copy(alpha = 0.45f) else Color(0xFFF8FAFC)
+                        },
+                        border = BorderStroke(
+                            1.dp,
+                            if (selected) (if (isDark) SapphireGlow else LightRoyalBlue) else (if (isDark) CosmicBorderSubtle else LightCardBorder),
+                        ),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(
+                            text = label,
+                            fontSize = 11.5.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (selected) (if (isDark) Color.White else LightRoyalBlue) else (if (isDark) TextSecondaryDark else LightSub),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        )
+                    }
+                }
+            }
+
             Spacer(Modifier.height(12.dp))
-            DetailRow("Số tiền vay", CurrencyFormatter.formatVnd(details.loanAmount), isDark)
-            DetailRow("Dư nợ còn lại", CurrencyFormatter.formatVnd(details.remainingBalance), isDark)
-            DetailRow("Thanh toán hàng tháng", CurrencyFormatter.formatVnd(details.monthlyPayment), isDark)
-            DetailRow("Thanh toán mỗi 2 tuần", CurrencyFormatter.formatVnd(details.monthlyPayment / 2L), isDark)
-            DetailRow("Chu kỳ trả nợ", details.payCycle, isDark)
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = "Hỗ trợ thanh toán linh hoạt hàng tháng hoặc mỗi 2 tuần (Bi-weekly) theo chính sách ME Banking.",
-                style = MaterialTheme.typography.bodySmall,
-                color = if (isDark) TextSecondaryDark else LightSub,
-            )
+            DetailRow("Tổng hạn mức vay", CurrencyFormatter.formatVnd(details.loanAmount), isDark)
+            DetailRow("Dư nợ thực tế còn lại", CurrencyFormatter.formatVnd(details.remainingBalance), isDark)
+            DetailRow("Cần thanh toán kỳ này", CurrencyFormatter.formatVnd(periodAmount), isDark)
+            DetailRow("Ngày đến hạn tiếp theo", nextDueDate, isDark)
+            Spacer(Modifier.height(12.dp))
+            Button(
+                onClick = { showOtpSheet = true },
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (isDark) Color(0xFF2563EB) else LightRoyalBlue,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = "Thanh toán kỳ hạn vay (${CurrencyFormatter.formatVnd(periodAmount)})",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
         }
+    }
+
+    if (showOtpSheet) {
+        com.mebanking.app.ui.common.TransactionAuthSheet(
+            transactionTitle = "Thanh toán kỳ hạn vay thế chấp",
+            amount = periodAmount,
+            requiresBiometricFirst = periodAmount > 10_000_000L,
+            simulatedOtpCode = "123456",
+            isVerifying = false,
+            onVerifyPinOrOtp = {
+                showOtpSheet = false
+                paidReceipt = com.mebanking.app.ui.common.TransactionReceipt(
+                    transactionId = System.currentTimeMillis() % 1_000_000L,
+                    amount = periodAmount,
+                    transactionType = "Thanh toán kỳ hạn vay",
+                    fromAccountNumber = accountNumber,
+                    fromAccountName = holderName,
+                    toAccountNumber = "MORTGAGE-MEBANK",
+                    toAccountName = "Khoản vay thế chấp YourBank",
+                    bankName = "YourBank • Loan Service",
+                    timestamp = System.currentTimeMillis(),
+                    note = "Thanh toán kỳ ${if (isBiweekly) "Bi-weekly" else "Monthly"} • Hạn $nextDueDate",
+                )
+            },
+            onDismiss = { showOtpSheet = false },
+        )
+    }
+
+    paidReceipt?.let { receipt ->
+        com.mebanking.app.ui.common.ReceiptDialog(
+            receipt = receipt,
+            onDismiss = { paidReceipt = null },
+            onSaveTemplate = { paidReceipt = null },
+            onNewTransaction = { paidReceipt = null },
+            onGoHome = { paidReceipt = null },
+            saveTemplateLabel = "Lưu lịch sử",
+        )
     }
 }
 
 @Composable
-private fun AccountMetadataSheet(isDark: Boolean) {
+private fun AccountMetadataSheet(
+    uiState: AccountDetailUiState,
+    isDark: Boolean,
+) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
@@ -769,9 +944,9 @@ private fun AccountMetadataSheet(isDark: Boolean) {
                 color = if (isDark) TextPrimaryDark else LightInk,
             )
             Spacer(Modifier.height(12.dp))
-            DetailRow("Chủ tài khoản", "NGUYEN VAN KHACH", isDark)
+            DetailRow("Chủ tài khoản", uiState.accountHolderName, isDark)
             DetailRow("Chi nhánh quản lý", "Chi nhánh Quận 1 - Hội Sở TP.HCM", isDark)
-            DetailRow("Hạn mức chuyển tiền", "500,000,000 VND / ngày", isDark)
+            DetailRow("Hạn mức chuyển tiền", "${CurrencyFormatter.formatVnd(uiState.dailyTransferLimitVnd)} / ngày", isDark)
             DetailRow("Loại tiền tệ", "VND (Việt Nam Đồng)", isDark)
             Row(
                 modifier = Modifier

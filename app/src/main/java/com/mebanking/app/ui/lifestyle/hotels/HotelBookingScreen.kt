@@ -174,10 +174,18 @@ private val luxurySampleHotels = listOf(
 fun HotelBookingScreen(
     viewModel: HotelBookingViewModel,
     onNavigateBack: () -> Unit,
+    onGoHome: () -> Unit = onNavigateBack,
     modifier: Modifier = Modifier,
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val isDark = rememberIsDarkTheme()
     val uiState by viewModel.uiState.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(uiState.infoMessage) {
+        uiState.infoMessage?.let { msg ->
+            android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
+            viewModel.clearInfoMessage()
+        }
+    }
     val currencyFormat = remember { NumberFormat.getNumberInstance(Locale.GERMANY) }
     val cities = listOf("Tất cả", "TP. Hồ Chí Minh", "Đà Lạt", "Nha Trang", "Hà Nội", "Phú Quốc")
 
@@ -348,7 +356,7 @@ fun HotelBookingScreen(
                     onNightsChanged = viewModel::onNightsChanged,
                     onRoomTypeChanged = viewModel::onRoomTypeChanged,
                     onAccountSelected = viewModel::onAccountSelected,
-                    onConfirm = viewModel::bookHotel,
+                    onConfirm = viewModel::initiateBookHotel,
                     onDismiss = { viewModel.onHotelSelected(null) },
                     isDark = isDark,
                 )
@@ -384,85 +392,52 @@ fun HotelBookingScreen(
                 )
             }
 
-            // Success dialog
-            uiState.successBooking?.let { booking ->
-                AlertDialog(
-                    onDismissRequest = viewModel::dismissSuccess,
-                    containerColor = if (isDark) CosmicCardSolid else Color.White,
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Rounded.CheckCircle,
-                            contentDescription = null,
-                            tint = if (isDark) CosmicEmeraldText else Color(0xFF059669),
-                            modifier = Modifier.size(44.dp),
-                        )
+            // Unified Core Banking Transaction Auth Sheet (Smart OTP <=10M, QĐ 2345 Face + Smart OTP >10M)
+            if (uiState.showOtpDialog || uiState.showFaceDialog) {
+                com.mebanking.app.ui.common.TransactionAuthSheet(
+                    transactionTitle = "Đặt phòng khách sạn",
+                    amount = uiState.pendingAmount,
+                    requiresBiometricFirst = uiState.showFaceDialog,
+                    simulatedOtpCode = uiState.simulatedOtpCode,
+                    isVerifying = uiState.isVerifyingOtp || uiState.isVerifyingFace || uiState.isLoading,
+                    errorMessage = uiState.otpErrorMessage ?: uiState.faceErrorMessage,
+                    reasonText = uiState.faceReasonMessage,
+                    onResendOtp = viewModel::onResendOtp,
+                    onVerifyPinOrOtp = viewModel::onVerifyOtp,
+                    onVerifyBiometricAndPin = viewModel::onVerifyFaceWithPin,
+                    onDismiss = {
+                        viewModel.dismissOtpDialog()
+                        viewModel.dismissFaceDialog()
                     },
-                    title = {
-                        Text(
-                            text = "Đặt phòng thành công!",
-                            fontWeight = FontWeight.Bold,
-                            color = if (isDark) TextPrimaryDark else MidnightNavy,
-                        )
+                )
+            }
+
+            // Unified Luxury E-Slip Receipt Dialog
+            val activeReceipt = uiState.completedReceipt ?: uiState.successBooking?.let { booking ->
+                com.mebanking.app.ui.common.TransactionReceipt(
+                    transactionId = booking.id.takeIf { it > 0L } ?: (System.currentTimeMillis() % 1_000_000L),
+                    amount = booking.totalAmount,
+                    transactionType = "Đặt phòng khách sạn",
+                    fromAccountNumber = uiState.selectedAccount?.accountNumber.orEmpty(),
+                    fromAccountName = booking.guestName,
+                    toAccountNumber = booking.bookingCode,
+                    toAccountName = booking.roomType,
+                    bankName = "ME Travel • Luxury Resorts",
+                    timestamp = System.currentTimeMillis(),
+                    note = "${booking.roomType} • ${booking.nights} đêm • Mã ${booking.bookingCode}",
+                )
+            }
+            activeReceipt?.let { receipt ->
+                com.mebanking.app.ui.common.ReceiptDialog(
+                    receipt = receipt,
+                    onDismiss = viewModel::dismissSuccess,
+                    onSaveTemplate = viewModel::saveTemplateFromReceipt,
+                    onNewTransaction = viewModel::dismissSuccess,
+                    onGoHome = {
+                        viewModel.dismissSuccess()
+                        onGoHome()
                     },
-                    text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                text = "Mã đặt phòng: ${booking.bookingCode}",
-                                fontWeight = FontWeight.Bold,
-                                color = if (isDark) ChampagneRose else RoyalBlue,
-                            )
-                            Text(
-                                text = "Khách hàng: ${booking.guestName}",
-                                color = if (isDark) TextPrimaryDark else MidnightNavy,
-                            )
-                            Text(
-                                text = "Hạng phòng: ${booking.roomType}",
-                                color = if (isDark) TextSecondaryDark else BodySlate,
-                            )
-                            Text(
-                                text = "Lưu trú: ${booking.nights} đêm (${booking.checkInDate} - ${booking.checkOutDate})",
-                                color = if (isDark) TextSecondaryDark else BodySlate,
-                            )
-                            Text(
-                                text = "Tổng thanh toán: ${currencyFormat.format(booking.totalAmount)} ₫",
-                                style = TextStyle(
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isDark) TextPrimaryDark else MidnightNavy,
-                                    fontFeatureSettings = "tnum",
-                                ),
-                            )
-                            Text(
-                                text = "Trạng thái: ĐÃ XÁC NHẬN PHÒNG",
-                                color = if (isDark) CosmicEmeraldText else Color(0xFF059669),
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
-                    },
-                    confirmButton = {
-                        if (isDark) {
-                            Surface(
-                                onClick = viewModel::dismissSuccess,
-                                shape = RoundedCornerShape(12.dp),
-                                color = Color.Transparent,
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .background(Brush.horizontalGradient(listOf(ChampagneMetallicStart, ChampagneMetallicEnd)))
-                                        .padding(horizontal = 20.dp, vertical = 10.dp),
-                                ) {
-                                    Text("Hoàn tất", color = TextOnChampagne, fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        } else {
-                            Button(
-                                onClick = viewModel::dismissSuccess,
-                                colors = ButtonDefaults.buttonColors(containerColor = RoyalBlue),
-                                shape = RoundedCornerShape(12.dp),
-                            ) {
-                                Text("Hoàn tất", color = Color.White, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    },
+                    saveTemplateLabel = "Lưu ưu đãi",
                 )
             }
         }
@@ -515,7 +490,7 @@ private fun VipResortBanner(isDark: Boolean) {
             .background(
                 Brush.linearGradient(
                     colors = if (isDark) {
-                        listOf(Color(0xFF1A223B).copy(alpha = 0.94f), Color(0xFF281D37).copy(alpha = 0.92f))
+                        listOf(Color(0xFF0A1633).copy(alpha = 0.94f), Color(0xFF1E3A8A).copy(alpha = 0.92f))
                     } else {
                         listOf(MidnightNavy, RoyalBlue)
                     },
@@ -560,7 +535,7 @@ private fun VipResortBanner(isDark: Boolean) {
                     modifier = Modifier.size(16.dp),
                 )
                 Text(
-                    text = "ĐẶC QUYỀN NGHỈ DƯỠNG MEBANKING",
+                    text = "ĐẶC QUYỀN NGHỈ DƯỠNG YOURBANK",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.8.sp,

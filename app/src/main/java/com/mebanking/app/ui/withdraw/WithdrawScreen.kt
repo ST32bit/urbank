@@ -107,6 +107,9 @@ import com.mebanking.app.ui.theme.CosmicNavBarSurface
 import com.mebanking.app.ui.theme.CosmicNebulaBackground
 import com.mebanking.app.ui.theme.CosmicPrimaryButton
 import com.mebanking.app.ui.theme.CosmicTopBar
+import com.mebanking.app.ui.theme.IceMist
+import com.mebanking.app.ui.theme.PlatinumIce
+import com.mebanking.app.ui.theme.StellarCyan
 import com.mebanking.app.ui.theme.TextOnChampagne
 import com.mebanking.app.ui.theme.TextPrimaryDark
 import com.mebanking.app.ui.theme.TextSecondaryDark
@@ -126,6 +129,7 @@ private val SlateBorder = Color(0xFFE2E8F0)
 fun WithdrawScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onGoHome: () -> Unit = {},
     viewModel: WithdrawViewModel = viewModel(
         factory = (LocalContext.current.applicationContext as MEbankingApplication).container.viewModelFactory,
     ),
@@ -142,7 +146,14 @@ fun WithdrawScreen(
         onModeChanged = viewModel::setAtmMode,
         onGenerateAtmCode = viewModel::generateAtmCode,
         onCancelAtmCode = viewModel::cancelAtmCode,
-        onSubmit = viewModel::submit,
+        onSubmit = viewModel::requestAuthAndSubmit,
+        onVerifyOtp = viewModel::onVerifyOtp,
+        onVerifyFaceWithPin = viewModel::onVerifyFaceWithPin,
+        onResendOtp = viewModel::onResendOtp,
+        onDismissOtp = viewModel::dismissOtpDialog,
+        onDismissFace = viewModel::dismissFaceDialog,
+        onDismissReceipt = viewModel::dismissReceipt,
+        onGoHome = onGoHome,
         modifier = modifier,
     )
 }
@@ -161,6 +172,13 @@ fun WithdrawContent(
     onCancelAtmCode: () -> Unit,
     onSubmit: () -> Unit,
     modifier: Modifier = Modifier,
+    onVerifyOtp: (String) -> Unit = {},
+    onVerifyFaceWithPin: (String) -> Unit = {},
+    onResendOtp: () -> Unit = {},
+    onDismissOtp: () -> Unit = {},
+    onDismissFace: () -> Unit = {},
+    onDismissReceipt: () -> Unit = {},
+    onGoHome: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
@@ -188,7 +206,7 @@ fun WithdrawContent(
                 if (isDark) {
                     CosmicTopBar(
                         title = "Rút tiền không cần thẻ",
-                        subtitle = "ATM QR & Mã số MEbanking",
+                        subtitle = "ATM QR & Mã số YourBank",
                         onBack = onBack,
                     )
                 } else {
@@ -202,7 +220,7 @@ fun WithdrawContent(
                                     color = SlateInk,
                                 )
                                 Text(
-                                    text = "ATM QR & Mã số MEbanking",
+                                    text = "ATM QR & Mã số YourBank",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = SlateMuted,
                                 )
@@ -552,20 +570,32 @@ fun WithdrawContent(
                                                     )
                                                     Spacer(Modifier.height(4.dp))
                                                     val pillBg = when {
-                                                        isSelected && hasBalance && !isDark -> EmeraldSoftBg
-                                                        isSelected && hasBalance && isDark -> CosmicEmeraldBg
-                                                        isDark -> CosmicControlBg
-                                                        else -> Color(0xFFF1F5F9)
+                                                        isSelected && hasBalance && !isDark -> IceBlueTint
+                                                        isSelected && hasBalance && isDark -> Color(0xFF0284C7).copy(alpha = 0.22f)
+                                                        hasBalance && isDark -> CosmicControlBg
+                                                        isDark -> CosmicControlBg.copy(alpha = 0.68f)
+                                                        hasBalance -> Color(0xFFF1F5F9)
+                                                        else -> Color(0xFFF8FAFC)
+                                                    }
+                                                    val pillBorder = when {
+                                                        isSelected && hasBalance && !isDark -> BorderStroke(0.9.dp, RoyalBlue.copy(alpha = 0.30f))
+                                                        isSelected && hasBalance && isDark -> BorderStroke(1.dp, StellarCyan.copy(alpha = 0.50f))
+                                                        hasBalance && isDark -> BorderStroke(0.8.dp, CosmicBorderSubtle)
+                                                        isDark -> BorderStroke(0.8.dp, Color.White.copy(alpha = 0.06f))
+                                                        else -> BorderStroke(0.8.dp, SlateBorder)
                                                     }
                                                     val pillText = when {
-                                                        isSelected && hasBalance && !isDark -> EmeraldText
-                                                        isSelected && hasBalance && isDark -> CosmicEmeraldText
+                                                        isSelected && hasBalance && !isDark -> RoyalBlue
+                                                        isSelected && hasBalance && isDark -> Color(0xFFE0F2FE)
+                                                        hasBalance && isDark -> PlatinumIce
                                                         isDark -> TextSecondaryDark
-                                                        else -> Color(0xFF475569)
+                                                        hasBalance -> SlateInk
+                                                        else -> SlateMuted
                                                     }
                                                     Surface(
                                                         shape = RoundedCornerShape(50),
                                                         color = pillBg,
+                                                        border = pillBorder,
                                                     ) {
                                                         Text(
                                                             text = CurrencyFormatter.formatVnd(account.balance),
@@ -649,7 +679,7 @@ fun WithdrawContent(
                                             style = TextStyle(
                                                 fontSize = 13.sp,
                                                 fontWeight = FontWeight.SemiBold,
-                                                color = if (isDark) CosmicEmeraldText else EmeraldText,
+                                                color = if (isDark) IceMist else RoyalBlue,
                                                 fontFeatureSettings = "tnum",
                                             ),
                                         )
@@ -729,7 +759,7 @@ fun WithdrawContent(
                                 label = { Text("Ghi chú (tùy chọn)") },
                                 placeholder = {
                                     Text(
-                                        text = if (uiState.isAtmMode) "Rút tiền tại cây ATM MEbanking" else "Rút tiền mặt tại quầy giao dịch",
+                                        text = if (uiState.isAtmMode) "Rút tiền tại cây ATM YourBank" else "Rút tiền mặt tại quầy giao dịch",
                                     )
                                 },
                                 singleLine = true,
@@ -796,7 +826,7 @@ fun WithdrawContent(
                                 text = CurrencyFormatter.formatVnd(amount),
                                 fontSize = 22.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isDark) CosmicEmeraldText else EmeraldText,
+                                color = if (isDark) ChampagneMetallicStart else RoyalBlue,
                                 style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
                             )
                             Text(
@@ -856,6 +886,39 @@ fun WithdrawContent(
                     Text("Hủy", color = if (isDark) TextSecondaryDark else RoyalBlue)
                 }
             },
+        )
+    }
+
+    if (uiState.showOtpDialog || uiState.showFaceDialog) {
+        com.mebanking.app.ui.common.TransactionAuthSheet(
+            transactionTitle = if (uiState.isAtmMode) "Rút tiền ATM không thẻ" else "Rút tiền tại quầy",
+            amount = uiState.pendingAmount,
+            requiresBiometricFirst = uiState.showFaceDialog,
+            simulatedOtpCode = uiState.simulatedOtpCode,
+            isVerifying = uiState.isVerifyingOtp || uiState.isVerifyingFace || uiState.isSubmitting,
+            errorMessage = uiState.otpErrorMessage ?: uiState.faceErrorMessage,
+            reasonText = uiState.faceReasonMessage,
+            onResendOtp = onResendOtp,
+            onVerifyPinOrOtp = onVerifyOtp,
+            onVerifyBiometricAndPin = onVerifyFaceWithPin,
+            onDismiss = {
+                onDismissOtp()
+                onDismissFace()
+            },
+        )
+    }
+
+    uiState.completedReceipt?.let { receipt ->
+        com.mebanking.app.ui.common.ReceiptDialog(
+            receipt = receipt,
+            onDismiss = onDismissReceipt,
+            onSaveTemplate = onDismissReceipt,
+            onNewTransaction = onDismissReceipt,
+            onGoHome = {
+                onDismissReceipt()
+                onGoHome()
+            },
+            saveTemplateLabel = "Lưu giao dịch",
         )
     }
 }
@@ -1031,7 +1094,7 @@ private fun ActiveAtmCodeCard(
                     modifier = Modifier
                         .size(8.dp)
                         .clip(CircleShape)
-                        .background(if (isDark) CosmicEmeraldText else EmeraldText),
+                        .background(if (isDark) StellarCyan else RoyalBlue),
                 )
                 Text(
                     text = "MÃ RÚT TIỀN ATM ĐANG HIỆU LỰC",
@@ -1128,13 +1191,13 @@ private fun ActiveAtmCodeCard(
                 Icon(
                     imageVector = Icons.Rounded.Schedule,
                     contentDescription = null,
-                    tint = if (isDark) CosmicEmeraldText else EmeraldText,
+                    tint = if (isDark) IceMist else RoyalBlue,
                     modifier = Modifier.size(15.dp),
                 )
                 Text(
                     text = "Thời hạn mã: 15 phút từ lúc tạo",
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (isDark) CosmicEmeraldText else EmeraldText,
+                    color = if (isDark) IceMist else RoyalBlue,
                     fontWeight = FontWeight.Medium,
                 )
             }
@@ -1161,7 +1224,7 @@ private fun ActiveAtmCodeCard(
                             modifier = Modifier.size(15.dp),
                         )
                         Text(
-                            text = "Các bước rút tiền tại cây ATM MEbanking:",
+                            text = "Các bước rút tiền tại cây ATM YourBank:",
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Bold,
                             color = primaryBrand,
