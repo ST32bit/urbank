@@ -4,6 +4,10 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 android {
     namespace = "com.mebanking.app"
     compileSdk = 37
@@ -78,6 +82,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.process)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.biometric)
 
@@ -101,10 +106,18 @@ dependencies {
     implementation(libs.androidx.camera.view)
     implementation(libs.androidx.camera.mlkit.vision)
     implementation(libs.google.mlkit.barcode)
+    implementation(libs.google.mlkit.face.detection)
     implementation(libs.zxing.core)
 
     // Real OpenStreetMap (osmdroid) alongside OfflineMapView
     implementation(libs.osmdroid.android)
+
+    // Google Firebase Cloud Backend (Auth + Firestore + Storage)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.auth)
+    implementation(libs.firebase.firestore)
+    implementation(libs.firebase.storage)
+    implementation(libs.kotlinx.coroutines.play.services)
 
     // Unit & Room Testing
     testImplementation(libs.junit)

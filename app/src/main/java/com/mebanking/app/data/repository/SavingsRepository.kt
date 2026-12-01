@@ -43,4 +43,6 @@ interface SavingsRepository {
         depositId: String,
         destAccountId: Long,
     ): Result<Unit>
+
+    suspend fun seedDefaultsIfEmpty(userId: Long = 1L) {}
 }

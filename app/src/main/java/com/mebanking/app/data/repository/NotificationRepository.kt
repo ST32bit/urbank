@@ -16,47 +16,96 @@ interface NotificationRepository {
     suspend fun addNotification(notification: BankNotification)
     suspend fun deleteNotification(notificationId: Long) {}
     suspend fun clearReadNotifications(userId: Long) {}
+    suspend fun seedDefaultsIfEmpty(userId: Long = 1L) {}
 }
 
-class DefaultNotificationRepository : NotificationRepository {
+class DefaultNotificationRepository(
+    private val notificationDao: com.mebanking.app.data.local.dao.NotificationDao? = null,
+) : NotificationRepository {
 
     private val _notifications = MutableStateFlow<List<BankNotification>>(seedNotifications())
     val notifications: Flow<List<BankNotification>> = _notifications.asStateFlow()
 
     override fun observeNotifications(userId: Long): Flow<List<BankNotification>> {
+        if (notificationDao != null) {
+            return notificationDao.observeByUserId(userId).map { list ->
+                list.map { it.toDomainModel() }
+            }
+        }
         return _notifications.map { list ->
             list.filter { it.userId == userId }.sortedByDescending { it.timestamp }
         }
     }
 
     override fun observeUnreadCount(userId: Long): Flow<Int> {
+        if (notificationDao != null) {
+            return notificationDao.observeUnreadCount(userId)
+        }
         return _notifications.map { list ->
             list.count { it.userId == userId && !it.isRead }
         }
     }
 
     override suspend fun markAsRead(notificationId: Long) {
+        if (notificationDao != null) {
+            notificationDao.markAsRead(notificationId)
+            return
+        }
         _notifications.update { list ->
             list.map { if (it.id == notificationId) it.copy(isRead = true) else it }
         }
     }
 
     override suspend fun markAllAsRead(userId: Long) {
+        if (notificationDao != null) {
+            notificationDao.markAllAsRead(userId)
+            return
+        }
         _notifications.update { list ->
             list.map { if (it.userId == userId) it.copy(isRead = true) else it }
         }
     }
 
     override suspend fun addNotification(notification: BankNotification) {
+        if (notificationDao != null) {
+            notificationDao.insert(
+                com.mebanking.app.data.local.entity.NotificationEntity.fromDomainModel(
+                    notification.copy(id = 0L),
+                ),
+            )
+            return
+        }
         _notifications.update { listOf(notification) + it }
     }
 
     override suspend fun deleteNotification(notificationId: Long) {
+        if (notificationDao != null) {
+            notificationDao.deleteById(notificationId)
+            return
+        }
         _notifications.update { list -> list.filterNot { it.id == notificationId } }
     }
 
     override suspend fun clearReadNotifications(userId: Long) {
+        if (notificationDao != null) {
+            notificationDao.clearReadByUserId(userId)
+            return
+        }
         _notifications.update { list -> list.filterNot { it.userId == userId && it.isRead } }
+    }
+
+    override suspend fun seedDefaultsIfEmpty(userId: Long) {
+        if (notificationDao != null && notificationDao.countByUserId(userId) == 0) {
+            notificationDao.insertAllIfAbsent(
+                seedNotifications()
+                    .filter { it.userId == userId }
+                    .map {
+                        com.mebanking.app.data.local.entity.NotificationEntity.fromDomainModel(
+                            it.copy(id = 0L),
+                        )
+                    },
+            )
+        }
     }
 
     private companion object {

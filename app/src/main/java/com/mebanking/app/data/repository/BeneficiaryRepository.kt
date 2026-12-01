@@ -1,5 +1,7 @@
 package com.mebanking.app.data.repository
 
+import com.mebanking.app.data.local.dao.BeneficiaryDao
+import com.mebanking.app.data.local.entity.BeneficiaryEntity
 import com.mebanking.app.domain.model.Beneficiary
 import com.mebanking.app.domain.model.DomainError
 import kotlinx.coroutines.flow.Flow
@@ -15,18 +17,27 @@ interface BeneficiaryRepository {
     suspend fun addBeneficiary(beneficiary: Beneficiary): Result<Unit>
     suspend fun updateNickname(id: String, newNickname: String): Result<Unit>
     suspend fun deleteBeneficiary(id: String): Result<Unit>
+    suspend fun seedDefaultsIfEmpty(userId: Long = 1L) {}
 }
 
-class DefaultBeneficiaryRepository : BeneficiaryRepository {
+class DefaultBeneficiaryRepository(
+    private val beneficiaryDao: BeneficiaryDao? = null,
+) : BeneficiaryRepository {
 
     private val _beneficiaries = MutableStateFlow<List<Beneficiary>>(seedBeneficiaries())
     val beneficiaries: Flow<List<Beneficiary>> = _beneficiaries.asStateFlow()
 
     override fun observeBeneficiaries(userId: Long): Flow<List<Beneficiary>> {
+        if (beneficiaryDao != null) {
+            return beneficiaryDao.observeByUserId(userId).map { list -> list.map { it.toDomainModel() } }
+        }
         return _beneficiaries.map { list -> list.filter { it.userId == userId } }
     }
 
     override suspend fun getBeneficiaries(userId: Long): List<Beneficiary> {
+        if (beneficiaryDao != null) {
+            return beneficiaryDao.getByUserId(userId).map { it.toDomainModel() }
+        }
         return _beneficiaries.value.filter { it.userId == userId }
     }
 
@@ -38,6 +49,18 @@ class DefaultBeneficiaryRepository : BeneficiaryRepository {
         val cleanName = beneficiary.recipientName.trim()
         if (cleanName.isBlank()) {
             return Result.failure(DomainError.InvalidData("Tên người thụ hưởng không được để trống"))
+        }
+
+        if (beneficiaryDao != null) {
+            val existing = beneficiaryDao.getByUserId(beneficiary.userId).find {
+                it.accountNumber.equals(cleanAcc, ignoreCase = true)
+            }
+            if (existing != null) {
+                return Result.failure(DomainError.InvalidData("Số tài khoản này đã có trong danh bạ thụ hưởng"))
+            }
+            val normalized = beneficiary.copy(accountNumber = cleanAcc, recipientName = cleanName.uppercase())
+            beneficiaryDao.upsert(BeneficiaryEntity.fromDomainModel(normalized))
+            return Result.success(Unit)
         }
 
         val existing = _beneficiaries.value.find {
@@ -54,6 +77,11 @@ class DefaultBeneficiaryRepository : BeneficiaryRepository {
     }
 
     override suspend fun updateNickname(id: String, newNickname: String): Result<Unit> {
+        if (beneficiaryDao != null) {
+            val rows = beneficiaryDao.updateNickname(id, newNickname.trim())
+            return if (rows > 0) Result.success(Unit)
+            else Result.failure(DomainError.NotFound("Không tìm thấy người thụ hưởng"))
+        }
         var found = false
         _beneficiaries.update { list ->
             list.map {
@@ -67,7 +95,22 @@ class DefaultBeneficiaryRepository : BeneficiaryRepository {
         else Result.failure(DomainError.NotFound("Không tìm thấy người thụ hưởng"))
     }
 
+    override suspend fun seedDefaultsIfEmpty(userId: Long) {
+        if (beneficiaryDao != null && beneficiaryDao.countByUserId(userId) == 0) {
+            beneficiaryDao.insertIfAbsent(
+                seedBeneficiaries()
+                    .filter { it.userId == userId }
+                    .map { BeneficiaryEntity.fromDomainModel(it) },
+            )
+        }
+    }
+
     override suspend fun deleteBeneficiary(id: String): Result<Unit> {
+        if (beneficiaryDao != null) {
+            val rows = beneficiaryDao.deleteById(id)
+            return if (rows > 0) Result.success(Unit)
+            else Result.failure(DomainError.NotFound("Không tìm thấy người thụ hưởng"))
+        }
         var removed = false
         _beneficiaries.update { list ->
             val updated = list.filter { it.id != id }

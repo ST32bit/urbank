@@ -3,14 +3,18 @@ package com.mebanking.app.data.repository
 import androidx.room.withTransaction
 import com.mebanking.app.data.local.AppDatabase
 import com.mebanking.app.data.local.dao.AccountDao
+import com.mebanking.app.data.local.dao.NotificationDao
 import com.mebanking.app.data.local.dao.TransactionDao
+import com.mebanking.app.data.local.entity.NotificationEntity
 import com.mebanking.app.data.local.entity.TransactionEntity
 import com.mebanking.app.domain.model.DomainError
+import com.mebanking.app.domain.model.NotificationType
 import com.mebanking.app.domain.model.TransactionResult
 import com.mebanking.app.domain.model.TransactionStatus
 import com.mebanking.app.domain.model.TransactionType
 import com.mebanking.app.domain.model.TransferRequest
 import com.mebanking.app.domain.model.toDomainError
+import com.mebanking.app.domain.util.CurrencyFormatter
 import com.mebanking.app.domain.util.SafeMoneyMath
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -30,6 +34,7 @@ class DefaultTransactionRepository(
     private val accountDao: AccountDao,
     private val database: AppDatabase,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val notificationDao: NotificationDao? = null,
 ) : TransactionRepository {
 
     override suspend fun executeTransfer(request: TransferRequest): Result<TransactionResult> = withContext(ioDispatcher) {
@@ -85,17 +90,32 @@ class DefaultTransactionRepository(
                     throw DomainError.NotFound("Không tìm thấy tài khoản đích")
                 }
 
+                val now = System.currentTimeMillis()
+                val refCode = buildReferenceCode(now)
+                val sourceBalanceAfter = fromAccount.balance - request.amount
                 val entity = TransactionEntity(
                     fromAccountId = request.fromAccountId,
                     toAccountId = request.toAccountId,
                     amount = request.amount,
                     type = TransactionType.INTERNAL_TRANSFER,
                     status = TransactionStatus.SUCCESS,
-                    note = request.note ?: "Chuyển tiền nội bộ",
-                    timestamp = System.currentTimeMillis(),
+                    note = request.note ?: "Chuyển tiền nội bộ ($refCode)",
+                    timestamp = now,
                     idempotencyKey = request.idempotencyKey,
                 )
                 val txId = transactionDao.insert(entity)
+
+                notificationDao?.insert(
+                    NotificationEntity(
+                        userId = fromAccount.userId,
+                        title = "Biến động số dư ($refCode)",
+                        message = "TK ${fromAccount.accountNumber} -${CurrencyFormatter.formatVnd(request.amount)}. Số dư: ${CurrencyFormatter.formatVnd(sourceBalanceAfter)}.",
+                        type = NotificationType.BALANCE_FLUCTUATION.name,
+                        amountChange = -request.amount,
+                        timestamp = now,
+                        isRead = false,
+                    ),
+                )
 
                 TransactionResult(
                     transactionId = txId,
@@ -146,17 +166,32 @@ class DefaultTransactionRepository(
                     throw DomainError.NotFound("Không tìm thấy tài khoản")
                 }
 
+                val now = System.currentTimeMillis()
+                val refCode = buildReferenceCode(now)
+                val balanceAfter = account.balance + amount
                 val entity = TransactionEntity(
                     fromAccountId = null,
                     toAccountId = accountId,
                     amount = amount,
                     type = TransactionType.DEPOSIT,
                     status = TransactionStatus.SUCCESS,
-                    note = note ?: "Nạp tiền vào tài khoản",
-                    timestamp = System.currentTimeMillis(),
+                    note = note ?: "Nạp tiền vào tài khoản ($refCode)",
+                    timestamp = now,
                     idempotencyKey = idempotencyKey,
                 )
                 val txId = transactionDao.insert(entity)
+
+                notificationDao?.insert(
+                    NotificationEntity(
+                        userId = account.userId,
+                        title = "Biến động số dư ($refCode)",
+                        message = "TK ${account.accountNumber} +${CurrencyFormatter.formatVnd(amount)}. Số dư: ${CurrencyFormatter.formatVnd(balanceAfter)}.",
+                        type = NotificationType.BALANCE_FLUCTUATION.name,
+                        amountChange = amount,
+                        timestamp = now,
+                        isRead = false,
+                    ),
+                )
 
                 TransactionResult(
                     transactionId = txId,
@@ -205,17 +240,32 @@ class DefaultTransactionRepository(
                     throw DomainError.InsufficientFunds("Số dư không đủ")
                 }
 
+                val now = System.currentTimeMillis()
+                val refCode = buildReferenceCode(now)
+                val balanceAfter = account.balance - amount
                 val entity = TransactionEntity(
                     fromAccountId = accountId,
                     toAccountId = null,
                     amount = amount,
                     type = TransactionType.WITHDRAWAL,
                     status = TransactionStatus.SUCCESS,
-                    note = note ?: "Rút tiền mặt",
-                    timestamp = System.currentTimeMillis(),
+                    note = note ?: "Rút tiền mặt ($refCode)",
+                    timestamp = now,
                     idempotencyKey = idempotencyKey,
                 )
                 val txId = transactionDao.insert(entity)
+
+                notificationDao?.insert(
+                    NotificationEntity(
+                        userId = account.userId,
+                        title = "Biến động số dư ($refCode)",
+                        message = "TK ${account.accountNumber} -${CurrencyFormatter.formatVnd(amount)}. Số dư: ${CurrencyFormatter.formatVnd(balanceAfter)}.",
+                        type = NotificationType.BALANCE_FLUCTUATION.name,
+                        amountChange = -amount,
+                        timestamp = now,
+                        isRead = false,
+                    ),
+                )
 
                 TransactionResult(
                     transactionId = txId,
@@ -287,5 +337,10 @@ class DefaultTransactionRepository(
             timestamp = existing.timestamp,
             note = existing.note,
         )
+    }
+
+    private fun buildReferenceCode(now: Long): String {
+        val suffix = (now % 100_000_000L).toString().padStart(8, '0')
+        return "FT$suffix"
     }
 }

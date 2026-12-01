@@ -15,6 +15,8 @@ import java.util.UUID
 
 class DefaultSecurityRepository(
     private val notificationRepository: NotificationRepository,
+    private val securityDao: com.mebanking.app.data.local.dao.SecurityDao? = null,
+    private val cardRepository: CardRepository? = null,
 ) : SecurityRepository {
 
     private val limitsMap = MutableStateFlow<Map<Long, TransactionLimits>>(
@@ -119,17 +121,111 @@ class DefaultSecurityRepository(
         )
     )
 
-    override fun observeLimits(userId: Long): Flow<TransactionLimits> =
-        limitsMap.map { it[userId] ?: TransactionLimits(userId = userId) }
+    override fun observeLimits(userId: Long): Flow<TransactionLimits> {
+        if (securityDao != null) {
+            return securityDao.observeProfile(userId).map { entity ->
+                entity?.toTransactionLimits() ?: TransactionLimits(userId = userId)
+            }
+        }
+        return limitsMap.map { it[userId] ?: TransactionLimits(userId = userId) }
+    }
 
-    override fun observeSettings(userId: Long): Flow<SecuritySettings> =
-        settingsMap.map { it[userId] ?: SecuritySettings(userId = userId) }
+    override fun observeSettings(userId: Long): Flow<SecuritySettings> {
+        if (securityDao != null) {
+            return securityDao.observeProfile(userId).map { entity ->
+                entity?.toSecuritySettings() ?: SecuritySettings(userId = userId)
+            }
+        }
+        return settingsMap.map { it[userId] ?: SecuritySettings(userId = userId) }
+    }
 
-    override fun observeTrustedDevices(userId: Long): Flow<List<TrustedDevice>> =
-        devicesMap.map { it[userId] ?: emptyList() }
+    override fun observeTrustedDevices(userId: Long): Flow<List<TrustedDevice>> {
+        if (securityDao != null) {
+            return securityDao.observeTrustedDevices(userId).map { list -> list.map { it.toDomainModel() } }
+        }
+        return devicesMap.map { it[userId] ?: emptyList() }
+    }
 
-    override fun observeAuditLogs(userId: Long): Flow<List<LoginAuditLog>> =
-        auditLogsMap.map { it[userId] ?: emptyList() }
+    override fun observeAuditLogs(userId: Long): Flow<List<LoginAuditLog>> {
+        if (securityDao != null) {
+            return securityDao.observeLoginAuditLogs(userId).map { list -> list.map { it.toDomainModel() } }
+        }
+        return auditLogsMap.map { it[userId] ?: emptyList() }
+    }
+
+    override fun observePrivacyShield(userId: Long): Flow<Boolean> {
+        if (securityDao != null) {
+            return securityDao.observeProfile(userId).map { it?.privacyShieldEnabled ?: false }
+        }
+        return privacyShieldMap.map { it[userId] ?: false }
+    }
+
+    override fun observeMonthlyBudget(userId: Long): Flow<Long> {
+        if (securityDao != null) {
+            return securityDao.observeProfile(userId).map { it?.monthlyBudgetVnd ?: 20_000_000L }
+        }
+        return monthlyBudgetMap.map { it[userId] ?: 20_000_000L }
+    }
+
+    override suspend fun setPrivacyShield(userId: Long, enabled: Boolean): Result<Boolean> {
+        privacyShieldMap.update { it + (userId to enabled) }
+        if (securityDao != null) {
+            val current = getOrBuildProfileEntity(userId)
+            securityDao.upsertProfile(current.copy(privacyShieldEnabled = enabled))
+        }
+        return Result.success(enabled)
+    }
+
+    override suspend fun setMonthlyBudget(userId: Long, budgetVnd: Long): Result<Long> {
+        val safe = budgetVnd.coerceAtLeast(1_000_000L)
+        monthlyBudgetMap.update { it + (userId to safe) }
+        if (securityDao != null) {
+            val current = getOrBuildProfileEntity(userId)
+            securityDao.upsertProfile(current.copy(monthlyBudgetVnd = safe))
+        }
+        return Result.success(safe)
+    }
+
+    override suspend fun recordDailySpend(userId: Long, amount: Long) {
+        if (amount <= 0L) return
+        if (securityDao != null) {
+            val current = getOrBuildProfileEntity(userId)
+            securityDao.upsertProfile(current.copy(dailySpentToday = current.dailySpentToday + amount))
+            return
+        }
+        val current = limitsMap.value[userId] ?: TransactionLimits(userId = userId)
+        limitsMap.update { it + (userId to current.copy(dailySpentToday = current.dailySpentToday + amount)) }
+    }
+
+    override suspend fun checkTransferAllowed(userId: Long, amount: Long): Result<Unit> {
+        val entity = if (securityDao != null) getOrBuildProfileEntity(userId) else null
+        val isLocked = entity?.isEmergencyLocked ?: (settingsMap.value[userId]?.isEmergencyLocked ?: false)
+        if (isLocked) {
+            return Result.failure(DomainError.InvalidData("Tài khoản đang trong trạng thái Khóa khẩn cấp. Vui lòng mở khóa trước khi giao dịch."))
+        }
+        val limits = entity?.toTransactionLimits() ?: (limitsMap.value[userId] ?: TransactionLimits(userId = userId))
+        if (amount > limits.perTransactionLimit) {
+            return Result.failure(
+                DomainError.InvalidData("Số tiền vượt quá hạn mức mỗi giao dịch (${com.mebanking.app.domain.util.CurrencyFormatter.formatVnd(limits.perTransactionLimit)})"),
+            )
+        }
+        if (limits.dailySpentToday + amount > limits.dailyTransferLimit) {
+            return Result.failure(
+                DomainError.InvalidData("Giao dịch vượt quá hạn mức chuyển tiền còn lại trong ngày"),
+            )
+        }
+        return Result.success(Unit)
+    }
+
+    override suspend fun verifySmartOtpPin(userId: Long, pin: String): Boolean {
+        val entity = if (securityDao != null) securityDao.getProfile(userId) else null
+        val customHash = entity?.smartOtpPinHash ?: pinHashMap.value[userId]
+        return if (customHash != null) {
+            sha256(pin) == customHash
+        } else {
+            pin == "123456" || pin == "000000"
+        }
+    }
 
     override suspend fun updateLimits(
         userId: Long,
@@ -144,20 +240,31 @@ class DefaultSecurityRepository(
             return Result.failure(DomainError.InvalidData("Hạn mức từng lần không được vượt quá hạn mức ngày"))
         }
 
-        val current = limitsMap.value[userId] ?: TransactionLimits(userId = userId)
-        val updated = current.copy(
-            perTransactionLimit = perTx,
-            dailyTransferLimit = dailyTransfer,
-            dailyBillLimit = dailyBill,
-        )
-
-        limitsMap.update { it + (userId to updated) }
+        val updated = if (securityDao != null) {
+            val current = getOrBuildProfileEntity(userId)
+            val saved = current.copy(
+                perTransactionLimit = perTx,
+                dailyTransferLimit = dailyTransfer,
+                dailyBillLimit = dailyBill,
+            )
+            securityDao.upsertProfile(saved)
+            saved.toTransactionLimits()
+        } else {
+            val current = limitsMap.value[userId] ?: TransactionLimits(userId = userId)
+            val next = current.copy(
+                perTransactionLimit = perTx,
+                dailyTransferLimit = dailyTransfer,
+                dailyBillLimit = dailyBill,
+            )
+            limitsMap.update { it + (userId to next) }
+            next
+        }
 
         notificationRepository.addNotification(
             BankNotification(
                 userId = userId,
-                title = "Cập nhật hạn mức giao dịch 🛡️",
-                message = "Hạn mức chuyển tiền mới: %,dđ/lần, %,dđ/ngày.".format(perTx, dailyTransfer),
+                title = "Cập nhật hạn mức giao dịch",
+                message = "Hạn mức chuyển tiền mới: ${com.mebanking.app.domain.util.CurrencyFormatter.formatVnd(perTx)}/lần, ${com.mebanking.app.domain.util.CurrencyFormatter.formatVnd(dailyTransfer)}/ngày.",
                 type = NotificationType.SECURITY,
             )
         )
@@ -166,9 +273,13 @@ class DefaultSecurityRepository(
     }
 
     override suspend fun toggleBiometricLogin(userId: Long, enabled: Boolean): Result<Boolean> {
-        val current = settingsMap.value[userId] ?: SecuritySettings(userId = userId)
-        val updated = current.copy(biometricLoginEnabled = enabled)
-        settingsMap.update { it + (userId to updated) }
+        if (securityDao != null) {
+            val current = getOrBuildProfileEntity(userId)
+            securityDao.upsertProfile(current.copy(biometricLoginEnabled = enabled))
+        } else {
+            val current = settingsMap.value[userId] ?: SecuritySettings(userId = userId)
+            settingsMap.update { it + (userId to current.copy(biometricLoginEnabled = enabled)) }
+        }
 
         notificationRepository.addNotification(
             BankNotification(
@@ -183,9 +294,13 @@ class DefaultSecurityRepository(
     }
 
     override suspend fun toggleBiometricTransaction(userId: Long, enabled: Boolean): Result<Boolean> {
-        val current = settingsMap.value[userId] ?: SecuritySettings(userId = userId)
-        val updated = current.copy(biometricTransactionEnabled = enabled)
-        settingsMap.update { it + (userId to updated) }
+        if (securityDao != null) {
+            val current = getOrBuildProfileEntity(userId)
+            securityDao.upsertProfile(current.copy(biometricTransactionEnabled = enabled))
+        } else {
+            val current = settingsMap.value[userId] ?: SecuritySettings(userId = userId)
+            settingsMap.update { it + (userId to current.copy(biometricTransactionEnabled = enabled)) }
+        }
 
         notificationRepository.addNotification(
             BankNotification(
@@ -212,9 +327,13 @@ class DefaultSecurityRepository(
             return Result.failure(DomainError.InvalidData("Biệt danh chỉ gồm chữ thường, số, dấu chấm và gạch dưới"))
         }
 
-        val current = settingsMap.value[userId] ?: SecuritySettings(userId = userId)
-        val updated = current.copy(accountAlias = cleaned)
-        settingsMap.update { it + (userId to updated) }
+        if (securityDao != null) {
+            val current = getOrBuildProfileEntity(userId)
+            securityDao.upsertProfile(current.copy(accountAlias = cleaned))
+        } else {
+            val current = settingsMap.value[userId] ?: SecuritySettings(userId = userId)
+            settingsMap.update { it + (userId to current.copy(accountAlias = cleaned)) }
+        }
 
         notificationRepository.addNotification(
             BankNotification(
@@ -229,7 +348,11 @@ class DefaultSecurityRepository(
     }
 
     override suspend fun removeTrustedDevice(userId: Long, deviceId: String): Result<Unit> {
-        val currentList = devicesMap.value[userId] ?: emptyList()
+        val currentList = if (securityDao != null) {
+            securityDao.getTrustedDevices(userId).map { it.toDomainModel() }
+        } else {
+            devicesMap.value[userId] ?: emptyList()
+        }
         val deviceToRemove = currentList.firstOrNull { it.id == deviceId }
             ?: return Result.failure(DomainError.InvalidData("Thiết bị không tồn tại"))
 
@@ -237,14 +360,18 @@ class DefaultSecurityRepository(
             return Result.failure(DomainError.InvalidData("Không thể hủy liên kết thiết bị bạn đang sử dụng"))
         }
 
-        devicesMap.update { map ->
-            map + (userId to currentList.filter { it.id != deviceId })
+        if (securityDao != null) {
+            securityDao.deleteTrustedDevice(userId, deviceId)
+        } else {
+            devicesMap.update { map ->
+                map + (userId to currentList.filter { it.id != deviceId })
+            }
         }
 
         notificationRepository.addNotification(
             BankNotification(
                 userId = userId,
-                title = "Đăng xuất thiết bị từ xa 📱",
+                title = "Đăng xuất thiết bị từ xa",
                 message = "Đã thu hồi quyền truy cập của thiết bị ${deviceToRemove.deviceName}.",
                 type = NotificationType.SECURITY,
             )
@@ -254,7 +381,7 @@ class DefaultSecurityRepository(
     }
 
     override suspend fun changeSmartOtpPin(userId: Long, oldPin: String, newPin: String): Result<Unit> {
-        if (oldPin != "123456" && oldPin != "000000") {
+        if (!verifySmartOtpPin(userId, oldPin)) {
             return Result.failure(DomainError.InvalidData("Mã PIN Smart OTP hiện tại không chính xác"))
         }
         if (newPin.length != 6 || !newPin.all { it.isDigit() }) {
@@ -264,10 +391,17 @@ class DefaultSecurityRepository(
             return Result.failure(DomainError.InvalidData("Mã PIN mới không được trùng với mã PIN cũ"))
         }
 
+        val hashedNew = sha256(newPin)
+        pinHashMap.update { it + (userId to hashedNew) }
+        if (securityDao != null) {
+            val current = getOrBuildProfileEntity(userId)
+            securityDao.upsertProfile(current.copy(smartOtpPinHash = hashedNew))
+        }
+
         notificationRepository.addNotification(
             BankNotification(
                 userId = userId,
-                title = "Đổi mã PIN Smart OTP thành công 🔐",
+                title = "Đổi mã PIN Smart OTP thành công",
                 message = "Mã PIN xác thực giao dịch Smart OTP của bạn đã được cập nhật thành công.",
                 type = NotificationType.SECURITY,
             )
@@ -277,16 +411,24 @@ class DefaultSecurityRepository(
     }
 
     private val previousLimitsMap = MutableStateFlow<Map<Long, TransactionLimits>>(emptyMap())
+    private val privacyShieldMap = MutableStateFlow<Map<Long, Boolean>>(emptyMap())
+    private val monthlyBudgetMap = MutableStateFlow<Map<Long, Long>>(emptyMap())
+    private val pinHashMap = MutableStateFlow<Map<Long, String>>(emptyMap())
 
     override suspend fun triggerEmergencyLock(userId: Long): Result<Unit> {
-        val current = settingsMap.value[userId] ?: SecuritySettings(userId = userId)
-        val updated = current.copy(isEmergencyLocked = true)
-        settingsMap.update { it + (userId to updated) }
+        if (securityDao != null) {
+            val current = getOrBuildProfileEntity(userId)
+            securityDao.upsertProfile(current.copy(isEmergencyLocked = true))
+        } else {
+            val current = settingsMap.value[userId] ?: SecuritySettings(userId = userId)
+            settingsMap.update { it + (userId to current.copy(isEmergencyLocked = true)) }
+        }
+        cardRepository?.lockAllCardsForUser(userId)
 
         notificationRepository.addNotification(
             BankNotification(
                 userId = userId,
-                title = "⚠️ KHÓA KHẨN CẤP TÀI KHOẢN VÀ THẺ",
+                title = "KHÓA KHẨN CẤP TÀI KHOẢN VÀ THẺ",
                 message = "Bạn vừa kích hoạt tính năng khóa khẩn cấp. Mọi giao dịch chuyển tiền và thanh toán thẻ tạm thời bị vô hiệu hóa để bảo vệ an toàn tài sản.",
                 type = NotificationType.SECURITY,
             )
@@ -296,14 +438,19 @@ class DefaultSecurityRepository(
     }
 
     override suspend fun unlockEmergency(userId: Long): Result<Unit> {
-        val current = settingsMap.value[userId] ?: SecuritySettings(userId = userId)
-        val updated = current.copy(isEmergencyLocked = false)
-        settingsMap.update { it + (userId to updated) }
+        if (securityDao != null) {
+            val current = getOrBuildProfileEntity(userId)
+            securityDao.upsertProfile(current.copy(isEmergencyLocked = false))
+        } else {
+            val current = settingsMap.value[userId] ?: SecuritySettings(userId = userId)
+            settingsMap.update { it + (userId to current.copy(isEmergencyLocked = false)) }
+        }
+        cardRepository?.unlockAllCardsForUser(userId)
 
         notificationRepository.addNotification(
             BankNotification(
                 userId = userId,
-                title = "Mở khóa an toàn tài khoản ✅",
+                title = "Mở khóa an toàn tài khoản",
                 message = "Tài khoản của bạn đã được mở khóa bình thường sau khi xác thực danh tính.",
                 type = NotificationType.SECURITY,
             )
@@ -313,27 +460,52 @@ class DefaultSecurityRepository(
     }
 
     override suspend fun activatePanicFreeze(userId: Long): Result<Unit> {
-        val currentSettings = settingsMap.value[userId] ?: SecuritySettings(userId = userId)
-        val currentLimits = limitsMap.value[userId] ?: TransactionLimits(userId = userId)
-        if (!currentSettings.isEmergencyLocked) {
-            previousLimitsMap.update { it + (userId to currentLimits) }
-        }
-        limitsMap.update {
-            it + (
-                userId to currentLimits.copy(
-                    perTransactionLimit = 0L,
-                    dailyTransferLimit = 0L,
-                    dailyBillLimit = 0L,
-                )
+        if (securityDao != null) {
+            val current = getOrBuildProfileEntity(userId)
+            securityDao.upsertProfile(
+                if (!current.isEmergencyLocked) {
+                    current.copy(
+                        prevPerTransactionLimit = current.perTransactionLimit,
+                        prevDailyTransferLimit = current.dailyTransferLimit,
+                        prevDailyBillLimit = current.dailyBillLimit,
+                        perTransactionLimit = 0L,
+                        dailyTransferLimit = 0L,
+                        dailyBillLimit = 0L,
+                        isEmergencyLocked = true,
+                    )
+                } else {
+                    current.copy(
+                        perTransactionLimit = 0L,
+                        dailyTransferLimit = 0L,
+                        dailyBillLimit = 0L,
+                        isEmergencyLocked = true,
+                    )
+                },
             )
+        } else {
+            val currentSettings = settingsMap.value[userId] ?: SecuritySettings(userId = userId)
+            val currentLimits = limitsMap.value[userId] ?: TransactionLimits(userId = userId)
+            if (!currentSettings.isEmergencyLocked) {
+                previousLimitsMap.update { it + (userId to currentLimits) }
+            }
+            limitsMap.update {
+                it + (
+                    userId to currentLimits.copy(
+                        perTransactionLimit = 0L,
+                        dailyTransferLimit = 0L,
+                        dailyBillLimit = 0L,
+                    )
+                )
+            }
+            settingsMap.update { it + (userId to currentSettings.copy(isEmergencyLocked = true)) }
         }
-        settingsMap.update { it + (userId to currentSettings.copy(isEmergencyLocked = true)) }
+        cardRepository?.lockAllCardsForUser(userId)
 
         notificationRepository.addNotification(
             BankNotification(
                 userId = userId,
-                title = "🚨 KHÓA KHẨN CẤP (PANIC FREEZE)",
-                message = "Đã đóng băng toàn bộ thẻ ATM/Visa và hạ hạn mức giao dịch về 0đ theo yêu cầu bảo mật 1-chạm.",
+                title = "KHÓA KHẨN CẤP (PANIC FREEZE)",
+                message = "Đã đóng băng toàn bộ thẻ ATM/Visa và hạ hạn mức giao dịch về 0 ₫ theo yêu cầu bảo mật 1-chạm.",
                 type = NotificationType.SECURITY,
             )
         )
@@ -341,22 +513,91 @@ class DefaultSecurityRepository(
     }
 
     override suspend fun deactivatePanicFreeze(userId: Long, pin: String): Result<Boolean> {
-        if (pin != "123456" && pin != "000000") {
+        if (!verifySmartOtpPin(userId, pin)) {
             return Result.failure(DomainError.InvalidData("Mã PIN Smart OTP không chính xác"))
         }
-        val currentSettings = settingsMap.value[userId] ?: SecuritySettings(userId = userId)
-        val restoredLimits = previousLimitsMap.value[userId] ?: TransactionLimits(userId = userId)
-        limitsMap.update { it + (userId to restoredLimits) }
-        settingsMap.update { it + (userId to currentSettings.copy(isEmergencyLocked = false)) }
+        if (securityDao != null) {
+            val current = getOrBuildProfileEntity(userId)
+            val fallback = limitsMap.value[userId] ?: TransactionLimits(userId = userId)
+            securityDao.upsertProfile(
+                current.copy(
+                    perTransactionLimit = current.prevPerTransactionLimit ?: fallback.perTransactionLimit,
+                    dailyTransferLimit = current.prevDailyTransferLimit ?: fallback.dailyTransferLimit,
+                    dailyBillLimit = current.prevDailyBillLimit ?: fallback.dailyBillLimit,
+                    isEmergencyLocked = false,
+                ),
+            )
+        } else {
+            val currentSettings = settingsMap.value[userId] ?: SecuritySettings(userId = userId)
+            val restoredLimits = previousLimitsMap.value[userId] ?: TransactionLimits(userId = userId)
+            limitsMap.update { it + (userId to restoredLimits) }
+            settingsMap.update { it + (userId to currentSettings.copy(isEmergencyLocked = false)) }
+        }
+        cardRepository?.unlockAllCardsForUser(userId)
 
         notificationRepository.addNotification(
             BankNotification(
                 userId = userId,
-                title = "🔓 Đã gỡ Khóa Khẩn Cấp",
+                title = "Đã gỡ Khóa Khẩn Cấp",
                 message = "Tài khoản, thẻ và hạn mức giao dịch đã được khôi phục an toàn bằng mã PIN Smart OTP.",
                 type = NotificationType.SECURITY,
             )
         )
         return Result.success(true)
+    }
+
+    override suspend fun seedDefaultsIfEmpty(userId: Long) {
+        if (securityDao != null) {
+            if (securityDao.getProfile(userId) == null) {
+                securityDao.insertProfileIfAbsent(buildDefaultProfileEntity(userId))
+            }
+            if (securityDao.countTrustedDevices(userId) == 0) {
+                securityDao.insertTrustedDevicesIfAbsent(
+                    (devicesMap.value[userId] ?: emptyList()).map {
+                        com.mebanking.app.data.local.entity.TrustedDeviceEntity.fromDomainModel(userId, it)
+                    },
+                )
+            }
+            if (securityDao.countLoginAuditLogs(userId) == 0) {
+                securityDao.insertLoginAuditLogsIfAbsent(
+                    (auditLogsMap.value[userId] ?: emptyList()).map {
+                        com.mebanking.app.data.local.entity.LoginAuditLogEntity.fromDomainModel(userId, it)
+                    },
+                )
+            }
+        }
+    }
+
+    private suspend fun getOrBuildProfileEntity(userId: Long): com.mebanking.app.data.local.entity.SecurityProfileEntity {
+        return securityDao?.getProfile(userId) ?: buildDefaultProfileEntity(userId)
+    }
+
+    private fun buildDefaultProfileEntity(userId: Long): com.mebanking.app.data.local.entity.SecurityProfileEntity {
+        val limits = limitsMap.value[userId] ?: TransactionLimits(userId = userId)
+        val settings = settingsMap.value[userId] ?: SecuritySettings(userId = userId)
+        return com.mebanking.app.data.local.entity.SecurityProfileEntity(
+            userId = userId,
+            perTransactionLimit = limits.perTransactionLimit,
+            dailyTransferLimit = limits.dailyTransferLimit,
+            dailyBillLimit = limits.dailyBillLimit,
+            dailySpentToday = limits.dailySpentToday,
+            prevPerTransactionLimit = null,
+            prevDailyTransferLimit = null,
+            prevDailyBillLimit = null,
+            biometricLoginEnabled = settings.biometricLoginEnabled,
+            biometricTransactionEnabled = settings.biometricTransactionEnabled,
+            smartOtpEnabled = settings.smartOtpEnabled,
+            smartOtpPinLength = settings.smartOtpPinLength,
+            smartOtpPinHash = pinHashMap.value[userId],
+            accountAlias = settings.accountAlias,
+            isEmergencyLocked = settings.isEmergencyLocked,
+            privacyShieldEnabled = privacyShieldMap.value[userId] ?: false,
+            monthlyBudgetVnd = monthlyBudgetMap.value[userId] ?: 20_000_000L,
+        )
+    }
+
+    private fun sha256(input: String): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(input.toByteArray())
+        return digest.joinToString("") { "%02x".format(it) }
     }
 }

@@ -27,6 +27,9 @@ interface UserDao {
     @Query("SELECT * FROM users ORDER BY id ASC")
     fun getAll(): Flow<List<UserEntity>>
 
+    @Query("SELECT * FROM users WHERE role = 'CUSTOMER'")
+    fun getAllCustomers(): Flow<List<UserEntity>>
+
     @Query("SELECT COUNT(*) FROM users")
     suspend fun count(): Int
 

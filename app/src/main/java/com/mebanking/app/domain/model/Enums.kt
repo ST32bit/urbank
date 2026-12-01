@@ -30,6 +30,7 @@ enum class BillType {
     WATER,
     INTERNET,
     PHONE,
+    APARTMENT,
 }
 
 enum class BillStatus {

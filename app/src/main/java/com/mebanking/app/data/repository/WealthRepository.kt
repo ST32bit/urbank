@@ -20,10 +20,12 @@ interface WealthRepository {
     fun observeHoldings(userId: Long): Flow<List<WealthHolding>>
     suspend fun invest(userId: Long, productId: String, amount: Long): Result<WealthHolding>
     suspend fun redeem(userId: Long, holdingId: String): Result<Long>
+    suspend fun seedDefaultsIfEmpty(userId: Long = 1L) {}
 }
 
 class DefaultWealthRepository(
     private val notificationRepository: NotificationRepository,
+    private val wealthDao: com.mebanking.app.data.local.dao.WealthDao? = null,
 ) : WealthRepository {
 
     private val _products = MutableStateFlow(seedProducts())
@@ -31,8 +33,14 @@ class DefaultWealthRepository(
 
     override fun observeProducts(): Flow<List<WealthProduct>> = _products.asStateFlow()
 
-    override fun observeHoldings(userId: Long): Flow<List<WealthHolding>> =
-        _holdings.map { list -> list.filter { it.userId == userId }.sortedByDescending { it.purchasedAt } }
+    override fun observeHoldings(userId: Long): Flow<List<WealthHolding>> {
+        if (wealthDao != null) {
+            return wealthDao.observeHoldingsByUserId(userId).map { list ->
+                list.map { it.toDomainModel() }.sortedByDescending { it.purchasedAt }
+            }
+        }
+        return _holdings.map { list -> list.filter { it.userId == userId }.sortedByDescending { it.purchasedAt } }
+    }
 
     override suspend fun invest(userId: Long, productId: String, amount: Long): Result<WealthHolding> {
         val product = _products.value.firstOrNull { it.id == productId }
@@ -56,7 +64,11 @@ class DefaultWealthRepository(
             expectedAnnualReturn = product.expectedAnnualReturn,
             purchasedAt = System.currentTimeMillis(),
         )
-        _holdings.update { it + holding }
+        if (wealthDao != null) {
+            wealthDao.upsertHolding(com.mebanking.app.data.local.entity.WealthHoldingEntity.fromDomainModel(holding))
+        } else {
+            _holdings.update { it + holding }
+        }
 
         notificationRepository.addNotification(
             BankNotification(
@@ -72,10 +84,17 @@ class DefaultWealthRepository(
     }
 
     override suspend fun redeem(userId: Long, holdingId: String): Result<Long> {
-        val holding = _holdings.value.firstOrNull { it.id == holdingId && it.userId == userId }
-            ?: return Result.failure(DomainError.NotFound("Không tìm thấy khoản đầu tư"))
+        val holding = if (wealthDao != null) {
+            wealthDao.getHoldingById(holdingId)?.toDomainModel()?.takeIf { it.userId == userId }
+        } else {
+            _holdings.value.firstOrNull { it.id == holdingId && it.userId == userId }
+        } ?: return Result.failure(DomainError.NotFound("Không tìm thấy khoản đầu tư"))
 
-        _holdings.update { list -> list.filterNot { it.id == holdingId } }
+        if (wealthDao != null) {
+            wealthDao.deleteHoldingById(holdingId)
+        } else {
+            _holdings.update { list -> list.filterNot { it.id == holdingId } }
+        }
 
         notificationRepository.addNotification(
             BankNotification(
@@ -88,6 +107,16 @@ class DefaultWealthRepository(
         )
 
         return Result.success(holding.currentValue)
+    }
+
+    override suspend fun seedDefaultsIfEmpty(userId: Long) {
+        if (wealthDao != null && wealthDao.countHoldingsByUserId(userId) == 0) {
+            wealthDao.insertHoldingsIfAbsent(
+                seedHoldings()
+                    .filter { it.userId == userId }
+                    .map { com.mebanking.app.data.local.entity.WealthHoldingEntity.fromDomainModel(it) },
+            )
+        }
     }
 
     private companion object {

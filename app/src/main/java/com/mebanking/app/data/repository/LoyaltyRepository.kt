@@ -15,4 +15,5 @@ interface LoyaltyRepository {
     suspend fun earnPoints(userId: Long, basePoints: Int, description: String): Result<Int>
     suspend fun redeemVoucher(userId: Long, voucherId: String, targetAccountId: Long? = null): Result<RedeemedVoucher>
     suspend fun markVoucherUsed(redeemedVoucherId: String): Result<Unit>
+    suspend fun seedDefaultsIfEmpty(userId: Long = 1L) {}
 }

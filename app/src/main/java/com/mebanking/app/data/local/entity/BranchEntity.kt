@@ -36,7 +36,11 @@ data class BranchEntity(
     val hasAtm: Boolean = true,
 ) {
     val type: String
-        get() = if (name.contains("ATM", ignoreCase = true)) "ATM" else "BRANCH"
+        get() = when {
+            name.contains("CDM", ignoreCase = true) || name.contains("Nạp tiền", ignoreCase = true) -> "CDM"
+            name.contains("ATM", ignoreCase = true) -> "ATM"
+            else -> "BRANCH"
+        }
 
     fun toDomainModel(): Branch {
         return Branch(

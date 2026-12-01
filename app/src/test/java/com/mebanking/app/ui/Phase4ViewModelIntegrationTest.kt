@@ -149,7 +149,7 @@ class Phase4ViewModelIntegrationTest {
     @Test
     fun login_validCredentials_awaitsDatabaseAndClearsPassword() = runBlocking {
         var databaseReadyCalled = false
-        val viewModel = LoginViewModel(authService) { databaseReadyCalled = true }
+        val viewModel = LoginViewModel(authService, awaitDatabaseReady = { databaseReadyCalled = true })
         viewModel.onUsernameChanged("customer1")
         viewModel.onPasswordChanged("Password@123")
 

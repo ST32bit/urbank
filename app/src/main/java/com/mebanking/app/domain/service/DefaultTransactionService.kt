@@ -2,17 +2,25 @@ package com.mebanking.app.domain.service
 
 import com.mebanking.app.data.local.dao.AccountDao
 import com.mebanking.app.data.local.dao.TransactionDao
+import com.mebanking.app.data.remote.FirebaseCloudSyncService
 import com.mebanking.app.data.repository.AccountRepository
+import com.mebanking.app.data.repository.LoyaltyRepository
+import com.mebanking.app.data.repository.NotificationRepository
+import com.mebanking.app.data.repository.SecurityRepository
 import com.mebanking.app.data.repository.TransactionRepository
 import com.mebanking.app.domain.model.AuthenticationDecision
+import com.mebanking.app.domain.model.BankNotification
 import com.mebanking.app.domain.model.DomainError
+import com.mebanking.app.domain.model.NotificationType
 import com.mebanking.app.domain.model.ReconciliationReport
 import com.mebanking.app.domain.model.TransactionResult
 import com.mebanking.app.domain.model.TransactionStatus
 import com.mebanking.app.domain.model.TransactionType
 import com.mebanking.app.domain.model.TransferRequest
 import com.mebanking.app.domain.model.UserSession
+import com.mebanking.app.domain.util.CurrencyFormatter
 import com.mebanking.app.domain.util.SafeMoneyMath
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.ConcurrentHashMap
@@ -33,6 +41,10 @@ class DefaultTransactionService(
     private val transactionDao: TransactionDao,
     override var authenticationPolicy: TransactionAuthenticationPolicy,
     private val sessionManager: SessionManager? = null,
+    private val notificationRepository: NotificationRepository? = null,
+    private val loyaltyRepository: LoyaltyRepository? = null,
+    private val securityRepository: SecurityRepository? = null,
+    private val cloudSyncService: FirebaseCloudSyncService? = null,
 ) : TransactionService {
 
     private val initialBalances = ConcurrentHashMap<Long, Long>()
@@ -101,6 +113,12 @@ class DefaultTransactionService(
                 return Result.failure(DomainError.ArithmeticOverflow("Số dư tài khoản đích vượt quá giới hạn", e))
             }
 
+            if (securityRepository?.observeSettings(session.userId)?.firstOrNull()?.isEmergencyLocked == true) {
+                return Result.failure(DomainError.InvalidData("Tài khoản đang trong trạng thái Khóa khẩn cấp. Không thể chuyển tiền."))
+            }
+
+            val isNewExecution = transactionDao.getByIdempotencyKey(request.idempotencyKey) == null
+
             // Perform transfer via repository
             val repoResult = transactionRepository.executeTransfer(request)
             if (repoResult.isFailure) {
@@ -108,6 +126,32 @@ class DefaultTransactionService(
             }
 
             val txResult = repoResult.getOrThrow()
+            if (isNewExecution) {
+                securityRepository?.recordDailySpend(session.userId, request.amount)
+                notificationRepository?.addNotification(
+                    BankNotification(
+                        userId = fromAccount.userId,
+                        title = "Chuyển tiền thành công",
+                        message = "Đã chuyển -${CurrencyFormatter.formatVnd(request.amount)} đến STK ${toAccount.accountNumber}.",
+                        type = NotificationType.BALANCE_FLUCTUATION,
+                        amountChange = -request.amount,
+                    ),
+                )
+                if (toAccount.userId != fromAccount.userId) {
+                    notificationRepository?.addNotification(
+                        BankNotification(
+                            userId = toAccount.userId,
+                            title = "Nhận tiền thành công",
+                            message = "Tài khoản ${toAccount.accountNumber} +${CurrencyFormatter.formatVnd(request.amount)} từ STK ${fromAccount.accountNumber}.",
+                            type = NotificationType.BALANCE_FLUCTUATION,
+                            amountChange = request.amount,
+                        ),
+                    )
+                }
+                val points = (request.amount / 10_000L).toInt().coerceIn(5, 500)
+                loyaltyRepository?.earnPoints(session.userId, points, "Chuyển khoản nội bộ")
+                pushTxToCloud(txResult)
+            }
             return Result.success(txResult)
         }
     }
@@ -146,12 +190,25 @@ class DefaultTransactionService(
         initialBalances.putIfAbsent(account.id, account.balance)
 
         transferMutex.withLock {
+            val isNewExecution = transactionDao.getByIdempotencyKey(idempotencyKey) == null
             val repoResult = transactionRepository.executeDeposit(accountId, amount, "Nạp tiền vào tài khoản", idempotencyKey)
             if (repoResult.isFailure) {
                 return repoResult
             }
 
             val txResult = repoResult.getOrThrow()
+            if (isNewExecution) {
+                notificationRepository?.addNotification(
+                    BankNotification(
+                        userId = account.userId,
+                        title = "Nạp tiền vào tài khoản",
+                        message = "Tài khoản ${account.accountNumber} +${CurrencyFormatter.formatVnd(amount)}.",
+                        type = NotificationType.BALANCE_FLUCTUATION,
+                        amountChange = amount,
+                    ),
+                )
+                pushTxToCloud(txResult)
+            }
             return Result.success(txResult)
         }
     }
@@ -187,17 +244,44 @@ class DefaultTransactionService(
             return Result.failure(DomainError.AccountInactive("Tài khoản đang bị khóa"))
         }
 
+        if (securityRepository?.observeSettings(session.userId)?.firstOrNull()?.isEmergencyLocked == true) {
+            return Result.failure(DomainError.InvalidData("Tài khoản đang trong trạng thái Khóa khẩn cấp. Không thể rút tiền."))
+        }
+
         initialBalances.putIfAbsent(account.id, account.balance)
 
         transferMutex.withLock {
+            val isNewExecution = transactionDao.getByIdempotencyKey(idempotencyKey) == null
             val repoResult = transactionRepository.executeWithdrawal(accountId, amount, "Rút tiền mặt tại ATM/Quầy", idempotencyKey)
             if (repoResult.isFailure) {
                 return repoResult
             }
 
             val txResult = repoResult.getOrThrow()
+            if (isNewExecution) {
+                securityRepository?.recordDailySpend(session.userId, amount)
+                notificationRepository?.addNotification(
+                    BankNotification(
+                        userId = account.userId,
+                        title = "Rút tiền mặt thành công",
+                        message = "Tài khoản ${account.accountNumber} -${CurrencyFormatter.formatVnd(amount)} tại ATM/Quầy.",
+                        type = NotificationType.BALANCE_FLUCTUATION,
+                        amountChange = -amount,
+                    ),
+                )
+                pushTxToCloud(txResult)
+            }
             return Result.success(txResult)
         }
+    }
+
+    private suspend fun pushTxToCloud(txResult: TransactionResult) {
+        val sync = cloudSyncService ?: return
+        val tx = transactionDao.getById(txResult.transactionId)?.toDomainModel() ?: return
+        val affected = listOfNotNull(txResult.fromAccountId, txResult.toAccountId)
+            .distinct()
+            .mapNotNull { accountDao.getById(it)?.toDomainModel() }
+        sync.pushTransactionAsync(tx, affected)
     }
 
     override suspend fun reconcileLedger(accountId: Long): Result<ReconciliationReport> {

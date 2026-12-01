@@ -50,7 +50,7 @@ object DatabaseSeeder {
                 username = CUSTOMER_USERNAME,
                 passwordHash = customerPasswordHash,
                 fullName = "Phạm Minh Quân",
-                email = "khach.nguyen@example.com",
+                email = "quan.pham@mebanking.vn",
                 phone = "0901234567",
                 role = Role.CUSTOMER,
                 kycVerified = true,
@@ -551,6 +551,18 @@ object DatabaseSeeder {
      */
     suspend fun seed(db: AppDatabase) {
         db.userDao().insertAll(TestFixtures.initialUsers())
+        db.userDao().getByUsername(TestFixtures.CUSTOMER_USERNAME)?.let { existing ->
+            val needsNameFix = existing.fullName.equals("Nguyễn Văn Khách", ignoreCase = true)
+            val needsEmailFix = existing.email.equals("khach.nguyen@example.com", ignoreCase = true)
+            if (needsNameFix || needsEmailFix) {
+                db.userDao().update(
+                    existing.copy(
+                        fullName = if (needsNameFix) "Phạm Minh Quân" else existing.fullName,
+                        email = if (needsEmailFix) "quan.pham@mebanking.vn" else existing.email,
+                    ),
+                )
+            }
+        }
         db.accountDao().insertAll(TestFixtures.initialAccounts())
         db.externalBankDao().insertAll(TestFixtures.initialExternalBanks())
         db.branchDao().insertAll(TestFixtures.initialBranches())

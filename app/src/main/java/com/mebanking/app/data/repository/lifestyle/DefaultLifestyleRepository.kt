@@ -36,6 +36,9 @@ class DefaultLifestyleRepository(
     private val accountDao: AccountDao,
     private val transactionDao: TransactionDao,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val notificationRepository: com.mebanking.app.data.repository.NotificationRepository? = null,
+    private val loyaltyRepository: com.mebanking.app.data.repository.LoyaltyRepository? = null,
+    private val securityRepository: com.mebanking.app.data.repository.SecurityRepository? = null,
 ) : LifestyleRepository {
 
     private val random = SecureRandom()
@@ -94,6 +97,13 @@ class DefaultLifestyleRepository(
             timestamp = System.currentTimeMillis(),
         )
         val bookingId = flightDao.insertBooking(booking)
+        recordLifestyleSideEffects(
+            userId = userId,
+            amount = flight.price,
+            title = "Đặt vé máy bay ${flight.flightNumber}",
+            message = "Đã thanh toán ${com.mebanking.app.domain.util.CurrencyFormatter.formatVnd(flight.price)} cho chuyến bay ${flight.flightNumber} (Ghế $seatNumber).",
+            pointsDescription = "Đặt vé máy bay ${flight.flightNumber}",
+        )
         Result.success(booking.copy(id = bookingId))
     }
 
@@ -123,7 +133,12 @@ class DefaultLifestyleRepository(
         val hotel = hotelDao.getHotelById(hotelId)
             ?: return@withContext Result.failure(DomainError.NotFound("Không tìm thấy khách sạn"))
 
-        val totalAmount = SafeMoneyMath.safeMultiply(hotel.pricePerNight, nights.toLong())
+        val unitPrice = if (roomType.contains("+30%")) {
+            SafeMoneyMath.safeMultiply(hotel.pricePerNight, 13L) / 10L
+        } else {
+            hotel.pricePerNight
+        }
+        val totalAmount = SafeMoneyMath.safeMultiply(unitPrice, nights.toLong())
         val debitCount = accountDao.conditionalDebit(fromAccountId, totalAmount)
         if (debitCount != 1) {
             return@withContext Result.failure(DomainError.InsufficientFunds())
@@ -156,6 +171,13 @@ class DefaultLifestyleRepository(
             timestamp = System.currentTimeMillis(),
         )
         val bookingId = hotelDao.insertBooking(booking)
+        recordLifestyleSideEffects(
+            userId = userId,
+            amount = totalAmount,
+            title = "Đặt phòng ${hotel.name}",
+            message = "Đã thanh toán ${com.mebanking.app.domain.util.CurrencyFormatter.formatVnd(totalAmount)} cho $nights đêm ($roomType).",
+            pointsDescription = "Đặt phòng ${hotel.name}",
+        )
         Result.success(booking.copy(id = bookingId))
     }
 
@@ -234,6 +256,13 @@ class DefaultLifestyleRepository(
             timestamp = System.currentTimeMillis(),
         )
         val bookingId = cinemaDao.insertBooking(booking)
+        recordLifestyleSideEffects(
+            userId = userId,
+            amount = totalAmount,
+            title = "Đặt vé xem phim ${movie.title}",
+            message = "Đã thanh toán ${com.mebanking.app.domain.util.CurrencyFormatter.formatVnd(totalAmount)} cho ${seats.size} ghế tại ${cinema.name}.",
+            pointsDescription = "Đặt vé xem phim ${movie.title}",
+        )
         Result.success(booking.copy(id = bookingId))
     }
 
@@ -308,6 +337,13 @@ class DefaultLifestyleRepository(
             )
         }
         shopDao.insertOrderItems(orderItems)
+        recordLifestyleSideEffects(
+            userId = userId,
+            amount = totalAmount,
+            title = "Thanh toán đơn hàng ME-Shop $orderCode",
+            message = "Đã thanh toán ${com.mebanking.app.domain.util.CurrencyFormatter.formatVnd(totalAmount)} cho $totalItemCount sản phẩm.",
+            pointsDescription = "Mua sắm ME-Shop $orderCode",
+        )
 
         Result.success(order.copy(id = orderId))
     }
@@ -319,4 +355,25 @@ class DefaultLifestyleRepository(
         withContext(ioDispatcher) {
             shopDao.getItemsForOrder(orderId)
         }
+
+    private suspend fun recordLifestyleSideEffects(
+        userId: Long,
+        amount: Long,
+        title: String,
+        message: String,
+        pointsDescription: String,
+    ) {
+        securityRepository?.recordDailySpend(userId, amount)
+        notificationRepository?.addNotification(
+            com.mebanking.app.domain.model.BankNotification(
+                userId = userId,
+                title = title,
+                message = message,
+                type = com.mebanking.app.domain.model.NotificationType.BALANCE_FLUCTUATION,
+                amountChange = -amount,
+            ),
+        )
+        val pts = (amount / 10_000L).toInt().coerceIn(5, 500)
+        loyaltyRepository?.earnPoints(userId, pts, pointsDescription)
+    }
 }

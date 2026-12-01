@@ -111,4 +111,24 @@ class AppDatabaseMigrationTest {
         cursor.close()
         helper.closeWhenFinished(migrated)
     }
+
+    @Test
+    fun migration3To4_addsPersistenceTables() {
+        val db = helper.createDatabase(testDbName, 3)
+        db.close()
+
+        val migrated = helper.runMigrationsAndValidate(
+            testDbName,
+            4,
+            true,
+            AppDatabase.MIGRATION_3_4,
+        )
+        val cursor = migrated.query(
+            "SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('beneficiaries', 'bank_cards', 'notifications', 'savings_goals', 'term_deposits', 'wealth_holdings', 'loyalty_profiles', 'redeemed_vouchers', 'point_transactions', 'security_profiles', 'trusted_devices', 'login_audit_logs', 'scheduled_transfers', 'split_bill_groups', 'split_participants')",
+        )
+        assertTrue(cursor.moveToFirst())
+        assertEquals(15, cursor.getInt(0))
+        cursor.close()
+        helper.closeWhenFinished(migrated)
+    }
 }

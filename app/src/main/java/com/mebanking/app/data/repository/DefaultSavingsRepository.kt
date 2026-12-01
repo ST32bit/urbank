@@ -17,16 +17,25 @@ import java.util.Random
 class DefaultSavingsRepository(
     private val accountRepository: AccountRepository,
     private val notificationRepository: NotificationRepository,
+    private val savingsDao: com.mebanking.app.data.local.dao.SavingsDao? = null,
+    private val transactionDao: com.mebanking.app.data.local.dao.TransactionDao? = null,
+    private val database: com.mebanking.app.data.local.AppDatabase? = null,
 ) : SavingsRepository {
 
     private val _goals = MutableStateFlow<List<SavingsGoal>>(seedGoals())
     private val _deposits = MutableStateFlow<List<TermDeposit>>(seedDeposits())
 
     override fun observeSavingsGoals(userId: Long): Flow<List<SavingsGoal>> {
+        if (savingsDao != null) {
+            return savingsDao.observeGoalsByUserId(userId).map { list -> list.map { it.toDomainModel() } }
+        }
         return _goals.map { list -> list.filter { it.userId == userId } }
     }
 
     override fun observeTermDeposits(userId: Long): Flow<List<TermDeposit>> {
+        if (savingsDao != null) {
+            return savingsDao.observeDepositsByUserId(userId).map { list -> list.map { it.toDomainModel() } }
+        }
         return _deposits.map { list -> list.filter { it.userId == userId } }
     }
 
@@ -47,7 +56,11 @@ class DefaultSavingsRepository(
             targetDate = targetDate,
             categoryIcon = categoryIcon,
         )
-        _goals.update { listOf(goal) + it }
+        if (savingsDao != null) {
+            savingsDao.upsertGoal(com.mebanking.app.data.local.entity.SavingsGoalEntity.fromDomainModel(goal))
+        } else {
+            _goals.update { listOf(goal) + it }
+        }
         return Result.success(goal)
     }
 
@@ -59,31 +72,72 @@ class DefaultSavingsRepository(
         if (amount <= 0) {
             return Result.failure(DomainError.InvalidData("Số tiền nạp phải lớn hơn 0"))
         }
-        val goal = _goals.value.firstOrNull { it.id == goalId }
-            ?: return Result.failure(DomainError.NotFound("Không tìm thấy mục tiêu tiết kiệm"))
+        val goal = if (savingsDao != null) {
+            savingsDao.getGoalById(goalId)?.toDomainModel()
+        } else {
+            _goals.value.firstOrNull { it.id == goalId }
+        } ?: return Result.failure(DomainError.NotFound("Không tìm thấy mục tiêu tiết kiệm"))
 
-        val sourceAccount = accountRepository.getAccountById(sourceAccountId)
-            ?: return Result.failure(DomainError.NotFound("Không tìm thấy tài khoản nguồn"))
+        if (database != null && savingsDao != null && transactionDao != null) {
+            val sourceAccount = database.accountDao().getById(sourceAccountId)
+                ?: return Result.failure(DomainError.NotFound("Không tìm thấy tài khoản nguồn"))
+            if (sourceAccount.balance < amount) {
+                return Result.failure(DomainError.InsufficientFunds("Số dư khả dụng không đủ để trích nạp"))
+            }
+            var debited = false
+            database.runInTransactionSuspend {
+                val rows = database.accountDao().conditionalDebit(sourceAccountId, amount)
+                if (rows > 0) {
+                    debited = true
+                    transactionDao.insert(
+                        com.mebanking.app.data.local.entity.TransactionEntity(
+                            fromAccountId = sourceAccountId,
+                            toAccountId = null,
+                            amount = amount,
+                            type = com.mebanking.app.domain.model.TransactionType.WITHDRAWAL,
+                            status = com.mebanking.app.domain.model.TransactionStatus.SUCCESS,
+                            note = "Nạp tiết kiệm mục tiêu: ${goal.name}",
+                            idempotencyKey = "sav_goal_${goalId}_${java.util.UUID.randomUUID()}",
+                        ),
+                    )
+                    savingsDao.upsertGoal(
+                        com.mebanking.app.data.local.entity.SavingsGoalEntity.fromDomainModel(
+                            goal.copy(currentAmount = goal.currentAmount + amount),
+                        ),
+                    )
+                }
+            }
+            if (!debited) {
+                return Result.failure(DomainError.InsufficientFunds("Số dư khả dụng không đủ để trích nạp"))
+            }
+        } else {
+            val sourceAccount = accountRepository.getAccountById(sourceAccountId)
+                ?: return Result.failure(DomainError.NotFound("Không tìm thấy tài khoản nguồn"))
 
-        if (sourceAccount.balance < amount) {
-            return Result.failure(DomainError.InsufficientFunds("Số dư khả dụng không đủ để trích nạp"))
-        }
+            if (sourceAccount.balance < amount) {
+                return Result.failure(DomainError.InsufficientFunds("Số dư khả dụng không đủ để trích nạp"))
+            }
 
-        // Deduct from checking account
-        accountRepository.updateAccount(sourceAccount.copy(balance = sourceAccount.balance - amount))
-
-        // Update goal balance
-        _goals.update { list ->
-            list.map {
-                if (it.id == goalId) it.copy(currentAmount = it.currentAmount + amount) else it
+            accountRepository.updateAccount(sourceAccount.copy(balance = sourceAccount.balance - amount))
+            if (savingsDao != null) {
+                savingsDao.upsertGoal(
+                    com.mebanking.app.data.local.entity.SavingsGoalEntity.fromDomainModel(
+                        goal.copy(currentAmount = goal.currentAmount + amount),
+                    ),
+                )
+            } else {
+                _goals.update { list ->
+                    list.map {
+                        if (it.id == goalId) it.copy(currentAmount = it.currentAmount + amount) else it
+                    }
+                }
             }
         }
 
-        // Send balance notification
         notificationRepository.addNotification(
             BankNotification(
                 userId = goal.userId,
-                title = "Tích lũy Heo đất 🐷",
+                title = "Tích lũy Heo đất",
                 message = "Đã nạp thành công ${CurrencyFormatter.formatVnd(amount)} vào mục tiêu \"${goal.name}\"",
                 amountChange = -amount,
                 type = NotificationType.BALANCE_FLUCTUATION,
@@ -101,8 +155,11 @@ class DefaultSavingsRepository(
         if (amount <= 0) {
             return Result.failure(DomainError.InvalidData("Số tiền rút phải lớn hơn 0"))
         }
-        val goal = _goals.value.firstOrNull { it.id == goalId }
-            ?: return Result.failure(DomainError.NotFound("Không tìm thấy mục tiêu tiết kiệm"))
+        val goal = if (savingsDao != null) {
+            savingsDao.getGoalById(goalId)?.toDomainModel()
+        } else {
+            _goals.value.firstOrNull { it.id == goalId }
+        } ?: return Result.failure(DomainError.NotFound("Không tìm thấy mục tiêu tiết kiệm"))
 
         if (goal.currentAmount < amount) {
             return Result.failure(DomainError.InsufficientFunds("Số tiền trong mục tiêu không đủ để rút"))
@@ -111,17 +168,43 @@ class DefaultSavingsRepository(
         val destAccount = accountRepository.getAccountById(destAccountId)
             ?: return Result.failure(DomainError.NotFound("Không tìm thấy tài khoản đích"))
 
-        // Credit to checking account
-        accountRepository.updateAccount(destAccount.copy(balance = destAccount.balance + amount))
-
-        // Update goal balance
-        _goals.update { list ->
-            list.map {
-                if (it.id == goalId) it.copy(currentAmount = it.currentAmount - amount) else it
+        if (database != null && savingsDao != null && transactionDao != null) {
+            database.runInTransactionSuspend {
+                database.accountDao().credit(destAccountId, amount)
+                transactionDao.insert(
+                    com.mebanking.app.data.local.entity.TransactionEntity(
+                        fromAccountId = null,
+                        toAccountId = destAccountId,
+                        amount = amount,
+                        type = com.mebanking.app.domain.model.TransactionType.DEPOSIT,
+                        status = com.mebanking.app.domain.model.TransactionStatus.SUCCESS,
+                        note = "Rút tiết kiệm mục tiêu: ${goal.name}",
+                        idempotencyKey = "savw_goal_${goalId}_${java.util.UUID.randomUUID()}",
+                    ),
+                )
+                savingsDao.upsertGoal(
+                    com.mebanking.app.data.local.entity.SavingsGoalEntity.fromDomainModel(
+                        goal.copy(currentAmount = goal.currentAmount - amount),
+                    ),
+                )
+            }
+        } else {
+            accountRepository.updateAccount(destAccount.copy(balance = destAccount.balance + amount))
+            if (savingsDao != null) {
+                savingsDao.upsertGoal(
+                    com.mebanking.app.data.local.entity.SavingsGoalEntity.fromDomainModel(
+                        goal.copy(currentAmount = goal.currentAmount - amount),
+                    ),
+                )
+            } else {
+                _goals.update { list ->
+                    list.map {
+                        if (it.id == goalId) it.copy(currentAmount = it.currentAmount - amount) else it
+                    }
+                }
             }
         }
 
-        // Send balance notification
         notificationRepository.addNotification(
             BankNotification(
                 userId = goal.userId,
@@ -136,6 +219,10 @@ class DefaultSavingsRepository(
     }
 
     override suspend fun deleteGoal(goalId: String): Result<Unit> {
+        if (savingsDao != null) {
+            savingsDao.deleteGoalById(goalId)
+            return Result.success(Unit)
+        }
         _goals.update { list -> list.filter { it.id != goalId } }
         return Result.success(Unit)
     }
@@ -163,11 +250,9 @@ class DefaultSavingsRepository(
             3 -> 4.6
             6 -> 5.6
             12 -> 6.5
+            18 -> 6.8
             else -> 5.0
         }
-
-        // Deduct from checking account
-        accountRepository.updateAccount(sourceAccount.copy(balance = sourceAccount.balance - principalAmount))
 
         val now = System.currentTimeMillis()
         val maturity = now + (termMonths.toLong() * 30L * 24 * 3600 * 1000)
@@ -186,9 +271,38 @@ class DefaultSavingsRepository(
             status = TermDepositStatus.ACTIVE,
         )
 
-        _deposits.update { listOf(deposit) + it }
+        if (database != null && savingsDao != null && transactionDao != null) {
+            var debited = false
+            database.runInTransactionSuspend {
+                val rows = database.accountDao().conditionalDebit(sourceAccountId, principalAmount)
+                if (rows > 0) {
+                    debited = true
+                    transactionDao.insert(
+                        com.mebanking.app.data.local.entity.TransactionEntity(
+                            fromAccountId = sourceAccountId,
+                            toAccountId = null,
+                            amount = principalAmount,
+                            type = com.mebanking.app.domain.model.TransactionType.WITHDRAWAL,
+                            status = com.mebanking.app.domain.model.TransactionStatus.SUCCESS,
+                            note = "Mở Sổ tiết kiệm $depositNumber ($termMonths tháng)",
+                            idempotencyKey = "td_open_${deposit.id}",
+                        ),
+                    )
+                    savingsDao.upsertDeposit(com.mebanking.app.data.local.entity.TermDepositEntity.fromDomainModel(deposit))
+                }
+            }
+            if (!debited) {
+                return Result.failure(DomainError.InsufficientFunds("Số dư tài khoản không đủ để mở sổ tiết kiệm"))
+            }
+        } else {
+            accountRepository.updateAccount(sourceAccount.copy(balance = sourceAccount.balance - principalAmount))
+            if (savingsDao != null) {
+                savingsDao.upsertDeposit(com.mebanking.app.data.local.entity.TermDepositEntity.fromDomainModel(deposit))
+            } else {
+                _deposits.update { listOf(deposit) + it }
+            }
+        }
 
-        // Send balance notification
         notificationRepository.addNotification(
             BankNotification(
                 userId = userId,
@@ -206,8 +320,11 @@ class DefaultSavingsRepository(
         depositId: String,
         destAccountId: Long,
     ): Result<Unit> {
-        val deposit = _deposits.value.firstOrNull { it.id == depositId }
-            ?: return Result.failure(DomainError.NotFound("Không tìm thấy sổ tiết kiệm"))
+        val deposit = if (savingsDao != null) {
+            savingsDao.getDepositById(depositId)?.toDomainModel()
+        } else {
+            _deposits.value.firstOrNull { it.id == depositId }
+        } ?: return Result.failure(DomainError.NotFound("Không tìm thấy sổ tiết kiệm"))
 
         if (deposit.status != TermDepositStatus.ACTIVE) {
             return Result.failure(DomainError.InvalidData("Sổ tiết kiệm đã được tất toán trước đó"))
@@ -218,19 +335,47 @@ class DefaultSavingsRepository(
 
         val payout = deposit.principalAmount + deposit.projectedInterestAtMaturity
 
-        // Credit principal + interest
-        accountRepository.updateAccount(destAccount.copy(balance = destAccount.balance + payout))
-
-        _deposits.update { list ->
-            list.map {
-                if (it.id == depositId) it.copy(status = TermDepositStatus.SETTLED) else it
+        if (database != null && savingsDao != null && transactionDao != null) {
+            database.runInTransactionSuspend {
+                database.accountDao().credit(destAccountId, payout)
+                transactionDao.insert(
+                    com.mebanking.app.data.local.entity.TransactionEntity(
+                        fromAccountId = null,
+                        toAccountId = destAccountId,
+                        amount = payout,
+                        type = com.mebanking.app.domain.model.TransactionType.DEPOSIT,
+                        status = com.mebanking.app.domain.model.TransactionStatus.SUCCESS,
+                        note = "Tất toán Sổ tiết kiệm ${deposit.depositNumber}",
+                        idempotencyKey = "td_settle_${deposit.id}",
+                    ),
+                )
+                savingsDao.upsertDeposit(
+                    com.mebanking.app.data.local.entity.TermDepositEntity.fromDomainModel(
+                        deposit.copy(status = TermDepositStatus.SETTLED),
+                    ),
+                )
+            }
+        } else {
+            accountRepository.updateAccount(destAccount.copy(balance = destAccount.balance + payout))
+            if (savingsDao != null) {
+                savingsDao.upsertDeposit(
+                    com.mebanking.app.data.local.entity.TermDepositEntity.fromDomainModel(
+                        deposit.copy(status = TermDepositStatus.SETTLED),
+                    ),
+                )
+            } else {
+                _deposits.update { list ->
+                    list.map {
+                        if (it.id == depositId) it.copy(status = TermDepositStatus.SETTLED) else it
+                    }
+                }
             }
         }
 
         notificationRepository.addNotification(
             BankNotification(
                 userId = deposit.userId,
-                title = "Tất toán sổ tiết kiệm 💰",
+                title = "Tất toán sổ tiết kiệm",
                 message = "Tất toán sổ ${deposit.depositNumber}: nhận gốc ${CurrencyFormatter.formatVnd(deposit.principalAmount)} + lãi ${CurrencyFormatter.formatVnd(deposit.projectedInterestAtMaturity)} vào tài khoản ${destAccount.accountNumber}",
                 amountChange = payout,
                 type = NotificationType.BALANCE_FLUCTUATION,
@@ -238,6 +383,25 @@ class DefaultSavingsRepository(
         )
 
         return Result.success(Unit)
+    }
+
+    override suspend fun seedDefaultsIfEmpty(userId: Long) {
+        if (savingsDao != null) {
+            if (savingsDao.countGoalsByUserId(userId) == 0) {
+                savingsDao.insertGoalsIfAbsent(
+                    seedGoals()
+                        .filter { it.userId == userId }
+                        .map { com.mebanking.app.data.local.entity.SavingsGoalEntity.fromDomainModel(it) },
+                )
+            }
+            if (savingsDao.countDepositsByUserId(userId) == 0) {
+                savingsDao.insertDepositsIfAbsent(
+                    seedDeposits()
+                        .filter { it.userId == userId }
+                        .map { com.mebanking.app.data.local.entity.TermDepositEntity.fromDomainModel(it) },
+                )
+            }
+        }
     }
 
     private fun seedGoals(): List<SavingsGoal> {

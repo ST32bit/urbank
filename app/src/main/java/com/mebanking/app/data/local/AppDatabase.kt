@@ -6,27 +6,52 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
+import androidx.room.withTransaction
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.mebanking.app.data.local.dao.AccountDao
+import com.mebanking.app.data.local.dao.BankCardDao
+import com.mebanking.app.data.local.dao.BeneficiaryDao
 import com.mebanking.app.data.local.dao.BillDao
 import com.mebanking.app.data.local.dao.BranchDao
 import com.mebanking.app.data.local.dao.ChatIntentDao
 import com.mebanking.app.data.local.dao.ExternalBankDao
+import com.mebanking.app.data.local.dao.LoyaltyDao
+import com.mebanking.app.data.local.dao.NotificationDao
 import com.mebanking.app.data.local.dao.OtpCodeDao
+import com.mebanking.app.data.local.dao.SavingsDao
+import com.mebanking.app.data.local.dao.ScheduledTransferDao
+import com.mebanking.app.data.local.dao.SecurityDao
+import com.mebanking.app.data.local.dao.SplitBillDao
 import com.mebanking.app.data.local.dao.TransactionDao
 import com.mebanking.app.data.local.dao.UserDao
+import com.mebanking.app.data.local.dao.WealthDao
 import com.mebanking.app.data.local.dao.lifestyle.CinemaDao
 import com.mebanking.app.data.local.dao.lifestyle.FlightDao
 import com.mebanking.app.data.local.dao.lifestyle.HotelDao
 import com.mebanking.app.data.local.dao.lifestyle.ShopDao
 import com.mebanking.app.data.local.entity.AccountEntity
+import com.mebanking.app.data.local.entity.BankCardEntity
+import com.mebanking.app.data.local.entity.BeneficiaryEntity
 import com.mebanking.app.data.local.entity.BillEntity
 import com.mebanking.app.data.local.entity.BranchEntity
 import com.mebanking.app.data.local.entity.ChatIntentEntity
 import com.mebanking.app.data.local.entity.ExternalBankEntity
+import com.mebanking.app.data.local.entity.LoginAuditLogEntity
+import com.mebanking.app.data.local.entity.LoyaltyProfileEntity
+import com.mebanking.app.data.local.entity.NotificationEntity
 import com.mebanking.app.data.local.entity.OtpCodeEntity
+import com.mebanking.app.data.local.entity.PointTransactionEntity
+import com.mebanking.app.data.local.entity.RedeemedVoucherEntity
+import com.mebanking.app.data.local.entity.SavingsGoalEntity
+import com.mebanking.app.data.local.entity.ScheduledTransferEntity
+import com.mebanking.app.data.local.entity.SecurityProfileEntity
+import com.mebanking.app.data.local.entity.SplitBillGroupEntity
+import com.mebanking.app.data.local.entity.SplitParticipantEntity
+import com.mebanking.app.data.local.entity.TermDepositEntity
 import com.mebanking.app.data.local.entity.TransactionEntity
+import com.mebanking.app.data.local.entity.TrustedDeviceEntity
 import com.mebanking.app.data.local.entity.UserEntity
+import com.mebanking.app.data.local.entity.WealthHoldingEntity
 import com.mebanking.app.data.local.entity.lifestyle.CinemaBookingEntity
 import com.mebanking.app.data.local.entity.lifestyle.CinemaEntity
 import com.mebanking.app.data.local.entity.lifestyle.FlightBookingEntity
@@ -58,8 +83,23 @@ import com.mebanking.app.data.local.entity.lifestyle.ProductEntity
         ProductEntity::class,
         OrderEntity::class,
         OrderItemEntity::class,
+        BeneficiaryEntity::class,
+        BankCardEntity::class,
+        NotificationEntity::class,
+        SavingsGoalEntity::class,
+        TermDepositEntity::class,
+        WealthHoldingEntity::class,
+        LoyaltyProfileEntity::class,
+        RedeemedVoucherEntity::class,
+        PointTransactionEntity::class,
+        SecurityProfileEntity::class,
+        TrustedDeviceEntity::class,
+        LoginAuditLogEntity::class,
+        ScheduledTransferEntity::class,
+        SplitBillGroupEntity::class,
+        SplitParticipantEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -73,6 +113,18 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun externalBankDao(): ExternalBankDao
     abstract fun branchDao(): BranchDao
     abstract fun chatIntentDao(): ChatIntentDao
+    abstract fun beneficiaryDao(): BeneficiaryDao
+    abstract fun bankCardDao(): BankCardDao
+    abstract fun notificationDao(): NotificationDao
+    abstract fun savingsDao(): SavingsDao
+    abstract fun wealthDao(): WealthDao
+    abstract fun loyaltyDao(): LoyaltyDao
+    abstract fun securityDao(): SecurityDao
+    abstract fun scheduledTransferDao(): ScheduledTransferDao
+    abstract fun splitBillDao(): SplitBillDao
+
+    suspend fun <R> runInTransactionSuspend(block: suspend () -> R): R =
+        withTransaction { block() }
     abstract fun flightDao(): FlightDao
     abstract fun hotelDao(): HotelDao
     abstract fun cinemaDao(): CinemaDao
@@ -268,6 +320,285 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS beneficiaries (
+                        id TEXT NOT NULL,
+                        user_id INTEGER NOT NULL,
+                        account_number TEXT NOT NULL,
+                        recipient_name TEXT NOT NULL,
+                        nickname TEXT NOT NULL,
+                        bank_name TEXT NOT NULL,
+                        bank_bin TEXT NOT NULL,
+                        avatar_emoji TEXT NOT NULL,
+                        is_favorite INTEGER NOT NULL,
+                        created_at INTEGER NOT NULL,
+                        PRIMARY KEY(id)
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_beneficiaries_user_id ON beneficiaries(user_id)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS bank_cards (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        user_id INTEGER NOT NULL,
+                        account_id INTEGER NOT NULL,
+                        card_number TEXT NOT NULL,
+                        card_holder_name TEXT NOT NULL,
+                        expiry_date TEXT NOT NULL,
+                        cvv TEXT NOT NULL,
+                        card_type TEXT NOT NULL,
+                        is_locked INTEGER NOT NULL,
+                        is_online_payment_enabled INTEGER NOT NULL,
+                        is_international_payment_enabled INTEGER NOT NULL,
+                        daily_limit INTEGER NOT NULL,
+                        start_gradient_hex INTEGER NOT NULL,
+                        end_gradient_hex INTEGER NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_bank_cards_user_id ON bank_cards(user_id)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_bank_cards_account_id ON bank_cards(account_id)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS notifications (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        user_id INTEGER NOT NULL,
+                        title TEXT NOT NULL,
+                        message TEXT NOT NULL,
+                        type TEXT NOT NULL,
+                        amount_change INTEGER,
+                        timestamp INTEGER NOT NULL,
+                        is_read INTEGER NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_notifications_user_id ON notifications(user_id)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS savings_goals (
+                        id TEXT NOT NULL,
+                        user_id INTEGER NOT NULL,
+                        name TEXT NOT NULL,
+                        target_amount INTEGER NOT NULL,
+                        current_amount INTEGER NOT NULL,
+                        category_icon TEXT NOT NULL,
+                        target_date INTEGER NOT NULL,
+                        interest_rate REAL NOT NULL,
+                        created_at INTEGER NOT NULL,
+                        PRIMARY KEY(id)
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_savings_goals_user_id ON savings_goals(user_id)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS term_deposits (
+                        id TEXT NOT NULL,
+                        deposit_number TEXT NOT NULL,
+                        user_id INTEGER NOT NULL,
+                        source_account_id INTEGER NOT NULL,
+                        principal_amount INTEGER NOT NULL,
+                        term_months INTEGER NOT NULL,
+                        interest_rate REAL NOT NULL,
+                        start_date INTEGER NOT NULL,
+                        maturity_date INTEGER NOT NULL,
+                        rollover_option TEXT NOT NULL,
+                        status TEXT NOT NULL,
+                        PRIMARY KEY(id)
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_term_deposits_user_id ON term_deposits(user_id)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS wealth_holdings (
+                        id TEXT NOT NULL,
+                        user_id INTEGER NOT NULL,
+                        product_id TEXT NOT NULL,
+                        product_name TEXT NOT NULL,
+                        ticker TEXT NOT NULL,
+                        category TEXT NOT NULL,
+                        invested_amount INTEGER NOT NULL,
+                        current_value INTEGER NOT NULL,
+                        expected_annual_return REAL NOT NULL,
+                        purchased_at INTEGER NOT NULL,
+                        PRIMARY KEY(id)
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_wealth_holdings_user_id ON wealth_holdings(user_id)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS loyalty_profiles (
+                        user_id INTEGER NOT NULL,
+                        points_balance INTEGER NOT NULL,
+                        total_points_earned INTEGER NOT NULL,
+                        tier TEXT NOT NULL,
+                        PRIMARY KEY(user_id)
+                    )
+                    """.trimIndent(),
+                )
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS redeemed_vouchers (
+                        id TEXT NOT NULL,
+                        user_id INTEGER NOT NULL,
+                        voucher_id TEXT NOT NULL,
+                        title TEXT NOT NULL,
+                        brand TEXT NOT NULL,
+                        code TEXT NOT NULL,
+                        category TEXT NOT NULL,
+                        value_vnd INTEGER NOT NULL,
+                        redeemed_at INTEGER NOT NULL,
+                        expires_at INTEGER NOT NULL,
+                        status TEXT NOT NULL,
+                        PRIMARY KEY(id)
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_redeemed_vouchers_user_id ON redeemed_vouchers(user_id)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS point_transactions (
+                        id TEXT NOT NULL,
+                        user_id INTEGER NOT NULL,
+                        type TEXT NOT NULL,
+                        points INTEGER NOT NULL,
+                        description TEXT NOT NULL,
+                        timestamp INTEGER NOT NULL,
+                        PRIMARY KEY(id)
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_point_transactions_user_id ON point_transactions(user_id)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS security_profiles (
+                        user_id INTEGER NOT NULL,
+                        per_transaction_limit INTEGER NOT NULL,
+                        daily_transfer_limit INTEGER NOT NULL,
+                        daily_bill_limit INTEGER NOT NULL,
+                        daily_spent_today INTEGER NOT NULL,
+                        prev_per_transaction_limit INTEGER,
+                        prev_daily_transfer_limit INTEGER,
+                        prev_daily_bill_limit INTEGER,
+                        biometric_login_enabled INTEGER NOT NULL,
+                        biometric_transaction_enabled INTEGER NOT NULL,
+                        smart_otp_enabled INTEGER NOT NULL,
+                        smart_otp_pin_length INTEGER NOT NULL,
+                        smart_otp_pin_hash TEXT,
+                        account_alias TEXT,
+                        is_emergency_locked INTEGER NOT NULL,
+                        privacy_shield_enabled INTEGER NOT NULL,
+                        monthly_budget_vnd INTEGER NOT NULL,
+                        PRIMARY KEY(user_id)
+                    )
+                    """.trimIndent(),
+                )
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS trusted_devices (
+                        id TEXT NOT NULL,
+                        user_id INTEGER NOT NULL,
+                        device_name TEXT NOT NULL,
+                        os_version TEXT NOT NULL,
+                        ip_address TEXT NOT NULL,
+                        location TEXT NOT NULL,
+                        last_active INTEGER NOT NULL,
+                        is_current_device INTEGER NOT NULL,
+                        PRIMARY KEY(id)
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_trusted_devices_user_id ON trusted_devices(user_id)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS login_audit_logs (
+                        id TEXT NOT NULL,
+                        user_id INTEGER NOT NULL,
+                        device_name TEXT NOT NULL,
+                        timestamp INTEGER NOT NULL,
+                        location TEXT NOT NULL,
+                        ip_address TEXT NOT NULL,
+                        is_success INTEGER NOT NULL,
+                        failure_reason TEXT,
+                        PRIMARY KEY(id)
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_login_audit_logs_user_id ON login_audit_logs(user_id)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS scheduled_transfers (
+                        id TEXT NOT NULL,
+                        user_id INTEGER NOT NULL,
+                        title TEXT NOT NULL,
+                        recipient_name TEXT NOT NULL,
+                        to_account_number TEXT NOT NULL,
+                        bank_name TEXT NOT NULL,
+                        amount_vnd INTEGER NOT NULL,
+                        frequency TEXT NOT NULL,
+                        execution_day_label TEXT NOT NULL,
+                        next_run_date_label TEXT NOT NULL,
+                        is_active INTEGER NOT NULL,
+                        execution_count INTEGER NOT NULL,
+                        PRIMARY KEY(id)
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_scheduled_transfers_user_id ON scheduled_transfers(user_id)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS split_bill_groups (
+                        id TEXT NOT NULL,
+                        user_id INTEGER NOT NULL,
+                        title TEXT NOT NULL,
+                        total_amount_vnd INTEGER NOT NULL,
+                        created_at INTEGER NOT NULL,
+                        split_mode TEXT NOT NULL,
+                        PRIMARY KEY(id)
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_split_bill_groups_user_id ON split_bill_groups(user_id)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS split_participants (
+                        id TEXT NOT NULL,
+                        group_id TEXT NOT NULL,
+                        name TEXT NOT NULL,
+                        account_number TEXT,
+                        avatar_emoji TEXT NOT NULL,
+                        amount_vnd INTEGER NOT NULL,
+                        is_paid INTEGER NOT NULL,
+                        is_current_user INTEGER NOT NULL,
+                        PRIMARY KEY(id),
+                        FOREIGN KEY(group_id) REFERENCES split_bill_groups(id) ON DELETE CASCADE
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_split_participants_group_id ON split_participants(group_id)")
+            }
+        }
+
         val DATABASE_CALLBACK = object : Callback() {
             override fun onCreate(db: SupportSQLiteDatabase) {
                 super.onCreate(db)
@@ -328,7 +659,7 @@ abstract class AppDatabase : RoomDatabase() {
                 AppDatabase::class.java,
                 databaseName,
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .addCallback(DATABASE_CALLBACK)
                 .build()
         }

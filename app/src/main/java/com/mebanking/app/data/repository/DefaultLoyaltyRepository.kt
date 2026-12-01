@@ -20,6 +20,9 @@ import java.util.UUID
 class DefaultLoyaltyRepository(
     private val accountRepository: AccountRepository,
     private val notificationRepository: NotificationRepository,
+    private val loyaltyDao: com.mebanking.app.data.local.dao.LoyaltyDao? = null,
+    private val transactionDao: com.mebanking.app.data.local.dao.TransactionDao? = null,
+    private val database: com.mebanking.app.data.local.AppDatabase? = null,
 ) : LoyaltyRepository {
 
     private val profiles = MutableStateFlow<Map<Long, LoyaltyProfile>>(
@@ -64,6 +67,16 @@ class DefaultLoyaltyRepository(
                 originalValueVnd = 200_000L,
                 brandIcon = "💎",
                 description = "Cộng trực tiếp 200.000đ vào tài khoản thanh toán của bạn tức thì.",
+            ),
+            RewardVoucher(
+                id = "v-bill-cashback-30k",
+                title = "Hoàn tiền hóa đơn Điện/Nước 30.000đ",
+                brand = "Hoàn tiền hóa đơn MEbanking",
+                category = RewardCategory.CASHBACK,
+                pointsRequired = 260,
+                originalValueVnd = 30_000L,
+                brandIcon = "⚡",
+                description = "Hoàn tiền ngay 30.000đ khi thanh toán hóa đơn Điện, Nước, Internet hoặc Chung cư.",
             ),
             RewardVoucher(
                 id = "v-hl-30k",
@@ -174,8 +187,18 @@ class DefaultLoyaltyRepository(
         )
     )
 
-    override fun observeProfile(userId: Long): Flow<LoyaltyProfile> =
-        profiles.map { map ->
+    override fun observeProfile(userId: Long): Flow<LoyaltyProfile> {
+        if (loyaltyDao != null) {
+            return loyaltyDao.observeProfile(userId).map { entity ->
+                entity?.toDomainModel() ?: LoyaltyProfile(
+                    userId = userId,
+                    pointsBalance = 0,
+                    totalPointsEarned = 0,
+                    tier = LoyaltyTier.STANDARD,
+                )
+            }
+        }
+        return profiles.map { map ->
             map[userId] ?: LoyaltyProfile(
                 userId = userId,
                 pointsBalance = 0,
@@ -183,16 +206,30 @@ class DefaultLoyaltyRepository(
                 tier = LoyaltyTier.STANDARD,
             )
         }
+    }
 
     override fun observeAvailableVouchers(): Flow<List<RewardVoucher>> = availableVouchers
 
-    override fun observeRedeemedVouchers(userId: Long): Flow<List<RedeemedVoucher>> = redeemedVouchers
+    override fun observeRedeemedVouchers(userId: Long): Flow<List<RedeemedVoucher>> {
+        if (loyaltyDao != null) {
+            return loyaltyDao.observeRedeemedVouchers(userId).map { list -> list.map { it.toDomainModel() } }
+        }
+        return redeemedVouchers
+    }
 
-    override fun observePointTransactions(userId: Long): Flow<List<PointTransaction>> =
-        pointTransactions.map { list -> list.filter { it.userId == userId } }
+    override fun observePointTransactions(userId: Long): Flow<List<PointTransaction>> {
+        if (loyaltyDao != null) {
+            return loyaltyDao.observePointTransactions(userId).map { list -> list.map { it.toDomainModel() } }
+        }
+        return pointTransactions.map { list -> list.filter { it.userId == userId } }
+    }
 
     override suspend fun earnPoints(userId: Long, basePoints: Int, description: String): Result<Int> {
-        val currentProfile = profiles.value[userId] ?: LoyaltyProfile(
+        val currentProfile = if (loyaltyDao != null) {
+            loyaltyDao.getProfile(userId)?.toDomainModel() ?: profiles.value[userId]
+        } else {
+            profiles.value[userId]
+        } ?: LoyaltyProfile(
             userId = userId,
             pointsBalance = 0,
             totalPointsEarned = 0,
@@ -204,7 +241,6 @@ class DefaultLoyaltyRepository(
         val newTotal = currentProfile.totalPointsEarned + earned
         val newBalance = currentProfile.pointsBalance + earned
 
-        // Tính hạng mới
         val newTier = when {
             newTotal >= LoyaltyTier.DIAMOND.minPoints -> LoyaltyTier.DIAMOND
             newTotal >= LoyaltyTier.GOLD.minPoints -> LoyaltyTier.GOLD
@@ -212,14 +248,11 @@ class DefaultLoyaltyRepository(
             else -> LoyaltyTier.STANDARD
         }
 
-        profiles.update { map ->
-            map + (userId to currentProfile.copy(
-                pointsBalance = newBalance,
-                totalPointsEarned = newTotal,
-                tier = newTier,
-            ))
-        }
-
+        val updatedProfile = currentProfile.copy(
+            pointsBalance = newBalance,
+            totalPointsEarned = newTotal,
+            tier = newTier,
+        )
         val tx = PointTransaction(
             id = "pt-${UUID.randomUUID().toString().take(8)}",
             userId = userId,
@@ -227,7 +260,14 @@ class DefaultLoyaltyRepository(
             points = earned,
             description = description,
         )
-        pointTransactions.update { listOf(tx) + it }
+
+        if (loyaltyDao != null) {
+            loyaltyDao.upsertProfile(com.mebanking.app.data.local.entity.LoyaltyProfileEntity.fromDomainModel(updatedProfile))
+            loyaltyDao.insertPointTransaction(com.mebanking.app.data.local.entity.PointTransactionEntity.fromDomainModel(tx))
+        } else {
+            profiles.update { map -> map + (userId to updatedProfile) }
+            pointTransactions.update { listOf(tx) + it }
+        }
 
         return Result.success(earned)
     }
@@ -240,21 +280,19 @@ class DefaultLoyaltyRepository(
         val voucher = availableVouchers.value.firstOrNull { it.id == voucherId }
             ?: return Result.failure(DomainError.InvalidData("Voucher không tồn tại"))
 
-        val currentProfile = profiles.value[userId]
-            ?: return Result.failure(DomainError.InvalidData("Hồ sơ hội viên không tồn tại"))
+        val currentProfile = if (loyaltyDao != null) {
+            loyaltyDao.getProfile(userId)?.toDomainModel() ?: profiles.value[userId]
+        } else {
+            profiles.value[userId]
+        } ?: return Result.failure(DomainError.InvalidData("Hồ sơ hội viên không tồn tại"))
 
         if (currentProfile.pointsBalance < voucher.pointsRequired) {
             return Result.failure(DomainError.InvalidData("Điểm thưởng không đủ (Cần ${voucher.pointsRequired} điểm)"))
         }
 
-        // Trừ điểm thưởng
-        profiles.update { map ->
-            map + (userId to currentProfile.copy(
-                pointsBalance = currentProfile.pointsBalance - voucher.pointsRequired,
-            ))
-        }
-
-        // Tạo giao dịch điểm
+        val updatedProfile = currentProfile.copy(
+            pointsBalance = currentProfile.pointsBalance - voucher.pointsRequired,
+        )
         val tx = PointTransaction(
             id = "pt-${UUID.randomUUID().toString().take(8)}",
             userId = userId,
@@ -262,9 +300,7 @@ class DefaultLoyaltyRepository(
             points = -voucher.pointsRequired,
             description = "Đổi ${voucher.title}",
         )
-        pointTransactions.update { listOf(tx) + it }
 
-        // Tạo mã voucher ngẫu nhiên
         val randomSuffix = UUID.randomUUID().toString().take(6).uppercase()
         val voucherCode = "ME-$randomSuffix"
         val now = System.currentTimeMillis()
@@ -283,9 +319,17 @@ class DefaultLoyaltyRepository(
             status = VoucherStatus.ACTIVE,
         )
 
-        redeemedVouchers.update { listOf(redeemed) + it }
+        if (loyaltyDao != null) {
+            loyaltyDao.upsertProfile(com.mebanking.app.data.local.entity.LoyaltyProfileEntity.fromDomainModel(updatedProfile))
+            loyaltyDao.insertPointTransaction(com.mebanking.app.data.local.entity.PointTransactionEntity.fromDomainModel(tx))
+            loyaltyDao.upsertRedeemedVoucher(com.mebanking.app.data.local.entity.RedeemedVoucherEntity.fromDomainModel(userId, redeemed))
+        } else {
+            profiles.update { map -> map + (userId to updatedProfile) }
+            pointTransactions.update { listOf(tx) + it }
+            redeemedVouchers.update { listOf(redeemed) + it }
+        }
 
-        // Nếu là hoàn tiền CASHBACK, cộng trực tiếp vào tài khoản
+        // Nếu là hoàn tiền CASHBACK, cộng trực tiếp vào tài khoản + ghi sổ cái
         if (voucher.category == RewardCategory.CASHBACK) {
             val account = if (targetAccountId != null) {
                 accountRepository.getAccountById(targetAccountId)
@@ -294,16 +338,34 @@ class DefaultLoyaltyRepository(
             }
 
             if (account != null) {
-                accountRepository.updateAccount(
-                    account.copy(balance = account.balance + voucher.originalValueVnd)
-                )
+                if (database != null && transactionDao != null) {
+                    database.runInTransactionSuspend {
+                        database.accountDao().credit(account.id, voucher.originalValueVnd)
+                        transactionDao.insert(
+                            com.mebanking.app.data.local.entity.TransactionEntity(
+                                fromAccountId = null,
+                                toAccountId = account.id,
+                                amount = voucher.originalValueVnd,
+                                type = com.mebanking.app.domain.model.TransactionType.DEPOSIT,
+                                status = com.mebanking.app.domain.model.TransactionStatus.SUCCESS,
+                                note = "Hoàn tiền ME-Rewards: ${voucher.title}",
+                                idempotencyKey = "reward_cashback_${redeemed.id}",
+                            ),
+                        )
+                    }
+                } else {
+                    accountRepository.updateAccount(
+                        account.copy(balance = account.balance + voucher.originalValueVnd)
+                    )
+                }
 
                 notificationRepository.addNotification(
                     BankNotification(
                         userId = userId,
-                        title = "Hoàn tiền ME-Rewards: +%,dđ".format(voucher.originalValueVnd),
-                        message = "Bạn nhận được hoàn tiền %,dđ từ voucher ${voucher.title} vào tài khoản ${account.accountNumber}.".format(voucher.originalValueVnd),
+                        title = "Hoàn tiền ME-Rewards: +${com.mebanking.app.domain.util.CurrencyFormatter.formatVnd(voucher.originalValueVnd)}",
+                        message = "Bạn nhận được hoàn tiền ${com.mebanking.app.domain.util.CurrencyFormatter.formatVnd(voucher.originalValueVnd)} từ voucher ${voucher.title} vào tài khoản ${account.accountNumber}.",
                         type = NotificationType.BALANCE_FLUCTUATION,
+                        amountChange = voucher.originalValueVnd,
                     )
                 )
             }
@@ -312,7 +374,7 @@ class DefaultLoyaltyRepository(
         notificationRepository.addNotification(
             BankNotification(
                 userId = userId,
-                title = "Đổi voucher thành công 🎁",
+                title = "Đổi voucher thành công",
                 message = "Bạn đã đổi thành công ${voucher.title}. Mã ưu đãi: $voucherCode.",
                 type = NotificationType.PROMOTION,
             )
@@ -321,7 +383,37 @@ class DefaultLoyaltyRepository(
         return Result.success(redeemed)
     }
 
+    override suspend fun seedDefaultsIfEmpty(userId: Long) {
+        if (loyaltyDao != null && loyaltyDao.getProfile(userId) == null) {
+            val defaultProfile = profiles.value[userId] ?: LoyaltyProfile(
+                userId = userId,
+                pointsBalance = 0,
+                totalPointsEarned = 0,
+                tier = LoyaltyTier.STANDARD,
+            )
+            loyaltyDao.insertProfileIfAbsent(
+                com.mebanking.app.data.local.entity.LoyaltyProfileEntity.fromDomainModel(defaultProfile),
+            )
+            loyaltyDao.insertRedeemedVouchersIfAbsent(
+                redeemedVouchers.value.map {
+                    com.mebanking.app.data.local.entity.RedeemedVoucherEntity.fromDomainModel(userId, it)
+                },
+            )
+            loyaltyDao.insertPointTransactionsIfAbsent(
+                pointTransactions.value
+                    .filter { it.userId == userId }
+                    .map { com.mebanking.app.data.local.entity.PointTransactionEntity.fromDomainModel(it) },
+            )
+        }
+    }
+
     override suspend fun markVoucherUsed(redeemedVoucherId: String): Result<Unit> {
+        if (loyaltyDao != null) {
+            val existing = loyaltyDao.getRedeemedVoucherById(redeemedVoucherId)
+                ?: return Result.failure(DomainError.NotFound("Không tìm thấy voucher đã đổi"))
+            loyaltyDao.upsertRedeemedVoucher(existing.copy(status = VoucherStatus.USED.name))
+            return Result.success(Unit)
+        }
         redeemedVouchers.update { list ->
             list.map {
                 if (it.id == redeemedVoucherId) it.copy(status = VoucherStatus.USED) else it

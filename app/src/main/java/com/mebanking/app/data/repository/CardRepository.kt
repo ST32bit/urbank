@@ -21,18 +21,40 @@ interface CardRepository {
     suspend fun issueVirtualCard(userId: Long, accountId: Long, holderName: String): Result<BankCard>
     suspend fun lockAllCardsForUser(userId: Long): Result<Int> = Result.success(0)
     suspend fun unlockAllCardsForUser(userId: Long): Result<Int> = Result.success(0)
+    suspend fun seedDefaultsIfEmpty(userId: Long = 1L) {}
 }
 
-class DefaultCardRepository : CardRepository {
+class DefaultCardRepository(
+    private val bankCardDao: com.mebanking.app.data.local.dao.BankCardDao? = null,
+    private val notificationRepository: NotificationRepository? = null,
+) : CardRepository {
 
     private val _cards = MutableStateFlow<List<BankCard>>(seedCards())
     val cards: Flow<List<BankCard>> = _cards.asStateFlow()
 
     override fun observeCardsByUserId(userId: Long): Flow<List<BankCard>> {
+        if (bankCardDao != null) {
+            return bankCardDao.observeByUserId(userId).map { list -> list.map { it.toDomainModel() } }
+        }
         return _cards.map { list -> list.filter { it.userId == userId } }
     }
 
     override suspend fun toggleCardLock(cardId: Long): Result<Boolean> {
+        if (bankCardDao != null) {
+            val existing = bankCardDao.getById(cardId)
+                ?: return Result.failure(DomainError.NotFound("Không tìm thấy thông tin thẻ"))
+            val next = !existing.isLocked
+            bankCardDao.update(existing.copy(isLocked = next))
+            notificationRepository?.addNotification(
+                com.mebanking.app.domain.model.BankNotification(
+                    userId = existing.userId,
+                    title = if (next) "🔒 Đã khóa thẻ tạm thời" else "🔓 Đã mở khóa thẻ",
+                    message = "Thẻ ${existing.toDomainModel().maskedNumber} đã được ${if (next) "tạm khóa" else "mở khóa lại"} thành công.",
+                    type = com.mebanking.app.domain.model.NotificationType.SECURITY,
+                ),
+            )
+            return Result.success(next)
+        }
         var updatedStatus: Boolean? = null
         _cards.update { list ->
             list.map { card ->
@@ -48,6 +70,13 @@ class DefaultCardRepository : CardRepository {
     }
 
     override suspend fun toggleOnlinePayment(cardId: Long): Result<Boolean> {
+        if (bankCardDao != null) {
+            val existing = bankCardDao.getById(cardId)
+                ?: return Result.failure(DomainError.NotFound("Không tìm thấy thông tin thẻ"))
+            val next = !existing.isOnlinePaymentEnabled
+            bankCardDao.update(existing.copy(isOnlinePaymentEnabled = next))
+            return Result.success(next)
+        }
         var updatedStatus: Boolean? = null
         _cards.update { list ->
             list.map { card ->
@@ -63,6 +92,13 @@ class DefaultCardRepository : CardRepository {
     }
 
     override suspend fun toggleInternationalPayment(cardId: Long): Result<Boolean> {
+        if (bankCardDao != null) {
+            val existing = bankCardDao.getById(cardId)
+                ?: return Result.failure(DomainError.NotFound("Không tìm thấy thông tin thẻ"))
+            val next = !existing.isInternationalPaymentEnabled
+            bankCardDao.update(existing.copy(isInternationalPaymentEnabled = next))
+            return Result.success(next)
+        }
         var updatedStatus: Boolean? = null
         _cards.update { list ->
             list.map { card ->
@@ -79,7 +115,13 @@ class DefaultCardRepository : CardRepository {
 
     override suspend fun updateDailyLimit(cardId: Long, newLimit: Long): Result<Unit> {
         if (newLimit < 1_000_000L || newLimit > 500_000_000L) {
-            return Result.failure(DomainError.InvalidData("Hạn mức phải từ 1.000.000đ đến 500.000.000đ"))
+            return Result.failure(DomainError.InvalidData("Hạn mức phải từ 1.000.000 ₫ đến 500.000.000 ₫"))
+        }
+        if (bankCardDao != null) {
+            val existing = bankCardDao.getById(cardId)
+                ?: return Result.failure(DomainError.NotFound("Không tìm thấy thẻ"))
+            bankCardDao.update(existing.copy(dailyLimit = newLimit))
+            return Result.success(Unit)
         }
         var found = false
         _cards.update { list ->
@@ -95,6 +137,17 @@ class DefaultCardRepository : CardRepository {
     }
 
     override suspend fun updateCardSkin(cardId: Long, skin: CardSkin): Result<Unit> {
+        if (bankCardDao != null) {
+            val existing = bankCardDao.getById(cardId)
+                ?: return Result.failure(DomainError.NotFound("Không tìm thấy thẻ"))
+            bankCardDao.update(
+                existing.copy(
+                    startGradientHex = skin.startGradientHex,
+                    endGradientHex = skin.endGradientHex,
+                ),
+            )
+            return Result.success(Unit)
+        }
         var found = false
         _cards.update { list ->
             list.map { card ->
@@ -134,11 +187,29 @@ class DefaultCardRepository : CardRepository {
             startGradientHex = 0xFF4338CAL,
             endGradientHex = 0xFF6D28D9L,
         )
+        if (bankCardDao != null) {
+            val insertedId = bankCardDao.insert(
+                com.mebanking.app.data.local.entity.BankCardEntity.fromDomainModel(newCard.copy(id = 0L)),
+            )
+            val savedCard = newCard.copy(id = insertedId)
+            notificationRepository?.addNotification(
+                com.mebanking.app.domain.model.BankNotification(
+                    userId = userId,
+                    title = "💳 Phát hành thẻ ảo thành công",
+                    message = "Thẻ ảo Mastercard ${savedCard.maskedNumber} đã sẵn sàng chi tiêu trực tuyến.",
+                    type = com.mebanking.app.domain.model.NotificationType.SYSTEM,
+                ),
+            )
+            return Result.success(savedCard)
+        }
         _cards.update { it + newCard }
         return Result.success(newCard)
     }
 
     override suspend fun lockAllCardsForUser(userId: Long): Result<Int> {
+        if (bankCardDao != null) {
+            return Result.success(bankCardDao.setAllLockedForUser(userId, true))
+        }
         var lockedCount = 0
         _cards.update { list ->
             list.map { card ->
@@ -152,6 +223,9 @@ class DefaultCardRepository : CardRepository {
     }
 
     override suspend fun unlockAllCardsForUser(userId: Long): Result<Int> {
+        if (bankCardDao != null) {
+            return Result.success(bankCardDao.setAllLockedForUser(userId, false))
+        }
         var unlockedCount = 0
         _cards.update { list ->
             list.map { card ->
@@ -162,6 +236,16 @@ class DefaultCardRepository : CardRepository {
             }
         }
         return Result.success(unlockedCount)
+    }
+
+    override suspend fun seedDefaultsIfEmpty(userId: Long) {
+        if (bankCardDao != null && bankCardDao.countByUserId(userId) == 0) {
+            bankCardDao.insertAllIfAbsent(
+                seedCards()
+                    .filter { it.userId == userId }
+                    .map { com.mebanking.app.data.local.entity.BankCardEntity.fromDomainModel(it) },
+            )
+        }
     }
 
     private companion object {

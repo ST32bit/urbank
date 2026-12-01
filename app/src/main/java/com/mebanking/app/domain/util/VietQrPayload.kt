@@ -145,7 +145,9 @@ object VietQrPayload {
         val serviceCode = merchant["02"]
         if (serviceCode != null && serviceCode != SERVICE_CODE) return null
 
-        val amount = top["54"]?.toLongOrNull()?.takeIf { it > 0L }
+        val amount = top["54"]?.let { rawAmt ->
+            rawAmt.toLongOrNull() ?: rawAmt.toDoubleOrNull()?.toLong()
+        }?.takeIf { it > 0L }
         val purpose = top["62"]?.let { parseTlv(it)?.get("08") }
 
         return VietQrData(
@@ -238,3 +240,5 @@ object VietQrPayload {
         return ascii.take(maxLength).trim().ifEmpty { null }
     }
 }
+
+typealias VietQrParser = VietQrPayload

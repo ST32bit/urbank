@@ -43,12 +43,22 @@ class ViewModelFactory(
                 LoginViewModel(
                     authService = container.authService,
                     awaitDatabaseReady = { container.databaseReady.await() },
+                    onCloudSync = { userId, username, password ->
+                        val email = if (username.contains("@")) username else "$username@mebanking.vn"
+                        container.cloudSyncService.ensureSignedIn(email, password)
+                        container.cloudSyncService.syncFromCloudToRoom(container.database, userId)
+                    },
                 ) as T
             }
             modelClass.isAssignableFrom(HomeViewModel::class.java) -> {
                 HomeViewModel(
                     repository = container.accountRepository,
                     sessionManager = container.sessionManager,
+                    transactionRepository = container.transactionRepository,
+                    notificationRepository = container.notificationRepository,
+                    securityRepository = container.securityRepository,
+                    userDao = container.userDao,
+                    savingsRepository = container.savingsRepository,
                 ) as T
             }
             modelClass.isAssignableFrom(BranchLocatorViewModel::class.java) -> {
@@ -62,7 +72,12 @@ class ViewModelFactory(
                     accountRepository = container.accountRepository,
                     sessionManager = container.sessionManager,
                     otpService = container.otpService,
+                    beneficiaryRepository = container.beneficiaryRepository,
+                    externalBankDao = container.externalBankDao,
                     securityRepository = container.securityRepository,
+                    simulatorService = container.simulatorService,
+                    transactionRepository = container.transactionRepository,
+                    userDao = container.userDao,
                 ) as T
             }
             modelClass.isAssignableFrom(BillPaymentViewModel::class.java) -> {
@@ -73,6 +88,7 @@ class ViewModelFactory(
                     otpService = container.otpService,
                     billDao = container.billDao,
                     securityRepository = container.securityRepository,
+                    transactionRepository = container.transactionRepository,
                 ) as T
             }
             modelClass.isAssignableFrom(ChatbotViewModel::class.java) -> {
@@ -84,6 +100,9 @@ class ViewModelFactory(
                 AccountDetailViewModel(
                     accountService = container.accountService,
                     sessionManager = container.sessionManager,
+                    transactionRepository = container.transactionRepository,
+                    securityRepository = container.securityRepository,
+                    userDao = container.userDao,
                 ) as T
             }
             modelClass.isAssignableFrom(DepositViewModel::class.java) -> {
@@ -99,6 +118,8 @@ class ViewModelFactory(
                     accountRepository = container.accountRepository,
                     sessionManager = container.sessionManager,
                     securityRepository = container.securityRepository,
+                    otpService = container.otpService,
+                    transactionRepository = container.transactionRepository,
                 ) as T
             }
             modelClass.isAssignableFrom(TransactionHistoryViewModel::class.java) -> {
@@ -123,6 +144,9 @@ class ViewModelFactory(
                     lifestyleRepository = container.lifestyleRepository,
                     accountRepository = container.accountRepository,
                     sessionManager = container.sessionManager,
+                    otpService = container.otpService,
+                    securityRepository = container.securityRepository,
+                    transactionRepository = container.transactionRepository,
                 ) as T
             }
             modelClass.isAssignableFrom(HotelBookingViewModel::class.java) -> {
@@ -130,6 +154,9 @@ class ViewModelFactory(
                     lifestyleRepository = container.lifestyleRepository,
                     accountRepository = container.accountRepository,
                     sessionManager = container.sessionManager,
+                    otpService = container.otpService,
+                    securityRepository = container.securityRepository,
+                    transactionRepository = container.transactionRepository,
                 ) as T
             }
             modelClass.isAssignableFrom(CinemaBookingViewModel::class.java) -> {
@@ -137,6 +164,9 @@ class ViewModelFactory(
                     lifestyleRepository = container.lifestyleRepository,
                     accountRepository = container.accountRepository,
                     sessionManager = container.sessionManager,
+                    otpService = container.otpService,
+                    securityRepository = container.securityRepository,
+                    transactionRepository = container.transactionRepository,
                 ) as T
             }
             modelClass.isAssignableFrom(ShopViewModel::class.java) -> {
@@ -144,12 +174,16 @@ class ViewModelFactory(
                     lifestyleRepository = container.lifestyleRepository,
                     accountRepository = container.accountRepository,
                     sessionManager = container.sessionManager,
+                    otpService = container.otpService,
+                    securityRepository = container.securityRepository,
+                    transactionRepository = container.transactionRepository,
                 ) as T
             }
             modelClass.isAssignableFrom(MyQrViewModel::class.java) -> {
                 MyQrViewModel(
                     accountRepository = container.accountRepository,
                     sessionManager = container.sessionManager,
+                    securityRepository = container.securityRepository,
                 ) as T
             }
             modelClass.isAssignableFrom(CardViewModel::class.java) -> {
@@ -170,6 +204,8 @@ class ViewModelFactory(
                     transactionRepository = container.transactionRepository,
                     accountRepository = container.accountRepository,
                     sessionManager = container.sessionManager,
+                    savingsRepository = container.savingsRepository,
+                    securityRepository = container.securityRepository,
                 ) as T
             }
             modelClass.isAssignableFrom(SavingsViewModel::class.java) -> {
@@ -177,6 +213,9 @@ class ViewModelFactory(
                     savingsRepository = container.savingsRepository,
                     accountRepository = container.accountRepository,
                     sessionManager = container.sessionManager,
+                    otpService = container.otpService,
+                    securityRepository = container.securityRepository,
+                    transactionRepository = container.transactionRepository,
                 ) as T
             }
             modelClass.isAssignableFrom(RewardsViewModel::class.java) -> {
@@ -190,6 +229,7 @@ class ViewModelFactory(
                 ProfileViewModel(
                     sessionManager = container.sessionManager,
                     userDao = container.userDao,
+                    securityRepository = container.securityRepository,
                 ) as T
             }
             modelClass.isAssignableFrom(BeneficiaryViewModel::class.java) -> {
@@ -208,6 +248,10 @@ class ViewModelFactory(
                 SplitBillViewModel(
                     beneficiaryRepository = container.beneficiaryRepository,
                     sessionManager = container.sessionManager,
+                    splitBillRepository = container.splitBillRepository,
+                    notificationRepository = container.notificationRepository,
+                    transactionRepository = container.transactionRepository,
+                    accountRepository = container.accountRepository,
                 ) as T
             }
             modelClass.isAssignableFrom(ScheduledTransferViewModel::class.java) -> {
@@ -215,6 +259,9 @@ class ViewModelFactory(
                     accountRepository = container.accountRepository,
                     beneficiaryRepository = container.beneficiaryRepository,
                     sessionManager = container.sessionManager,
+                    scheduledTransferRepository = container.scheduledTransferRepository,
+                    transactionService = container.transactionService,
+                    simulatorService = container.simulatorService,
                 ) as T
             }
             modelClass.isAssignableFrom(SecurityCenterViewModel::class.java) -> {
@@ -232,6 +279,8 @@ class ViewModelFactory(
                     transactionService = container.transactionService,
                     sessionManager = container.sessionManager,
                     securityRepository = container.securityRepository,
+                    otpService = container.otpService,
+                    transactionRepository = container.transactionRepository,
                 ) as T
             }
             else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")

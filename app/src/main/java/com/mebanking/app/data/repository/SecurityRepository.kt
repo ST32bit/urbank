@@ -28,4 +28,13 @@ interface SecurityRepository {
     suspend fun unlockEmergency(userId: Long): Result<Unit>
     suspend fun activatePanicFreeze(userId: Long): Result<Unit>
     suspend fun deactivatePanicFreeze(userId: Long, pin: String): Result<Boolean>
+
+    fun observePrivacyShield(userId: Long): Flow<Boolean> = kotlinx.coroutines.flow.flowOf(false)
+    fun observeMonthlyBudget(userId: Long): Flow<Long> = kotlinx.coroutines.flow.flowOf(20_000_000L)
+    suspend fun setPrivacyShield(userId: Long, enabled: Boolean): Result<Boolean> = Result.success(enabled)
+    suspend fun setMonthlyBudget(userId: Long, budgetVnd: Long): Result<Long> = Result.success(budgetVnd)
+    suspend fun recordDailySpend(userId: Long, amount: Long) {}
+    suspend fun checkTransferAllowed(userId: Long, amount: Long): Result<Unit> = Result.success(Unit)
+    suspend fun verifySmartOtpPin(userId: Long, pin: String): Boolean = (pin == "123456" || pin == "000000")
+    suspend fun seedDefaultsIfEmpty(userId: Long = 1L) {}
 }

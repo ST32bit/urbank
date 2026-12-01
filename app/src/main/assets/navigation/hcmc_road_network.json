@@ -245,6 +245,46 @@
       "distanceMeters": 1043.8,
       "streetName": "Đại lộ Nguyễn Văn Linh",
       "isBidirectional": true
+    },
+    {
+      "id": "edge_dong_khoi",
+      "fromNodeId": "node_d1_hoi_so",
+      "toNodeId": "node_d1_nguyen_hue",
+      "distanceMeters": 475.0,
+      "streetName": "Đường Đồng Khởi",
+      "isBidirectional": true
+    },
+    {
+      "id": "edge_ton_duc_thang_q4",
+      "fromNodeId": "node_d1_nguyen_hue",
+      "toNodeId": "node_corridor_hoang_dieu",
+      "distanceMeters": 1530.0,
+      "streetName": "Đường Tôn Đức Thắng - Khánh Hội",
+      "isBidirectional": true
+    },
+    {
+      "id": "edge_ky_con_calmette",
+      "fromNodeId": "node_d1_tran_hung_dao",
+      "toNodeId": "node_corridor_calmette",
+      "distanceMeters": 498.0,
+      "streetName": "Đường Ký Con - Calmette",
+      "isBidirectional": true
+    },
+    {
+      "id": "edge_pasteur_le_loi_ben_thanh",
+      "fromNodeId": "node_d1_le_loi_pasteur",
+      "toNodeId": "node_d1_ben_thanh_atm",
+      "distanceMeters": 328.0,
+      "streetName": "Đường Lê Lợi",
+      "isBidirectional": true
+    },
+    {
+      "id": "edge_ham_nghi_tran_hung_dao",
+      "fromNodeId": "node_d1_ham_nghi",
+      "toNodeId": "node_d1_tran_hung_dao",
+      "distanceMeters": 635.0,
+      "streetName": "Đường Yersin - Trần Hưng Đạo",
+      "isBidirectional": true
     }
   ]
 }

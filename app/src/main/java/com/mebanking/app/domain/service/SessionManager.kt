@@ -16,6 +16,7 @@ interface SessionManager {
     val currentSession: UserSession?
     suspend fun login(username: String, password: CharSequence): Result<UserSession>
     fun startSession(session: UserSession)
+    fun updateSessionFullName(fullName: String) {}
     fun expireSession()
     fun logout()
     fun reset()
@@ -113,6 +114,17 @@ class DefaultSessionManager(
 
     override fun startSession(session: UserSession) {
         _sessionState.value = SessionState.Authenticated(session)
+    }
+
+    override fun updateSessionFullName(fullName: String) {
+        val cleaned = fullName.trim()
+        if (cleaned.isBlank()) return
+        val current = _sessionState.value
+        if (current is SessionState.Authenticated) {
+            _sessionState.value = SessionState.Authenticated(
+                current.user.copy(fullName = cleaned),
+            )
+        }
     }
 
     override fun expireSession() {

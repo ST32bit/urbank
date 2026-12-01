@@ -127,6 +127,7 @@ class OfficerViewModelTest {
         override suspend fun getById(id: Long): UserEntity? = users.firstOrNull { it.id == id }
         override suspend fun getByUsername(username: String): UserEntity? = users.firstOrNull { it.username == username }
         override fun getAll(): Flow<List<UserEntity>> = flowOf(users)
+        override fun getAllCustomers(): Flow<List<UserEntity>> = flowOf(users.filter { it.role == Role.CUSTOMER })
         override suspend fun count(): Int = users.size
         override suspend fun update(user: UserEntity): Int = 1
         override suspend fun delete(user: UserEntity): Int = 1

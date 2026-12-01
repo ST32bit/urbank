@@ -11,6 +11,8 @@ import com.mebanking.app.data.local.entity.lifestyle.OrderEntity
 import com.mebanking.app.data.local.entity.lifestyle.OrderItemEntity
 import com.mebanking.app.data.local.entity.lifestyle.ProductEntity
 import com.mebanking.app.data.repository.AccountRepository
+import com.mebanking.app.data.repository.DefaultNotificationRepository
+import com.mebanking.app.data.repository.DefaultSecurityRepository
 import com.mebanking.app.data.repository.lifestyle.LifestyleRepository
 import com.mebanking.app.domain.model.Account
 import com.mebanking.app.domain.model.AccountType
@@ -182,5 +184,56 @@ class HotelBookingViewModelTest {
         assertEquals("HT-99999", state.successBooking?.bookingCode)
         assertEquals(3, state.successBooking?.nights)
         assertEquals(4_500_000L, state.successBooking?.totalAmount)
+    }
+
+    @Test
+    fun initiateBookHotel_lowValueRequiresSmartOtp_presidentialSuiteHighValueRequiresQd2345() = runTest {
+        val vipHotel = testHotel.copy(id = 2L, pricePerNight = 3_000_000L)
+        val repo = FakeLifestyleRepository(hotels = listOf(testHotel, vipHotel))
+        val richAccount = testAccount.copy(balance = 40_000_000L)
+        val accRepo = FakeAccountRepository(listOf(richAccount))
+        val session = FakeSessionManager(testSession)
+        val secRepo = DefaultSecurityRepository(DefaultNotificationRepository())
+
+        val viewModel = HotelBookingViewModel(
+            lifestyleRepository = repo,
+            accountRepository = accRepo,
+            sessionManager = session,
+            securityRepository = secRepo,
+        )
+        advanceUntilIdle()
+
+        // Low value: 1.5M * 2 = 3M -> Smart OTP PIN
+        viewModel.onHotelSelected(testHotel)
+        viewModel.onNightsChanged(2)
+        viewModel.initiateBookHotel()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.showOtpDialog)
+        assertEquals(3_000_000L, viewModel.uiState.value.pendingAmount)
+
+        viewModel.onVerifyOtp("999999")
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.showOtpDialog)
+
+        viewModel.onVerifyOtp("123456")
+        advanceUntilIdle()
+        assertTrue(!viewModel.uiState.value.showOtpDialog)
+        assertNotNull(viewModel.uiState.value.completedReceipt)
+        viewModel.dismissSuccess()
+
+        // High value Presidential Suite (+30%): 3M * 1.3 * 3 = 11.7M -> QĐ 2345 Face + Smart OTP
+        viewModel.onHotelSelected(vipHotel)
+        viewModel.onNightsChanged(3)
+        viewModel.onRoomTypeChanged("Presidential Suite (+30%)")
+        viewModel.initiateBookHotel()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.showFaceDialog)
+        assertEquals(11_700_000L, viewModel.uiState.value.pendingAmount)
+
+        viewModel.onVerifyFaceWithPin("123456")
+        advanceUntilIdle()
+        assertTrue(!viewModel.uiState.value.showFaceDialog)
+        assertNotNull(viewModel.uiState.value.completedReceipt)
+        assertNotNull(viewModel.uiState.value.successBooking)
     }
 }

@@ -12,6 +12,7 @@ import com.mebanking.app.data.local.dao.OtpCodeDao
 import com.mebanking.app.data.local.dao.TransactionDao
 import com.mebanking.app.data.local.dao.UserDao
 import com.mebanking.app.data.local.security.PasswordHasher
+import com.mebanking.app.data.remote.FirebaseCloudSyncService
 import com.mebanking.app.data.repository.AccountRepository
 import com.mebanking.app.data.repository.AuthRepository
 import com.mebanking.app.data.repository.BeneficiaryRepository
@@ -21,16 +22,20 @@ import com.mebanking.app.data.repository.ChatbotRepository
 import com.mebanking.app.data.repository.LoyaltyRepository
 import com.mebanking.app.data.repository.NotificationRepository
 import com.mebanking.app.data.repository.SavingsRepository
+import com.mebanking.app.data.repository.ScheduledTransferRepository
 import com.mebanking.app.data.repository.SecurityRepository
 import com.mebanking.app.data.repository.SimulatorRepository
+import com.mebanking.app.data.repository.SplitBillRepository
 import com.mebanking.app.data.repository.TransactionRepository
 import com.mebanking.app.data.repository.WealthRepository
 import com.mebanking.app.data.repository.lifestyle.LifestyleRepository
 import com.mebanking.app.domain.service.AccountService
 import com.mebanking.app.domain.service.AuthService
 import com.mebanking.app.domain.service.ChatbotService
+import com.mebanking.app.domain.service.CoreBankingOperations
 import com.mebanking.app.domain.service.FaceRecognitionService
 import com.mebanking.app.domain.service.OfficerCustomerService
+import com.mebanking.app.domain.service.SecurityPolicyEngine
 import com.mebanking.app.domain.service.SessionManager
 import com.mebanking.app.domain.service.SimulatorService
 import com.mebanking.app.domain.service.TransactionAuthenticationPolicy
@@ -64,6 +69,8 @@ interface AppContainer {
     val loyaltyRepository: LoyaltyRepository
     val securityRepository: SecurityRepository
     val beneficiaryRepository: BeneficiaryRepository
+    val scheduledTransferRepository: ScheduledTransferRepository
+    val splitBillRepository: SplitBillRepository
 
     val sessionManager: SessionManager
     val authService: AuthService
@@ -75,6 +82,9 @@ interface AppContainer {
     val chatbotService: ChatbotService
     val authenticationPolicy: TransactionAuthenticationPolicy
     val otpService: com.mebanking.app.domain.service.OtpService
+    val cloudSyncService: FirebaseCloudSyncService
+    val securityPolicyEngine: SecurityPolicyEngine
+    val coreBankingOperations: CoreBankingOperations
 
     val viewModelFactory: ViewModelProvider.Factory
 }

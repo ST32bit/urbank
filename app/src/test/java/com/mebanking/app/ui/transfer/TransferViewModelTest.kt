@@ -287,6 +287,7 @@ class TransferViewModelTest {
             bankBin = "970436",
             merchantName = "THE COFFEE HOUSE",
         )
+        advanceUntilIdle()
         val interbank = viewModel.uiState.value
         assertTrue(interbank.isInterbankMode)
         assertEquals("VCB", interbank.selectedBankCode)
@@ -298,6 +299,7 @@ class TransferViewModelTest {
             amount = 100_000L,
             bankBin = "970999",
         )
+        advanceUntilIdle()
         val internal = viewModel.uiState.value
         assertFalse(internal.isInterbankMode)
         assertEquals("TRẦN VĂN B", internal.beneficiaryName)
@@ -319,6 +321,7 @@ class TransferViewModelTest {
         assertEquals("BIDV", viewModel.uiState.value.selectedBankCode)
 
         viewModel.onToAccountNumberChanged("12345678")
+        advanceUntilIdle()
         val state = viewModel.uiState.value
         assertNotNull(state.beneficiaryName)
         assertTrue(state.beneficiaryName!!.contains("BIDV"))

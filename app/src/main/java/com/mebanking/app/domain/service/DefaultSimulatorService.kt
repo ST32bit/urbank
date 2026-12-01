@@ -13,6 +13,7 @@ import com.mebanking.app.domain.model.TransferRequest
 import com.mebanking.app.domain.model.UserSession
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -28,6 +29,9 @@ class DefaultSimulatorService(
     private val accountRepository: AccountRepository,
     private val authenticationPolicy: TransactionAuthenticationPolicy,
     private val sessionManager: SessionManager,
+    private val notificationRepository: com.mebanking.app.data.repository.NotificationRepository? = null,
+    private val loyaltyRepository: com.mebanking.app.data.repository.LoyaltyRepository? = null,
+    private val securityRepository: com.mebanking.app.data.repository.SecurityRepository? = null,
 ) : SimulatorService {
 
     private data class InterbankRecord(
@@ -128,6 +132,10 @@ class DefaultSimulatorService(
                     return Result.failure(DomainError.PolicyRejected("Dịch vụ xác thực không khả dụng"))
             }
 
+            if (securityRepository?.observeSettings(session.userId)?.firstOrNull()?.isEmergencyLocked == true) {
+                return Result.failure(DomainError.InvalidData("Tài khoản đang trong trạng thái Khóa khẩn cấp"))
+            }
+
             val result = simulatorRepository.executeInterbankTransfer(
                 fromAccountId = fromAccountId,
                 bank = bank,
@@ -143,6 +151,18 @@ class DefaultSimulatorService(
                     amount = amount,
                     result = tx,
                 )
+                securityRepository?.recordDailySpend(session.userId, amount)
+                notificationRepository?.addNotification(
+                    com.mebanking.app.domain.model.BankNotification(
+                        userId = session.userId,
+                        title = "Chuyển nhanh Napas 24/7",
+                        message = "Đã chuyển -${com.mebanking.app.domain.util.CurrencyFormatter.formatVnd(amount)} đến ${bank.bankName} ($toAccountNo).",
+                        type = com.mebanking.app.domain.model.NotificationType.BALANCE_FLUCTUATION,
+                        amountChange = -amount,
+                    ),
+                )
+                val points = (amount / 10_000L).toInt().coerceIn(5, 500)
+                loyaltyRepository?.earnPoints(session.userId, points, "Chuyển liên ngân hàng ${bank.bankCode}")
             }
             result
         }
@@ -228,6 +248,10 @@ class DefaultSimulatorService(
                     return Result.failure(DomainError.PolicyRejected("Dịch vụ xác thực không khả dụng"))
             }
 
+            if (securityRepository?.observeSettings(session.userId)?.firstOrNull()?.isEmergencyLocked == true) {
+                return Result.failure(DomainError.InvalidData("Tài khoản đang trong trạng thái Khóa khẩn cấp"))
+            }
+
             val result = simulatorRepository.executeBillPayment(
                 billId = billId,
                 fromAccountId = fromAccountId,
@@ -241,6 +265,18 @@ class DefaultSimulatorService(
                     amount = bill.amount,
                     result = payment,
                 )
+                securityRepository?.recordDailySpend(session.userId, bill.amount)
+                notificationRepository?.addNotification(
+                    com.mebanking.app.domain.model.BankNotification(
+                        userId = session.userId,
+                        title = "Thanh toán hóa đơn ${bill.provider}",
+                        message = "Đã thanh toán -${com.mebanking.app.domain.util.CurrencyFormatter.formatVnd(bill.amount)} cho hóa đơn ${bill.provider}.",
+                        type = com.mebanking.app.domain.model.NotificationType.BALANCE_FLUCTUATION,
+                        amountChange = -bill.amount,
+                    ),
+                )
+                val points = (bill.amount / 10_000L).toInt().coerceIn(5, 500)
+                loyaltyRepository?.earnPoints(session.userId, points, "Thanh toán hóa đơn ${bill.provider}")
             }
             result
         }

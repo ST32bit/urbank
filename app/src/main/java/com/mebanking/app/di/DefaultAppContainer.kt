@@ -14,6 +14,7 @@ import com.mebanking.app.data.local.dao.UserDao
 import com.mebanking.app.data.local.security.PasswordHasher
 import com.mebanking.app.data.local.seed.DatabaseSeeder
 import com.mebanking.app.data.navigation.RoadGraphLoader
+import com.mebanking.app.data.remote.FirebaseCloudSyncService
 import com.mebanking.app.data.repository.AccountRepository
 import com.mebanking.app.data.repository.AuthRepository
 import com.mebanking.app.data.repository.BeneficiaryRepository
@@ -28,15 +29,19 @@ import com.mebanking.app.data.repository.DefaultChatbotRepository
 import com.mebanking.app.data.repository.DefaultLoyaltyRepository
 import com.mebanking.app.data.repository.DefaultNotificationRepository
 import com.mebanking.app.data.repository.DefaultSavingsRepository
+import com.mebanking.app.data.repository.DefaultScheduledTransferRepository
 import com.mebanking.app.data.repository.DefaultSecurityRepository
 import com.mebanking.app.data.repository.DefaultSimulatorRepository
+import com.mebanking.app.data.repository.DefaultSplitBillRepository
 import com.mebanking.app.data.repository.DefaultTransactionRepository
 import com.mebanking.app.data.repository.DefaultWealthRepository
 import com.mebanking.app.data.repository.LoyaltyRepository
 import com.mebanking.app.data.repository.NotificationRepository
 import com.mebanking.app.data.repository.SavingsRepository
+import com.mebanking.app.data.repository.ScheduledTransferRepository
 import com.mebanking.app.data.repository.SecurityRepository
 import com.mebanking.app.data.repository.SimulatorRepository
+import com.mebanking.app.data.repository.SplitBillRepository
 import com.mebanking.app.data.repository.TransactionRepository
 import com.mebanking.app.data.repository.WealthRepository
 import com.mebanking.app.data.repository.lifestyle.DefaultLifestyleRepository
@@ -44,6 +49,7 @@ import com.mebanking.app.data.repository.lifestyle.LifestyleRepository
 import com.mebanking.app.domain.service.AccountService
 import com.mebanking.app.domain.service.AuthService
 import com.mebanking.app.domain.service.ChatbotService
+import com.mebanking.app.domain.service.CoreBankingOperations
 import com.mebanking.app.domain.service.DefaultAccountService
 import com.mebanking.app.domain.service.DefaultAuthService
 import com.mebanking.app.domain.service.DefaultChatbotService
@@ -57,6 +63,7 @@ import com.mebanking.app.domain.service.DefaultTransactionService
 import com.mebanking.app.domain.service.FaceRecognitionService
 import com.mebanking.app.domain.service.OfficerCustomerService
 import com.mebanking.app.domain.service.OtpService
+import com.mebanking.app.domain.service.SecurityPolicyEngine
 import com.mebanking.app.domain.service.SessionManager
 import com.mebanking.app.domain.service.SimulatorService
 import com.mebanking.app.domain.service.TransactionAuthenticationPolicy
@@ -84,6 +91,18 @@ class DefaultAppContainer(
      */
     override val databaseReady: Deferred<Unit> = initializationScope.async {
         DatabaseSeeder.seed(database)
+        branchNavigationRepository.seedExtendedDemoLocations()
+        if (database.securityDao().getProfile(1L) == null) {
+            beneficiaryRepository.seedDefaultsIfEmpty(1L)
+            cardRepository.seedDefaultsIfEmpty(1L)
+            notificationRepository.seedDefaultsIfEmpty(1L)
+            savingsRepository.seedDefaultsIfEmpty(1L)
+            wealthRepository.seedDefaultsIfEmpty(1L)
+            loyaltyRepository.seedDefaultsIfEmpty(1L)
+            scheduledTransferRepository.seedDefaultsIfEmpty(1L)
+            splitBillRepository.seedDefaultsIfEmpty(1L)
+            securityRepository.seedDefaultsIfEmpty(1L)
+        }
     }
 
     override val accountDao: AccountDao by lazy { database.accountDao() }
@@ -149,6 +168,7 @@ class DefaultAppContainer(
             transactionDao = transactionDao,
             accountDao = accountDao,
             database = database,
+            notificationDao = database.notificationDao(),
         )
     }
 
@@ -176,20 +196,29 @@ class DefaultAppContainer(
             shopDao = database.shopDao(),
             accountDao = accountDao,
             transactionDao = transactionDao,
+            notificationRepository = notificationRepository,
+            loyaltyRepository = loyaltyRepository,
+            securityRepository = securityRepository,
         )
     }
 
     override val cardRepository: CardRepository by lazy {
-        DefaultCardRepository()
+        DefaultCardRepository(
+            bankCardDao = database.bankCardDao(),
+            notificationRepository = notificationRepository,
+        )
     }
 
     override val notificationRepository: NotificationRepository by lazy {
-        DefaultNotificationRepository()
+        DefaultNotificationRepository(
+            notificationDao = database.notificationDao(),
+        )
     }
 
     override val wealthRepository: WealthRepository by lazy {
         DefaultWealthRepository(
             notificationRepository = notificationRepository,
+            wealthDao = database.wealthDao(),
         )
     }
 
@@ -197,6 +226,9 @@ class DefaultAppContainer(
         DefaultSavingsRepository(
             accountRepository = accountRepository,
             notificationRepository = notificationRepository,
+            savingsDao = database.savingsDao(),
+            transactionDao = transactionDao,
+            database = database,
         )
     }
 
@@ -204,22 +236,63 @@ class DefaultAppContainer(
         DefaultLoyaltyRepository(
             accountRepository = accountRepository,
             notificationRepository = notificationRepository,
+            loyaltyDao = database.loyaltyDao(),
+            transactionDao = transactionDao,
+            database = database,
         )
     }
 
     override val securityRepository: SecurityRepository by lazy {
         DefaultSecurityRepository(
             notificationRepository = notificationRepository,
+            securityDao = database.securityDao(),
+            cardRepository = cardRepository,
         )
     }
 
     override val beneficiaryRepository: BeneficiaryRepository by lazy {
-        DefaultBeneficiaryRepository()
+        DefaultBeneficiaryRepository(
+            beneficiaryDao = database.beneficiaryDao(),
+        )
+    }
+
+    override val scheduledTransferRepository: ScheduledTransferRepository by lazy {
+        DefaultScheduledTransferRepository(
+            dao = database.scheduledTransferDao(),
+        )
+    }
+
+    override val splitBillRepository: SplitBillRepository by lazy {
+        DefaultSplitBillRepository(
+            dao = database.splitBillDao(),
+        )
     }
 
     override val authenticationPolicy: TransactionAuthenticationPolicy by lazy {
         DefaultTransactionAuthenticationPolicy(
             faceRecognitionService = faceRecognitionService,
+        )
+    }
+
+    override val cloudSyncService: FirebaseCloudSyncService by lazy {
+        FirebaseCloudSyncService(context)
+    }
+
+    override val securityPolicyEngine: SecurityPolicyEngine by lazy {
+        SecurityPolicyEngine(
+            userDao = userDao,
+            securityDao = database.securityDao(),
+        )
+    }
+
+    override val coreBankingOperations: CoreBankingOperations by lazy {
+        CoreBankingOperations(
+            database = database,
+            accountDao = accountDao,
+            transactionDao = transactionDao,
+            notificationDao = database.notificationDao(),
+            userDao = userDao,
+            securityPolicyEngine = securityPolicyEngine,
         )
     }
 
@@ -231,6 +304,10 @@ class DefaultAppContainer(
             transactionDao = transactionDao,
             authenticationPolicy = authenticationPolicy,
             sessionManager = sessionManager,
+            notificationRepository = notificationRepository,
+            loyaltyRepository = loyaltyRepository,
+            securityRepository = securityRepository,
+            cloudSyncService = cloudSyncService,
         )
     }
 
@@ -240,6 +317,9 @@ class DefaultAppContainer(
             accountRepository = accountRepository,
             authenticationPolicy = authenticationPolicy,
             sessionManager = sessionManager,
+            notificationRepository = notificationRepository,
+            loyaltyRepository = loyaltyRepository,
+            securityRepository = securityRepository,
         )
     }
 

@@ -64,6 +64,76 @@ class BranchNavigationRepository(
     }
 
     /**
+     * Inserts rich extended HCMC branches, 24/7 ATMs, and CDM cash deposit kiosks
+     * idempotently for live app demos without affecting isolated DatabaseSeeder fixtures.
+     */
+    suspend fun seedExtendedDemoLocations() = withContext(ioDispatcher) {
+        val extended = listOf(
+            BranchEntity(
+                id = 4L,
+                name = "CDM 24/7 Phố đi bộ Nguyễn Huệ",
+                address = "68 Nguyễn Huệ, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh",
+                latitude = 10.7735,
+                longitude = 106.7035,
+                phone = "19001234",
+                openingHours = "24/7 • Nạp & Rút tiền tự động",
+                hasAtm = true,
+            ),
+            BranchEntity(
+                id = 5L,
+                name = "ATM 24/7 Ngã tư Lê Lợi - Pasteur",
+                address = "95 Đường Lê Lợi, Phường Bến Thành, Quận 1, TP. Hồ Chí Minh",
+                latitude = 10.7745,
+                longitude = 106.6995,
+                phone = "19001234",
+                openingHours = "24/7",
+                hasAtm = true,
+            ),
+            BranchEntity(
+                id = 6L,
+                name = "CDM 24/7 Hàm Nghi - Calmette",
+                address = "142 Đường Hàm Nghi, Phường Nguyễn Thái Bình, Quận 1, TP. Hồ Chí Minh",
+                latitude = 10.7698,
+                longitude = 106.7015,
+                phone = "19001234",
+                openingHours = "24/7 • Nạp tiền mặt tức thì",
+                hasAtm = true,
+            ),
+            BranchEntity(
+                id = 7L,
+                name = "ATM 24/7 Khánh Hội - Quận 4",
+                address = "210 Đường Khánh Hội, Phường 6, Quận 4, TP. Hồ Chí Minh",
+                latitude = 10.7530,
+                longitude = 106.7010,
+                phone = "19001234",
+                openingHours = "24/7",
+                hasAtm = true,
+            ),
+            BranchEntity(
+                id = 8L,
+                name = "ATM 24/7 Trần Hưng Đạo - Ký Con",
+                address = "168 Đường Trần Hưng Đạo, Phường Nguyễn Cư Trinh, Quận 1, TP. Hồ Chí Minh",
+                latitude = 10.7680,
+                longitude = 106.6960,
+                phone = "19001234",
+                openingHours = "24/7",
+                hasAtm = true,
+            ),
+            BranchEntity(
+                id = 9L,
+                name = "CDM 24/7 Crescent Mall Phú Mỹ Hưng",
+                address = "101 Tôn Dật Tiên, Phường Tân Phú, Quận 7, TP. Hồ Chí Minh",
+                latitude = 10.7280,
+                longitude = 106.7210,
+                phone = "19001234",
+                openingHours = "24/7 • Nạp & Đổi ngoại tệ tự động",
+                hasAtm = true,
+            ),
+        )
+        branchDao.insertAll(extended)
+    }
+
+    /**
      * Searches branches by keyword query (case-insensitive name or address) and filter criteria.
      * Blank query returns all branches matching the specified filter.
      */
@@ -79,7 +149,8 @@ class BranchNavigationRepository(
                 BranchFilter.BRANCH_ONLY -> branch.type.equals("BRANCH", ignoreCase = true)
                 BranchFilter.ATM_ONLY -> branch.type.equals("ATM", ignoreCase = true)
                 BranchFilter.CDM_ONLY -> branch.type.equals("CDM", ignoreCase = true) ||
-                    branch.name.contains("CDM", ignoreCase = true)
+                    branch.name.contains("CDM", ignoreCase = true) ||
+                    branch.name.contains("Nạp tiền", ignoreCase = true)
             }
             val matchesQuery = if (trimmed.isEmpty()) {
                 true

@@ -26,6 +26,7 @@ class DefaultTransactionAuthenticationPolicy(
 
     companion object {
         const val HIGH_VALUE_THRESHOLD: Long = 10_000_000L
+        const val DAILY_CUMULATIVE_THRESHOLD: Long = 20_000_000L
         private const val AUTHORIZATION_TTL_MS: Long = 5 * 60 * 1000L // 5 minutes validity
     }
 
