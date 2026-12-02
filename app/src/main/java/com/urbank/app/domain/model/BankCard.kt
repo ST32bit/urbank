@@ -1,9 +1,12 @@
 package com.urbank.app.domain.model
 
 enum class CardType(val displayName: String, val badge: String) {
-    NAPAS_DEBIT("Thẻ Ghi nợ Napas", "NAPAS"),
-    VISA_PLATINUM("Visa Platinum VIP", "VISA"),
-    MASTERCARD_VIRTUAL("Mastercard Ảo", "MASTERCARD"),
+    NAPAS_DEBIT("Thẻ Ghi nợ Nội địa Napas", "NAPAS"),
+    VISA_PLATINUM("Tài khoản Thẻ Quốc tế Visa", "VISA"),
+    MASTERCARD_VIRTUAL("Tài khoản Thẻ Quốc tế Mastercard", "MASTERCARD");
+
+    val supportsInternational: Boolean
+        get() = this == VISA_PLATINUM || this == MASTERCARD_VIRTUAL
 }
 
 enum class CardSkin(

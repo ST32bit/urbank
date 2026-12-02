@@ -66,6 +66,7 @@ class CardViewModel(
 
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
+            runCatching { cardRepository.seedDefaultsIfEmpty(session.userId) }
             val accounts = accountRepository.getAccountsByUserIdSync(session.userId)
             cardRepository.observeCardsByUserId(session.userId).collect { cards ->
                 _uiState.update { current ->
@@ -162,16 +163,32 @@ class CardViewModel(
     }
 
     fun issueVirtualCard(accountId: Long) {
+        issueInternationalCard(accountId, com.urbank.app.domain.model.CardType.MASTERCARD_VIRTUAL)
+    }
+
+    fun issueInternationalCard(
+        accountId: Long,
+        cardType: com.urbank.app.domain.model.CardType,
+    ) {
         val session = sessionManager.currentSession ?: return
         viewModelScope.launch {
             _uiState.update { it.copy(isIssuingCard = true) }
-            val result = cardRepository.issueVirtualCard(session.userId, accountId, session.fullName)
+            val result = if (cardType == com.urbank.app.domain.model.CardType.MASTERCARD_VIRTUAL) {
+                cardRepository.issueVirtualCard(session.userId, accountId, session.fullName)
+            } else {
+                cardRepository.issueInternationalCard(session.userId, accountId, session.fullName, cardType)
+            }
+            val label = if (cardType == com.urbank.app.domain.model.CardType.VISA_PLATINUM) {
+                "Visa Platinum Quốc tế"
+            } else {
+                "Mastercard Quốc tế"
+            }
             result.onSuccess {
                 _uiState.update { state ->
                     state.copy(
                         isIssuingCard = false,
                         showIssueDialog = false,
-                        successMessage = "Phát hành thẻ ảo Mastercard thành công!",
+                        successMessage = "Phát hành thẻ $label thành công!",
                         errorMessage = null,
                     )
                 }
@@ -179,7 +196,7 @@ class CardViewModel(
                 _uiState.update {
                     it.copy(
                         isIssuingCard = false,
-                        errorMessage = err.message ?: "Phát hành thẻ ảo thất bại",
+                        errorMessage = err.message ?: "Phát hành thẻ thất bại",
                     )
                 }
             }

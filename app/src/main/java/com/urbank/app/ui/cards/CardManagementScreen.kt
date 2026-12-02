@@ -401,7 +401,57 @@ fun CardManagementScreen(
                         }
                     }
 
-                    // 2. Card "Diện mạo thẻ"
+                    // 2. Tài khoản liên kết & loại thẻ (Nội địa vs Quốc tế Visa/Mastercard)
+                    item {
+                        val linkedAcc = uiState.accounts.firstOrNull { it.id == selectedCard.accountId }
+                            ?: uiState.accounts.firstOrNull()
+                        SoftNebulaCard(
+                            isDark = isDark,
+                            padding = 14.dp,
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = if (selectedCard.cardType.supportsInternational) {
+                                            "Tài khoản Thẻ Quốc tế (${selectedCard.cardType.badge})"
+                                        } else {
+                                            "Thẻ Nội địa (${selectedCard.cardType.badge})"
+                                        },
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp,
+                                        color = primaryInk,
+                                    )
+                                    val accDesc = linkedAcc?.let {
+                                        "Liên kết TK ${it.accountNumber} • Số dư ${CurrencyFormatter.formatVnd(it.balance)}"
+                                    } ?: "Thanh toán trực tiếp từ tài khoản thanh toán"
+                                    Text(
+                                        text = accDesc,
+                                        fontSize = 11.5.sp,
+                                        color = secondaryInk,
+                                    )
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = accentColor.copy(alpha = 0.14f),
+                                ) {
+                                    Text(
+                                        text = if (selectedCard.cardType.supportsInternational) "Visa / MC" else "Nội địa",
+                                        color = accentColor,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // 3. Card "Diện mạo thẻ"
                     item {
                         SoftNebulaCard(
                             isDark = isDark,
@@ -522,7 +572,11 @@ fun CardManagementScreen(
                                 iconTint = iconSurfaceTint,
                                 title = "Thanh toán trực tuyến",
                                 titleColor = primaryInk,
-                                subtitle = "Chi tiêu trực tuyến trong nước",
+                                subtitle = if (selectedCard.cardType.supportsInternational) {
+                                    "Chi tiêu trực tuyến trong nước & quốc tế"
+                                } else {
+                                    "Chi tiêu trực tuyến trong nước (VNPay / Hóa đơn)"
+                                },
                                 subtitleColor = secondaryInk,
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                                 trailing = {
@@ -534,29 +588,43 @@ fun CardManagementScreen(
                                 },
                             )
 
-                            HorizontalDivider(
-                                thickness = 1.dp,
-                                color = dividerColor,
-                                modifier = Modifier.padding(horizontal = 14.dp),
-                            )
+                            if (selectedCard.cardType.supportsInternational) {
+                                HorizontalDivider(
+                                    thickness = 1.dp,
+                                    color = dividerColor,
+                                    modifier = Modifier.padding(horizontal = 14.dp),
+                                )
 
-                            CardSettingRow(
-                                isDark = isDark,
-                                icon = UrBankIcons.Plane,
-                                iconTint = iconSurfaceTint,
-                                title = "Thanh toán quốc tế",
-                                titleColor = primaryInk,
-                                subtitle = "Chi tiêu POS & online ngoại tệ",
-                                subtitleColor = secondaryInk,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                                trailing = {
-                                    CosmicSwitch(
-                                        isDark = isDark,
-                                        checked = selectedCard.isInternationalPaymentEnabled,
-                                        onCheckedChange = { viewModel.toggleInternationalPayment(selectedCard.id) },
-                                    )
-                                },
-                            )
+                                CardSettingRow(
+                                    isDark = isDark,
+                                    icon = UrBankIcons.Plane,
+                                    iconTint = iconSurfaceTint,
+                                    title = "Thanh toán quốc tế (${selectedCard.cardType.badge})",
+                                    titleColor = primaryInk,
+                                    subtitle = "Chi tiêu POS & online ngoại tệ toàn cầu",
+                                    subtitleColor = secondaryInk,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                    trailing = {
+                                        CosmicSwitch(
+                                            isDark = isDark,
+                                            checked = selectedCard.isInternationalPaymentEnabled,
+                                            onCheckedChange = { viewModel.toggleInternationalPayment(selectedCard.id) },
+                                        )
+                                    },
+                                )
+                            } else {
+                                HorizontalDivider(
+                                    thickness = 1.dp,
+                                    color = dividerColor,
+                                    modifier = Modifier.padding(horizontal = 14.dp),
+                                )
+                                Text(
+                                    text = "Thanh toán quốc tế chỉ áp dụng cho tài khoản thẻ Visa / Mastercard. Hãy vuốt sang thẻ Visa hoặc bấm \"+ Mở thẻ Q.Tế\".",
+                                    fontSize = 11.5.sp,
+                                    color = secondaryInk,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                )
+                            }
                         }
                     }
 
@@ -816,24 +884,56 @@ fun CardManagementScreen(
         )
     }
 
-    // Dialog: Issue Virtual Card
+    // Dialog: Issue International Card (Visa Platinum / Mastercard)
     if (uiState.showIssueDialog) {
-        val linkedAccount = uiState.accounts.firstOrNull()
+        val checkingAccount = uiState.accounts.firstOrNull {
+            it.accountType == com.urbank.app.domain.model.AccountType.CHECKING
+        } ?: uiState.accounts.firstOrNull()
+        var chosenType by remember { mutableStateOf(com.urbank.app.domain.model.CardType.VISA_PLATINUM) }
 
         AlertDialog(
             onDismissRequest = { viewModel.showIssueDialog(false) },
             containerColor = SoftGlassSolid,
             titleContentColor = Color.White,
             textContentColor = MutedSlate,
-            title = { Text("Phát hành thẻ ảo mới", fontWeight = FontWeight.Bold) },
+            title = { Text("Mở thẻ Quốc tế (Visa / Mastercard)", fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Thẻ ảo Mastercard Virtual Debit sẽ được kích hoạt tức thì, liên kết trực tiếp vào tài khoản thanh toán để bạn mua sắm trực tuyến an toàn.",
+                        text = "Chọn loại thẻ thanh toán quốc tế & trực tuyến toàn cầu liên kết với tài khoản thanh toán của bạn:",
                         fontSize = 13.sp,
                         color = MutedSlate,
                     )
-                    if (linkedAccount != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        listOf(
+                            com.urbank.app.domain.model.CardType.VISA_PLATINUM to "Visa Quốc tế",
+                            com.urbank.app.domain.model.CardType.MASTERCARD_VIRTUAL to "Mastercard",
+                        ).forEach { (type, title) ->
+                            val isSelected = chosenType == type
+                            Surface(
+                                onClick = { chosenType = type },
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (isSelected) RoseBronze.copy(alpha = 0.18f) else SquircleBg,
+                                border = BorderStroke(
+                                    width = if (isSelected) 1.5.dp else 1.dp,
+                                    color = if (isSelected) RoseBronze else MutedSlate.copy(alpha = 0.3f),
+                                ),
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text(
+                                    text = title,
+                                    color = if (isSelected) RoseBronze else Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.5.sp,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                                )
+                            }
+                        }
+                    }
+                    if (checkingAccount != null) {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = SquircleBg,
@@ -844,7 +944,7 @@ fun CardManagementScreen(
                                 Text("Tài khoản nguồn liên kết:", fontSize = 11.sp, color = MutedSlate)
                                 Spacer(Modifier.height(2.dp))
                                 Text(
-                                    text = "${linkedAccount.accountNumber} • ${CurrencyFormatter.formatVnd(linkedAccount.balance)}",
+                                    text = "${checkingAccount.accountNumber} • ${CurrencyFormatter.formatVnd(checkingAccount.balance)}",
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White,
                                     style = TextStyle(fontFeatureSettings = "tnum"),
@@ -857,11 +957,11 @@ fun CardManagementScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        if (linkedAccount != null) {
-                            viewModel.issueVirtualCard(linkedAccount.id)
+                        if (checkingAccount != null) {
+                            viewModel.issueInternationalCard(checkingAccount.id, chosenType)
                         }
                     },
-                    enabled = !uiState.isIssuingCard && linkedAccount != null,
+                    enabled = !uiState.isIssuingCard && checkingAccount != null,
                     colors = ButtonDefaults.buttonColors(containerColor = RoseBronze),
                     shape = RoundedCornerShape(12.dp),
                 ) {
@@ -1093,7 +1193,7 @@ private fun SoftNebulaTopBar(
             modifier = Modifier.padding(end = 8.dp),
         ) {
             Text(
-                text = "+ Thẻ ảo mới",
+                text = "+ Mở thẻ Q.Tế",
                 color = accent,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 13.sp,

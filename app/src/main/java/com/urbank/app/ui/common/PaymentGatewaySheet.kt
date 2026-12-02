@@ -95,8 +95,36 @@ fun PaymentGatewaySheet(
     var cardExpiry by remember { mutableStateOf("12/28") }
     var cardCvv by remember { mutableStateOf("888") }
     var cardHolder by remember { mutableStateOf("PHAM MINH QUAN") }
+    var intlCards by remember { mutableStateOf<List<com.urbank.app.domain.model.BankCard>>(emptyList()) }
+    var selectedIntlCardId by remember { mutableStateOf<Long?>(null) }
     var errorText by remember { mutableStateOf<String?>(null) }
     var qrSecondsLeft by remember { mutableIntStateOf(180) }
+
+    LaunchedEffect(appContainer) {
+        val uid = appContainer?.sessionManager?.currentSession?.userId ?: return@LaunchedEffect
+        runCatching { appContainer.cardRepository.seedDefaultsIfEmpty(uid) }
+        val loaded = runCatching {
+            appContainer.cardRepository.observeCardsByUserId(uid).let { flow ->
+                var result = emptyList<com.urbank.app.domain.model.BankCard>()
+                kotlinx.coroutines.withTimeoutOrNull(500L) {
+                    flow.collect { list ->
+                        result = list.filter { it.cardType.supportsInternational }
+                        throw kotlinx.coroutines.CancellationException("done")
+                    }
+                }
+                result
+            }
+        }.getOrDefault(emptyList())
+        if (loaded.isNotEmpty()) {
+            intlCards = loaded
+            val preferred = loaded.firstOrNull { !it.isLocked && it.isInternationalPaymentEnabled } ?: loaded.first()
+            selectedIntlCardId = preferred.id
+            cardNumber = preferred.cardNumber
+            cardExpiry = preferred.expiryDate
+            cardCvv = preferred.cvv
+            cardHolder = preferred.cardHolderName
+        }
+    }
 
     LaunchedEffect(selectedMode) {
         if (selectedMode == SandboxGatewayMode.VNPAY_QR) {
@@ -359,8 +387,56 @@ fun PaymentGatewaySheet(
                     }
                 }
             } else {
-                // Stripe Card Sandbox Form
+                // Stripe Card Sandbox Form (Visa / Mastercard Quốc tế)
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (intlCards.isNotEmpty()) {
+                        Text(
+                            text = "Chọn thẻ Quốc tế Visa / Mastercard của bạn:",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = mutedInk,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            intlCards.take(2).forEach { card ->
+                                val picked = selectedIntlCardId == card.id
+                                Surface(
+                                    onClick = {
+                                        selectedIntlCardId = card.id
+                                        cardNumber = card.cardNumber
+                                        cardExpiry = card.expiryDate
+                                        cardCvv = card.cvv
+                                        cardHolder = card.cardHolderName
+                                        errorText = null
+                                        appContainer?.sessionManager?.currentSession?.userId?.let { uid ->
+                                            appContainer.cardRepository.setSelectedCardForUser(uid, card.id)
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (picked) accent.copy(alpha = 0.14f) else if (isDark) CosmicControlBg else Color(0xFFF8FAFC),
+                                    border = BorderStroke(1.dp, if (picked) accent else mutedInk.copy(alpha = 0.3f)),
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
+                                        Text(
+                                            text = card.cardType.badge,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (picked) accent else primaryInk,
+                                        )
+                                        Text(
+                                            text = "•••• ${card.cardNumber.replace(" ", "").takeLast(4)}",
+                                            fontSize = 10.5.sp,
+                                            fontFamily = FontFamily.Monospace,
+                                            color = mutedInk,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                     OutlinedTextField(
                         value = cardNumber,
                         onValueChange = { cardNumber = it.take(19); errorText = null },
@@ -417,10 +493,8 @@ fun PaymentGatewaySheet(
                         scope.launch {
                             val uid = appContainer?.sessionManager?.currentSession?.userId
                             if (uid != null && selectedMode == SandboxGatewayMode.STRIPE_CARD) {
-                                val onlineCheck = appContainer.cardRepository.checkOnlinePaymentAllowed(uid)
-                                if (onlineCheck.isFailure) {
-                                    errorText = onlineCheck.exceptionOrNull()?.message ?: "Thanh toán trực tuyến đang tắt"
-                                    return@launch
+                                selectedIntlCardId?.let { cardId ->
+                                    appContainer.cardRepository.setSelectedCardForUser(uid, cardId)
                                 }
                                 val intlCheck = appContainer.cardRepository.checkInternationalPaymentAllowed(uid)
                                 if (intlCheck.isFailure) {

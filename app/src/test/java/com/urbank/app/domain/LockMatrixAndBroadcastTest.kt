@@ -101,18 +101,55 @@ class LockMatrixAndBroadcastTest {
         assertTrue(repo.checkInternationalPaymentAllowed(1L).isFailure)
     }
 
+    @Test
+    fun internationalCheck_skipsNapasAndUsesActiveVisaOrMastercard_andRejectsNapasOnly() = runTest {
+        val napasCard = makeCardEntity(id = 1L, isLocked = false, isOnline = true, isIntl = false)
+            .copy(cardType = CardType.NAPAS_DEBIT.name, cardNumber = "9704220188881234")
+        val visaCard = makeCardEntity(id = 2L, isLocked = false, isOnline = true, isIntl = true)
+            .copy(cardType = CardType.VISA_PLATINUM.name, cardNumber = "4532018899224321")
+        val dao = FakeBankCardDao(listOf(napasCard, visaCard))
+        val repo = DefaultCardRepository(
+            bankCardDao = dao,
+            accountDao = FakeAccountDao(listOf(makeAccountEntity(status = "ACTIVE"))),
+        )
+        repo.setSelectedCardForUser(1L, 1L)
+
+        // Even when Napas card is selected, international payment resolves user's active Visa card
+        assertTrue(repo.checkInternationalPaymentAllowed(1L).isSuccess)
+        // Toggling international flag on Napas card is rejected
+        assertTrue(repo.toggleInternationalPayment(1L).isFailure)
+        // Issuing Visa Platinum & seeding new user works cleanly
+        assertTrue(repo.issueInternationalCard(2L, 10L, "Nguyen Van B", CardType.VISA_PLATINUM).isSuccess)
+        repo.seedDefaultsIfEmpty(99L)
+        val seededForNewUser = dao.getByUserId(99L)
+        assertTrue(seededForNewUser.any { it.cardType == CardType.NAPAS_DEBIT.name })
+        assertTrue(seededForNewUser.any { it.cardType == CardType.VISA_PLATINUM.name })
+    }
+
     private class FakeBankCardDao(initial: List<BankCardEntity>) : BankCardDao {
         private val flow = MutableStateFlow(initial)
         override fun observeByUserId(userId: Long): Flow<List<BankCardEntity>> =
             flow.map { it.filter { c -> c.userId == userId } }
         override suspend fun getByUserId(userId: Long): List<BankCardEntity> =
             flow.value.filter { it.userId == userId }
-        override suspend fun getById(id: Long): BankCardEntity? =
-            flow.value.firstOrNull { it.id == id }
+        override suspend fun getById(cardId: Long): BankCardEntity? =
+            flow.value.firstOrNull { it.id == cardId }
         override suspend fun countByUserId(userId: Long): Int =
             flow.value.count { it.userId == userId }
-        override suspend fun insert(card: BankCardEntity): Long = card.id
-        override suspend fun insertAllIfAbsent(cards: List<BankCardEntity>): List<Long> = cards.map { it.id }
+        override suspend fun insert(card: BankCardEntity): Long {
+            val nextId = if (card.id > 0L) card.id else ((flow.value.maxOfOrNull { it.id } ?: 0L) + 1L)
+            flow.value = flow.value + card.copy(id = nextId)
+            return nextId
+        }
+        override suspend fun insertAllIfAbsent(cards: List<BankCardEntity>): List<Long> {
+            val ids = mutableListOf<Long>()
+            for (card in cards) {
+                val nextId = if (card.id > 0L) card.id else ((flow.value.maxOfOrNull { it.id } ?: 0L) + 1L)
+                flow.value = flow.value + card.copy(id = nextId)
+                ids.add(nextId)
+            }
+            return ids
+        }
         override suspend fun update(card: BankCardEntity): Int {
             flow.value = flow.value.map { if (it.id == card.id) card else it }
             return 1

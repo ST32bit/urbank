@@ -216,6 +216,7 @@ class DefaultAppContainer(
             notificationRepository = notificationRepository,
             cloudSyncService = cloudSyncService,
             accountDao = accountDao,
+            userDao = database.userDao(),
         )
     }
 

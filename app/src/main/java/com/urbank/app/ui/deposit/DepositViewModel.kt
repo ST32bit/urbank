@@ -234,10 +234,6 @@ class DepositViewModel(
                 return@launch
             }
             if (state.selectedGateway == PaymentGateway.STRIPE) {
-                cardRepository?.checkOnlinePaymentAllowed(session.userId)?.onFailure { err ->
-                    _uiState.update { it.copy(errorMessage = err.message ?: "Thanh toán trực tuyến đang tắt") }
-                    return@launch
-                }
                 cardRepository?.checkInternationalPaymentAllowed(session.userId)?.onFailure { err ->
                     _uiState.update { it.copy(errorMessage = err.message ?: "Thanh toán quốc tế đang tắt") }
                     return@launch
@@ -304,12 +300,6 @@ class DepositViewModel(
                     return@launch
                 }
                 if (state.selectedGateway == PaymentGateway.STRIPE) {
-                    cardRepository?.checkOnlinePaymentAllowed(session.userId)?.onFailure { err ->
-                        _uiState.update {
-                            it.copy(isSubmitting = false, errorMessage = err.message ?: "Thanh toán trực tuyến đang tắt")
-                        }
-                        return@launch
-                    }
                     cardRepository?.checkInternationalPaymentAllowed(session.userId)?.onFailure { err ->
                         _uiState.update {
                             it.copy(isSubmitting = false, errorMessage = err.message ?: "Thanh toán quốc tế đang tắt")
