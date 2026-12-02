@@ -1,0 +1,230 @@
+package com.urbank.app.ui.history
+
+import com.urbank.app.data.local.entity.AccountEntity
+import com.urbank.app.data.local.entity.TransactionEntity
+import com.urbank.app.data.repository.AccountRepository
+import com.urbank.app.data.repository.TransactionRepository
+import com.urbank.app.domain.model.Account
+import com.urbank.app.domain.model.AccountType
+import com.urbank.app.domain.model.DomainError
+import com.urbank.app.domain.model.Role
+import com.urbank.app.domain.model.SessionState
+import com.urbank.app.domain.model.TransactionResult
+import com.urbank.app.domain.model.TransactionStatus
+import com.urbank.app.domain.model.TransactionType
+import com.urbank.app.domain.model.TransferRequest
+import com.urbank.app.domain.model.UserSession
+import com.urbank.app.domain.service.SessionManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class TransactionHistoryViewModelTest {
+
+    private val testDispatcher = StandardTestDispatcher()
+
+    private val session = UserSession(
+        userId = 1L,
+        username = "customer1",
+        role = Role.CUSTOMER,
+        fullName = "Nguyễn Văn Khách",
+    )
+
+    private val accounts = listOf(
+        Account(
+            id = 1L,
+            userId = 1L,
+            accountNumber = "100123456789",
+            accountType = AccountType.CHECKING,
+            balance = 5_000_000L,
+            status = "ACTIVE",
+        ),
+        Account(
+            id = 2L,
+            userId = 1L,
+            accountNumber = "200123456789",
+            accountType = AccountType.SAVING,
+            balance = 10_000_000L,
+            status = "ACTIVE",
+        ),
+    )
+
+    private val sampleTransactions = listOf(
+        TransactionEntity(
+            id = 101L,
+            fromAccountId = null,
+            toAccountId = 1L,
+            amount = 1_000_000L,
+            type = TransactionType.DEPOSIT,
+            status = TransactionStatus.SUCCESS,
+            note = "Nạp tiền",
+            timestamp = 1000L,
+        ),
+        TransactionEntity(
+            id = 102L,
+            fromAccountId = 1L,
+            toAccountId = null,
+            amount = 500_000L,
+            type = TransactionType.WITHDRAWAL,
+            status = TransactionStatus.SUCCESS,
+            note = "Rút tiền ATM",
+            timestamp = 2000L,
+        ),
+        TransactionEntity(
+            id = 103L,
+            fromAccountId = 1L,
+            toAccountId = 3L,
+            amount = 200_000L,
+            type = TransactionType.INTERNAL_TRANSFER,
+            status = TransactionStatus.SUCCESS,
+            note = "Chuyển tiền ăn trưa",
+            timestamp = 3000L,
+        ),
+        TransactionEntity(
+            id = 104L,
+            fromAccountId = 1L,
+            toAccountId = null,
+            amount = 150_000L,
+            type = TransactionType.BILL_PAYMENT,
+            status = TransactionStatus.SUCCESS,
+            note = "Tiền điện",
+            timestamp = 4000L,
+        ),
+    )
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(testDispatcher)
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    private class FakeSessionManager(private val session: UserSession?) : SessionManager {
+        private val state = MutableStateFlow<SessionState>(
+            session?.let { SessionState.Authenticated(it) } ?: SessionState.Unauthenticated,
+        )
+        override val sessionState: StateFlow<SessionState> = state.asStateFlow()
+        override val currentSession: UserSession? get() = session
+        override suspend fun login(username: String, password: CharSequence): Result<UserSession> =
+            Result.failure(DomainError.Unauthorized())
+        override fun startSession(session: UserSession) = Unit
+        override fun expireSession() = Unit
+        override fun logout() = Unit
+        override fun reset() = Unit
+    }
+
+    private class FakeAccountRepository(private val accountList: List<Account>) : AccountRepository {
+        override fun observeAccountsByUserId(userId: Long): Flow<List<Account>> = flowOf(accountList.filter { it.userId == userId })
+        override fun observeAllAccounts(): Flow<List<Account>> = flowOf(accountList)
+        override suspend fun getAccountById(id: Long): Account? = accountList.firstOrNull { it.id == id }
+        override suspend fun getAccountByNumber(accountNumber: String): Account? = accountList.firstOrNull { it.accountNumber == accountNumber }
+        override suspend fun getAccountsByUserIdSync(userId: Long): List<Account> = accountList.filter { it.userId == userId }
+        override suspend fun getAllAccountsSync(): List<Account> = accountList
+        override suspend fun createAccount(account: Account): Long = 1L
+        override suspend fun updateAccount(account: Account): Int = 1
+        override suspend fun count(): Int = accountList.size
+        override suspend fun getAccounts(): List<com.urbank.app.data.model.Account> = emptyList()
+        override suspend fun getAccount(id: String): com.urbank.app.data.model.Account =
+            com.urbank.app.data.model.Account("1", "test", "ACC", 0L, "VND")
+    }
+
+    private class FakeTransactionRepository(private val txs: List<TransactionEntity>) : TransactionRepository {
+        override suspend fun executeTransfer(request: TransferRequest): Result<TransactionResult> = Result.failure(DomainError.InvalidData())
+        override suspend fun executeDeposit(accountId: Long, amount: Long, note: String?, idempotencyKey: String?): Result<TransactionResult> = Result.failure(DomainError.InvalidData())
+        override suspend fun executeWithdrawal(accountId: Long, amount: Long, note: String?, idempotencyKey: String?): Result<TransactionResult> = Result.failure(DomainError.InvalidData())
+        override fun getTransactionsForAccount(accountId: Long): Flow<List<TransactionEntity>> =
+            flowOf(txs.filter { it.fromAccountId == accountId || it.toAccountId == accountId })
+        override suspend fun getTransactionsForAccountSync(accountId: Long): List<TransactionEntity> =
+            txs.filter { it.fromAccountId == accountId || it.toAccountId == accountId }
+        override fun getTransactionsForUser(userId: Long): Flow<List<TransactionEntity>> = flowOf(txs)
+        override suspend fun count(): Int = txs.size
+        override suspend fun getTransactionById(id: Long): TransactionEntity? = txs.firstOrNull { it.id == id }
+        override fun getAllTransactions(): Flow<List<TransactionEntity>> = flowOf(txs)
+        override suspend fun insertTransaction(transaction: TransactionEntity): Long = 1L
+    }
+
+    @Test
+    fun loadData_populatesAccountsAndTransactions() = runTest {
+        val viewModel = TransactionHistoryViewModel(
+            transactionRepository = FakeTransactionRepository(sampleTransactions),
+            accountRepository = FakeAccountRepository(accounts),
+            sessionManager = FakeSessionManager(session),
+        )
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertFalse(state.isLoading)
+        assertNull(state.errorMessage)
+        assertEquals(2, state.accounts.size)
+        assertEquals(4, state.allTransactions.size)
+        assertEquals(4, state.filteredTransactions.size)
+    }
+
+    @Test
+    fun filterByType_filtersTransactionsCorrectly() = runTest {
+        val viewModel = TransactionHistoryViewModel(
+            transactionRepository = FakeTransactionRepository(sampleTransactions),
+            accountRepository = FakeAccountRepository(accounts),
+            sessionManager = FakeSessionManager(session),
+        )
+        advanceUntilIdle()
+
+        viewModel.onFilterSelected(TransactionFilter.DEPOSITS)
+        assertEquals(1, viewModel.uiState.value.filteredTransactions.size)
+        assertEquals(TransactionType.DEPOSIT, viewModel.uiState.value.filteredTransactions.first().type)
+
+        viewModel.onFilterSelected(TransactionFilter.WITHDRAWALS)
+        assertEquals(1, viewModel.uiState.value.filteredTransactions.size)
+        assertEquals(TransactionType.WITHDRAWAL, viewModel.uiState.value.filteredTransactions.first().type)
+
+        viewModel.onFilterSelected(TransactionFilter.TRANSFERS)
+        assertEquals(1, viewModel.uiState.value.filteredTransactions.size)
+        assertEquals(TransactionType.INTERNAL_TRANSFER, viewModel.uiState.value.filteredTransactions.first().type)
+
+        viewModel.onFilterSelected(TransactionFilter.BILLS)
+        assertEquals(1, viewModel.uiState.value.filteredTransactions.size)
+        assertEquals(TransactionType.BILL_PAYMENT, viewModel.uiState.value.filteredTransactions.first().type)
+    }
+
+    @Test
+    fun onSearchQueryChanged_filtersTransactionsByKeywordOrAmount() = runTest {
+        val viewModel = TransactionHistoryViewModel(
+            transactionRepository = FakeTransactionRepository(sampleTransactions),
+            accountRepository = FakeAccountRepository(accounts),
+            sessionManager = FakeSessionManager(session),
+        )
+        advanceUntilIdle()
+
+        viewModel.onSearchQueryChanged("ăn trưa")
+        val state = viewModel.uiState.value
+        assertEquals(1, state.filteredTransactions.size)
+        assertEquals(103L, state.filteredTransactions.first().id)
+
+        viewModel.onSearchQueryChanged("500000")
+        assertEquals(1, viewModel.uiState.value.filteredTransactions.size)
+        assertEquals(102L, viewModel.uiState.value.filteredTransactions.first().id)
+
+        viewModel.onSearchQueryChanged("")
+        assertEquals(4, viewModel.uiState.value.filteredTransactions.size)
+    }
+}

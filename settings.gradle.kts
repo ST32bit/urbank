@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "m.ebanking"
+rootProject.name = "UrBank"
 include(":app")

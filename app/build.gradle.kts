@@ -9,11 +9,11 @@ if (file("google-services.json").exists()) {
 }
 
 android {
-    namespace = "com.mebanking.app"
+    namespace = "com.urbank.app"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.mebanking.app"
+        applicationId = "com.urbank.app"
         minSdk = 24
         targetSdk = 37
         versionCode = 1
