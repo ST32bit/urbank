@@ -141,7 +141,9 @@ class DefaultTransactionService(
 
             val txResult = repoResult.getOrThrow()
             if (isNewExecution) {
-                securityRepository?.recordDailySpend(session.userId, request.amount)
+                if (toAccount.userId != fromAccount.userId) {
+                    securityRepository?.recordDailySpend(session.userId, request.amount)
+                }
                 notificationRepository?.addNotification(
                     BankNotification(
                         userId = fromAccount.userId,

@@ -293,6 +293,7 @@ class HomeViewModel(
                     AccountType.MORTGAGE -> "3001"
                 }
                 val suffix = (10000000..99999999).random().toString()
+                val loanPrincipal = if (accountType == AccountType.MORTGAGE) initialDeposit.coerceAtLeast(100_000_000L) else 0L
                 val newAccount = Account(
                     userId = session.userId,
                     accountNumber = "$prefix$suffix",
@@ -305,8 +306,17 @@ class HomeViewModel(
                         AccountType.CHECKING -> 0.0
                     },
                     status = "PENDING_APPROVAL",
-                    loanAmount = if (accountType == AccountType.MORTGAGE) initialDeposit.coerceAtLeast(100_000_000L) else 0L,
-                    monthlyPayment = if (accountType == AccountType.MORTGAGE) (initialDeposit.coerceAtLeast(100_000_000L) / 120L) else 0L,
+                    loanAmount = loanPrincipal,
+                    monthlyPayment = if (accountType == AccountType.MORTGAGE) {
+                        com.urbank.app.domain.util.LoanCalculatorEngine.calculate(
+                            principalAmount = loanPrincipal,
+                            termMonths = 120,
+                            annualRatePercent = 8.5,
+                            method = com.urbank.app.domain.model.LoanInterestMethod.REDUCING_BALANCE,
+                        ).firstMonthPayment
+                    } else {
+                        0L
+                    },
                     payCycle = if (accountType == AccountType.MORTGAGE) "MONTHLY" else "NONE",
                     createdAt = System.currentTimeMillis(),
                 )

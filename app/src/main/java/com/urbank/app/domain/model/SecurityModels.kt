@@ -5,7 +5,7 @@ data class TransactionLimits(
     val perTransactionLimit: Long = 100_000_000L,
     val dailyTransferLimit: Long = 300_000_000L,
     val dailyBillLimit: Long = 50_000_000L,
-    val dailySpentToday: Long = 15_250_000L,
+    val dailySpentToday: Long = 0L,
 ) {
     val remainingDailyLimit: Long
         get() = maxOf(0L, dailyTransferLimit - dailySpentToday)

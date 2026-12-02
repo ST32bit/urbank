@@ -35,8 +35,8 @@ class DefaultSecurityRepositoryTest {
         assertEquals(100_000_000L, limits.perTransactionLimit)
         assertEquals(300_000_000L, limits.dailyTransferLimit)
         assertEquals(50_000_000L, limits.dailyBillLimit)
-        assertEquals(15_250_000L, limits.dailySpentToday)
-        assertEquals(300_000_000L - 15_250_000L, limits.remainingDailyLimit)
+        assertEquals(0L, limits.dailySpentToday)
+        assertEquals(300_000_000L, limits.remainingDailyLimit)
     }
 
     @Test

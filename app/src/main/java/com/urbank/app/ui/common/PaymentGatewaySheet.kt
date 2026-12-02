@@ -81,6 +81,7 @@ fun PaymentGatewaySheet(
     amount: Long,
     orderDescription: String,
     initialMode: SandboxGatewayMode = SandboxGatewayMode.VNPAY_QR,
+    orderType: String = "topup",
     onDismiss: () -> Unit,
     onGatewayConfirmed: (SandboxGatewayMode, String) -> Unit,
 ) {
@@ -241,13 +242,14 @@ fun PaymentGatewaySheet(
 
             if (selectedMode == SandboxGatewayMode.VNPAY_QR) {
                 val txnRef = remember(amount, orderDescription) {
-                    "YB${System.currentTimeMillis().toString().takeLast(8)}"
+                    "UB${System.currentTimeMillis().toString().takeLast(8)}"
                 }
-                val signedRequest = remember(amount, orderDescription, txnRef) {
+                val signedRequest = remember(amount, orderDescription, txnRef, orderType) {
                     VnPaySandboxSigner.buildSignedPaymentRequest(
                         amountVnd = amount,
                         orderInfo = orderDescription,
                         txnRef = txnRef,
+                        orderType = orderType,
                     )
                 }
                 val qrBitmap = remember(signedRequest.paymentUrl) {
@@ -478,6 +480,7 @@ object VnPaySandboxSigner {
         amountVnd: Long,
         orderInfo: String,
         txnRef: String,
+        orderType: String = "topup",
     ): VnPaySignedRequest {
         val formatter = java.text.SimpleDateFormat("yyyyMMddHHmmss", java.util.Locale.US).apply {
             timeZone = java.util.TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
@@ -490,8 +493,8 @@ object VnPaySandboxSigner {
             put("vnp_Amount", (amountVnd.coerceAtLeast(1000L) * 100L).toString())
             put("vnp_CurrCode", "VND")
             put("vnp_TxnRef", txnRef)
-            put("vnp_OrderInfo", orderInfo.ifBlank { "Nap tien UrBank $txnRef" })
-            put("vnp_OrderType", "topup")
+            put("vnp_OrderInfo", orderInfo.ifBlank { "Thanh toan UrBank $txnRef" })
+            put("vnp_OrderType", orderType.ifBlank { "topup" })
             put("vnp_Locale", "vn")
             put("vnp_ReturnUrl", "urbank://vnpay-return")
             put("vnp_IpAddr", "127.0.0.1")

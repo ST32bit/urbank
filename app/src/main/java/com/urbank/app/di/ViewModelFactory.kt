@@ -141,6 +141,7 @@ class ViewModelFactory(
                     securityRepository = container.securityRepository,
                     cardRepository = container.cardRepository,
                     otpService = container.otpService,
+                    transactionRepository = container.transactionRepository,
                 ) as T
             }
             modelClass.isAssignableFrom(WithdrawViewModel::class.java) -> {

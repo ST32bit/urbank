@@ -37,6 +37,8 @@ data class DepositUiState(
     val successMessage: String? = null,
     val otpErrorMessage: String? = null,
     val simulatedOtpCode: String = "",
+    val requiresBiometricFirst: Boolean = false,
+    val authReasonText: String? = null,
 ) {
     val selectedAccount: Account?
         get() = accounts.firstOrNull { it.id == selectedAccountId }
@@ -61,6 +63,7 @@ class DepositViewModel(
     private val securityRepository: SecurityRepository? = null,
     private val cardRepository: CardRepository? = null,
     private val otpService: com.urbank.app.domain.service.OtpService? = null,
+    private val transactionRepository: com.urbank.app.data.repository.TransactionRepository? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DepositUiState())
@@ -240,12 +243,23 @@ class DepositViewModel(
                     return@launch
                 }
             }
-            val challenge = otpService?.generateOtp(session.userId)?.getOrNull()
+            val challenge = com.urbank.app.ui.common.CoreBankingAuthSupport.evaluateAuthChallenge(
+                userId = session.userId,
+                amount = amount,
+                accounts = state.accounts,
+                otpService = otpService,
+                securityRepository = securityRepository,
+                transactionRepository = transactionRepository,
+                defaultReasonAbove10M = "Nạp tiền vượt ngưỡng 10.000.000 ₫ theo QĐ 2345/QĐ-NHNN. Vui lòng quét khuôn mặt và nhập Smart OTP.",
+            )
+            val otpCode = if (otpService != null) challenge.simulatedOtpCode else ""
             _uiState.update {
                 it.copy(
                     errorMessage = null,
                     otpErrorMessage = null,
-                    simulatedOtpCode = challenge?.code ?: "",
+                    simulatedOtpCode = otpCode,
+                    requiresBiometricFirst = challenge.requiresBiometricFirst,
+                    authReasonText = challenge.reasonText,
                 )
             }
             onProceed()

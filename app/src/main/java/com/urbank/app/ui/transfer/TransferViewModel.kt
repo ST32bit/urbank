@@ -699,37 +699,33 @@ class TransferViewModel(
                 return@launch
             }
             val amount = state.parsedAmount ?: return@launch
-            val biometricEnabled = securityRepository?.observeSettings(session.userId)
-                ?.firstOrNull()?.biometricTransactionEnabled ?: true
-            val isSingleHighValue = amount > DefaultTransactionAuthenticationPolicy.HIGH_VALUE_THRESHOLD
-            val todayTotal = computeTodayOutgoingTotal(session.userId, state.accounts)
-            val isDailyCumulativeHighValue =
-                (todayTotal + amount) > DefaultTransactionAuthenticationPolicy.DAILY_CUMULATIVE_THRESHOLD
+            val challenge = com.urbank.app.ui.common.CoreBankingAuthSupport.evaluateAuthChallenge(
+                userId = session.userId,
+                amount = amount,
+                accounts = state.accounts,
+                otpService = otpService,
+                securityRepository = securityRepository,
+                transactionRepository = transactionRepository,
+                defaultReasonAbove10M = "Giao dịch vượt ngưỡng 10.000.000 ₫ theo QĐ 2345/QĐ-NHNN. Vui lòng quét khuôn mặt và nhập Smart OTP để xác thực.",
+            )
 
-            if (biometricEnabled && (isSingleHighValue || isDailyCumulativeHighValue)) {
-                val reason = if (isSingleHighValue) {
-                    "Giao dịch vượt ngưỡng 10.000.000 ₫ theo QĐ 2345/QĐ-NHNN. Vui lòng quét khuôn mặt và nhập Smart OTP để xác thực."
-                } else {
-                    "Tổng giao dịch trong ngày vượt 20.000.000 ₫ theo QĐ 2345/QĐ-NHNN. Yêu cầu xác thực khuôn mặt và Smart OTP bổ sung."
-                }
-                val challenge = otpService?.generateOtp(session.userId)?.getOrNull()
+            if (challenge.requiresBiometricFirst) {
                 _uiState.update {
                     it.copy(
                         showFaceDialog = true,
-                        simulatedOtpCode = challenge?.code ?: "",
+                        simulatedOtpCode = challenge.simulatedOtpCode.takeIf { otpService != null }.orEmpty(),
                         faceErrorMessage = null,
                         otpErrorMessage = null,
-                        faceReasonMessage = reason,
+                        faceReasonMessage = challenge.reasonText,
                     )
                 }
             } else {
                 val otp = otpService
                 if (otp != null) {
-                    val challenge = otp.generateOtp(session.userId).getOrNull()
                     _uiState.update {
                         it.copy(
                             showOtpDialog = true,
-                            simulatedOtpCode = challenge?.code ?: "",
+                            simulatedOtpCode = challenge.simulatedOtpCode,
                             otpErrorMessage = null,
                         )
                     }
@@ -738,32 +734,6 @@ class TransferViewModel(
                 }
             }
         }
-    }
-
-    private suspend fun computeTodayOutgoingTotal(
-        userId: Long,
-        accounts: List<Account>,
-    ): Long {
-        val repo = transactionRepository ?: return 0L
-        val ownedIds = accounts.map { it.id }.toSet()
-        val cal = java.util.Calendar.getInstance().apply {
-            set(java.util.Calendar.HOUR_OF_DAY, 0)
-            set(java.util.Calendar.MINUTE, 0)
-            set(java.util.Calendar.SECOND, 0)
-            set(java.util.Calendar.MILLISECOND, 0)
-        }
-        val startOfDay = cal.timeInMillis
-        val list = repo.getTransactionsForUser(userId).firstOrNull().orEmpty()
-        return list.filter { tx ->
-            tx.timestamp >= startOfDay &&
-                tx.status == TransactionStatus.SUCCESS &&
-                (
-                    tx.type == TransactionType.INTERBANK_TRANSFER ||
-                        tx.type == TransactionType.BILL_PAYMENT ||
-                        tx.type == TransactionType.WITHDRAWAL ||
-                        (tx.type == TransactionType.INTERNAL_TRANSFER && tx.fromAccountId in ownedIds && tx.toAccountId !in ownedIds)
-                    )
-        }.sumOf { it.amount }
     }
 
     fun onVerifyOtp(code: String) {
@@ -944,6 +914,10 @@ class TransferViewModel(
                 result
                     .onSuccess { tx ->
                         idempotencyKey = null
+                        val isSameUserInternal = isInternalBank && state.accounts.any { it.accountNumber == toNumber }
+                        if (!isSameUserInternal) {
+                            com.urbank.app.domain.service.SecurityGatekeeper.recordCompletedTransaction(amount)
+                        }
                         val txLabel = when {
                             state.isMerchantQrPayment -> "Thanh toán QR cửa hàng"
                             !isInternalBank -> "Chuyển tiền Napas 24/7"

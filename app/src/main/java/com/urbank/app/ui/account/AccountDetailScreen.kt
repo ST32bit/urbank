@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
+import kotlin.math.roundToLong
 import kotlinx.coroutines.flow.firstOrNull
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -305,6 +306,7 @@ fun AccountDetailContent(
                                 details = details,
                                 accountNumber = uiState.account.accountNumber,
                                 holderName = uiState.accountHolderName,
+                                interestRate = uiState.account.interestRate.takeIf { it > 0.0 } ?: 8.5,
                                 isDark = isDark,
                                 paymentRequestKey = mortgagePaymentRequestKey,
                             )
@@ -324,6 +326,7 @@ fun AccountDetailContent(
         uiState.mortgageDetails?.let { details ->
             MortgageScheduleDialog(
                 details = details,
+                interestRate = uiState.account?.interestRate?.takeIf { it > 0.0 } ?: 8.5,
                 isDark = isDark,
                 onDismiss = { showMortgageSchedule = false },
             )
@@ -836,7 +839,9 @@ private fun SavingCard(
     formulaNotice: String?,
     isDark: Boolean,
 ) {
-    val monthlyProfit = profit ?: ((account.balance * account.interestRate / 100.0) / 12.0).toLong()
+    val monthlyProfit = profit ?: ((account.balance * account.interestRate / 100.0) / 12.0).roundToLong()
+    val annualProfit = (account.balance * (account.interestRate / 100.0)).roundToLong()
+    val maturityTotal = account.balance + annualProfit
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
@@ -865,10 +870,12 @@ private fun SavingCard(
             Spacer(Modifier.height(12.dp))
             DetailRow("Lãi suất hiện hành", "${account.interestRate}%/năm", isDark)
             DetailRow("Lãi sinh lời mỗi tháng", CurrencyFormatter.formatVnd(monthlyProfit), isDark)
+            DetailRow("Lãi dự kiến cuối kỳ (12 tháng)", CurrencyFormatter.formatVnd(annualProfit), isDark)
+            DetailRow("Tổng gốc + lãi cuối kỳ", CurrencyFormatter.formatVnd(maturityTotal), isDark)
             DetailRow("Kỳ hạn", "12 tháng (Tự động tái tục)", isDark)
             if (!formulaNotice.isNullOrBlank() && profit == null) {
                 Text(
-                    text = "Ước tính theo công thức: Số dư × ${account.interestRate}% / 12",
+                    text = "Công thức: Lãi tháng = Số dư × ${account.interestRate}% / 12 • Lãi 12T = Số dư × ${account.interestRate}%",
                     style = MaterialTheme.typography.labelSmall,
                     color = if (isDark) TextSecondaryDark else LightSub,
                 )
@@ -882,6 +889,7 @@ private fun MortgageCard(
     details: MortgageAccountDetails,
     accountNumber: String,
     holderName: String,
+    interestRate: Double = 8.5,
     isDark: Boolean,
     paymentRequestKey: Int = 0,
 ) {
@@ -891,7 +899,17 @@ private fun MortgageCard(
     var requiresMortgageBio by remember { mutableStateOf(false) }
     var mortgageReasonText by remember { mutableStateOf<String?>(null) }
 
-    val periodAmount = if (isBiweekly) details.monthlyPayment / 2L else details.monthlyPayment
+    val baseMonthlyPayment = details.monthlyPayment.takeIf { it > 0L }
+        ?: com.urbank.app.domain.util.LoanCalculatorEngine.calculate(
+            principalAmount = details.remainingBalance,
+            termMonths = 120,
+            annualRatePercent = interestRate,
+            method = com.urbank.app.domain.model.LoanInterestMethod.REDUCING_BALANCE,
+        ).firstMonthPayment
+    val periodAmount = if (isBiweekly) baseMonthlyPayment / 2L else baseMonthlyPayment
+    val monthlyInterest = (details.remainingBalance * (interestRate / 100.0) / 12.0).roundToLong()
+    val periodInterest = if (isBiweekly) (monthlyInterest / 2L) else monthlyInterest
+    val periodPrincipal = (periodAmount - periodInterest).coerceAtLeast(0L)
     val nextDueDate = if (isBiweekly) "15/12/2026 (2 tuần tới)" else "29/12/2026 (Kỳ tháng 12)"
 
     Card(
@@ -961,6 +979,9 @@ private fun MortgageCard(
             Spacer(Modifier.height(12.dp))
             DetailRow("Tổng hạn mức vay", CurrencyFormatter.formatVnd(details.loanAmount), isDark)
             DetailRow("Dư nợ thực tế còn lại", CurrencyFormatter.formatVnd(details.remainingBalance), isDark)
+            DetailRow("Lãi suất vay", "${interestRate}%/năm (Dư nợ giảm dần)", isDark)
+            DetailRow("Tiền gốc dự kiến kỳ này", CurrencyFormatter.formatVnd(periodPrincipal), isDark)
+            DetailRow("Tiền lãi kỳ này", CurrencyFormatter.formatVnd(periodInterest), isDark)
             DetailRow("Cần thanh toán kỳ này", CurrencyFormatter.formatVnd(periodAmount), isDark)
             DetailRow("Ngày đến hạn tiếp theo", nextDueDate, isDark)
             payingSourceChecking?.let { src ->
@@ -1191,19 +1212,28 @@ private fun MortgageCard(
 @Composable
 private fun MortgageScheduleDialog(
     details: MortgageAccountDetails,
+    interestRate: Double = 8.5,
     isDark: Boolean,
     onDismiss: () -> Unit,
 ) {
     val dateFormat = remember { SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()) }
-    val schedule = remember(details.accountId, details.monthlyPayment) {
+    val calcResult = remember(details.accountId, details.remainingBalance, interestRate) {
+        com.urbank.app.domain.util.LoanCalculatorEngine.calculate(
+            principalAmount = details.remainingBalance.coerceAtLeast(0L),
+            termMonths = 120,
+            annualRatePercent = interestRate,
+            method = com.urbank.app.domain.model.LoanInterestMethod.REDUCING_BALANCE,
+        )
+    }
+    val schedule = remember(details.accountId, details.remainingBalance, details.monthlyPayment, interestRate) {
         val calendar = Calendar.getInstance().apply {
             add(Calendar.MONTH, 1)
             set(Calendar.DAY_OF_MONTH, 29)
         }
-        (1..12).map { installment ->
+        calcResult.schedule.take(12).map { row ->
             val date = dateFormat.format(calendar.time)
             calendar.add(Calendar.MONTH, 1)
-            installment to date
+            row to date
         }
     }
     AlertDialog(
@@ -1219,14 +1249,14 @@ private fun MortgageScheduleDialog(
         text = {
             Column {
                 Text(
-                    text = "Kỳ hạn hàng tháng • ${CurrencyFormatter.formatVnd(details.monthlyPayment)}/kỳ",
+                    text = "Dư nợ giảm dần ${interestRate}%/năm • Kỳ đầu: ${CurrencyFormatter.formatVnd(calcResult.firstMonthPayment)}/tháng",
                     fontSize = 12.sp,
                     color = if (isDark) TextSecondaryDark else LightSub,
                 )
                 Spacer(Modifier.height(10.dp))
                 LazyColumn(modifier = Modifier.heightIn(max = 320.dp)) {
                     items(schedule.size) { index ->
-                        val (installment, date) = schedule[index]
+                        val (row, date) = schedule[index]
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1234,13 +1264,20 @@ private fun MortgageScheduleDialog(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            Column {
+                                Text(
+                                    text = "Kỳ ${row.month} • $date",
+                                    fontSize = 12.sp,
+                                    color = if (isDark) TextPrimaryDark else LightInk,
+                                )
+                                Text(
+                                    text = "Gốc ${CurrencyFormatter.formatVnd(row.principalPayment)} + Lãi ${CurrencyFormatter.formatVnd(row.interestPayment)}",
+                                    fontSize = 10.5.sp,
+                                    color = if (isDark) TextSecondaryDark else LightSub,
+                                )
+                            }
                             Text(
-                                text = "Kỳ $installment • $date",
-                                fontSize = 12.sp,
-                                color = if (isDark) TextPrimaryDark else LightInk,
-                            )
-                            Text(
-                                text = CurrencyFormatter.formatVnd(details.monthlyPayment),
+                                text = CurrencyFormatter.formatVnd(row.totalPayment),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (isDark) CosmicAmberGold else LightRoyalBlue,

@@ -91,7 +91,7 @@ object CoreBankingAuthSupport {
     suspend fun resendOtp(userId: Long, otpService: OtpService?): String? =
         otpService?.generateOtp(userId)?.getOrNull()?.code
 
-    private suspend fun computeTodayOutgoingTotal(
+    suspend fun computeTodayOutgoingTotal(
         userId: Long,
         accounts: List<Account>,
         transactionRepository: TransactionRepository?,

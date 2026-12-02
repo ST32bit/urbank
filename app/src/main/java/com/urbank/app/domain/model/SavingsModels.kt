@@ -1,6 +1,7 @@
 package com.urbank.app.domain.model
 
 import java.util.UUID
+import kotlin.math.roundToLong
 
 enum class RolloverOption(val title: String) {
     PRINCIPAL_AND_INTEREST("Tự động quay vòng cả gốc và lãi"),
@@ -34,7 +35,7 @@ data class SavingsGoal(
         get() = (targetAmount - currentAmount).coerceAtLeast(0L)
 
     val estimatedMonthlyInterest: Long
-        get() = (currentAmount * (interestRate / 100.0) / 12.0).toLong()
+        get() = (currentAmount * (interestRate / 100.0) / 12.0).roundToLong()
 }
 
 data class TermDeposit(
@@ -51,5 +52,5 @@ data class TermDeposit(
     val status: TermDepositStatus = TermDepositStatus.ACTIVE,
 ) {
     val projectedInterestAtMaturity: Long
-        get() = (principalAmount * (interestRate / 100.0) * (termMonths / 12.0)).toLong()
+        get() = (principalAmount * (interestRate / 100.0) * (termMonths / 12.0)).roundToLong()
 }

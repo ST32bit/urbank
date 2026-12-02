@@ -628,10 +628,11 @@ fun DepositContent(
         com.urbank.app.ui.common.TransactionAuthSheet(
             transactionTitle = "Nạp tiền (${uiState.selectedGateway.displayName})",
             amount = amount,
-            requiresBiometricFirst = amount > 10_000_000L,
+            requiresBiometricFirst = uiState.requiresBiometricFirst || amount > 10_000_000L,
             simulatedOtpCode = uiState.simulatedOtpCode,
             isVerifying = uiState.isSubmitting,
             errorMessage = uiState.otpErrorMessage,
+            reasonText = uiState.authReasonText,
             onResendOtp = { onResendDepositOtp?.invoke() },
             onVerifyPinOrOtp = verifyHandler,
             onVerifyBiometricAndPin = verifyHandler,

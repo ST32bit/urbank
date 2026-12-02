@@ -216,7 +216,7 @@ class AccountServiceTest {
 
     @Test
     fun modifySavingInterestRate_rateExceedingMaxRejected() = runTest {
-        val result = accountService.modifySavingInterestRate(2L, 16.0, officerSession)
+        val result = accountService.modifySavingInterestRate(2L, 21.0, officerSession)
         assertTrue(result.isFailure)
         assertTrue(result.exceptionOrNull() is DomainError.InvalidData)
     }

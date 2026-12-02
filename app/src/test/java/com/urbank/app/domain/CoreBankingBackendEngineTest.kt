@@ -305,4 +305,33 @@ class CoreBankingBackendEngineTest {
         assertEquals(493_800_000L, database.accountDao().getById(mortgageId)?.balance)
         assertEquals(1, database.notificationDao().observeByUserId(uid).first().size)
     }
+
+    @Test
+    fun testMortgageCreationIncludesInterestEmi_andSavingRateAllowsUpTo20Percent() = runTest {
+        val uid = database.userDao().insert(
+            UserEntity(
+                username = "customer_emi",
+                passwordHash = "hash",
+                fullName = "Tran Van Loan",
+                email = "loan@urbank.vn",
+                phone = "0901234999",
+                role = Role.CUSTOMER,
+                kycVerified = true,
+            ),
+        )
+        val createdMortgage = operations.createCustomerAccount(
+            officerSession = officerSession,
+            customerUserId = uid,
+            accountType = AccountType.MORTGAGE,
+            initialBalance = 1_200_000_000L,
+            interestRate = 8.5,
+        ).getOrThrow()
+
+        // Must be amortized with 8.5%/year (> flat zero-interest 1.2B / 120 = 10M)
+        assertTrue((createdMortgage.monthlyPayment ?: 0L) > 14_000_000L)
+
+        // Saving global interest rate cap is 20.0%
+        assertTrue(operations.updateGlobalSavingInterestRate(officerSession, 20.0).isSuccess)
+        assertTrue(operations.updateGlobalSavingInterestRate(officerSession, 20.5).isFailure)
+    }
 }

@@ -86,8 +86,13 @@ class CoreBankingOperations(
     ): MortgageScheduleSummary {
         val principal = (account.loanAmount ?: account.balance).coerceAtLeast(0L)
         val rate = if (account.interestRate.isFinite()) account.interestRate.coerceAtLeast(0.0) else 0.0
-        val computedMonthly = account.monthlyPayment?.toDouble()
-            ?: ((principal.toDouble() / remainingMonths.coerceAtLeast(1)) + (principal * (rate / 100.0) / 12.0))
+        val computedMonthly = account.monthlyPayment?.takeIf { it > 0L }?.toDouble()
+            ?: com.urbank.app.domain.util.LoanCalculatorEngine.calculate(
+                principalAmount = principal,
+                termMonths = remainingMonths.coerceAtLeast(1),
+                annualRatePercent = rate,
+                method = com.urbank.app.domain.model.LoanInterestMethod.REDUCING_BALANCE,
+            ).firstMonthPayment.toDouble()
         return MortgageScheduleSummary(
             principalBalance = principal,
             loanInterestRate = rate,
@@ -119,16 +124,27 @@ class CoreBankingOperations(
         }
         val suffix = ((System.nanoTime() % 90_000_000L) + 10_000_000L).toString()
         val accountNumber = "$prefix$suffix"
+        val safePrincipal = initialBalance.coerceAtLeast(0L)
+        val computedMortgageMonthly = if (accountType == AccountType.MORTGAGE) {
+            com.urbank.app.domain.util.LoanCalculatorEngine.calculate(
+                principalAmount = safePrincipal,
+                termMonths = 120,
+                annualRatePercent = interestRate,
+                method = com.urbank.app.domain.model.LoanInterestMethod.REDUCING_BALANCE,
+            ).firstMonthPayment.coerceAtLeast(if (safePrincipal > 0L) 1L else 0L)
+        } else {
+            null
+        }
         val entity = AccountEntity(
             userId = customerUserId,
             accountNumber = accountNumber,
             accountType = accountType,
-            balance = initialBalance.coerceAtLeast(0L),
+            balance = safePrincipal,
             currency = "VND",
             interestRate = interestRate,
             status = "ACTIVE",
-            loanAmount = if (accountType == AccountType.MORTGAGE) initialBalance.coerceAtLeast(0L) else null,
-            monthlyPayment = if (accountType == AccountType.MORTGAGE) (initialBalance.coerceAtLeast(0L) / 120L).coerceAtLeast(1L) else null,
+            loanAmount = if (accountType == AccountType.MORTGAGE) safePrincipal else null,
+            monthlyPayment = computedMortgageMonthly,
             payCycle = if (accountType == AccountType.MORTGAGE) "MONTHLY" else null,
         )
         val id = accountDao.insert(entity)
@@ -142,8 +158,8 @@ class CoreBankingOperations(
         if (officerSession.role != Role.OFFICER) {
             return Result.failure(DomainError.Forbidden("Chỉ cán bộ ngân hàng (OFFICER) mới được cập nhật lãi suất tiết kiệm"))
         }
-        if (!newRate.isFinite() || newRate < 0.0 || newRate > 15.0) {
-            return Result.failure(DomainError.InvalidData("Lãi suất tiết kiệm phải nằm trong khoảng 0% - 15%"))
+        if (!newRate.isFinite() || newRate < 0.0 || newRate > 20.0) {
+            return Result.failure(DomainError.InvalidData("Lãi suất tiết kiệm phải nằm trong khoảng 0% - 20%"))
         }
         globalSavingInterestRate = newRate
         database.withTransaction {

@@ -27,6 +27,17 @@ object SecurityGatekeeper {
     private val _dailyCumulativeTransferAmount = MutableStateFlow(0L)
     val dailyCumulativeTransferAmount: StateFlow<Long> = _dailyCumulativeTransferAmount.asStateFlow()
 
+    @Volatile
+    private var lastTrackedDayKey: String = TransactionValidator.currentDayKey()
+
+    private fun ensureCurrentCalendarDay() {
+        val today = TransactionValidator.currentDayKey()
+        if (lastTrackedDayKey != today) {
+            lastTrackedDayKey = today
+            _dailyCumulativeTransferAmount.value = 0L
+        }
+    }
+
     private val _isEkycVerified = MutableStateFlow(true)
     val isEkycVerified: StateFlow<Boolean> = _isEkycVerified.asStateFlow()
 
@@ -34,12 +45,14 @@ object SecurityGatekeeper {
     val ekycVerifiedAt: StateFlow<String?> = _ekycVerifiedAt.asStateFlow()
 
     fun syncDailyCumulativeFromHistory(todayHistoryTotal: Long) {
+        ensureCurrentCalendarDay()
         if (todayHistoryTotal > _dailyCumulativeTransferAmount.value) {
             _dailyCumulativeTransferAmount.value = todayHistoryTotal
         }
     }
 
     fun recordCompletedTransaction(amount: Long) {
+        ensureCurrentCalendarDay()
         if (amount > 0L) {
             _dailyCumulativeTransferAmount.value = _dailyCumulativeTransferAmount.value + amount
         }
@@ -50,6 +63,7 @@ object SecurityGatekeeper {
         biometricEnabled: Boolean,
         externalTodayTotal: Long = 0L,
     ): SecurityGateRequirement {
+        ensureCurrentCalendarDay()
         val effectiveDailyTotal = maxOf(_dailyCumulativeTransferAmount.value, externalTodayTotal)
         val isSingleHigh = amount > SINGLE_TX_THRESHOLD
         val isDailyHigh = (effectiveDailyTotal + amount) > DAILY_CUMULATIVE_THRESHOLD

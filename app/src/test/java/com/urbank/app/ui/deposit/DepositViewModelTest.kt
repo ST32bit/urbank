@@ -265,4 +265,41 @@ class DepositViewModelTest {
         assertTrue(verified)
         assertFalse(securityRepo.isSmartOtpLocked(1L))
     }
+
+    @Test
+    fun depositAuth_requiresBiometric_whenDailyCumulativeExceeds20M_andVnPaySignsBillRequest() = runTest {
+        com.urbank.app.domain.service.SecurityGatekeeper.resetForSession()
+        com.urbank.app.domain.service.SecurityGatekeeper.recordCompletedTransaction(15_000_000L)
+        try {
+            val viewModel = DepositViewModel(
+                transactionService = FakeTransactionService(),
+                accountRepository = FakeAccountRepository(accounts),
+                sessionManager = FakeSessionManager(session),
+                securityRepository = com.urbank.app.data.repository.DefaultSecurityRepository(
+                    com.urbank.app.data.repository.DefaultNotificationRepository(),
+                ),
+            )
+            advanceUntilIdle()
+
+            viewModel.onAmountChanged("6000000")
+            var proceeded = false
+            viewModel.validateAndStartDeposit { proceeded = true }
+            advanceUntilIdle()
+
+            assertTrue(proceeded)
+            assertTrue(viewModel.uiState.value.requiresBiometricFirst)
+
+            val signed = com.urbank.app.ui.common.VnPaySandboxSigner.buildSignedPaymentRequest(
+                amountVnd = 250_000L,
+                orderInfo = "Thanh toan EVN",
+                txnRef = "UB12345678",
+                orderType = "billpayment",
+            )
+            assertTrue(signed.paymentUrl.contains("vnp_TmnCode=URBANK21"))
+            assertTrue(signed.paymentUrl.contains("vnp_OrderType=billpayment"))
+            assertEquals(128, signed.secureHash.length)
+        } finally {
+            com.urbank.app.domain.service.SecurityGatekeeper.resetForSession()
+        }
+    }
 }

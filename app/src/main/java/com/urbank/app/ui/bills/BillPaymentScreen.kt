@@ -206,6 +206,9 @@ fun BillPaymentScreen(
         onDismissFace = viewModel::dismissFaceDialog,
         onSaveReceiptTemplate = viewModel::saveTemplateFromReceipt,
         onDismissReceipt = viewModel::dismissReceipt,
+        onPaymentMethodSelected = viewModel::onPaymentMethodSelected,
+        onVnPaySandboxConfirmed = viewModel::onVnPaySandboxConfirmed,
+        onDismissVnPaySandbox = viewModel::dismissVnPaySandboxSheet,
         onGoHome = onGoHome,
         snackbarHostState = snackbarHostState,
         modifier = modifier,
@@ -239,6 +242,9 @@ fun BillPaymentContent(
     onDismissFace: () -> Unit = {},
     onSaveReceiptTemplate: () -> Unit = {},
     onDismissReceipt: () -> Unit,
+    onPaymentMethodSelected: (BillPaymentMethod) -> Unit = {},
+    onVnPaySandboxConfirmed: (String) -> Unit = {},
+    onDismissVnPaySandbox: () -> Unit = {},
     onGoHome: () -> Unit = onBack,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     modifier: Modifier = Modifier,
@@ -432,9 +438,13 @@ fun BillPaymentContent(
                         ctaText = when (uiState.selectedTab) {
                             BillHubTab.UTILITIES -> {
                                 val amountText = uiState.selectedBill?.let { CurrencyFormatter.formatVnd(it.amount) }
-                                if (amountText.isNullOrBlank()) "Thanh toán hóa đơn" else "Thanh toán • $amountText"
+                                val prefix = if (uiState.paymentMethod == BillPaymentMethod.VNPAY_SANDBOX) "Thanh toán VNPay" else "Thanh toán"
+                                if (amountText.isNullOrBlank()) "Thanh toán hóa đơn" else "$prefix • $amountText"
                             }
-                            BillHubTab.TOPUP -> "Nạp ngay • ${CurrencyFormatter.formatVnd(uiState.topupFinalAmount)}"
+                            BillHubTab.TOPUP -> {
+                                val prefix = if (uiState.paymentMethod == BillPaymentMethod.VNPAY_SANDBOX) "Nạp qua VNPay" else "Nạp ngay"
+                                "$prefix • ${CurrencyFormatter.formatVnd(uiState.topupFinalAmount)}"
+                            }
                             BillHubTab.HISTORY -> ""
                         },
                         ctaEnabled = when (uiState.selectedTab) {
@@ -450,6 +460,8 @@ fun BillPaymentContent(
                                 BillHubTab.HISTORY -> Unit
                             }
                         },
+                        paymentMethod = uiState.paymentMethod,
+                        onPaymentMethodSelected = onPaymentMethodSelected,
                         isDark = isDark,
                     )
                 }
@@ -607,6 +619,25 @@ fun BillPaymentContent(
                 }
             }
         }
+    }
+
+    if (uiState.showVnPaySandboxSheet) {
+        val pendingAmount = uiState.facePendingAmount.takeIf { it > 0L }
+            ?: if (uiState.selectedTab == BillHubTab.TOPUP) uiState.topupFinalAmount else (uiState.selectedBill?.amount ?: 0L)
+        val orderDesc = if (uiState.selectedTab == BillHubTab.TOPUP) {
+            "Nap DT ${uiState.selectedTelco.shortName} ${uiState.phoneNumber}"
+        } else {
+            val bill = uiState.selectedBill
+            "Thanh toan ${bill?.provider ?: "Hoa don UrBank"}"
+        }
+        com.urbank.app.ui.common.PaymentGatewaySheet(
+            amount = pendingAmount,
+            orderDescription = orderDesc,
+            initialMode = com.urbank.app.ui.common.SandboxGatewayMode.VNPAY_QR,
+            orderType = "billpayment",
+            onDismiss = onDismissVnPaySandbox,
+            onGatewayConfirmed = { _, ref -> onVnPaySandboxConfirmed(ref) },
+        )
     }
 
     if (uiState.showOtpDialog || uiState.showFaceDialog) {

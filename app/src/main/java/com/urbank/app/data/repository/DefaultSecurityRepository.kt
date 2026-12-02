@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 class DefaultSecurityRepository(
     private val notificationRepository: NotificationRepository,
@@ -35,6 +36,7 @@ class DefaultSecurityRepository(
 
     private val otpFailedAttemptsMap = MutableStateFlow<Map<Long, Int>>(emptyMap())
     private val otpLockedUsers = MutableStateFlow<Set<Long>>(emptySet())
+    private val spentDayKeyByUser = ConcurrentHashMap<Long, String>()
 
     private val limitsMap = MutableStateFlow<Map<Long, TransactionLimits>>(
         mapOf(
@@ -43,7 +45,7 @@ class DefaultSecurityRepository(
                 perTransactionLimit = 100_000_000L,
                 dailyTransferLimit = 300_000_000L,
                 dailyBillLimit = 50_000_000L,
-                dailySpentToday = 15_250_000L,
+                dailySpentToday = 0L,
             )
         )
     )
@@ -212,16 +214,21 @@ class DefaultSecurityRepository(
 
     override suspend fun recordDailySpend(userId: Long, amount: Long) {
         if (amount <= 0L) return
+        val todayKey = com.urbank.app.domain.service.TransactionValidator.currentDayKey()
+        val prevKey = spentDayKeyByUser.put(userId, todayKey)
+        val isNewCalendarDay = prevKey != null && prevKey != todayKey
         if (securityDao != null) {
             val current = getOrBuildProfileEntity(userId)
-            val updated = current.copy(dailySpentToday = current.dailySpentToday + amount)
+            val baseSpent = if (isNewCalendarDay) 0L else current.dailySpentToday
+            val updated = current.copy(dailySpentToday = baseSpent + amount)
             securityDao.upsertProfile(updated)
             cloudSyncService?.pushSecurityProfileAsync(updated)
             checkMonthlyBudgetOverrunAndNotify(userId, updated.monthlyBudgetVnd)
             return
         }
         val current = limitsMap.value[userId] ?: TransactionLimits(userId = userId)
-        limitsMap.update { it + (userId to current.copy(dailySpentToday = current.dailySpentToday + amount)) }
+        val baseSpent = if (isNewCalendarDay) 0L else current.dailySpentToday
+        limitsMap.update { it + (userId to current.copy(dailySpentToday = baseSpent + amount)) }
     }
 
     private suspend fun checkMonthlyBudgetOverrunAndNotify(userId: Long, budgetVnd: Long) {
@@ -273,12 +280,51 @@ class DefaultSecurityRepository(
                 DomainError.InvalidData("Số tiền vượt quá hạn mức mỗi giao dịch (${com.urbank.app.domain.util.CurrencyFormatter.formatVnd(limits.perTransactionLimit)})"),
             )
         }
-        if (limits.dailySpentToday + amount > limits.dailyTransferLimit) {
+        val todayKey = com.urbank.app.domain.service.TransactionValidator.currentDayKey()
+        val prevKey = spentDayKeyByUser[userId]
+        val baseSpentToday = if (prevKey != null && prevKey != todayKey) 0L else limits.dailySpentToday
+        val dbSpentToday = computeTodayDbOutgoing(userId)
+        val effectiveSpentToday = if (transactionDao != null && accountDao != null) {
+            dbSpentToday
+        } else {
+            maxOf(baseSpentToday, dbSpentToday)
+        }
+        if (effectiveSpentToday + amount > limits.dailyTransferLimit) {
             return Result.failure(
                 DomainError.InvalidData("Giao dịch vượt quá hạn mức chuyển tiền còn lại trong ngày"),
             )
         }
         return Result.success(Unit)
+    }
+
+    private suspend fun computeTodayDbOutgoing(userId: Long): Long {
+        val txDao = transactionDao ?: return 0L
+        val accDao = accountDao ?: return 0L
+        val cal = java.util.Calendar.getInstance().apply {
+            set(java.util.Calendar.HOUR_OF_DAY, 0)
+            set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }
+        val startOfDay = cal.timeInMillis
+        val ownedIds = runCatching { accDao.getAccountsByUserIdSync(userId).map { it.id }.toSet() }
+            .getOrDefault(emptySet())
+        val txs = runCatching { txDao.getTransactionsForUserSync(userId, 500) }
+            .getOrDefault(emptyList())
+        return txs.filter { tx ->
+            tx.timestamp >= startOfDay &&
+                tx.status == com.urbank.app.domain.model.TransactionStatus.SUCCESS &&
+                (
+                    tx.type == com.urbank.app.domain.model.TransactionType.INTERBANK_TRANSFER ||
+                        tx.type == com.urbank.app.domain.model.TransactionType.BILL_PAYMENT ||
+                        tx.type == com.urbank.app.domain.model.TransactionType.WITHDRAWAL ||
+                        (
+                            tx.type == com.urbank.app.domain.model.TransactionType.INTERNAL_TRANSFER &&
+                                tx.fromAccountId in ownedIds &&
+                                tx.toAccountId !in ownedIds
+                            )
+                    )
+        }.sumOf { it.amount }
     }
 
     override suspend fun isSmartOtpLocked(userId: Long): Boolean =

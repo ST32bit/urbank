@@ -482,6 +482,7 @@ class WithdrawViewModel(
                 result
                     .onSuccess { tx ->
                         idempotencyKey = null
+                        com.urbank.app.domain.service.SecurityGatekeeper.recordCompletedTransaction(amount)
                         val receipt = TransactionReceipt(
                             transactionId = tx.transactionId,
                             amount = amount,

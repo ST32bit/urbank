@@ -135,8 +135,8 @@ class DefaultAccountService(
         if (!newRate.isFinite() || newRate < 0.0) {
             return Result.failure(DomainError.InvalidData("Lãi suất phải là số dương"))
         }
-        if (newRate > 15.0) {
-            return Result.failure(DomainError.InvalidData("Lãi suất tiết kiệm vượt quá trần cho phép (tối đa 15.0%)"))
+        if (newRate > 20.0) {
+            return Result.failure(DomainError.InvalidData("Lãi suất tiết kiệm vượt quá trần cho phép (tối đa 20.0%)"))
         }
 
         val account = accountRepository.getAccountById(accountId)

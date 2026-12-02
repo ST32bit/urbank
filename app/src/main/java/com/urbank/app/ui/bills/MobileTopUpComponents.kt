@@ -27,6 +27,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Contacts
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -629,6 +630,8 @@ fun StickyPaymentFooter(
     ctaEnabled: Boolean,
     isSubmitting: Boolean,
     onCtaClick: () -> Unit,
+    paymentMethod: BillPaymentMethod = BillPaymentMethod.URBANK_ACCOUNT,
+    onPaymentMethodSelected: (BillPaymentMethod) -> Unit = {},
     isDark: Boolean = rememberIsDarkTheme(),
     modifier: Modifier = Modifier,
 ) {
@@ -652,6 +655,68 @@ fun StickyPaymentFooter(
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    BillPaymentMethod.entries.forEach { method ->
+                        val isSelected = paymentMethod == method
+                        Surface(
+                            onClick = { onPaymentMethodSelected(method) },
+                            shape = RoundedCornerShape(10.dp),
+                            color = when {
+                                isDark && isSelected -> Color(0xFF1E3A8A).copy(alpha = 0.55f)
+                                isDark -> CosmicCardSurface
+                                isSelected -> Color(0xFFEFF6FF)
+                                else -> Color(0xFFF8FAFC)
+                            },
+                            border = BorderStroke(
+                                width = if (isSelected) 1.3.dp else 0.8.dp,
+                                color = when {
+                                    isDark && isSelected -> ChampagneRose
+                                    isDark -> CosmicBorderSubtle
+                                    isSelected -> TopUpMidnightNavy
+                                    else -> TopUpCardBorder
+                                },
+                            ),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = if (method == BillPaymentMethod.VNPAY_SANDBOX) {
+                                        Icons.Rounded.QrCode2
+                                    } else {
+                                        Icons.Rounded.AccountBalanceWallet
+                                    },
+                                    contentDescription = null,
+                                    tint = if (isSelected) {
+                                        if (isDark) ChampagneRose else TopUpMidnightNavy
+                                    } else {
+                                        if (isDark) TextSecondaryDark else TopUpMutedSlate
+                                    },
+                                    modifier = Modifier.size(15.dp),
+                                )
+                                Spacer(Modifier.width(5.dp))
+                                Text(
+                                    text = method.label,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSelected) {
+                                        if (isDark) TextPrimaryDark else TopUpMidnightNavy
+                                    } else {
+                                        if (isDark) TextSecondaryDark else TopUpMutedSlate
+                                    },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
                 Surface(
                     onClick = onOpenAccountPicker,
                     shape = RoundedCornerShape(14.dp),

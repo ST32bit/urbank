@@ -34,6 +34,11 @@ enum class BillHubTab(val title: String) {
     HISTORY("Lịch sử đã đóng"),
 }
 
+enum class BillPaymentMethod(val label: String) {
+    URBANK_ACCOUNT("Tài khoản UrBank"),
+    VNPAY_SANDBOX("VNPay Sandbox QR"),
+}
+
 data class SavedBillCode(
     val code: String,
     val type: BillType,
@@ -113,6 +118,11 @@ data class BillPaymentUiState(
     val faceErrorMessage: String? = null,
     val faceReasonMessage: String? = null,
     val facePendingAmount: Long = 0L,
+
+    // Payment method (Direct UrBank Account vs VNPay Sandbox)
+    val paymentMethod: BillPaymentMethod = BillPaymentMethod.URBANK_ACCOUNT,
+    val showVnPaySandboxSheet: Boolean = false,
+    val vnPaySandboxRef: String? = null,
 
     // Digital Receipt
     val receipt: BillReceiptData? = null,
@@ -383,6 +393,35 @@ class BillPaymentViewModel(
         }
     }
 
+    fun onPaymentMethodSelected(method: BillPaymentMethod) {
+        _uiState.update { it.copy(paymentMethod = method, errorMessage = null) }
+    }
+
+    fun dismissVnPaySandboxSheet() {
+        _uiState.update { it.copy(showVnPaySandboxSheet = false) }
+    }
+
+    fun onVnPaySandboxConfirmed(reference: String) {
+        val state = _uiState.value
+        val amount = if (state.selectedTab == BillHubTab.TOPUP) {
+            state.topupFinalAmount
+        } else {
+            state.selectedBill?.amount ?: 0L
+        }
+        _uiState.update {
+            it.copy(
+                showVnPaySandboxSheet = false,
+                vnPaySandboxRef = reference,
+            )
+        }
+        viewModelScope.launch {
+            proceedWithSecurityCheck(
+                amount = amount,
+                onDirectExecute = if (state.selectedTab == BillHubTab.TOPUP) ::executeTopup else ::paySelectedBill,
+            )
+        }
+    }
+
     fun initiateBillPayment() {
         val state = _uiState.value
         val bill = state.selectedBill
@@ -401,6 +440,23 @@ class BillPaymentViewModel(
         }
 
         viewModelScope.launch {
+            val session = sessionManager.currentSession
+            if (session != null && securityRepository?.observeSettings(session.userId)?.firstOrNull()?.isEmergencyLocked == true) {
+                _uiState.update {
+                    it.copy(errorMessage = "Tài khoản đang bị khóa, mọi giao dịch thanh toán trực tuyến tạm ngừng. Vui lòng kiểm tra Trung tâm Bảo mật.")
+                }
+                return@launch
+            }
+            if (state.paymentMethod == BillPaymentMethod.VNPAY_SANDBOX) {
+                _uiState.update {
+                    it.copy(
+                        showVnPaySandboxSheet = true,
+                        facePendingAmount = bill.amount,
+                        errorMessage = null,
+                    )
+                }
+                return@launch
+            }
             proceedWithSecurityCheck(
                 amount = bill.amount,
                 onDirectExecute = ::paySelectedBill,
@@ -430,6 +486,22 @@ class BillPaymentViewModel(
         }
 
         viewModelScope.launch {
+            if (securityRepository?.observeSettings(session.userId)?.firstOrNull()?.isEmergencyLocked == true) {
+                _uiState.update {
+                    it.copy(errorMessage = "Tài khoản đang bị khóa, mọi giao dịch thanh toán trực tuyến tạm ngừng. Vui lòng kiểm tra Trung tâm Bảo mật.")
+                }
+                return@launch
+            }
+            if (state.paymentMethod == BillPaymentMethod.VNPAY_SANDBOX) {
+                _uiState.update {
+                    it.copy(
+                        showVnPaySandboxSheet = true,
+                        facePendingAmount = state.topupFinalAmount,
+                        errorMessage = null,
+                    )
+                }
+                return@launch
+            }
             proceedWithSecurityCheck(
                 amount = state.topupFinalAmount,
                 onDirectExecute = ::executeTopup,
@@ -450,28 +522,26 @@ class BillPaymentViewModel(
                 return
             }
         }
-        val biometricEnabled = session?.let {
-            securityRepository?.observeSettings(it.userId)?.firstOrNull()?.biometricTransactionEnabled
-        } ?: true
-        val isSingleHigh = amount > DefaultTransactionAuthenticationPolicy.HIGH_VALUE_THRESHOLD
-        val todayTotal = session?.let { computeTodayOutgoingTotal(it.userId) } ?: 0L
-        val isDailyCumulativeHigh =
-            (todayTotal + amount) > DefaultTransactionAuthenticationPolicy.DAILY_CUMULATIVE_THRESHOLD
+        val challenge = session?.let {
+            com.urbank.app.ui.common.CoreBankingAuthSupport.evaluateAuthChallenge(
+                userId = it.userId,
+                amount = amount,
+                accounts = _uiState.value.accounts,
+                otpService = otpService,
+                securityRepository = securityRepository,
+                transactionRepository = transactionRepository,
+                defaultReasonAbove10M = "Giao dịch hóa đơn vượt 10.000.000 ₫ theo QĐ 2345/QĐ-NHNN. Vui lòng quét khuôn mặt và nhập Smart OTP.",
+            )
+        }
 
-        if (biometricEnabled && (isSingleHigh || isDailyCumulativeHigh)) {
-            val reason = if (isSingleHigh) {
-                "Giao dịch hóa đơn vượt 10.000.000 ₫ theo QĐ 2345/QĐ-NHNN. Vui lòng quét khuôn mặt và nhập Smart OTP."
-            } else {
-                "Tổng giao dịch trong ngày vượt 20.000.000 ₫ theo QĐ 2345/QĐ-NHNN. Vui lòng quét khuôn mặt và nhập Smart OTP."
-            }
-            val challenge = session?.let { otpService?.generateOtp(it.userId)?.getOrNull() }
+        if (challenge?.requiresBiometricFirst == true) {
             _uiState.update {
                 it.copy(
                     showFaceDialog = true,
-                    simulatedOtpCode = challenge?.code ?: "",
+                    simulatedOtpCode = challenge.simulatedOtpCode.takeIf { otpService != null }.orEmpty(),
                     faceErrorMessage = null,
                     otpErrorMessage = null,
-                    faceReasonMessage = reason,
+                    faceReasonMessage = challenge.reasonText,
                     facePendingAmount = amount,
                 )
             }
@@ -479,12 +549,11 @@ class BillPaymentViewModel(
         }
 
         val otp = otpService
-        if (otp != null && session != null) {
-            val challenge = otp.generateOtp(session.userId).getOrNull()
+        if (otp != null && session != null && challenge != null) {
             _uiState.update {
                 it.copy(
                     showOtpDialog = true,
-                    simulatedOtpCode = challenge?.code ?: "",
+                    simulatedOtpCode = challenge.simulatedOtpCode,
                     facePendingAmount = amount,
                     otpErrorMessage = null,
                 )
@@ -492,29 +561,6 @@ class BillPaymentViewModel(
         } else {
             onDirectExecute()
         }
-    }
-
-    private suspend fun computeTodayOutgoingTotal(userId: Long): Long {
-        val repo = transactionRepository ?: return 0L
-        val ownedIds = _uiState.value.accounts.map { it.id }.toSet()
-        val cal = java.util.Calendar.getInstance().apply {
-            set(java.util.Calendar.HOUR_OF_DAY, 0)
-            set(java.util.Calendar.MINUTE, 0)
-            set(java.util.Calendar.SECOND, 0)
-            set(java.util.Calendar.MILLISECOND, 0)
-        }
-        val startOfDay = cal.timeInMillis
-        val list = repo.getTransactionsForUser(userId).firstOrNull().orEmpty()
-        return list.filter { tx ->
-            tx.timestamp >= startOfDay &&
-                tx.status == TransactionStatus.SUCCESS &&
-                (
-                    tx.type == TransactionType.INTERBANK_TRANSFER ||
-                        tx.type == TransactionType.BILL_PAYMENT ||
-                        tx.type == TransactionType.WITHDRAWAL ||
-                        (tx.type == TransactionType.INTERNAL_TRANSFER && tx.fromAccountId in ownedIds && tx.toAccountId !in ownedIds)
-                    )
-        }.sumOf { it.amount }
     }
 
     fun onVerifyFace() {
@@ -721,11 +767,13 @@ class BillPaymentViewModel(
                     idempotencyKey = key,
                     session = session,
                 ).onSuccess { result ->
+                    com.urbank.app.domain.service.SecurityGatekeeper.recordCompletedTransaction(finalAmount)
+                    val vnPayTag = state.vnPaySandboxRef?.let { " • [$it]" }.orEmpty()
                     val newBalance = (account.balance - finalAmount).coerceAtLeast(0L)
                     val receiptData = BillReceiptData(
                         transactionId = result.transactionId,
                         title = "Nạp tiền ĐT thành công",
-                        subtitle = providerTitle,
+                        subtitle = providerTitle + vnPayTag,
                         originalAmount = originalAmount,
                         discountAmount = discount,
                         finalAmount = finalAmount,
@@ -736,18 +784,19 @@ class BillPaymentViewModel(
                         transactionId = result.transactionId,
                         referenceCode = receiptData.referenceCode,
                         amount = finalAmount,
-                        transactionType = "Nạp tiền điện thoại",
+                        transactionType = if (state.vnPaySandboxRef != null) "Nạp ĐT qua VNPay Sandbox" else "Nạp tiền điện thoại",
                         fromAccountNumber = account.accountNumber,
                         fromAccountName = session.fullName,
                         toAccountNumber = state.phoneNumber,
                         toAccountName = state.selectedTelco.name,
-                        bankName = state.selectedTelco.shortName,
+                        bankName = state.vnPaySandboxRef ?: state.selectedTelco.shortName,
                         timestamp = receiptData.timestamp,
-                        note = providerTitle,
+                        note = providerTitle + vnPayTag,
                     )
                     _uiState.update {
                         it.copy(
                             isSubmitting = false,
+                            vnPaySandboxRef = null,
                             successMessage = "Nạp tiền điện thoại thành công! Mã giao dịch #${result.transactionId}",
                             receipt = receiptData,
                             completedReceipt = unifiedReceipt,
@@ -818,11 +867,13 @@ class BillPaymentViewModel(
                 )
                     .onSuccess { result ->
                         idempotencyKey = null
+                        com.urbank.app.domain.service.SecurityGatekeeper.recordCompletedTransaction(bill.amount)
+                        val vnPayTag = state.vnPaySandboxRef?.let { " • [$it]" }.orEmpty()
                         val newBal = if (account != null) (account.balance - bill.amount).coerceAtLeast(0L) else 0L
                         val receiptData = BillReceiptData(
                             transactionId = result.transactionId,
                             title = "Thanh toán hóa đơn thành công",
-                            subtitle = "${bill.billType.name} • ${bill.provider}",
+                            subtitle = "${bill.billType.name} • ${bill.provider}$vnPayTag",
                             originalAmount = bill.amount,
                             discountAmount = 0L,
                             finalAmount = bill.amount,
@@ -833,18 +884,19 @@ class BillPaymentViewModel(
                             transactionId = result.transactionId,
                             referenceCode = receiptData.referenceCode,
                             amount = bill.amount,
-                            transactionType = "Thanh toán hóa đơn",
+                            transactionType = if (state.vnPaySandboxRef != null) "Thanh toán hóa đơn (VNPay Sandbox)" else "Thanh toán hóa đơn",
                             fromAccountNumber = account?.accountNumber ?: "—",
                             fromAccountName = session.fullName,
                             toAccountNumber = bill.provider,
                             toAccountName = bill.provider,
-                            bankName = bill.billType.name,
+                            bankName = state.vnPaySandboxRef ?: bill.billType.name,
                             timestamp = receiptData.timestamp,
-                            note = "Thanh toán ${bill.provider}",
+                            note = "Thanh toán ${bill.provider}$vnPayTag",
                         )
                         _uiState.update {
                             it.copy(
                                 isSubmitting = false,
+                                vnPaySandboxRef = null,
                                 successMessage = "Đã thanh toán ${bill.provider}. Mã giao dịch #${result.transactionId}",
                                 receipt = receiptData,
                                 completedReceipt = unifiedReceipt,
