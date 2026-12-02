@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.urbank.app.data.local.entity.lifestyle.FlightBookingEntity
 import com.urbank.app.data.local.entity.lifestyle.FlightEntity
 import com.urbank.app.data.repository.AccountRepository
+import com.urbank.app.data.repository.CardRepository
 import com.urbank.app.data.repository.SecurityRepository
 import com.urbank.app.data.repository.TransactionRepository
 import com.urbank.app.data.repository.lifestyle.LifestyleRepository
@@ -52,6 +53,7 @@ class FlightBookingViewModel(
     private val otpService: OtpService? = null,
     private val securityRepository: SecurityRepository? = null,
     private val transactionRepository: TransactionRepository? = null,
+    private val cardRepository: CardRepository? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(FlightBookingUiState())
@@ -142,6 +144,24 @@ class FlightBookingViewModel(
         }
 
         viewModelScope.launch {
+            val domesticCodes = setOf(
+                "SGN", "HAN", "DAD", "CXR", "PQC", "VII", "HPH", "DLI", "UIH", "VCA", "PXU", "BMV", "TBB", "VDH", "VDO", "VKG",
+            )
+            val codes = Regex("\\(([A-Z]{3})\\)").findAll("${flight.departureCity} ${flight.arrivalCity}")
+                .map { it.groupValues[1] }
+                .toList()
+            if (codes.any { it !in domesticCodes }) {
+                val intlCheck = cardRepository?.checkInternationalPaymentAllowed(session.userId)
+                if (intlCheck?.isFailure == true) {
+                    _uiState.update {
+                        it.copy(
+                            errorMessage = intlCheck.exceptionOrNull()?.message
+                                ?: "Thanh toán quốc tế đang tắt. Vui lòng bật trong Quản lý thẻ.",
+                        )
+                    }
+                    return@launch
+                }
+            }
             val challenge = CoreBankingAuthSupport.evaluateAuthChallenge(
                 userId = session.userId,
                 amount = flight.price,

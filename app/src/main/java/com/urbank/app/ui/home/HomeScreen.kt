@@ -1586,11 +1586,13 @@ private fun OpenAccountEkycDialog(
     var faceVerified by remember { mutableStateOf(false) }
     var showLivenessSheet by remember { mutableStateOf(false) }
 
+    val appContainer = (context.applicationContext as? com.urbank.app.UrBankApplication)?.container
+    val currentUserId = appContainer?.sessionManager?.currentSession?.userId ?: 1L
     val cameraLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicturePreview(),
     ) { bitmap ->
         if (bitmap != null) {
-            AvatarManager.saveEkycPhotoBitmap(context, 1L, bitmap)
+            AvatarManager.saveEkycPhotoBitmap(context, currentUserId, bitmap)
             faceVerified = true
         }
     }
@@ -1604,7 +1606,6 @@ private fun OpenAccountEkycDialog(
     val emerald = if (isDark) Color(0xFF34D399) else Color(0xFF059669)
 
     val parsedAmount = amountInput.toLongOrNull() ?: 0L
-    val appContainer = (context.applicationContext as? com.urbank.app.UrBankApplication)?.container
     val dynamicSavingRate = remember(context, appContainer) {
         val prefRate = context.getSharedPreferences("urbank_bank_config", android.content.Context.MODE_PRIVATE)
             .getString("global_saving_rate", null)?.toDoubleOrNull()
@@ -1969,6 +1970,7 @@ private fun OpenAccountEkycDialog(
         com.urbank.app.ui.common.FaceLivenessScannerSheet(
             title = "eKYC Mở tài khoản mới",
             subtitle = "Quét khuôn mặt Liveness 3D theo chuẩn QĐ 2345/QĐ-NHNN để hoàn tất hồ sơ.",
+            targetUserId = currentUserId,
             onAuthenticated = {
                 com.urbank.app.domain.service.SecurityGatekeeper.markEkycVerified()
                 faceVerified = true

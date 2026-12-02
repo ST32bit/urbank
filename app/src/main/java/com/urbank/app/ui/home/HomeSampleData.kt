@@ -51,7 +51,7 @@ object HomeSampleData {
             title = "URBANK",
             accountLabel = "Tài khoản thanh toán",
             accountNumber = "1903 8829 1024",
-            tierBadge = "SWIFT VIP • 24/7",
+            tierBadge = "UR PRIORITY • 24/7",
             fullNumber = "9704 2289 4510 6789",
             last4 = "6789",
             expiry = "12/29",
@@ -61,7 +61,7 @@ object HomeSampleData {
         ),
         HomeCardSample(
             id = "emerald_saving",
-            title = "ME SAVINGS+",
+            title = "SAVINGS PLUS",
             accountLabel = "Tài khoản tiết kiệm",
             accountNumber = "1903 8829 2026",
             tierBadge = "LÃI SUẤT 6.8%",
@@ -74,7 +74,7 @@ object HomeSampleData {
         ),
         HomeCardSample(
             id = "sapphire_mortgage",
-            title = "ME MORTGAGE",
+            title = "UR MORTGAGE",
             accountLabel = "Tài khoản vay thế chấp",
             accountNumber = "3001 2345 6789",
             tierBadge = "DƯ NỢ 8.5%/NĂM",

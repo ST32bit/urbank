@@ -3,6 +3,7 @@ package com.urbank.app.ui.withdraw
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.urbank.app.data.repository.AccountRepository
+import com.urbank.app.data.repository.CardRepository
 import com.urbank.app.data.repository.SecurityRepository
 import com.urbank.app.data.repository.TransactionRepository
 import com.urbank.app.domain.model.Account
@@ -82,6 +83,7 @@ class WithdrawViewModel(
     private val securityRepository: SecurityRepository? = null,
     private val otpService: OtpService? = null,
     private val transactionRepository: TransactionRepository? = null,
+    private val cardRepository: CardRepository? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(WithdrawUiState())
@@ -338,6 +340,18 @@ class WithdrawViewModel(
         }
 
         viewModelScope.launch {
+            if (state.isAtmMode) {
+                val atmCheck = cardRepository?.checkPosOrAtmAllowed(session.userId, accountId)
+                if (atmCheck?.isFailure == true) {
+                    _uiState.update {
+                        it.copy(
+                            errorMessage = atmCheck.exceptionOrNull()?.message
+                                ?: "Thẻ hoặc tài khoản liên kết đang bị khóa, không thể rút ATM",
+                        )
+                    }
+                    return@launch
+                }
+            }
             val challenge = CoreBankingAuthSupport.evaluateAuthChallenge(
                 userId = session.userId,
                 amount = amount,

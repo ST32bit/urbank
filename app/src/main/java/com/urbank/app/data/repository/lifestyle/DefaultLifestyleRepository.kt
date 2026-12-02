@@ -43,9 +43,15 @@ class DefaultLifestyleRepository(
     private val cardRepository: com.urbank.app.data.repository.CardRepository? = null,
 ) : LifestyleRepository {
 
-    private suspend fun checkPaymentPreconditions(userId: Long): Result<Unit>? {
+    private suspend fun checkPaymentPreconditions(userId: Long, fromAccountId: Long? = null): Result<Unit>? {
         if (securityRepository?.observeSettings(userId)?.firstOrNull()?.isEmergencyLocked == true) {
             return Result.failure(DomainError.InvalidData("Tài khoản đang ở chế độ Khóa tài khoản. Vui lòng mở khóa trước khi thanh toán."))
+        }
+        if (fromAccountId != null) {
+            val acc = accountDao.getById(fromAccountId)
+            if (acc != null && acc.status != "ACTIVE") {
+                return Result.failure(DomainError.AccountInactive("Tài khoản nguồn đang bị khóa. Không thể thực hiện thanh toán."))
+            }
         }
         return null
     }
@@ -86,7 +92,7 @@ class DefaultLifestyleRepository(
         passengerName: String,
         seatNumber: String,
     ): Result<FlightBookingEntity> = withContext(ioDispatcher) {
-        checkPaymentPreconditions(userId)?.let { return@withContext Result.failure(it.exceptionOrNull()!!) }
+        checkPaymentPreconditions(userId, fromAccountId)?.let { return@withContext Result.failure(it.exceptionOrNull()!!) }
         val flight = flightDao.getFlightById(flightId)
             ?: return@withContext Result.failure(DomainError.NotFound("Không tìm thấy chuyến bay"))
 
@@ -165,7 +171,7 @@ class DefaultLifestyleRepository(
         checkOut: String,
         nights: Int,
     ): Result<HotelBookingEntity> = withContext(ioDispatcher) {
-        checkPaymentPreconditions(userId)?.let { return@withContext Result.failure(it.exceptionOrNull()!!) }
+        checkPaymentPreconditions(userId, fromAccountId)?.let { return@withContext Result.failure(it.exceptionOrNull()!!) }
         val hotel = hotelDao.getHotelById(hotelId)
             ?: return@withContext Result.failure(DomainError.NotFound("Không tìm thấy khách sạn"))
 
@@ -246,7 +252,7 @@ class DefaultLifestyleRepository(
         if (seats.isEmpty()) {
             return@withContext Result.failure(DomainError.InvalidData())
         }
-        checkPaymentPreconditions(userId)?.let { return@withContext Result.failure(it.exceptionOrNull()!!) }
+        checkPaymentPreconditions(userId, fromAccountId)?.let { return@withContext Result.failure(it.exceptionOrNull()!!) }
 
         val movie = cinemaDao.getMovieById(movieId)
             ?: return@withContext Result.failure(DomainError.NotFound("Không tìm thấy phim"))
@@ -324,7 +330,7 @@ class DefaultLifestyleRepository(
         if (items.isEmpty()) {
             return@withContext Result.failure(DomainError.InvalidData())
         }
-        checkPaymentPreconditions(userId)?.let { return@withContext Result.failure(it.exceptionOrNull()!!) }
+        checkPaymentPreconditions(userId, fromAccountId)?.let { return@withContext Result.failure(it.exceptionOrNull()!!) }
 
         var totalAmount = 0L
         for ((prod, qty) in items) {

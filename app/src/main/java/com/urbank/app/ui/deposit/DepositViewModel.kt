@@ -36,6 +36,7 @@ data class DepositUiState(
     val errorMessage: String? = null,
     val successMessage: String? = null,
     val otpErrorMessage: String? = null,
+    val simulatedOtpCode: String = "",
 ) {
     val selectedAccount: Account?
         get() = accounts.firstOrNull { it.id == selectedAccountId }
@@ -59,6 +60,7 @@ class DepositViewModel(
     private val sessionManager: SessionManager,
     private val securityRepository: SecurityRepository? = null,
     private val cardRepository: CardRepository? = null,
+    private val otpService: com.urbank.app.domain.service.OtpService? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DepositUiState())
@@ -150,10 +152,17 @@ class DepositViewModel(
         val trimmed = enteredCode.trim()
         viewModelScope.launch {
             val secRepo = securityRepository
+            val otpValid = otpService?.verifyOtp(session.userId, trimmed)?.getOrNull() == true
+            if (otpValid) {
+                secRepo?.unlockSmartOtp(session.userId)
+                _uiState.update { it.copy(otpErrorMessage = null) }
+                onSuccess()
+                return@launch
+            }
             if (secRepo != null) {
                 if (secRepo.isSmartOtpLocked(session.userId)) {
                     _uiState.update {
-                        it.copy(otpErrorMessage = "Smart OTP đã bị tạm khóa do nhập sai nhiều lần. Vui lòng dùng Xác thực khuôn mặt hoặc kiểm tra Trung tâm bảo mật.")
+                        it.copy(otpErrorMessage = "Smart OTP đã bị tạm khóa do nhập sai nhiều lần. Vui lòng dùng mã OTP ngẫu nhiên hoặc xác thực eKYC.")
                     }
                     return@launch
                 }
@@ -168,20 +177,30 @@ class DepositViewModel(
                             otpErrorMessage = if (isLockedNow) {
                                 "Smart OTP đã bị khóa tạm thời do nhập sai 5 lần liên tiếp."
                             } else {
-                                "Mã PIN Smart OTP không chính xác. Vui lòng thử lại."
+                                "Mã PIN Smart OTP hoặc OTP không chính xác. Vui lòng thử lại."
                             },
                         )
                     }
                 }
             } else {
-                if (trimmed == "123456") {
+                if (otpService == null && trimmed.length == 6 && trimmed.all { it.isDigit() }) {
                     _uiState.update { it.copy(otpErrorMessage = null) }
                     onSuccess()
                 } else {
                     _uiState.update {
-                        it.copy(otpErrorMessage = "Mã PIN Smart OTP không chính xác. Vui lòng thử lại.")
+                        it.copy(otpErrorMessage = "Mã OTP không chính xác. Vui lòng thử lại.")
                     }
                 }
+            }
+        }
+    }
+
+    fun resendDepositOtp() {
+        val session = sessionManager.currentSession ?: return
+        val otp = otpService ?: return
+        viewModelScope.launch {
+            otp.generateOtp(session.userId).getOrNull()?.let { challenge ->
+                _uiState.update { it.copy(simulatedOtpCode = challenge.code, otpErrorMessage = null) }
             }
         }
     }
@@ -221,7 +240,14 @@ class DepositViewModel(
                     return@launch
                 }
             }
-            _uiState.update { it.copy(errorMessage = null, otpErrorMessage = null) }
+            val challenge = otpService?.generateOtp(session.userId)?.getOrNull()
+            _uiState.update {
+                it.copy(
+                    errorMessage = null,
+                    otpErrorMessage = null,
+                    simulatedOtpCode = challenge?.code ?: "",
+                )
+            }
             onProceed()
         }
     }

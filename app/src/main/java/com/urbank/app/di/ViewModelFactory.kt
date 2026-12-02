@@ -140,6 +140,7 @@ class ViewModelFactory(
                     sessionManager = container.sessionManager,
                     securityRepository = container.securityRepository,
                     cardRepository = container.cardRepository,
+                    otpService = container.otpService,
                 ) as T
             }
             modelClass.isAssignableFrom(WithdrawViewModel::class.java) -> {
@@ -150,6 +151,7 @@ class ViewModelFactory(
                     securityRepository = container.securityRepository,
                     otpService = container.otpService,
                     transactionRepository = container.transactionRepository,
+                    cardRepository = container.cardRepository,
                 ) as T
             }
             modelClass.isAssignableFrom(TransactionHistoryViewModel::class.java) -> {
@@ -181,6 +183,7 @@ class ViewModelFactory(
                     otpService = container.otpService,
                     securityRepository = container.securityRepository,
                     transactionRepository = container.transactionRepository,
+                    cardRepository = container.cardRepository,
                 ) as T
             }
             modelClass.isAssignableFrom(HotelBookingViewModel::class.java) -> {

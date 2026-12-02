@@ -105,7 +105,7 @@ data class BillPaymentUiState(
 
     // 2FA Smart OTP & QĐ 2345 Face Auth
     val showOtpDialog: Boolean = false,
-    val simulatedOtpCode: String = "123456",
+    val simulatedOtpCode: String = "",
     val isVerifyingOtp: Boolean = false,
     val otpErrorMessage: String? = null,
     val showFaceDialog: Boolean = false,
@@ -468,7 +468,7 @@ class BillPaymentViewModel(
             _uiState.update {
                 it.copy(
                     showFaceDialog = true,
-                    simulatedOtpCode = challenge?.code ?: "123456",
+                    simulatedOtpCode = challenge?.code ?: "",
                     faceErrorMessage = null,
                     otpErrorMessage = null,
                     faceReasonMessage = reason,
@@ -484,7 +484,7 @@ class BillPaymentViewModel(
             _uiState.update {
                 it.copy(
                     showOtpDialog = true,
-                    simulatedOtpCode = challenge?.code ?: "123456",
+                    simulatedOtpCode = challenge?.code ?: "",
                     facePendingAmount = amount,
                     otpErrorMessage = null,
                 )
@@ -531,10 +531,25 @@ class BillPaymentViewModel(
         val trimmed = code.trim()
         viewModelScope.launch {
             _uiState.update { it.copy(isVerifyingFace = true, faceErrorMessage = null, otpErrorMessage = null) }
-            val pinValid = securityRepository?.verifySmartOtpPin(session.userId, trimmed) == true
             val otpValid = otpService?.verifyOtp(session.userId, trimmed)?.getOrNull() == true
+            if (otpValid) {
+                securityRepository?.unlockSmartOtp(session.userId)
+                _uiState.update { it.copy(showFaceDialog = false, isVerifyingFace = false, faceErrorMessage = null) }
+                if (_uiState.value.selectedTab == BillHubTab.TOPUP) executeTopup() else paySelectedBill()
+                return@launch
+            }
+            if (securityRepository?.isSmartOtpLocked(session.userId) == true) {
+                _uiState.update {
+                    it.copy(
+                        isVerifyingFace = false,
+                        otpErrorMessage = "Smart OTP đã bị khóa tạm thời do nhập sai PIN 5 lần liên tiếp.",
+                    )
+                }
+                return@launch
+            }
+            val pinValid = securityRepository?.verifySmartOtpPin(session.userId, trimmed) == true
             val fallbackValid = otpService == null && securityRepository == null && trimmed.length == 6
-            if (pinValid || otpValid || fallbackValid) {
+            if (pinValid || fallbackValid) {
                 _uiState.update { it.copy(showFaceDialog = false, isVerifyingFace = false, faceErrorMessage = null) }
                 if (_uiState.value.selectedTab == BillHubTab.TOPUP) {
                     executeTopup()
@@ -542,10 +557,15 @@ class BillPaymentViewModel(
                     paySelectedBill()
                 }
             } else {
+                val lockedNow = securityRepository?.isSmartOtpLocked(session.userId) == true
                 _uiState.update {
                     it.copy(
                         isVerifyingFace = false,
-                        otpErrorMessage = "Mã PIN Smart OTP không chính xác hoặc đã hết hạn",
+                        otpErrorMessage = if (lockedNow) {
+                            "Smart OTP đã bị khóa tạm thời do nhập sai PIN 5 lần liên tiếp."
+                        } else {
+                            "Mã PIN Smart OTP không chính xác hoặc đã hết hạn"
+                        },
                     )
                 }
             }
@@ -567,9 +587,24 @@ class BillPaymentViewModel(
         }
         viewModelScope.launch {
             _uiState.update { it.copy(isVerifyingOtp = true, otpErrorMessage = null) }
-            val pinValid = securityRepository?.verifySmartOtpPin(session.userId, trimmed) == true
             val otpValid = otp?.verifyOtp(session.userId, trimmed)?.getOrNull() == true
-            if (pinValid || otpValid) {
+            if (otpValid) {
+                securityRepository?.unlockSmartOtp(session.userId)
+                _uiState.update { it.copy(isVerifyingOtp = false, showOtpDialog = false) }
+                if (_uiState.value.selectedTab == BillHubTab.TOPUP) executeTopup() else paySelectedBill()
+                return@launch
+            }
+            if (securityRepository?.isSmartOtpLocked(session.userId) == true) {
+                _uiState.update {
+                    it.copy(
+                        isVerifyingOtp = false,
+                        otpErrorMessage = "Smart OTP đã bị khóa tạm thời do nhập sai PIN 5 lần liên tiếp.",
+                    )
+                }
+                return@launch
+            }
+            val pinValid = securityRepository?.verifySmartOtpPin(session.userId, trimmed) == true
+            if (pinValid) {
                 _uiState.update { it.copy(isVerifyingOtp = false, showOtpDialog = false) }
                 if (_uiState.value.selectedTab == BillHubTab.TOPUP) {
                     executeTopup()
@@ -577,10 +612,15 @@ class BillPaymentViewModel(
                     paySelectedBill()
                 }
             } else {
+                val lockedNow = securityRepository?.isSmartOtpLocked(session.userId) == true
                 _uiState.update {
                     it.copy(
                         isVerifyingOtp = false,
-                        otpErrorMessage = "Mã PIN Smart OTP không chính xác hoặc đã hết hạn",
+                        otpErrorMessage = if (lockedNow) {
+                            "Smart OTP đã bị khóa tạm thời do nhập sai PIN 5 lần liên tiếp."
+                        } else {
+                            "Mã PIN Smart OTP không chính xác hoặc đã hết hạn"
+                        },
                     )
                 }
             }

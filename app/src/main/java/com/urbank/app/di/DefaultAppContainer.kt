@@ -215,6 +215,7 @@ class DefaultAppContainer(
             bankCardDao = database.bankCardDao(),
             notificationRepository = notificationRepository,
             cloudSyncService = cloudSyncService,
+            accountDao = accountDao,
         )
     }
 

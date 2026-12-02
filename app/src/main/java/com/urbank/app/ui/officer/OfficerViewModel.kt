@@ -457,24 +457,7 @@ class OfficerViewModel(
                         }
                     }
                 }
-                val notificationRepo = notificationRepository
-                if (notificationRepo != null) {
-                    val allUserIds = runCatching {
-                        userDao.getAll().firstOrNull().orEmpty().map { it.id }
-                    }.getOrDefault(emptyList())
-                    (allUserIds + _uiState.value.customers.map { it.id })
-                        .distinct()
-                        .forEach { customerId ->
-                            notificationRepo.addNotification(
-                                BankNotification(
-                                    userId = customerId,
-                                    title = "Lãi suất tiết kiệm đã được đồng bộ",
-                                    message = "UrBank đã cập nhật lãi suất tiết kiệm mới ${rate}%/năm cho các sổ tiết kiệm. Vui lòng kiểm tra chi tiết trong ứng dụng.",
-                                    type = NotificationType.SYSTEM,
-                                ),
-                            )
-                        }
-                }
+                notifyAllUsersInterestSynced(rate)
                 val refreshed = _uiState.value.selectedCustomer?.let {
                     accountRepository.getAccountsByUserIdSync(it.id)
                 } ?: _uiState.value.customerAccounts
@@ -540,6 +523,7 @@ class OfficerViewModel(
             )
             result
                 .onSuccess { updatedAccount ->
+                    notifyAllUsersInterestSynced(rate)
                     val updatedAccounts = _uiState.value.customerAccounts.map {
                         if (it.id == updatedAccount.id) updatedAccount else it
                     }
@@ -561,6 +545,25 @@ class OfficerViewModel(
                     }
                 }
         }
+    }
+
+    private suspend fun notifyAllUsersInterestSynced(rate: Double) {
+        val notificationRepo = notificationRepository ?: return
+        val allUserIds = runCatching {
+            userDao.getAll().firstOrNull().orEmpty().map { it.id }
+        }.getOrDefault(emptyList())
+        (allUserIds + _uiState.value.customers.map { it.id })
+            .distinct()
+            .forEach { targetUserId ->
+                notificationRepo.addNotification(
+                    BankNotification(
+                        userId = targetUserId,
+                        title = "Lãi suất tiết kiệm đã được đồng bộ",
+                        message = "UrBank đã cập nhật lãi suất tiết kiệm mới ${rate}%/năm. Vui lòng kiểm tra chi tiết trong ứng dụng.",
+                        type = NotificationType.SYSTEM,
+                    ),
+                )
+            }
     }
 
     fun clearMessages() {

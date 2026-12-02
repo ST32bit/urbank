@@ -28,6 +28,7 @@ import com.urbank.app.domain.model.TransactionStatus
 import com.urbank.app.domain.model.TransactionType
 import com.urbank.app.domain.model.User
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -299,6 +300,24 @@ class FirebaseCloudSyncService(
                 markSynced()
             }.onFailure { recordError(it) }
         }
+    }
+
+    /**
+     * Fetches the Base64 eKYC facial snapshot thumbnail from Cloud Firestore (`ekyc_snapshots/{userId}`)
+     * so Officers on any device can inspect customer verification photos.
+     */
+    suspend fun fetchEkycSnapshotBytes(userId: Long): ByteArray? = withContext(Dispatchers.IO) {
+        val db = firestore() ?: return@withContext null
+        runCatching {
+            val doc = db.collection("ekyc_snapshots")
+                .document(userId.toString())
+                .get()
+                .await()
+            if (!doc.exists()) return@runCatching null
+            val b64 = doc.getString("imageBase64")?.takeIf { it.isNotBlank() }
+                ?: return@runCatching null
+            Base64.decode(b64, Base64.DEFAULT)
+        }.getOrNull()
     }
 
     private fun createCompactBase64Thumbnail(jpegBytes: ByteArray): String {

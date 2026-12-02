@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
+import kotlinx.coroutines.flow.firstOrNull
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -887,6 +888,8 @@ private fun MortgageCard(
     var isBiweekly by remember { mutableStateOf(false) }
     var showOtpSheet by remember { mutableStateOf(false) }
     var paidReceipt by remember { mutableStateOf<com.urbank.app.ui.common.TransactionReceipt?>(null) }
+    var requiresMortgageBio by remember { mutableStateOf(false) }
+    var mortgageReasonText by remember { mutableStateOf<String?>(null) }
 
     val periodAmount = if (isBiweekly) details.monthlyPayment / 2L else details.monthlyPayment
     val nextDueDate = if (isBiweekly) "15/12/2026 (2 tuần tới)" else "29/12/2026 (Kỳ tháng 12)"
@@ -989,6 +992,10 @@ private fun MortgageCard(
                     return@request
                 }
                 mortgageScope.launch {
+                    if (container.securityRepository.observeSettings(session.userId).firstOrNull()?.isEmergencyLocked == true) {
+                        mortgagePayError = "Tài khoản đang ở chế độ Khóa tài khoản. Vui lòng mở khóa trước khi thanh toán khoản vay."
+                        return@launch
+                    }
                     val userAccounts = container.accountDao.getAccountsByUserIdSync(session.userId)
                     val checking = userAccounts.firstOrNull {
                         it.accountType == AccountType.CHECKING && it.status == "ACTIVE" && it.balance >= periodAmount
@@ -1008,6 +1015,17 @@ private fun MortgageCard(
                         mortgagePayError = "Số dư TK ${checking.accountNumber} (${CurrencyFormatter.formatVnd(checking.balance)}) không đủ thanh toán kỳ hạn."
                         return@launch
                     }
+                    val challenge = com.urbank.app.ui.common.CoreBankingAuthSupport.evaluateAuthChallenge(
+                        userId = session.userId,
+                        amount = periodAmount,
+                        accounts = userAccounts.map { it.toDomainModel() },
+                        otpService = container.otpService,
+                        securityRepository = container.securityRepository,
+                        transactionRepository = container.transactionRepository,
+                        defaultReasonAbove10M = "Thanh toán kỳ hạn vay vượt 10.000.000 ₫ theo QĐ 2345/QĐ-NHNN. Vui lòng quét khuôn mặt và nhập Smart OTP.",
+                    )
+                    requiresMortgageBio = challenge.requiresBiometricFirst
+                    mortgageReasonText = challenge.reasonText
                     showOtpSheet = true
                 }
             }
@@ -1061,9 +1079,23 @@ private fun MortgageCard(
                 isPaying = true
                 otpErr = null
                 paymentScope.launch {
+                    val isLockedBefore = container.securityRepository.isSmartOtpLocked(session.userId)
                     val otpCheck = container.otpService.verifyOtp(session.userId, enteredCode)
-                    if (otpCheck.isFailure) {
-                        otpErr = otpCheck.exceptionOrNull()?.message ?: "Mã OTP không đúng"
+                    val authOk = if (otpCheck.isSuccess) {
+                        container.securityRepository.unlockSmartOtp(session.userId)
+                        true
+                    } else if (isLockedBefore) {
+                        false
+                    } else {
+                        container.securityRepository.verifySmartOtpPin(session.userId, enteredCode.trim())
+                    }
+                    if (!authOk) {
+                        val isLockedNow = container.securityRepository.isSmartOtpLocked(session.userId)
+                        otpErr = if (isLockedNow) {
+                            "Smart OTP đã bị khóa tạm thời do nhập sai PIN 5 lần liên tiếp."
+                        } else {
+                            otpCheck.exceptionOrNull()?.message ?: "Mã PIN Smart OTP hoặc OTP không đúng"
+                        }
                         isPaying = false
                         return@launch
                     }
@@ -1126,10 +1158,11 @@ private fun MortgageCard(
         com.urbank.app.ui.common.TransactionAuthSheet(
             transactionTitle = "Thanh toán kỳ hạn vay thế chấp",
             amount = periodAmount,
-            requiresBiometricFirst = periodAmount > 10_000_000L,
+            requiresBiometricFirst = requiresMortgageBio || periodAmount > 10_000_000L,
             simulatedOtpCode = mortgageOtpCodeSheet,
             isVerifying = isPaying,
             errorMessage = otpErr,
+            reasonText = mortgageReasonText,
             onResendOtp = {
                 paymentScope.launch {
                     val uid = mortgageContainer?.sessionManager?.currentSession?.userId ?: return@launch

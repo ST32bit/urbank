@@ -212,4 +212,57 @@ class DepositViewModelTest {
         assertNull(state.successMessage)
         assertEquals("Tài khoản đang bị khóa", state.errorMessage)
     }
+
+    @Test
+    fun depositAuth_generatesRandomOtp_locksAfterFivePinFailures_andUnlocksWithRandomOtp() = runTest {
+        val securityRepo = com.urbank.app.data.repository.DefaultSecurityRepository(
+            com.urbank.app.data.repository.DefaultNotificationRepository(),
+        )
+        val fakeOtpService = object : com.urbank.app.domain.service.OtpService {
+            private var issued = "739281"
+            override suspend fun generateOtp(userId: Long): Result<com.urbank.app.domain.service.OtpChallenge> {
+                issued = "739281"
+                return Result.success(com.urbank.app.domain.service.OtpChallenge(issued, System.currentTimeMillis() + 60_000L))
+            }
+            override suspend fun verifyOtp(userId: Long, code: String): Result<Boolean> =
+                if (code == issued) Result.success(true) else Result.failure(DomainError.InvalidData("Wrong"))
+            override suspend fun getRemainingSeconds(userId: Long): Int = 60
+        }
+        val viewModel = DepositViewModel(
+            transactionService = FakeTransactionService(),
+            accountRepository = FakeAccountRepository(accounts),
+            sessionManager = FakeSessionManager(session),
+            securityRepository = securityRepo,
+            otpService = fakeOtpService,
+        )
+        advanceUntilIdle()
+
+        viewModel.onAmountChanged("500000")
+        var proceeded = false
+        viewModel.validateAndStartDeposit { proceeded = true }
+        advanceUntilIdle()
+        assertTrue(proceeded)
+        assertEquals("739281", viewModel.uiState.value.simulatedOtpCode)
+
+        // 5 consecutive wrong PINs lock Smart OTP
+        var verified = false
+        repeat(5) {
+            viewModel.verifyDepositOtp("999999") { verified = true }
+            advanceUntilIdle()
+        }
+        assertFalse(verified)
+        assertTrue(securityRepo.isSmartOtpLocked(1L))
+        assertTrue(viewModel.uiState.value.otpErrorMessage!!.contains("5 lần"))
+
+        // Even default PIN 123456 fails while locked
+        viewModel.verifyDepositOtp("123456") { verified = true }
+        advanceUntilIdle()
+        assertFalse(verified)
+
+        // Valid random OTP unlocks and succeeds
+        viewModel.verifyDepositOtp("739281") { verified = true }
+        advanceUntilIdle()
+        assertTrue(verified)
+        assertFalse(securityRepo.isSmartOtpLocked(1L))
+    }
 }

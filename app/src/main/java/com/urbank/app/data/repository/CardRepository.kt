@@ -25,12 +25,14 @@ interface CardRepository {
     fun setSelectedCardForUser(userId: Long, cardId: Long) {}
     suspend fun checkOnlinePaymentAllowed(userId: Long): Result<Unit> = Result.success(Unit)
     suspend fun checkInternationalPaymentAllowed(userId: Long): Result<Unit> = Result.success(Unit)
+    suspend fun checkPosOrAtmAllowed(userId: Long, accountId: Long? = null): Result<Unit> = Result.success(Unit)
 }
 
 class DefaultCardRepository(
     private val bankCardDao: com.urbank.app.data.local.dao.BankCardDao? = null,
     private val notificationRepository: NotificationRepository? = null,
     private val cloudSyncService: com.urbank.app.data.remote.FirebaseCloudSyncService? = null,
+    private val accountDao: com.urbank.app.data.local.dao.AccountDao? = null,
 ) : CardRepository {
 
     private val _selectedCardIdByUser = MutableStateFlow<Map<Long, Long>>(emptyMap())
@@ -257,6 +259,19 @@ class DefaultCardRepository(
         _selectedCardIdByUser.update { it + (userId to cardId) }
     }
 
+    private suspend fun checkLinkedAccountActive(card: BankCard): Result<Unit>? {
+        val dao = accountDao ?: return null
+        val linkedAccount = dao.getById(card.accountId) ?: return null
+        if (linkedAccount.status != "ACTIVE") {
+            return Result.failure(
+                DomainError.AccountInactive(
+                    "Tài khoản liên kết với thẻ ${card.maskedNumber} đang bị khóa. Mọi giao dịch qua thẻ tạm thời bị gián đoạn.",
+                ),
+            )
+        }
+        return null
+    }
+
     override suspend fun checkOnlinePaymentAllowed(userId: Long): Result<Unit> {
         val cards = if (bankCardDao != null) {
             bankCardDao.getByUserId(userId).map { it.toDomainModel() }
@@ -266,6 +281,7 @@ class DefaultCardRepository(
         if (cards.isEmpty()) return Result.success(Unit)
         val selectedId = _selectedCardIdByUser.value[userId]
         val activeCard = cards.firstOrNull { it.id == selectedId } ?: cards.first()
+        checkLinkedAccountActive(activeCard)?.let { return it }
         if (activeCard.isLocked) {
             return Result.failure(
                 DomainError.InvalidData("Thẻ ${activeCard.maskedNumber} đang tạm khóa. Vui lòng mở khóa thẻ trước khi thanh toán trực tuyến."),
@@ -290,6 +306,7 @@ class DefaultCardRepository(
         val targetCard = cards.firstOrNull { it.id == selectedId }
             ?: cards.firstOrNull { !it.isLocked && it.isInternationalPaymentEnabled }
             ?: cards.first()
+        checkLinkedAccountActive(targetCard)?.let { return it }
         if (targetCard.isLocked) {
             return Result.failure(
                 DomainError.InvalidData("Thẻ ${targetCard.maskedNumber} đang tạm khóa. Vui lòng mở khóa để thanh toán quốc tế."),
@@ -298,6 +315,26 @@ class DefaultCardRepository(
         if (!targetCard.isInternationalPaymentEnabled) {
             return Result.failure(
                 DomainError.InvalidData("Thanh toán quốc tế trên thẻ ${targetCard.maskedNumber} đang tắt. Vui lòng bật trong Quản lý thẻ (hoặc chọn thẻ Visa Platinum)."),
+            )
+        }
+        return Result.success(Unit)
+    }
+
+    override suspend fun checkPosOrAtmAllowed(userId: Long, accountId: Long?): Result<Unit> {
+        val cards = if (bankCardDao != null) {
+            bankCardDao.getByUserId(userId).map { it.toDomainModel() }
+        } else {
+            _cards.value.filter { it.userId == userId }
+        }
+        if (cards.isEmpty()) return Result.success(Unit)
+        val selectedId = _selectedCardIdByUser.value[userId]
+        val targetCard = (accountId?.let { accId -> cards.firstOrNull { it.accountId == accId && it.id == selectedId } ?: cards.firstOrNull { it.accountId == accId } })
+            ?: cards.firstOrNull { it.id == selectedId }
+            ?: cards.first()
+        checkLinkedAccountActive(targetCard)?.let { return it }
+        if (targetCard.isLocked) {
+            return Result.failure(
+                DomainError.InvalidData("Thẻ ${targetCard.maskedNumber} đang bị khóa. Giao dịch POS/ATM bị từ chối (tài khoản ngân hàng vẫn chuyển khoản bình thường)."),
             )
         }
         return Result.success(Unit)

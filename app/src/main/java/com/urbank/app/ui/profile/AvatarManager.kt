@@ -8,16 +8,22 @@ import com.urbank.app.UrBankApplication
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 /**
- * Manages the user's local profile avatar persisted in app-private storage.
+ * Manages the user's local profile avatar persisted in app-private storage,
+ * and eKYC face photos backed by local storage + Cloud Firestore (`ekyc_snapshots`).
  */
 object AvatarManager {
     private const val AVATAR_FILE_NAME = "profile_avatar.jpg"
     private const val MAX_AVATAR_PX = 512
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val _avatarBitmap = MutableStateFlow<Bitmap?>(null)
     val avatarBitmap: StateFlow<Bitmap?> = _avatarBitmap.asStateFlow()
@@ -42,7 +48,19 @@ object AvatarManager {
         if (file.exists()) {
             BitmapFactory.decodeFile(file.absolutePath)?.let { bmp ->
                 _ekycPhotos.value = _ekycPhotos.value + (userId to bmp)
+                return
             }
+        }
+        val appContext = context.applicationContext
+        val sync = (appContext as? UrBankApplication)?.container?.cloudSyncService ?: return
+        ioScope.launch {
+            val remoteBytes = sync.fetchEkycSnapshotBytes(userId) ?: return@launch
+            val bmp = BitmapFactory.decodeByteArray(remoteBytes, 0, remoteBytes.size) ?: return@launch
+            runCatching {
+                val outFile = File(appContext.filesDir, "ekyc_face_$userId.jpg")
+                FileOutputStream(outFile).use { it.write(remoteBytes) }
+            }
+            _ekycPhotos.value = _ekycPhotos.value + (userId to bmp)
         }
     }
 

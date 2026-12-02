@@ -122,6 +122,7 @@ fun DepositScreen(
         onNoteChanged = viewModel::onNoteChanged,
         onValidateStartDeposit = viewModel::validateAndStartDeposit,
         onVerifyDepositOtp = viewModel::verifyDepositOtp,
+        onResendDepositOtp = viewModel::resendDepositOtp,
         onClearOtpError = viewModel::clearOtpError,
         onSubmit = viewModel::submit,
         modifier = modifier,
@@ -140,6 +141,7 @@ fun DepositContent(
     onNoteChanged: (String) -> Unit,
     onValidateStartDeposit: ((() -> Unit) -> Unit)? = null,
     onVerifyDepositOtp: ((String, () -> Unit) -> Unit)? = null,
+    onResendDepositOtp: (() -> Unit)? = null,
     onClearOtpError: () -> Unit = {},
     onSubmit: () -> Unit,
     modifier: Modifier = Modifier,
@@ -618,7 +620,7 @@ fun DepositContent(
                     showOtpSheet = false
                     onSubmit()
                 }
-            } else if (code.trim() == "123456") {
+            } else if (code.trim().length == 6 && code.trim().all(Char::isDigit)) {
                 showOtpSheet = false
                 onSubmit()
             }
@@ -627,9 +629,10 @@ fun DepositContent(
             transactionTitle = "Nạp tiền (${uiState.selectedGateway.displayName})",
             amount = amount,
             requiresBiometricFirst = amount > 10_000_000L,
-            simulatedOtpCode = "123456",
+            simulatedOtpCode = uiState.simulatedOtpCode,
             isVerifying = uiState.isSubmitting,
             errorMessage = uiState.otpErrorMessage,
+            onResendOtp = { onResendDepositOtp?.invoke() },
             onVerifyPinOrOtp = verifyHandler,
             onVerifyBiometricAndPin = verifyHandler,
             onDismiss = {
