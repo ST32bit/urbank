@@ -24,6 +24,7 @@ data class SecuritySettings(
     val smartOtpPinLength: Int = 6,
     val accountAlias: String? = "hoangnam.pro",
     val isEmergencyLocked: Boolean = false,
+    val lastLockActionAtMillis: Long = 0L,
 )
 
 data class TrustedDevice(
@@ -66,4 +67,42 @@ data class SecurityHealthScore(
     val maxScore: Int = 100,
     val level: SecurityLevel,
     val recommendations: List<SecurityRecommendation>,
+)
+
+enum class LimitRequestStatus {
+    PENDING,
+    APPROVED,
+    REJECTED;
+
+    companion object {
+        fun fromString(raw: String?): LimitRequestStatus =
+            entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: PENDING
+    }
+}
+
+data class LimitChangeRequest(
+    val id: String,
+    val userId: Long,
+    val username: String,
+    val fullName: String,
+    val requestedPerTxLimit: Long,
+    val requestedDailyTransferLimit: Long,
+    val requestedDailyBillLimit: Long,
+    val status: LimitRequestStatus,
+    val reviewerNote: String? = null,
+    val createdAt: Long,
+    val reviewedAt: Long? = null,
+)
+
+data class CounterWithdrawalTicket(
+    val ticketCode: String,
+    val userId: Long,
+    val accountId: Long,
+    val accountNumber: String,
+    val customerName: String,
+    val branchName: String,
+    val amount: Long,
+    val status: String,
+    val createdAt: Long,
+    val dispensedAt: Long? = null,
 )

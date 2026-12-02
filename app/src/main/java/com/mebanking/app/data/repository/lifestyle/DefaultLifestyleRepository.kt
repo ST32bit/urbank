@@ -24,6 +24,7 @@ import com.mebanking.app.domain.util.SafeMoneyMath
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.withContext
 import java.security.SecureRandom
 import java.util.UUID
@@ -39,7 +40,27 @@ class DefaultLifestyleRepository(
     private val notificationRepository: com.mebanking.app.data.repository.NotificationRepository? = null,
     private val loyaltyRepository: com.mebanking.app.data.repository.LoyaltyRepository? = null,
     private val securityRepository: com.mebanking.app.data.repository.SecurityRepository? = null,
+    private val cardRepository: com.mebanking.app.data.repository.CardRepository? = null,
 ) : LifestyleRepository {
+
+    private suspend fun checkPaymentPreconditions(userId: Long): Result<Unit>? {
+        if (securityRepository?.observeSettings(userId)?.firstOrNull()?.isEmergencyLocked == true) {
+            return Result.failure(DomainError.InvalidData("Tài khoản đang ở chế độ Khóa tài khoản. Vui lòng mở khóa trước khi thanh toán."))
+        }
+        return null
+    }
+
+    /** Domestic airport codes used by the seeded flight catalogue. */
+    private val domesticAirportCodes = setOf(
+        "SGN", "HAN", "DAD", "CXR", "PQC", "VII", "HPH", "DLI", "UIH", "VCA", "PXU", "BMV", "TBB", "VDH", "VDO", "VKG",
+    )
+
+    private fun isInternationalFlight(flight: FlightEntity): Boolean {
+        val codes = Regex("\\(([A-Z]{3})\\)").findAll("${flight.departureCity} ${flight.arrivalCity}")
+            .map { it.groupValues[1] }
+            .toList()
+        return codes.any { it !in domesticAirportCodes }
+    }
 
     private val random = SecureRandom()
 
@@ -65,8 +86,22 @@ class DefaultLifestyleRepository(
         passengerName: String,
         seatNumber: String,
     ): Result<FlightBookingEntity> = withContext(ioDispatcher) {
+        checkPaymentPreconditions(userId)?.let { return@withContext Result.failure(it.exceptionOrNull()!!) }
         val flight = flightDao.getFlightById(flightId)
             ?: return@withContext Result.failure(DomainError.NotFound("Không tìm thấy chuyến bay"))
+
+        // Foreign flights are gated by the card's international-payment setting.
+        if (isInternationalFlight(flight)) {
+            val intlCheck = cardRepository?.checkInternationalPaymentAllowed(userId)
+            if (intlCheck?.isFailure == true) {
+                return@withContext Result.failure(
+                    DomainError.InvalidData(
+                        intlCheck.exceptionOrNull()?.message
+                            ?: "Thanh toán quốc tế đang tắt. Vui lòng bật trong Quản lý thẻ.",
+                    ),
+                )
+            }
+        }
 
         val debitCount = accountDao.conditionalDebit(fromAccountId, flight.price)
         if (debitCount != 1) {
@@ -130,6 +165,7 @@ class DefaultLifestyleRepository(
         checkOut: String,
         nights: Int,
     ): Result<HotelBookingEntity> = withContext(ioDispatcher) {
+        checkPaymentPreconditions(userId)?.let { return@withContext Result.failure(it.exceptionOrNull()!!) }
         val hotel = hotelDao.getHotelById(hotelId)
             ?: return@withContext Result.failure(DomainError.NotFound("Không tìm thấy khách sạn"))
 
@@ -210,6 +246,7 @@ class DefaultLifestyleRepository(
         if (seats.isEmpty()) {
             return@withContext Result.failure(DomainError.InvalidData())
         }
+        checkPaymentPreconditions(userId)?.let { return@withContext Result.failure(it.exceptionOrNull()!!) }
 
         val movie = cinemaDao.getMovieById(movieId)
             ?: return@withContext Result.failure(DomainError.NotFound("Không tìm thấy phim"))
@@ -287,6 +324,7 @@ class DefaultLifestyleRepository(
         if (items.isEmpty()) {
             return@withContext Result.failure(DomainError.InvalidData())
         }
+        checkPaymentPreconditions(userId)?.let { return@withContext Result.failure(it.exceptionOrNull()!!) }
 
         var totalAmount = 0L
         for ((prod, qty) in items) {

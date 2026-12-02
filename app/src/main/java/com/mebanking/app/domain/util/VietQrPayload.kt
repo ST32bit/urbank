@@ -16,6 +16,7 @@ data class VietQrData(
     val merchantName: String? = null,
     val purpose: String? = null,
     val isDynamic: Boolean = amount != null,
+    val isMerchantPayment: Boolean = false,
 )
 
 /**
@@ -27,6 +28,7 @@ data class ScannedQrResult(
     val note: String? = null,
     val bankBin: String? = null,
     val merchantName: String? = null,
+    val isMerchantPayment: Boolean = false,
 )
 
 /**
@@ -51,6 +53,7 @@ object VietQrPayload {
 
     const val NAPAS_GUID: String = "A000000727"
     const val SERVICE_CODE: String = "QRIBFTTA"
+    const val MERCHANT_SERVICE_CODE: String = "QRPUSH"
 
     private const val CURRENCY_VND = "704"
     private const val COUNTRY_VN = "VN"
@@ -74,6 +77,7 @@ object VietQrPayload {
         amount: Long? = null,
         merchantName: String = MEBANK_NAME,
         purpose: String? = null,
+        serviceCode: String = SERVICE_CODE,
     ): String {
         val account = accountNumber.trim()
         require(ACCOUNT_NUMBER_REGEX.matches(account)) {
@@ -87,7 +91,7 @@ object VietQrPayload {
         val beneficiary = tlv("00", MEBANK_BIN) + tlv("01", account)
         val merchantAccount = tlv("00", NAPAS_GUID) +
             tlv("01", beneficiary) +
-            tlv("02", SERVICE_CODE)
+            tlv("02", serviceCode)
 
         val additionalData = sanitize(purpose, maxLength = 25)
             ?.takeIf { it.isNotEmpty() }
@@ -143,12 +147,16 @@ object VietQrPayload {
         if (!ACCOUNT_NUMBER_REGEX.matches(accountNumber)) return null
 
         val serviceCode = merchant["02"]
-        if (serviceCode != null && serviceCode != SERVICE_CODE) return null
+        if (serviceCode != null && serviceCode != SERVICE_CODE && serviceCode != MERCHANT_SERVICE_CODE && serviceCode != "QRIBFTTC") {
+            return null
+        }
 
         val amount = top["54"]?.let { rawAmt ->
             rawAmt.toLongOrNull() ?: rawAmt.toDoubleOrNull()?.toLong()
         }?.takeIf { it > 0L }
         val purpose = top["62"]?.let { parseTlv(it)?.get("08") }
+        val isMerchantPay = serviceCode == MERCHANT_SERVICE_CODE ||
+            (top["62"]?.let { parseTlv(it)?.containsKey("01") } == true)
 
         return VietQrData(
             bankBin = bankBin,
@@ -157,6 +165,7 @@ object VietQrPayload {
             merchantName = top["59"],
             purpose = purpose,
             isDynamic = amount != null,
+            isMerchantPayment = isMerchantPay,
         )
     }
 
@@ -175,6 +184,7 @@ object VietQrPayload {
                 note = vietQr.purpose,
                 bankBin = vietQr.bankBin,
                 merchantName = vietQr.merchantName,
+                isMerchantPayment = vietQr.isMerchantPayment,
             )
         }
         return if (ACCOUNT_NUMBER_REGEX.matches(trimmed)) {

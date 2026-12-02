@@ -6,6 +6,7 @@ import com.mebanking.app.data.repository.AccountRepository
 import com.mebanking.app.data.repository.SecurityRepository
 import com.mebanking.app.data.repository.TransactionRepository
 import com.mebanking.app.domain.model.Account
+import com.mebanking.app.domain.model.CounterWithdrawalTicket
 import com.mebanking.app.domain.model.UserSession
 import com.mebanking.app.domain.model.UserState
 import com.mebanking.app.domain.model.toDomainError
@@ -36,6 +37,9 @@ data class WithdrawUiState(
     val atmCode: String? = null,
     val atmExpiresAt: Long? = null,
     val isAtmCodeActive: Boolean = false,
+    val counterCode: String? = null,
+    val counterExpiresAt: Long? = null,
+    val isCounterTicketActive: Boolean = false,
     val showOtpDialog: Boolean = false,
     val simulatedOtpCode: String = "123456",
     val isVerifyingOtp: Boolean = false,
@@ -65,6 +69,10 @@ data class WithdrawUiState(
             selectedAccountId != null &&
             (parsedAmount ?: 0L) > 0L &&
             !exceedsBalance
+
+    val hasActiveVoucher: Boolean
+        get() = (isAtmMode && isAtmCodeActive && atmCode != null) ||
+            (!isAtmMode && isCounterTicketActive && counterCode != null)
 }
 
 class WithdrawViewModel(
@@ -80,9 +88,22 @@ class WithdrawViewModel(
     val uiState: StateFlow<WithdrawUiState> = _uiState.asStateFlow()
 
     private var idempotencyKey: String? = null
+    private var activeCounterTicket: CounterWithdrawalTicket? = null
+    private var preferredAccountId: Long? = null
 
     init {
         loadAccounts()
+    }
+
+    fun preselectAccount(accountId: Long) {
+        preferredAccountId = accountId
+        _uiState.update { state ->
+            if (state.accounts.any { it.id == accountId }) {
+                state.copy(selectedAccountId = accountId)
+            } else {
+                state
+            }
+        }
     }
 
     fun loadAccounts() {
@@ -99,10 +120,36 @@ class WithdrawViewModel(
                 val accounts = accountRepository.getAccountsByUserIdSync(session.userId)
                     .filter { it.status == "ACTIVE" }
                 _uiState.update { state ->
-                    val selected = state.selectedAccountId
+                    val selected = preferredAccountId
                         ?.takeIf { id -> accounts.any { it.id == id } }
+                        ?: state.selectedAccountId
+                            ?.takeIf { id -> accounts.any { it.id == id } }
                         ?: accounts.firstOrNull()?.id
                     state.copy(isLoading = false, accounts = accounts, selectedAccountId = selected)
+                }
+                if (securityRepository != null) {
+                    launch {
+                        securityRepository.observeCounterWithdrawals(session.userId).collect { tickets ->
+                            val pendingTicket = tickets.firstOrNull { it.status == "PENDING" }
+                            activeCounterTicket = pendingTicket
+                            _uiState.update { state ->
+                                if (pendingTicket != null) {
+                                    state.copy(
+                                        counterCode = pendingTicket.ticketCode,
+                                        counterExpiresAt = pendingTicket.createdAt + 60 * 60 * 1000L,
+                                        isCounterTicketActive = true,
+                                        amountInput = if (state.amountInput.isBlank()) pendingTicket.amount.toString() else state.amountInput,
+                                    )
+                                } else {
+                                    state.copy(
+                                        counterCode = null,
+                                        counterExpiresAt = null,
+                                        isCounterTicketActive = false,
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -169,6 +216,13 @@ class WithdrawViewModel(
         }
     }
 
+    fun initiateAtmAutoWithdrawal() {
+        generateAtmCode()
+        if (_uiState.value.isAtmCodeActive && _uiState.value.errorMessage == null) {
+            requestAuthAndSubmit()
+        }
+    }
+
     fun cancelAtmCode() {
         _uiState.update {
             it.copy(
@@ -177,6 +231,84 @@ class WithdrawViewModel(
                 isAtmCodeActive = false,
                 errorMessage = null,
                 successMessage = "Đã hủy mã rút tiền ATM.",
+            )
+        }
+    }
+
+    fun generateCounterTicket() {
+        val state = _uiState.value
+        val session = sessionManager.currentSession
+        if (session == null) {
+            _uiState.update { it.copy(errorMessage = "Phiên đăng nhập đã hết hạn") }
+            return
+        }
+        val amount = state.parsedAmount
+        if (amount == null || amount <= 0L) {
+            _uiState.update { it.copy(errorMessage = "Vui lòng nhập số tiền rút hợp lệ") }
+            return
+        }
+        val account = state.selectedAccount
+        if (account == null) {
+            _uiState.update { it.copy(errorMessage = "Vui lòng chọn tài khoản nguồn") }
+            return
+        }
+        if (amount > account.balance) {
+            _uiState.update { it.copy(errorMessage = "Số dư không đủ để lập phiếu rút tiền tại quầy") }
+            return
+        }
+
+        viewModelScope.launch {
+            if (securityRepository?.observeSettings(session.userId)?.firstOrNull()?.isEmergencyLocked == true) {
+                _uiState.update {
+                    it.copy(
+                        errorMessage = "Tài khoản đang ở chế độ Khóa tài khoản. Vui lòng mở khóa trước khi lập phiếu rút tiền.",
+                    )
+                }
+                return@launch
+            }
+            val ticketCode = "YB-CNT-${(100000..999999).random()}"
+            val now = System.currentTimeMillis()
+            val expiresAt = now + 60 * 60 * 1000L
+            val ticket = CounterWithdrawalTicket(
+                ticketCode = ticketCode,
+                userId = session.userId,
+                accountId = account.id,
+                accountNumber = account.accountNumber,
+                customerName = session.fullName.ifBlank { UserState.DEFAULT_HOLDER_NAME },
+                branchName = "Quầy giao dịch YourBank",
+                amount = amount,
+                status = "PENDING",
+                createdAt = now,
+            )
+            activeCounterTicket = ticket
+            securityRepository?.saveCounterWithdrawalTicket(ticket)
+            _uiState.update {
+                it.copy(
+                    counterCode = ticketCode,
+                    counterExpiresAt = expiresAt,
+                    isCounterTicketActive = true,
+                    errorMessage = null,
+                    successMessage = "Đã gửi lệnh rút tiền tại quầy ($ticketCode) đến Giao dịch viên. Số dư CHƯA bị trừ.",
+                )
+            }
+        }
+    }
+
+    fun cancelCounterTicket() {
+        val currentTicket = activeCounterTicket
+        if (currentTicket != null && securityRepository != null) {
+            viewModelScope.launch {
+                securityRepository.saveCounterWithdrawalTicket(currentTicket.copy(status = "CANCELLED"))
+            }
+        }
+        activeCounterTicket = null
+        _uiState.update {
+            it.copy(
+                counterCode = null,
+                counterExpiresAt = null,
+                isCounterTicketActive = false,
+                errorMessage = null,
+                successMessage = "Đã hủy phiếu hẹn rút tiền tại quầy.",
             )
         }
     }
@@ -342,9 +474,9 @@ class WithdrawViewModel(
                             transactionType = if (state.isAtmMode) "Rút tiền ATM không thẻ" else "Rút tiền tại quầy",
                             fromAccountNumber = account?.accountNumber.orEmpty(),
                             fromAccountName = session.fullName.ifBlank { UserState.DEFAULT_HOLDER_NAME },
-                            toAccountNumber = state.atmCode ?: "ATM / Quầy MEbanking",
-                            toAccountName = if (state.isAtmMode) "Cây ATM MEbanking 24/7" else "Quầy giao dịch MEbanking",
-                            bankName = "MEbanking • Cash Service",
+                            toAccountNumber = if (state.isAtmMode) (state.atmCode ?: "ATM YourBank") else (state.counterCode ?: "Quầy YourBank"),
+                            toAccountName = if (state.isAtmMode) "Cây ATM YourBank 24/7" else "Quầy giao dịch YourBank",
+                            bankName = "YourBank • Cash Service",
                             timestamp = System.currentTimeMillis(),
                             note = state.note.ifBlank { "Rút tiền mặt ${if (state.isAtmMode) "ATM" else "Quầy"}" },
                         )
@@ -353,6 +485,12 @@ class WithdrawViewModel(
                                 isSubmitting = false,
                                 successMessage = "Rút tiền thành công! Mã giao dịch #${tx.transactionId}",
                                 completedReceipt = receipt,
+                                atmCode = null,
+                                atmExpiresAt = null,
+                                isAtmCodeActive = false,
+                                counterCode = null,
+                                counterExpiresAt = null,
+                                isCounterTicketActive = false,
                                 amountInput = "",
                                 note = "",
                             )

@@ -60,6 +60,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -201,6 +203,14 @@ fun ProfileScreen(
     var showFaceEkycDialog by remember { mutableStateOf(false) }
     val view = LocalView.current
     val avatarBitmap by AvatarManager.avatarBitmap.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri != null) {
+            AvatarManager.saveAvatar(context, uri)
+        }
+    }
 
     val isDark = when (uiState.themeMode) {
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
@@ -222,16 +232,10 @@ fun ProfileScreen(
         AvatarManager.loadAvatar(context)
     }
 
-    val photoPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia(),
-    ) { uri ->
-        if (uri != null) {
-            AvatarManager.saveAvatar(context, uri)
-        }
-    }
-
-    LaunchedEffect(uiState.successMessage) {
-        if (uiState.successMessage != null) {
+    LaunchedEffect(uiState.successMessage, uiState.errorMessage) {
+        val msg = uiState.successMessage ?: uiState.errorMessage
+        if (msg != null) {
+            snackbarHostState.showSnackbar(msg)
             viewModel.dismissMessages()
         }
     }
@@ -245,6 +249,7 @@ fun ProfileScreen(
                 modifier = Modifier.fillMaxSize(),
                 containerColor = if (isDark) Color.Transparent else palette.backdrop,
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
                 topBar = {
                     ProfileSecurityTopBar(onBack = onBack)
                 },
@@ -290,14 +295,15 @@ fun ProfileScreen(
                         SecurityAuthCard(
                             uiState = uiState,
                             onChangePin = {
-                                if (activity == null) {
+                                val helper = activity?.let { DeviceBiometricHelper(it) }
+                                if (!uiState.isBiometricsEnabled || helper == null || !helper.canAuthenticate()) {
                                     viewModel.openChangePinDialog()
                                 } else {
                                     coroutineScope.launch {
                                         when (
-                                            DeviceBiometricHelper(activity).authenticate(
+                                            helper.authenticate(
                                                 title = "Xác thực đổi mã PIN Smart OTP",
-                                                subtitle = "Yêu cầu vân tay hoặc Face ID trước khi đổi PIN",
+                                                subtitle = "Xác thực vân tay hoặc khuôn mặt trước khi đổi PIN",
                                             )
                                         ) {
                                             DeviceAuthenticationResult.Authenticated,
@@ -314,21 +320,22 @@ fun ProfileScreen(
                             onToggleBiometrics = viewModel::toggleBiometrics,
                             onOpenFaceScan = { showFaceEkycDialog = true },
                             onOpenLimit = {
-                                if (activity == null) {
+                                val helper = activity?.let { DeviceBiometricHelper(it) }
+                                if (!uiState.isBiometricsEnabled || helper == null || !helper.canAuthenticate()) {
                                     viewModel.openLimitDialog()
                                 } else {
                                     coroutineScope.launch {
                                         when (
-                                            DeviceBiometricHelper(activity).authenticate(
-                                                title = "Xác thực thay đổi hạn mức",
-                                                subtitle = "Yêu cầu vân tay hoặc Face ID trước khi điều chỉnh hạn mức ngày",
+                                            helper.authenticate(
+                                                title = "Xác thực yêu cầu đổi hạn mức",
+                                                subtitle = "Xác thực trước khi gửi yêu cầu thay đổi hạn mức ngày",
                                             )
                                         ) {
                                             DeviceAuthenticationResult.Authenticated,
                                             is DeviceAuthenticationResult.Unavailable -> viewModel.openLimitDialog()
                                             else -> android.widget.Toast.makeText(
                                                 context,
-                                                "Cần xác thực sinh trắc học để thay đổi hạn mức.",
+                                                "Cần xác thực sinh trắc học để gửi yêu cầu hạn mức.",
                                                 android.widget.Toast.LENGTH_SHORT,
                                             ).show()
                                         }
@@ -349,18 +356,31 @@ fun ProfileScreen(
                         )
                     }
 
-                    // 5. Thiết bị tin cậy
+                    // 5. Thiết bị đăng nhập (chỉ hiện vị trí hoặc "Thiết bị hiện tại")
                     item {
+                        val displayDevices = if (uiState.trustedDevices.isEmpty()) {
+                            listOf(
+                                TrustedDevice(
+                                    id = "current-fallback",
+                                    deviceName = "Thiết bị hiện tại",
+                                    osInfo = "Đang hoạt động",
+                                    lastActive = "Đang hoạt động",
+                                    isCurrent = true,
+                                ),
+                            )
+                        } else {
+                            uiState.trustedDevices
+                        }
                         LuxuryWhiteSectionCard(
-                            title = "Thiết bị đăng nhập (${uiState.trustedDevices.size})",
+                            title = "Thiết bị đăng nhập (${displayDevices.size})",
                             modifier = Modifier.padding(horizontal = 16.dp),
                         ) {
-                            uiState.trustedDevices.forEachIndexed { index, device ->
+                            displayDevices.forEachIndexed { index, device ->
                                 TrustedDeviceRow(
                                     device = device,
                                     onRemove = { viewModel.removeTrustedDevice(device.id) },
                                 )
-                                if (index < uiState.trustedDevices.size - 1) {
+                                if (index < displayDevices.size - 1) {
                                     HorizontalDivider(color = palette.divider, thickness = 1.dp)
                                 }
                             }
@@ -375,9 +395,7 @@ fun ProfileScreen(
                         ) {
                             AccountInfoRow(label = "Hotline 24/7", value = "1900 8888 (Miễn phí)")
                             HorizontalDivider(color = palette.divider, thickness = 1.dp)
-                            AccountInfoRow(label = "Phiên bản ứng dụng", value = "v2.4.0 YourBank Edition")
-                            HorizontalDivider(color = palette.divider, thickness = 1.dp)
-                            AccountInfoRow(label = "Tiêu chuẩn bảo mật", value = "AES-256 & QĐ 2345/QĐ-NHNN")
+                            AccountInfoRow(label = "Phiên bản ứng dụng", value = "v2.5.0 YourBank Edition")
                         }
                     }
 
@@ -443,18 +461,52 @@ fun ProfileScreen(
 
         if (showFaceEkycDialog) {
             com.mebanking.app.ui.common.FaceVerificationDialog(
-                amountText = "eKYC Cấp độ 2",
+                amountText = "Xác thực gương mặt",
                 isVerifying = false,
-                reasonText = "Kiểm tra và cập nhật dữ liệu khuôn mặt eKYC Cấp độ 2 theo chuẩn QĐ 2345/QĐ-NHNN.",
+                reasonText = "Mở camera để cập nhật thông tin gương mặt theo quy định của nhà nước.",
+                enrollMode = true,
                 onConfirmScan = {
                     showFaceEkycDialog = false
                     android.widget.Toast.makeText(
                         context,
-                        "Xác thực khuôn mặt eKYC QĐ 2345 thành công!",
+                        "Quét gương mặt thành công!",
                         android.widget.Toast.LENGTH_SHORT,
                     ).show()
                 },
                 onDismiss = { showFaceEkycDialog = false },
+            )
+        }
+
+        if (uiState.showDisableBiometricConfirmDialog) {
+            AlertDialog(
+                onDismissRequest = viewModel::dismissDisableBiometricDialog,
+                containerColor = if (palette.isDark) CosmicCardSolid else palette.cardSurface,
+                titleContentColor = palette.primaryText,
+                textContentColor = palette.secondaryText,
+                title = { Text("Tắt Vân tay / Gương mặt?", fontWeight = FontWeight.Bold) },
+                text = {
+                    Text(
+                        "Bạn có chắc chắn muốn tắt xác thực Vân tay / Gương mặt? Dữ liệu vân tay và gương mặt đã lưu sẽ bị xóa khỏi ứng dụng và các giao dịch sẽ dùng mã PIN + Smart OTP.",
+                    )
+                },
+                confirmButton = {
+                    Button(
+                        onClick = { viewModel.confirmDisableBiometrics(context) },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
+                        shape = RoundedCornerShape(12.dp),
+                    ) {
+                        Text("Đồng ý tắt & xóa", color = Color.White, fontWeight = FontWeight.SemiBold)
+                    }
+                },
+                dismissButton = {
+                    OutlinedButton(
+                        onClick = viewModel::dismissDisableBiometricDialog,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, palette.pillBorder),
+                    ) {
+                        Text("Giữ lại", color = palette.primaryText)
+                    }
+                },
             )
         }
 
@@ -860,31 +912,47 @@ fun AccountInfoCard(
 
         Spacer(Modifier.height(14.dp))
 
-        OutlinedButton(
-            onClick = onEditProfile,
-            shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(1.dp, palette.pillBorder),
-            colors = ButtonDefaults.outlinedButtonColors(
-                containerColor = Color.Transparent,
-                contentColor = palette.primaryText,
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(46.dp),
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Edit,
-                contentDescription = null,
-                tint = palette.secondaryText,
-                modifier = Modifier.size(16.dp),
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = "Chỉnh sửa thông tin cá nhân",
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 14.sp,
-                color = palette.primaryText,
-            )
+        if (uiState.role == com.mebanking.app.domain.model.Role.OFFICER) {
+            OutlinedButton(
+                onClick = onEditProfile,
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, palette.pillBorder),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = Color.Transparent,
+                    contentColor = palette.primaryText,
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(46.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Edit,
+                    contentDescription = null,
+                    tint = palette.secondaryText,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "Chỉnh sửa thông tin cá nhân",
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.sp,
+                    color = palette.primaryText,
+                )
+            }
+        } else {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = palette.chipUnselectedBg,
+                border = BorderStroke(1.dp, palette.cardBorder),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = "Thông tin cá nhân được bảo vệ. Vui lòng liên hệ nhân viên ngân hàng (Officer) khi cần thay đổi.",
+                    fontSize = 12.sp,
+                    color = palette.secondaryText,
+                    modifier = Modifier.padding(12.dp),
+                )
+            }
         }
     }
 }
@@ -932,45 +1000,55 @@ fun SecurityAuthCard(
             icon = Icons.Rounded.Face,
             iconBg = unifiedIconBg,
             iconTint = unifiedIconTint,
-            title = "Quét khuôn mặt & Cập nhật eKYC",
-            subtitle = "Xác thực khuôn mặt Cấp độ 2 · QĐ 2345/QĐ-NHNN",
+            title = "Quét gương mặt & Cập nhật thông tin",
+            subtitle = "Mở camera quét gương mặt theo quy định của nhà nước",
             actionText = "Quét mặt",
             onClick = onOpenFaceScan,
         )
         HorizontalDivider(color = palette.divider, thickness = 1.dp)
 
-        val cloudApp = LocalContext.current.applicationContext as com.mebanking.app.MEbankingApplication
-        val cloudStatus by cloudApp.container.cloudSyncService.status.collectAsStateWithLifecycle()
-        SecurityActionRow(
-            icon = Icons.Rounded.VerifiedUser,
-            iconBg = unifiedIconBg,
-            iconTint = unifiedIconTint,
-            title = "Đồng bộ Cloud (Google Firebase)",
-            subtitle = if (cloudStatus.isFirebaseConfigured) {
-                "Đã kết nối Firestore" + (cloudStatus.lastSyncedAt?.let { " • Đồng bộ $it" } ?: "")
-            } else {
-                "Offline-First Room SQLite • Chờ google-services.json"
-            },
-            actionText = if (cloudStatus.isFirebaseConfigured) "Đã bật" else "Cấu hình",
-            onClick = {
-                val msg = if (cloudStatus.isFirebaseConfigured) {
-                    "Firebase Auth, Cloud Firestore & Storage đang hoạt động."
+        if (uiState.role == com.mebanking.app.domain.model.Role.OFFICER) {
+            val cloudApp = LocalContext.current.applicationContext as com.mebanking.app.MEbankingApplication
+            val cloudStatus by cloudApp.container.cloudSyncService.status.collectAsStateWithLifecycle()
+            SecurityActionRow(
+                icon = Icons.Rounded.VerifiedUser,
+                iconBg = unifiedIconBg,
+                iconTint = unifiedIconTint,
+                title = "Đồng bộ Cloud (Google Firebase)",
+                subtitle = if (cloudStatus.isFirebaseConfigured) {
+                    "Đã kết nối Firestore" + (cloudStatus.lastSyncedAt?.let { " • Đồng bộ $it" } ?: "")
                 } else {
-                    "Thêm file google-services.json vào app/ để kích hoạt đồng bộ Google Firebase."
-                }
-                android.widget.Toast.makeText(cloudApp, msg, android.widget.Toast.LENGTH_LONG).show()
-            },
-        )
-        HorizontalDivider(color = palette.divider, thickness = 1.dp)
+                    "Offline-First Room SQLite • Chờ google-services.json"
+                },
+                actionText = if (cloudStatus.isFirebaseConfigured) "Đã bật" else "Cấu hình",
+                onClick = {
+                    val msg = if (cloudStatus.isFirebaseConfigured) {
+                        "Firebase Auth, Cloud Firestore & Storage đang hoạt động."
+                    } else {
+                        "Thêm file google-services.json vào app/ để kích hoạt đồng bộ Google Firebase."
+                    }
+                    android.widget.Toast.makeText(cloudApp, msg, android.widget.Toast.LENGTH_LONG).show()
+                },
+            )
+            HorizontalDivider(color = palette.divider, thickness = 1.dp)
+        }
 
+        val pendingReq = uiState.pendingLimitRequest
+        val limitSubtitle = buildString {
+            append(CurrencyFormatter.formatVnd(uiState.dailyTransferLimit))
+            if (pendingReq != null) {
+                append(" • Đang chờ Officer duyệt đổi sang ")
+                append(CurrencyFormatter.formatVnd(pendingReq.requestedDailyTransferLimit))
+            }
+        }
         SecurityActionRow(
             icon = Icons.Rounded.Speed,
             iconBg = unifiedIconBg,
             iconTint = unifiedIconTint,
             title = "Hạn mức chuyển khoản / ngày",
-            subtitle = CurrencyFormatter.formatVnd(uiState.dailyTransferLimit),
+            subtitle = limitSubtitle,
             subtitleTabular = true,
-            actionText = "Cài đặt",
+            actionText = if (pendingReq != null) "Chờ duyệt" else "Đổi hạn mức",
             onClick = onOpenLimit,
         )
         HorizontalDivider(color = palette.divider, thickness = 1.dp)
@@ -1338,7 +1416,7 @@ private fun TrustedDeviceRow(
                 }
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "${device.osInfo} • ${device.lastActive}",
+                    text = device.lastActive,
                     fontSize = 12.sp,
                     color = palette.secondaryText,
                 )
@@ -1481,11 +1559,11 @@ private fun DailyLimitDialog(
         onDismissRequest = onDismiss,
         containerColor = if (palette.isDark) CosmicCardSolid else palette.cardSurface,
         titleContentColor = palette.primaryText,
-        title = { Text("Cài đặt hạn mức giao dịch / ngày", fontWeight = FontWeight.Bold) },
+        title = { Text("Yêu cầu đổi hạn mức chuyển khoản", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Giao dịch trên 10 triệu đồng hoặc tổng ngày trên 20 triệu đồng sẽ yêu cầu sinh trắc học khuôn mặt theo QĐ 2345/QĐ-NHNN.",
+                    text = "Giao dịch trên 10.000.000 đ sẽ yêu cầu quét gương mặt theo quy định của nhà nước. Yêu cầu đổi hạn mức giới hạn 1 lần mỗi 24 giờ và cần Officer duyệt.",
                     fontSize = 12.sp,
                     color = palette.secondaryText,
                 )
@@ -1582,8 +1660,8 @@ private fun EditProfileDialog(
                 )
                 OutlinedTextField(
                     value = phone,
-                    onValueChange = { phone = it.filter(Char::isDigit).take(15) },
-                    label = { Text("Số điện thoại") },
+                    onValueChange = { phone = it.filter(Char::isDigit).take(10) },
+                    label = { Text("Số điện thoại (đủ 10 số)") },
                     singleLine = true,
                     colors = fieldColors,
                     modifier = Modifier.fillMaxWidth(),

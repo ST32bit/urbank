@@ -22,12 +22,18 @@ interface CardRepository {
     suspend fun lockAllCardsForUser(userId: Long): Result<Int> = Result.success(0)
     suspend fun unlockAllCardsForUser(userId: Long): Result<Int> = Result.success(0)
     suspend fun seedDefaultsIfEmpty(userId: Long = 1L) {}
+    fun setSelectedCardForUser(userId: Long, cardId: Long) {}
+    suspend fun checkOnlinePaymentAllowed(userId: Long): Result<Unit> = Result.success(Unit)
+    suspend fun checkInternationalPaymentAllowed(userId: Long): Result<Unit> = Result.success(Unit)
 }
 
 class DefaultCardRepository(
     private val bankCardDao: com.mebanking.app.data.local.dao.BankCardDao? = null,
     private val notificationRepository: NotificationRepository? = null,
+    private val cloudSyncService: com.mebanking.app.data.remote.FirebaseCloudSyncService? = null,
 ) : CardRepository {
+
+    private val _selectedCardIdByUser = MutableStateFlow<Map<Long, Long>>(emptyMap())
 
     private val _cards = MutableStateFlow<List<BankCard>>(seedCards())
     val cards: Flow<List<BankCard>> = _cards.asStateFlow()
@@ -44,7 +50,9 @@ class DefaultCardRepository(
             val existing = bankCardDao.getById(cardId)
                 ?: return Result.failure(DomainError.NotFound("Không tìm thấy thông tin thẻ"))
             val next = !existing.isLocked
-            bankCardDao.update(existing.copy(isLocked = next))
+            val updated = existing.copy(isLocked = next)
+            bankCardDao.update(updated)
+            cloudSyncService?.pushCardAsync(updated)
             notificationRepository?.addNotification(
                 com.mebanking.app.domain.model.BankNotification(
                     userId = existing.userId,
@@ -74,7 +82,9 @@ class DefaultCardRepository(
             val existing = bankCardDao.getById(cardId)
                 ?: return Result.failure(DomainError.NotFound("Không tìm thấy thông tin thẻ"))
             val next = !existing.isOnlinePaymentEnabled
-            bankCardDao.update(existing.copy(isOnlinePaymentEnabled = next))
+            val updated = existing.copy(isOnlinePaymentEnabled = next)
+            bankCardDao.update(updated)
+            cloudSyncService?.pushCardAsync(updated)
             return Result.success(next)
         }
         var updatedStatus: Boolean? = null
@@ -96,7 +106,9 @@ class DefaultCardRepository(
             val existing = bankCardDao.getById(cardId)
                 ?: return Result.failure(DomainError.NotFound("Không tìm thấy thông tin thẻ"))
             val next = !existing.isInternationalPaymentEnabled
-            bankCardDao.update(existing.copy(isInternationalPaymentEnabled = next))
+            val updated = existing.copy(isInternationalPaymentEnabled = next)
+            bankCardDao.update(updated)
+            cloudSyncService?.pushCardAsync(updated)
             return Result.success(next)
         }
         var updatedStatus: Boolean? = null
@@ -140,12 +152,12 @@ class DefaultCardRepository(
         if (bankCardDao != null) {
             val existing = bankCardDao.getById(cardId)
                 ?: return Result.failure(DomainError.NotFound("Không tìm thấy thẻ"))
-            bankCardDao.update(
-                existing.copy(
-                    startGradientHex = skin.startGradientHex,
-                    endGradientHex = skin.endGradientHex,
-                ),
+            val updated = existing.copy(
+                startGradientHex = skin.startGradientHex,
+                endGradientHex = skin.endGradientHex,
             )
+            bankCardDao.update(updated)
+            cloudSyncService?.pushCardAsync(updated)
             return Result.success(Unit)
         }
         var found = false
@@ -192,6 +204,9 @@ class DefaultCardRepository(
                 com.mebanking.app.data.local.entity.BankCardEntity.fromDomainModel(newCard.copy(id = 0L)),
             )
             val savedCard = newCard.copy(id = insertedId)
+            cloudSyncService?.pushCardAsync(
+                com.mebanking.app.data.local.entity.BankCardEntity.fromDomainModel(savedCard),
+            )
             notificationRepository?.addNotification(
                 com.mebanking.app.domain.model.BankNotification(
                     userId = userId,
@@ -236,6 +251,56 @@ class DefaultCardRepository(
             }
         }
         return Result.success(unlockedCount)
+    }
+
+    override fun setSelectedCardForUser(userId: Long, cardId: Long) {
+        _selectedCardIdByUser.update { it + (userId to cardId) }
+    }
+
+    override suspend fun checkOnlinePaymentAllowed(userId: Long): Result<Unit> {
+        val cards = if (bankCardDao != null) {
+            bankCardDao.getByUserId(userId).map { it.toDomainModel() }
+        } else {
+            _cards.value.filter { it.userId == userId }
+        }
+        if (cards.isEmpty()) return Result.success(Unit)
+        val selectedId = _selectedCardIdByUser.value[userId]
+        val activeCard = cards.firstOrNull { it.id == selectedId } ?: cards.first()
+        if (activeCard.isLocked) {
+            return Result.failure(
+                DomainError.InvalidData("Thẻ ${activeCard.maskedNumber} đang tạm khóa. Vui lòng mở khóa thẻ trước khi thanh toán trực tuyến."),
+            )
+        }
+        if (!activeCard.isOnlinePaymentEnabled) {
+            return Result.failure(
+                DomainError.InvalidData("Tính năng Thanh toán trực tuyến trên thẻ ${activeCard.maskedNumber} đang tắt. Vui lòng bật trong Quản lý thẻ."),
+            )
+        }
+        return Result.success(Unit)
+    }
+
+    override suspend fun checkInternationalPaymentAllowed(userId: Long): Result<Unit> {
+        val cards = if (bankCardDao != null) {
+            bankCardDao.getByUserId(userId).map { it.toDomainModel() }
+        } else {
+            _cards.value.filter { it.userId == userId }
+        }
+        if (cards.isEmpty()) return Result.success(Unit)
+        val selectedId = _selectedCardIdByUser.value[userId]
+        val targetCard = cards.firstOrNull { it.id == selectedId }
+            ?: cards.firstOrNull { !it.isLocked && it.isInternationalPaymentEnabled }
+            ?: cards.first()
+        if (targetCard.isLocked) {
+            return Result.failure(
+                DomainError.InvalidData("Thẻ ${targetCard.maskedNumber} đang tạm khóa. Vui lòng mở khóa để thanh toán quốc tế."),
+            )
+        }
+        if (!targetCard.isInternationalPaymentEnabled) {
+            return Result.failure(
+                DomainError.InvalidData("Thanh toán quốc tế trên thẻ ${targetCard.maskedNumber} đang tắt. Vui lòng bật trong Quản lý thẻ (hoặc chọn thẻ Visa Platinum)."),
+            )
+        }
+        return Result.success(Unit)
     }
 
     override suspend fun seedDefaultsIfEmpty(userId: Long) {

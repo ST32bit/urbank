@@ -633,12 +633,22 @@ private fun ManualQrEntryPane(
     onSelectPreset: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val sampleDynamicVietQr = remember {
+    val samplePersonalVietQr = remember {
         VietQrPayload.build(
             accountNumber = "200123456789",
             amount = 150_000L,
-            merchantName = "TRAN VAN B",
-            purpose = "Thanh toan VietQR",
+            merchantName = "PHAM MINH QUAN",
+            purpose = "Chuyen khoan ca nhan",
+            serviceCode = VietQrPayload.SERVICE_CODE,
+        )
+    }
+    val sampleMerchantStoreQr = remember {
+        VietQrPayload.build(
+            accountNumber = "300123456789",
+            amount = 250_000L,
+            merchantName = "YOURBANK STORE TIEN ICH",
+            purpose = "Thanh toan cua hang",
+            serviceCode = VietQrPayload.MERCHANT_SERVICE_CODE,
         )
     }
 
@@ -733,11 +743,16 @@ private fun ManualQrEntryPane(
                         modifier = Modifier.weight(1f),
                     )
                     SampleQrChip(
-                        label = "VietQR 150.000 ₫",
-                        onClick = { onSelectPreset(sampleDynamicVietQr) },
+                        label = "QR Cá nhân 150k",
+                        onClick = { onSelectPreset(samplePersonalVietQr) },
                         modifier = Modifier.weight(1f),
                     )
                 }
+                SampleQrChip(
+                    label = "QR Cửa hàng (Thanh toán & Tích điểm 250.000 ₫)",
+                    onClick = { onSelectPreset(sampleMerchantStoreQr) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
 
                 Button(
                     onClick = onApply,

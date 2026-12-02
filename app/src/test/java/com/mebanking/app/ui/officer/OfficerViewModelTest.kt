@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -124,6 +125,7 @@ class OfficerViewModelTest {
     private class FakeUserDao(private val users: List<UserEntity>) : UserDao {
         override suspend fun insert(user: UserEntity): Long = 100L
         override suspend fun insertAll(users: List<UserEntity>): List<Long> = emptyList()
+        override suspend fun upsert(user: UserEntity) = Unit
         override suspend fun getById(id: Long): UserEntity? = users.firstOrNull { it.id == id }
         override suspend fun getByUsername(username: String): UserEntity? = users.firstOrNull { it.username == username }
         override fun getAll(): Flow<List<UserEntity>> = flowOf(users)
@@ -288,5 +290,53 @@ class OfficerViewModelTest {
         assertTrue(state.successMessage!!.contains("6.8"))
         assertEquals(11L, fakeAccountService.modifiedRate?.first)
         assertEquals(6.8, fakeAccountService.modifiedRate?.second ?: 0.0, 0.001)
+    }
+
+    @Test
+    fun saveInterestRate_rejectsRateAbove20Percent() = runTest {
+        val fakeAccountService = FakeAccountService()
+        val viewModel = OfficerViewModel(
+            officerCustomerService = FakeOfficerCustomerService(),
+            accountService = fakeAccountService,
+            accountRepository = FakeAccountRepository(sampleAccounts),
+            userDao = FakeUserDao(sampleUsers),
+            sessionManager = FakeSessionManager(officerSession),
+        )
+        advanceUntilIdle()
+
+        val savingAcc = sampleAccounts.first { it.accountType == AccountType.SAVING }
+        viewModel.openModifyInterestDialog(savingAcc)
+        viewModel.onInterestRateInputChanged("20.1")
+        viewModel.saveInterestRate()
+        advanceUntilIdle()
+
+        assertNotNull(viewModel.uiState.value.errorMessage)
+        assertNull(fakeAccountService.modifiedRate)
+    }
+
+    @Test
+    fun applyGlobalSavingRate_accepts20PercentAndNotifiesAllUsers() = runTest {
+        val fakeAccountService = FakeAccountService()
+        val notifications = com.mebanking.app.data.repository.DefaultNotificationRepository()
+        val viewModel = OfficerViewModel(
+            officerCustomerService = FakeOfficerCustomerService(),
+            accountService = fakeAccountService,
+            accountRepository = FakeAccountRepository(sampleAccounts),
+            userDao = FakeUserDao(sampleUsers),
+            sessionManager = FakeSessionManager(officerSession),
+            notificationRepository = notifications,
+        )
+        advanceUntilIdle()
+
+        viewModel.onGlobalSavingRateChanged("20.0")
+        viewModel.applyGlobalSavingRate()
+        advanceUntilIdle()
+
+        assertNull(viewModel.uiState.value.errorMessage)
+        assertEquals(20.0, fakeAccountService.modifiedRate?.second ?: 0.0, 0.001)
+        listOf(1L, 2L, 3L).forEach { userId ->
+            val received = notifications.observeNotifications(userId).first()
+            assertTrue(received.any { it.title == "Lãi suất tiết kiệm đã được đồng bộ" })
+        }
     }
 }

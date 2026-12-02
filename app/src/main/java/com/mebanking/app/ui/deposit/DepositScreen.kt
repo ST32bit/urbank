@@ -46,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -97,11 +98,19 @@ private val LightSlate = Color(0xFF64748B)
 fun DepositScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    initialAccountId: Long? = null,
     viewModel: DepositViewModel = viewModel(
         factory = (LocalContext.current.applicationContext as MEbankingApplication).container.viewModelFactory,
     ),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(initialAccountId, uiState.accounts) {
+        val accountId = initialAccountId ?: return@LaunchedEffect
+        if (uiState.accounts.any { it.id == accountId }) {
+            viewModel.preselectAccount(accountId)
+        }
+    }
 
     DepositContent(
         uiState = uiState,
@@ -111,6 +120,9 @@ fun DepositScreen(
         onAmountChanged = viewModel::onAmountChanged,
         onQuickAmountSelected = viewModel::onQuickAmountSelected,
         onNoteChanged = viewModel::onNoteChanged,
+        onValidateStartDeposit = viewModel::validateAndStartDeposit,
+        onVerifyDepositOtp = viewModel::verifyDepositOtp,
+        onClearOtpError = viewModel::clearOtpError,
         onSubmit = viewModel::submit,
         modifier = modifier,
     )
@@ -126,6 +138,9 @@ fun DepositContent(
     onAmountChanged: (String) -> Unit,
     onQuickAmountSelected: (Long) -> Unit,
     onNoteChanged: (String) -> Unit,
+    onValidateStartDeposit: ((() -> Unit) -> Unit)? = null,
+    onVerifyDepositOtp: ((String, () -> Unit) -> Unit)? = null,
+    onClearOtpError: () -> Unit = {},
     onSubmit: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -474,10 +489,18 @@ fun DepositContent(
                     }
 
                     item {
+                        val triggerDeposit = {
+                            if (onValidateStartDeposit != null) {
+                                onValidateStartDeposit { showConfirmDialog = true }
+                            } else {
+                                showConfirmDialog = true
+                            }
+                        }
+                        val buttonActive = !uiState.isSubmitting && uiState.accounts.isNotEmpty()
                         if (isDark) {
                             Surface(
-                                onClick = { if (uiState.canSubmit) showConfirmDialog = true },
-                                enabled = uiState.canSubmit,
+                                onClick = { if (buttonActive) triggerDeposit() },
+                                enabled = buttonActive,
                                 shape = RoundedCornerShape(16.dp),
                                 color = Color.Transparent,
                                 modifier = Modifier
@@ -489,7 +512,7 @@ fun DepositContent(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .background(
-                                            if (uiState.canSubmit) CosmicActionGradient else androidx.compose.ui.graphics.SolidColor(CosmicControlBg),
+                                            if (buttonActive) CosmicActionGradient else androidx.compose.ui.graphics.SolidColor(CosmicControlBg),
                                         ),
                                 ) {
                                     if (uiState.isSubmitting) {
@@ -499,15 +522,15 @@ fun DepositContent(
                                             text = "Xác nhận nạp tiền",
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 15.sp,
-                                            color = if (uiState.canSubmit) Color.White else secondaryInk,
+                                            color = if (buttonActive) Color.White else secondaryInk,
                                         )
                                     }
                                 }
                             }
                         } else {
                             Button(
-                                onClick = { showConfirmDialog = true },
-                                enabled = uiState.canSubmit,
+                                onClick = triggerDeposit,
+                                enabled = buttonActive,
                                 shape = RoundedCornerShape(16.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = CosmicActionBlue,
@@ -545,6 +568,7 @@ fun DepositContent(
                 onDismiss = { showConfirmDialog = false },
                 onGatewayConfirmed = { _, _ ->
                     showConfirmDialog = false
+                    onClearOtpError()
                     showOtpSheet = true
                 },
             )
@@ -563,6 +587,7 @@ fun DepositContent(
                     Button(
                         onClick = {
                             showConfirmDialog = false
+                            onClearOtpError()
                             showOtpSheet = true
                         },
                         colors = ButtonDefaults.buttonColors(
@@ -587,17 +612,30 @@ fun DepositContent(
 
     if (showOtpSheet) {
         val amount = uiState.parsedAmount ?: 0L
+        val verifyHandler: (String) -> Unit = { code ->
+            if (onVerifyDepositOtp != null) {
+                onVerifyDepositOtp(code) {
+                    showOtpSheet = false
+                    onSubmit()
+                }
+            } else if (code.trim() == "123456") {
+                showOtpSheet = false
+                onSubmit()
+            }
+        }
         com.mebanking.app.ui.common.TransactionAuthSheet(
             transactionTitle = "Nạp tiền (${uiState.selectedGateway.displayName})",
             amount = amount,
             requiresBiometricFirst = amount > 10_000_000L,
             simulatedOtpCode = "123456",
             isVerifying = uiState.isSubmitting,
-            onVerifyPinOrOtp = {
+            errorMessage = uiState.otpErrorMessage,
+            onVerifyPinOrOtp = verifyHandler,
+            onVerifyBiometricAndPin = verifyHandler,
+            onDismiss = {
+                onClearOtpError()
                 showOtpSheet = false
-                onSubmit()
             },
-            onDismiss = { showOtpSheet = false },
         )
     }
 }

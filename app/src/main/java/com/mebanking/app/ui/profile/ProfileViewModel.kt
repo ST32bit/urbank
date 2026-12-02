@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.mebanking.app.data.local.dao.UserDao
 import com.mebanking.app.data.remote.FirebaseCloudSyncService
 import com.mebanking.app.data.repository.SecurityRepository
+import com.mebanking.app.domain.model.LimitChangeRequest
+import com.mebanking.app.domain.model.LimitRequestStatus
 import com.mebanking.app.domain.model.Role
 import com.mebanking.app.domain.model.UserSession
 import com.mebanking.app.domain.service.SessionManager
@@ -42,30 +44,20 @@ data class ProfileUiState(
     val isPrivacyModeEnabled: Boolean = false,
     val dailyTransferLimit: Long = com.mebanking.app.domain.model.UserState.DEFAULT_DAILY_LIMIT_VND,
     val smartOtpPin: String = "123456",
-    val trustedDevices: List<TrustedDevice> = listOf(
-        TrustedDevice(
-            id = "dev-1",
-            deviceName = "Google Pixel 8 Pro",
-            osInfo = "Android 14 (Hà Nội, VN)",
-            lastActive = "Đang hoạt động",
-            isCurrent = true,
-        ),
-        TrustedDevice(
-            id = "dev-2",
-            deviceName = "iPad Pro M2",
-            osInfo = "iPadOS 17.5 (TP.HCM, VN)",
-            lastActive = "20/11/2026 14:20",
-            isCurrent = false,
-        ),
-    ),
+    val trustedDevices: List<TrustedDevice> = emptyList(),
+    val limitRequests: List<LimitChangeRequest> = emptyList(),
     val showChangePinDialog: Boolean = false,
     val showLimitDialog: Boolean = false,
     val showEditProfileDialog: Boolean = false,
     val showLogoutConfirmDialog: Boolean = false,
+    val showDisableBiometricConfirmDialog: Boolean = false,
     val themeMode: ThemeMode = ThemeManager.themeMode.value,
     val errorMessage: String? = null,
     val successMessage: String? = null,
-)
+) {
+    val pendingLimitRequest: LimitChangeRequest?
+        get() = limitRequests.firstOrNull { it.status == LimitRequestStatus.PENDING }
+}
 
 class ProfileViewModel(
     private val sessionManager: SessionManager,
@@ -104,18 +96,22 @@ class ProfileViewModel(
         }
         viewModelScope.launch {
             repo.observeTrustedDevices(userId).collect { devices ->
-                if (devices.isNotEmpty()) {
-                    val mapped = devices.map { d ->
-                        TrustedDevice(
-                            id = d.id,
-                            deviceName = d.deviceName,
-                            osInfo = "${d.osVersion} (${d.location})",
-                            lastActive = if (d.isCurrentDevice) "Đang hoạt động" else fmt.format(Date(d.lastActive)),
-                            isCurrent = d.isCurrentDevice,
-                        )
-                    }
-                    _uiState.update { it.copy(trustedDevices = mapped) }
+                val mapped = devices.map { d ->
+                    val locationOnly = d.location.trim().ifBlank { "Thiết bị hiện tại" }
+                    TrustedDevice(
+                        id = d.id,
+                        deviceName = locationOnly,
+                        osInfo = if (d.isCurrentDevice) "Đang hoạt động" else fmt.format(Date(d.lastActive)),
+                        lastActive = if (d.isCurrentDevice) "Đang hoạt động" else fmt.format(Date(d.lastActive)),
+                        isCurrent = d.isCurrentDevice,
+                    )
                 }
+                _uiState.update { it.copy(trustedDevices = mapped) }
+            }
+        }
+        viewModelScope.launch {
+            repo.observeLimitRequests(userId).collect { requests ->
+                _uiState.update { it.copy(limitRequests = requests) }
             }
         }
     }
@@ -176,17 +172,50 @@ class ProfileViewModel(
     }
 
     fun toggleBiometrics(enabled: Boolean) {
+        if (!enabled) {
+            _uiState.update { it.copy(showDisableBiometricConfirmDialog = true, errorMessage = null) }
+            return
+        }
         val userId = sessionManager.currentSession?.userId
         _uiState.update {
             it.copy(
-                isBiometricsEnabled = enabled,
-                successMessage = if (enabled) "Đã bật đăng nhập & xác thực sinh trắc học" else "Đã tắt sinh trắc học",
+                isBiometricsEnabled = true,
+                successMessage = "Đã bật xác thực sinh trắc học Vân tay / Khuôn mặt",
                 errorMessage = null,
             )
         }
         if (securityRepository != null && userId != null) {
             viewModelScope.launch {
-                securityRepository.toggleBiometricLogin(userId, enabled)
+                securityRepository.toggleBiometricLogin(userId, true)
+                securityRepository.toggleBiometricTransaction(userId, true)
+            }
+        }
+    }
+
+    fun dismissDisableBiometricDialog() {
+        _uiState.update { it.copy(showDisableBiometricConfirmDialog = false) }
+    }
+
+    fun confirmDisableBiometrics(context: android.content.Context? = null) {
+        val userId = sessionManager.currentSession?.userId
+        if (context != null && userId != null) {
+            context.getSharedPreferences("yourbank_auth_prefs", android.content.Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean("biometric_login_enabled", false)
+                .remove("biometric_enrolled_user_$userId")
+                .apply()
+        }
+        _uiState.update {
+            it.copy(
+                isBiometricsEnabled = false,
+                showDisableBiometricConfirmDialog = false,
+                successMessage = "Đã tắt đăng nhập sinh trắc học. Giao dịch trên 10 triệu vẫn bắt buộc quét gương mặt",
+                errorMessage = null,
+            )
+        }
+        if (securityRepository != null && userId != null) {
+            viewModelScope.launch {
+                securityRepository.disableAllBiometricsAndDeleteData(userId)
             }
         }
     }
@@ -209,36 +238,43 @@ class ProfileViewModel(
 
     fun updateDailyLimit(newLimit: Long) {
         if (newLimit <= 0) return
-        val userId = sessionManager.currentSession?.userId
-        if (securityRepository != null && userId != null) {
+        val session = sessionManager.currentSession
+        val userId = session?.userId ?: return
+        if (securityRepository != null) {
             viewModelScope.launch {
                 val perTx = newLimit.coerceAtMost(100_000_000L)
-                securityRepository.updateLimits(
+                val dailyBill = (newLimit / 2).coerceAtLeast(10_000_000L)
+                val res = securityRepository.submitLimitChangeRequest(
                     userId = userId,
+                    username = session.username,
+                    fullName = _uiState.value.fullName.ifBlank { session.fullName },
                     perTx = perTx,
                     dailyTransfer = newLimit,
-                    dailyBill = (newLimit / 2).coerceAtLeast(10_000_000L),
-                ).onSuccess {
+                    dailyBill = dailyBill,
+                )
+                res.onSuccess {
                     _uiState.update {
                         it.copy(
-                            dailyTransferLimit = newLimit,
                             showLimitDialog = false,
-                            successMessage = "Cập nhật hạn mức giao dịch thành công",
+                            successMessage = "Đã gửi yêu cầu đổi hạn mức thành công! Chờ Officer xét duyệt (giới hạn 1 lần / 24h).",
                             errorMessage = null,
                         )
                     }
                 }.onFailure { err ->
-                    _uiState.update { it.copy(errorMessage = err.message) }
+                    _uiState.update {
+                        it.copy(
+                            showLimitDialog = false,
+                            errorMessage = err.message ?: "Không thể gửi yêu cầu đổi hạn mức",
+                        )
+                    }
                 }
             }
             return
         }
         _uiState.update {
             it.copy(
-                dailyTransferLimit = newLimit,
                 showLimitDialog = false,
-                successMessage = "Cập nhật hạn mức giao dịch thành công",
-                errorMessage = null,
+                errorMessage = "Không thể gửi yêu cầu lúc này",
             )
         }
     }
@@ -337,6 +373,15 @@ class ProfileViewModel(
     }
 
     fun openEditProfileDialog() {
+        val role = sessionManager.currentSession?.role ?: _uiState.value.role
+        if (role != Role.OFFICER) {
+            _uiState.update {
+                it.copy(
+                    errorMessage = "Thông tin cá nhân được bảo vệ. Khách hàng vui lòng liên hệ nhân viên ngân hàng (Officer) để hỗ trợ cập nhật.",
+                )
+            }
+            return
+        }
         _uiState.update { it.copy(showEditProfileDialog = true, errorMessage = null) }
     }
 
@@ -345,6 +390,16 @@ class ProfileViewModel(
     }
 
     fun updateProfileInfo(newFullName: String, newEmail: String, newPhone: String) {
+        val role = sessionManager.currentSession?.role ?: _uiState.value.role
+        if (role != Role.OFFICER) {
+            _uiState.update {
+                it.copy(
+                    showEditProfileDialog = false,
+                    errorMessage = "Chỉ nhân viên ngân hàng (Officer) mới có quyền chỉnh sửa thông tin cá nhân.",
+                )
+            }
+            return
+        }
         val cleanName = newFullName.trim()
         val cleanEmail = newEmail.trim()
         val cleanPhone = newPhone.trim()
@@ -357,8 +412,8 @@ class ProfileViewModel(
             _uiState.update { it.copy(errorMessage = "Địa chỉ email không hợp lệ") }
             return
         }
-        if (cleanPhone.length < 9 || !cleanPhone.all { it.isDigit() }) {
-            _uiState.update { it.copy(errorMessage = "Số điện thoại phải gồm ít nhất 9 chữ số") }
+        if (cleanPhone.length != 10 || !cleanPhone.startsWith("0") || !cleanPhone.all { it.isDigit() }) {
+            _uiState.update { it.copy(errorMessage = "Số điện thoại bắt buộc phải gồm đúng 10 chữ số (bắt đầu bằng 0)") }
             return
         }
 

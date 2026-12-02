@@ -267,7 +267,7 @@ private fun AuthenticatedApp(
                         navController.navigate("transfer") { launchSingleTop = true }
                     }
                 },
-                onNavigateToTransferWithQr = { accountNumber, amount, note, bankBin, merchantName ->
+                onNavigateToTransferWithQr = { accountNumber, amount, note, bankBin, merchantName, isMerchantPayment ->
                     if (isCustomer) {
                         val route = buildString {
                             append("transfer?targetAccount=").append(Uri.encode(accountNumber))
@@ -275,6 +275,7 @@ private fun AuthenticatedApp(
                             note?.takeIf { it.isNotBlank() }?.let { append("&note=").append(Uri.encode(it)) }
                             bankBin?.takeIf { it.isNotBlank() }?.let { append("&bankBin=").append(Uri.encode(it)) }
                             merchantName?.takeIf { it.isNotBlank() }?.let { append("&merchantName=").append(Uri.encode(it)) }
+                            if (isMerchantPayment) append("&isMerchantPayment=true")
                         }
                         navController.navigate(route) { launchSingleTop = true }
                     }
@@ -292,6 +293,21 @@ private fun AuthenticatedApp(
                 onNavigateToHistory = {
                     if (isCustomer) {
                         navController.navigate("history") { launchSingleTop = true }
+                    }
+                },
+                onNavigateToDepositWithAccount = { accountId ->
+                    if (isCustomer) {
+                        navController.navigate("deposit?accountId=$accountId") { launchSingleTop = true }
+                    }
+                },
+                onNavigateToWithdrawWithAccount = { accountId ->
+                    if (isCustomer) {
+                        navController.navigate("withdraw?accountId=$accountId") { launchSingleTop = true }
+                    }
+                },
+                onNavigateToHistoryWithAccount = { accountId ->
+                    if (isCustomer) {
+                        navController.navigate("history?accountId=$accountId") { launchSingleTop = true }
                     }
                 },
                 onNavigateToBills = {
@@ -402,7 +418,7 @@ private fun AuthenticatedApp(
             )
         }
         composable(
-            route = "transfer?targetAccount={targetAccount}&amount={amount}&note={note}&bankBin={bankBin}&merchantName={merchantName}",
+            route = "transfer?targetAccount={targetAccount}&amount={amount}&note={note}&bankBin={bankBin}&merchantName={merchantName}&isMerchantPayment={isMerchantPayment}",
             arguments = listOf(
                 navArgument("targetAccount") {
                     type = NavType.StringType
@@ -429,6 +445,10 @@ private fun AuthenticatedApp(
                     nullable = true
                     defaultValue = null
                 },
+                navArgument("isMerchantPayment") {
+                    type = NavType.BoolType
+                    defaultValue = false
+                },
             ),
         ) { backStackEntry ->
             val target = backStackEntry.arguments?.getString("targetAccount")
@@ -436,12 +456,14 @@ private fun AuthenticatedApp(
             val note = backStackEntry.arguments?.getString("note")
             val bankBin = backStackEntry.arguments?.getString("bankBin")
             val merchantName = backStackEntry.arguments?.getString("merchantName")
+            val isMerchantPayment = backStackEntry.arguments?.getBoolean("isMerchantPayment") ?: false
             TransferScreen(
                 initialTargetAccount = target,
                 initialAmount = amount,
                 initialNote = note,
                 initialBankBin = bankBin,
                 initialMerchantName = merchantName,
+                initialIsMerchantPayment = isMerchantPayment,
                 onBack = { navController.popBackStack() },
                 onNavigateToBeneficiaries = { if (isCustomer) navController.navigate("beneficiaries") },
                 onGoHome = { navController.popBackStack("home", inclusive = false) },
@@ -535,18 +557,53 @@ private fun AuthenticatedApp(
                 onBack = { navController.popBackStack() },
             )
         }
-        composable("deposit") {
-            DepositScreen(onBack = { navController.popBackStack() })
+        composable(
+            route = "deposit?accountId={accountId}",
+            arguments = listOf(
+                navArgument("accountId") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                },
+            ),
+        ) { backStackEntry ->
+            val initialAccountId = backStackEntry.arguments?.getString("accountId")?.toLongOrNull()
+            DepositScreen(
+                onBack = { navController.popBackStack() },
+                initialAccountId = initialAccountId,
+            )
         }
-        composable("withdraw") {
+        composable(
+            route = "withdraw?accountId={accountId}",
+            arguments = listOf(
+                navArgument("accountId") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                },
+            ),
+        ) { backStackEntry ->
+            val initialAccountId = backStackEntry.arguments?.getString("accountId")?.toLongOrNull()
             WithdrawScreen(
                 onBack = { navController.popBackStack() },
                 onGoHome = { navController.popBackStack("home", inclusive = false) },
+                initialAccountId = initialAccountId,
             )
         }
-        composable("history") {
+        composable(
+            route = "history?accountId={accountId}",
+            arguments = listOf(
+                navArgument("accountId") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                },
+            ),
+        ) { backStackEntry ->
+            val initialAccountId = backStackEntry.arguments?.getString("accountId")?.toLongOrNull()
             TransactionHistoryScreen(
                 onBack = { navController.popBackStack() },
+                initialAccountId = initialAccountId,
                 onRetransfer = { targetAccount, amount, note ->
                     if (isCustomer) {
                         val route = buildString {
@@ -650,10 +707,10 @@ private fun AuthenticatedApp(
                 accountId = accountId,
                 onBack = { navController.popBackStack() },
                 onNavigateToTransfer = { if (isCustomer) navController.navigate("transfer") },
-                onNavigateToDeposit = { if (isCustomer) navController.navigate("deposit") },
-                onNavigateToWithdraw = { if (isCustomer) navController.navigate("withdraw") },
+                onNavigateToDeposit = { if (isCustomer) navController.navigate("deposit?accountId=$accountId") },
+                onNavigateToWithdraw = { if (isCustomer) navController.navigate("withdraw?accountId=$accountId") },
                 onNavigateToQr = { if (isCustomer) navController.navigate("my_qr") },
-                onNavigateToHistory = { if (isCustomer) navController.navigate("history") },
+                onNavigateToHistory = { if (isCustomer) navController.navigate("history?accountId=$accountId") },
             )
         }
     }

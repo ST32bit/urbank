@@ -202,10 +202,13 @@ fun HomeScreen(
     ),
     onNavigateToBranchLocator: () -> Unit = {},
     onNavigateToTransfer: () -> Unit = {},
-    onNavigateToTransferWithQr: (accountNumber: String, amount: Long?, note: String?, bankBin: String?, merchantName: String?) -> Unit = { _, _, _, _, _ -> },
+    onNavigateToTransferWithQr: (accountNumber: String, amount: Long?, note: String?, bankBin: String?, merchantName: String?, isMerchantPayment: Boolean) -> Unit = { _, _, _, _, _, _ -> },
     onNavigateToDeposit: () -> Unit = {},
     onNavigateToWithdraw: () -> Unit = {},
     onNavigateToHistory: () -> Unit = {},
+    onNavigateToDepositWithAccount: (Long) -> Unit = { onNavigateToDeposit() },
+    onNavigateToWithdrawWithAccount: (Long) -> Unit = { onNavigateToWithdraw() },
+    onNavigateToHistoryWithAccount: (Long) -> Unit = { onNavigateToHistory() },
     onNavigateToBills: () -> Unit = {},
     onNavigateToChatbot: () -> Unit = {},
     onNavigateToFlights: () -> Unit = {},
@@ -235,12 +238,16 @@ fun HomeScreen(
     HomeScreen(
         uiState = uiState,
         onRetry = viewModel::refresh,
+        onTogglePrivacyMode = viewModel::togglePrivacyMode,
         onNavigateToBranchLocator = onNavigateToBranchLocator,
         onNavigateToTransfer = onNavigateToTransfer,
         onNavigateToTransferWithQr = onNavigateToTransferWithQr,
         onNavigateToDeposit = onNavigateToDeposit,
         onNavigateToWithdraw = onNavigateToWithdraw,
         onNavigateToHistory = onNavigateToHistory,
+        onNavigateToDepositWithAccount = onNavigateToDepositWithAccount,
+        onNavigateToWithdrawWithAccount = onNavigateToWithdrawWithAccount,
+        onNavigateToHistoryWithAccount = onNavigateToHistoryWithAccount,
         onNavigateToBills = onNavigateToBills,
         onNavigateToChatbot = onNavigateToChatbot,
         onNavigateToFlights = onNavigateToFlights,
@@ -276,12 +283,16 @@ fun HomeScreen(
     uiState: HomeUiState,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    onTogglePrivacyMode: (() -> Unit)? = null,
     onNavigateToBranchLocator: () -> Unit = {},
     onNavigateToTransfer: () -> Unit = {},
-    onNavigateToTransferWithQr: (accountNumber: String, amount: Long?, note: String?, bankBin: String?, merchantName: String?) -> Unit = { _, _, _, _, _ -> },
+    onNavigateToTransferWithQr: (accountNumber: String, amount: Long?, note: String?, bankBin: String?, merchantName: String?, isMerchantPayment: Boolean) -> Unit = { _, _, _, _, _, _ -> },
     onNavigateToDeposit: () -> Unit = {},
     onNavigateToWithdraw: () -> Unit = {},
     onNavigateToHistory: () -> Unit = {},
+    onNavigateToDepositWithAccount: (Long) -> Unit = { onNavigateToDeposit() },
+    onNavigateToWithdrawWithAccount: (Long) -> Unit = { onNavigateToWithdraw() },
+    onNavigateToHistoryWithAccount: (Long) -> Unit = { onNavigateToHistory() },
     onNavigateToBills: () -> Unit = {},
     onNavigateToChatbot: () -> Unit = {},
     onNavigateToFlights: () -> Unit = {},
@@ -321,8 +332,17 @@ fun HomeScreen(
         ThemeMode.LIGHT -> false
     }
 
-    // Privacy mask when app enters background
+    // Privacy mask when app enters background or user toggles Privacy Mode
     var isAppInBackground by remember { mutableStateOf(false) }
+    var previewPrivacyHidden by remember { mutableStateOf(false) }
+    val effectivePrivacyHidden = if (onTogglePrivacyMode != null) {
+        uiState.isPrivacyModeEnabled
+    } else {
+        previewPrivacyHidden
+    }
+    val togglePrivacyAction: () -> Unit = onTogglePrivacyMode ?: {
+        previewPrivacyHidden = !previewPrivacyHidden
+    }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -456,12 +476,16 @@ fun HomeScreen(
 
                     else -> AccountsContent(
                         uiState = uiState,
-                        isBlurredForPrivacy = isAppInBackground || uiState.isPrivacyModeEnabled,
+                        isBlurredForPrivacy = isAppInBackground || effectivePrivacyHidden,
+                        onTogglePrivacyMode = togglePrivacyAction,
                         onNavigateToBranchLocator = onNavigateToBranchLocator,
                         onNavigateToTransfer = onNavigateToTransfer,
                         onNavigateToDeposit = onNavigateToDeposit,
                         onNavigateToWithdraw = onNavigateToWithdraw,
                         onNavigateToHistory = onNavigateToHistory,
+                        onNavigateToDepositWithAccount = onNavigateToDepositWithAccount,
+                        onNavigateToWithdrawWithAccount = onNavigateToWithdrawWithAccount,
+                        onNavigateToHistoryWithAccount = onNavigateToHistoryWithAccount,
                         onNavigateToBills = onNavigateToBills,
                         onNavigateToChatbot = onNavigateToChatbot,
                         onNavigateToFlights = onNavigateToFlights,
@@ -548,6 +572,7 @@ fun HomeScreen(
                         note,
                         null,
                         null,
+                        false,
                     )
                 }
             } else null,
@@ -757,6 +782,7 @@ fun HomeScreen(
                         parsed.note,
                         parsed.bankBin,
                         parsed.merchantName,
+                        parsed.isMerchantPayment,
                     )
                     null
                 } else {
@@ -1161,11 +1187,15 @@ private fun ErrorContent(
 private fun AccountsContent(
     uiState: HomeUiState,
     isBlurredForPrivacy: Boolean,
+    onTogglePrivacyMode: () -> Unit,
     onNavigateToBranchLocator: () -> Unit,
     onNavigateToTransfer: () -> Unit,
     onNavigateToDeposit: () -> Unit,
     onNavigateToWithdraw: () -> Unit,
     onNavigateToHistory: () -> Unit,
+    onNavigateToDepositWithAccount: (Long) -> Unit,
+    onNavigateToWithdrawWithAccount: (Long) -> Unit,
+    onNavigateToHistoryWithAccount: (Long) -> Unit,
     onNavigateToBills: () -> Unit,
     onNavigateToChatbot: () -> Unit,
     onNavigateToFlights: () -> Unit,
@@ -1241,11 +1271,16 @@ private fun AccountsContent(
                         BalanceCardPager(
                             uiState = uiState,
                             isBlurredForPrivacy = isBlurredForPrivacy,
+                            onTogglePrivacyMode = onTogglePrivacyMode,
                             onNavigateToTransfer = onNavigateToTransfer,
                             onNavigateToDeposit = onNavigateToDeposit,
+                            onNavigateToWithdraw = onNavigateToWithdraw,
                             onNavigateToBills = onNavigateToBills,
                             onNavigateToMyQr = onNavigateToMyQr,
                             onNavigateToHistory = onNavigateToHistory,
+                            onNavigateToDepositWithAccount = onNavigateToDepositWithAccount,
+                            onNavigateToWithdrawWithAccount = onNavigateToWithdrawWithAccount,
+                            onNavigateToHistoryWithAccount = onNavigateToHistoryWithAccount,
                             onNavigateToAccountDetail = onNavigateToAccountDetail,
                             onNavigateToSavings = onNavigateToSavings,
                         )
@@ -1424,13 +1459,45 @@ private fun AccountsContent(
         }
 
         item {
-            Text(
-                text = stringResource(R.string.home_accounts_title),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp),
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, top = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.home_accounts_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                Surface(
+                    onClick = onTogglePrivacyMode,
+                    shape = RoundedCornerShape(999.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                    border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (isBlurredForPrivacy) MEBankingIcons.EyeOff else MEBankingIcons.Eye,
+                            contentDescription = if (isBlurredForPrivacy) "Hiện số dư" else "Ẩn số dư",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Text(
+                            text = if (isBlurredForPrivacy) "Đang che số dư" else "Ẩn số dư",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
         }
         if (uiState.accounts.isEmpty()) {
             item {
@@ -1537,10 +1604,16 @@ private fun OpenAccountEkycDialog(
     val emerald = if (isDark) Color(0xFF34D399) else Color(0xFF059669)
 
     val parsedAmount = amountInput.toLongOrNull() ?: 0L
-    val accountTypes = remember {
+    val appContainer = (context.applicationContext as? com.mebanking.app.MEbankingApplication)?.container
+    val dynamicSavingRate = remember(context, appContainer) {
+        val prefRate = context.getSharedPreferences("yourbank_bank_config", android.content.Context.MODE_PRIVATE)
+            .getString("global_saving_rate", null)?.toDoubleOrNull()
+        prefRate ?: appContainer?.coreBankingOperations?.globalSavingInterestRate ?: 5.5
+    }
+    val accountTypes = remember(dynamicSavingRate) {
         listOf(
             Triple(com.mebanking.app.domain.model.AccountType.CHECKING, "Thanh toán", "Đầu số 1001 · 24/7"),
-            Triple(com.mebanking.app.domain.model.AccountType.SAVING, "Tiết kiệm", "Lãi 5.8%/năm"),
+            Triple(com.mebanking.app.domain.model.AccountType.SAVING, "Tiết kiệm", "Lãi ${dynamicSavingRate}%/năm"),
             Triple(com.mebanking.app.domain.model.AccountType.MORTGAGE, "Thế chấp", "Lãi 8.5%/năm"),
         )
     }
@@ -1914,11 +1987,16 @@ private fun OpenAccountEkycDialog(
 private fun BalanceCardPager(
     uiState: HomeUiState,
     isBlurredForPrivacy: Boolean,
+    onTogglePrivacyMode: () -> Unit,
     onNavigateToTransfer: () -> Unit,
     onNavigateToDeposit: () -> Unit,
+    onNavigateToWithdraw: () -> Unit,
     onNavigateToBills: () -> Unit,
     onNavigateToMyQr: () -> Unit,
     onNavigateToHistory: () -> Unit,
+    onNavigateToDepositWithAccount: (Long) -> Unit,
+    onNavigateToWithdrawWithAccount: (Long) -> Unit,
+    onNavigateToHistoryWithAccount: (Long) -> Unit,
     onNavigateToAccountDetail: (Long) -> Unit,
     onNavigateToSavings: () -> Unit,
 ) {
@@ -1968,15 +2046,40 @@ private fun BalanceCardPager(
         ) { page ->
             val card = cards[page]
             val displayBalance = card.balanceOverride ?: uiState.totalBalance
+            val actions = when (page) {
+                0 -> listOf(
+                    HeroQuickAction(MEBankingIcons.Transfer, "Chuyển tiền", onNavigateToTransfer),
+                    HeroQuickAction(MEBankingIcons.Deposit, "Nạp tiền", onNavigateToDeposit),
+                    HeroQuickAction(MEBankingIcons.Zap, "Hóa đơn", onNavigateToBills),
+                    HeroQuickAction(MEBankingIcons.QrCode, "QR nhận tiền", onNavigateToMyQr),
+                )
+                1 -> listOf(
+                    HeroQuickAction(MEBankingIcons.Deposit, "Gửi thêm") {
+                        savingAccount?.id?.toLongOrNull()?.let(onNavigateToDepositWithAccount)
+                            ?: onNavigateToDeposit()
+                    },
+                    HeroQuickAction(MEBankingIcons.Banknote, "Tất toán/Rút") {
+                        savingAccount?.id?.toLongOrNull()?.let(onNavigateToWithdrawWithAccount)
+                            ?: onNavigateToWithdraw()
+                    },
+                )
+                else -> listOf(
+                    HeroQuickAction(MEBankingIcons.Banknote, "Trả nợ khoản vay") {
+                        mortgageAccount?.id?.toLongOrNull()?.let(onNavigateToAccountDetail) ?: Unit
+                    },
+                    HeroQuickAction(MEBankingIcons.Statement, "Lịch sử trả nợ") {
+                        mortgageAccount?.id?.toLongOrNull()?.let(onNavigateToHistoryWithAccount)
+                            ?: onNavigateToHistory()
+                    },
+                )
+            }
             HeroAccountCard(
                 card = card,
                 balance = displayBalance,
                 isBlurredForPrivacy = isBlurredForPrivacy,
+                onTogglePrivacyMode = onTogglePrivacyMode,
                 isPrimaryAccount = page == 0,
-                onNavigateToTransfer = onNavigateToTransfer,
-                onNavigateToDeposit = onNavigateToDeposit,
-                onNavigateToBills = onNavigateToBills,
-                onNavigateToMyQr = onNavigateToMyQr,
+                actions = actions,
                 onNavigateToDetail = when (page) {
                     0 -> onNavigateToHistory
                     1 -> {
@@ -2015,23 +2118,27 @@ private fun BalanceCardPager(
     }
 }
 
+private data class HeroQuickAction(
+    val icon: ImageVector,
+    val label: String,
+    val onClick: () -> Unit,
+)
+
 @Composable
 private fun HeroAccountCard(
     card: HomeCardSample,
     balance: Long,
     isBlurredForPrivacy: Boolean,
+    onTogglePrivacyMode: () -> Unit,
     isPrimaryAccount: Boolean,
-    onNavigateToTransfer: () -> Unit,
-    onNavigateToDeposit: () -> Unit,
-    onNavigateToBills: () -> Unit,
-    onNavigateToMyQr: () -> Unit,
+    actions: List<HeroQuickAction>,
     onNavigateToDetail: () -> Unit,
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
 
-    var balanceVisible by remember { mutableStateOf(true) }
+    val balanceVisible = !isBlurredForPrivacy
     val animatorsEnabled = remember { Build.VERSION.SDK_INT < Build.VERSION_CODES.O || ValueAnimator.areAnimatorsEnabled() }
     val countProgress = remember(balance) { Animatable(0f) }
     LaunchedEffect(balance) {
@@ -2266,7 +2373,7 @@ private fun HeroAccountCard(
                                     .background(Color(0xFF34D399)),
                             )
                             Text(
-                                text = if (isPrimaryAccount) "ME PRIORITY" else "SAVINGS PLUS",
+                                text = card.tierBadge,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 0.8.sp,
@@ -2285,12 +2392,12 @@ private fun HeroAccountCard(
                             .clip(RoundedCornerShape(10.dp))
                             .clickable {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                balanceVisible = !balanceVisible
+                                onTogglePrivacyMode()
                             }
-                            .padding(vertical = 2.dp),
+                            .padding(vertical = 4.dp),
                     ) {
                         AnimatedContent(
-                            targetState = balanceVisible && !isBlurredForPrivacy,
+                            targetState = balanceVisible,
                             transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(150)) },
                             label = "heroBalanceToggle",
                         ) { showAmount ->
@@ -2302,7 +2409,6 @@ private fun HeroAccountCard(
                                     fontWeight = FontWeight.ExtraBold,
                                     color = Color.White,
                                     style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
-                                    modifier = if (isBlurredForPrivacy) Modifier.blur(8.dp) else Modifier,
                                 )
                             } else {
                                 Text(
@@ -2318,7 +2424,7 @@ private fun HeroAccountCard(
 
                         Box(
                             modifier = Modifier
-                                .size(30.dp)
+                                .size(34.dp)
                                 .clip(CircleShape)
                                 .background(Color.White.copy(alpha = 0.16f))
                                 .border(
@@ -2329,7 +2435,7 @@ private fun HeroAccountCard(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                imageVector = if (balanceVisible) MEBankingIcons.EyeOff else MEBankingIcons.Eye,
+                                imageVector = if (balanceVisible) MEBankingIcons.Eye else MEBankingIcons.EyeOff,
                                 contentDescription = if (balanceVisible) "Ẩn số dư" else "Hiện số dư",
                                 tint = Color.White,
                                 modifier = Modifier.size(16.dp),
@@ -2339,37 +2445,24 @@ private fun HeroAccountCard(
                 }
             }
 
-            // Bottom Quick-Action Dock: 4 Core Actions
+            // Bottom Quick-Action Dock: actions are tailored per account type.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 14.dp, horizontal = 8.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
-                HeroCoreActionItem(
-                    icon = MEBankingIcons.Transfer,
-                    label = "Chuyển tiền",
-                    onClick = onNavigateToTransfer,
-                    modifier = Modifier.weight(1f),
-                )
-                HeroCoreActionItem(
-                    icon = MEBankingIcons.Deposit,
-                    label = "Nạp tiền",
-                    onClick = onNavigateToDeposit,
-                    modifier = Modifier.weight(1f),
-                )
-                HeroCoreActionItem(
-                    icon = MEBankingIcons.Zap,
-                    label = "Hóa đơn",
-                    onClick = onNavigateToBills,
-                    modifier = Modifier.weight(1f),
-                )
-                HeroCoreActionItem(
-                    icon = MEBankingIcons.QrCode,
-                    label = "QR nhận tiền",
-                    onClick = onNavigateToMyQr,
-                    modifier = Modifier.weight(1f),
-                )
+                actions.forEach { action ->
+                    HeroCoreActionItem(
+                        icon = action.icon,
+                        label = action.label,
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            action.onClick()
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         }
     }

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -22,9 +23,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.AlertDialog
@@ -1828,7 +1831,13 @@ private fun OpenTermDepositDialog(
         textContentColor = if (isDark) TextSecondaryDark else SavingsMidnightNavy,
         title = { Text("Mở sổ tiết kiệm Online", fontWeight = FontWeight.Bold) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 440.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 Text("Tài khoản trích tiền:", style = MaterialTheme.typography.labelSmall)
                 accounts.forEach { acc ->
                     Row(
@@ -1962,13 +1971,14 @@ private fun OpenTermDepositDialog(
                 }
 
                 Text("Phương thức tái tục:", style = MaterialTheme.typography.labelSmall)
-                RolloverOption.values().forEach { option ->
+                RolloverOption.entries.forEach { option ->
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
                             .clickable { selectedRollover = option }
-                            .padding(vertical = 2.dp),
+                            .padding(vertical = 4.dp),
                     ) {
                         RadioButton(
                             selected = selectedRollover == option,
@@ -1979,7 +1989,13 @@ private fun OpenTermDepositDialog(
                             ),
                         )
                         Spacer(Modifier.width(6.dp))
-                        Text(option.title, fontSize = 12.sp, color = if (isDark) TextPrimaryDark else SavingsMidnightNavy)
+                        Text(
+                            text = option.title,
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp,
+                            color = if (isDark) TextPrimaryDark else SavingsMidnightNavy,
+                            modifier = Modifier.weight(1f),
+                        )
                     }
                 }
 

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,14 +29,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.NorthEast
+import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SouthWest
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.WorkspacePremium
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -45,7 +49,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -58,6 +61,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -68,6 +72,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -94,12 +99,16 @@ import com.mebanking.app.ui.theme.SapphireGlow
 import com.mebanking.app.ui.theme.TextPrimaryDark
 import com.mebanking.app.ui.theme.TextSecondaryDark
 import com.mebanking.app.ui.theme.rememberIsDarkTheme
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
 
 private val GoldAccent = Color(0xFFF59E0B)
 private val LightCardBorder = Color(0xFFE2E8F0)
 private val LightInk = Color(0xFF0F172A)
 private val LightSub = Color(0xFF64748B)
 private val LightRoyalBlue = Color(0xFF1E3A8A)
+private val LocalAccountRefreshCallback = androidx.compose.runtime.staticCompositionLocalOf<() -> Unit> { {} }
 
 @Composable
 fun AccountDetailScreen(
@@ -121,16 +130,20 @@ fun AccountDetailScreen(
         viewModel.load(accountId)
     }
 
-    AccountDetailContent(
-        uiState = uiState,
-        onBack = onBack,
-        onNavigateToTransfer = onNavigateToTransfer,
-        onNavigateToDeposit = onNavigateToDeposit,
-        onNavigateToWithdraw = onNavigateToWithdraw,
-        onNavigateToQr = onNavigateToQr,
-        onNavigateToHistory = onNavigateToHistory,
-        modifier = modifier,
-    )
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalAccountRefreshCallback provides { viewModel.load(accountId) },
+    ) {
+        AccountDetailContent(
+            uiState = uiState,
+            onBack = onBack,
+            onNavigateToTransfer = onNavigateToTransfer,
+            onNavigateToDeposit = onNavigateToDeposit,
+            onNavigateToWithdraw = onNavigateToWithdraw,
+            onNavigateToQr = onNavigateToQr,
+            onNavigateToHistory = onNavigateToHistory,
+            modifier = modifier,
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -147,6 +160,8 @@ fun AccountDetailContent(
 ) {
     val context = LocalContext.current
     val isDark = rememberIsDarkTheme()
+    var mortgagePaymentRequestKey by remember { mutableStateOf(0) }
+    var showMortgageSchedule by remember { mutableStateOf(false) }
 
     Box(modifier = modifier.fillMaxSize()) {
         if (isDark) {
@@ -245,15 +260,18 @@ fun AccountDetailContent(
                         )
                     }
 
-                    // 2. Quick Action Buttons (Checking: Deposit, Withdraw, Transfer, QR, History)
+                    // 2. Quick Action Buttons (type-specific)
                     item {
                         QuickActionsRow(
                             isDark = isDark,
+                            accountType = uiState.account.accountType,
                             onNavigateToDeposit = onNavigateToDeposit,
                             onNavigateToWithdraw = onNavigateToWithdraw,
                             onNavigateToTransfer = onNavigateToTransfer,
                             onNavigateToQr = onNavigateToQr,
                             onNavigateToHistory = onNavigateToHistory,
+                            onMortgagePayment = { mortgagePaymentRequestKey++ },
+                            onMortgageSchedule = { showMortgageSchedule = true },
                         )
                     }
 
@@ -275,8 +293,6 @@ fun AccountDetailContent(
                                 profit = uiState.savingProfit,
                                 formulaNotice = uiState.formulaNotice,
                                 isDark = isDark,
-                                onDeposit = onNavigateToDeposit,
-                                onWithdraw = onNavigateToWithdraw,
                             )
                         }
                     }
@@ -289,6 +305,7 @@ fun AccountDetailContent(
                                 accountNumber = uiState.account.accountNumber,
                                 holderName = uiState.accountHolderName,
                                 isDark = isDark,
+                                paymentRequestKey = mortgagePaymentRequestKey,
                             )
                         }
                     }
@@ -299,6 +316,16 @@ fun AccountDetailContent(
                     }
                 }
             }
+        }
+    }
+
+    if (showMortgageSchedule) {
+        uiState.mortgageDetails?.let { details ->
+            MortgageScheduleDialog(
+                details = details,
+                isDark = isDark,
+                onDismiss = { showMortgageSchedule = false },
+            )
         }
     }
 }
@@ -504,22 +531,26 @@ private fun formatAccountNumber(num: String): String {
 @Composable
 private fun QuickActionsRow(
     isDark: Boolean,
+    accountType: AccountType,
     onNavigateToDeposit: () -> Unit,
     onNavigateToWithdraw: () -> Unit,
     onNavigateToTransfer: () -> Unit,
     onNavigateToQr: () -> Unit,
     onNavigateToHistory: () -> Unit,
+    onMortgagePayment: () -> Unit = {},
+    onMortgageSchedule: () -> Unit = {},
 ) {
     val unifiedTint = if (isDark) PlatinumIce else LightRoyalBlue
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(
+
+    when (accountType) {
+        AccountType.SAVING -> Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             QuickActionButton(
                 icon = Icons.Rounded.SouthWest,
                 iconTint = unifiedTint,
-                label = "Nạp tiền",
+                label = "Gửi thêm",
                 isDark = isDark,
                 modifier = Modifier.weight(1f),
                 onClick = onNavigateToDeposit,
@@ -527,40 +558,102 @@ private fun QuickActionsRow(
             QuickActionButton(
                 icon = Icons.Rounded.NorthEast,
                 iconTint = unifiedTint,
-                label = "Rút tiền",
+                label = "Tất toán/Rút",
                 isDark = isDark,
                 modifier = Modifier.weight(1f),
                 onClick = onNavigateToWithdraw,
             )
             QuickActionButton(
-                icon = Icons.Rounded.SwapHoriz,
-                iconTint = unifiedTint,
-                label = "Chuyển tiền",
-                isDark = isDark,
-                modifier = Modifier.weight(1f),
-                onClick = onNavigateToTransfer,
-            )
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            QuickActionButton(
-                icon = Icons.Rounded.QrCode2,
-                iconTint = unifiedTint,
-                label = "Mã QR nhận",
-                isDark = isDark,
-                modifier = Modifier.weight(1f),
-                onClick = onNavigateToQr,
-            )
-            QuickActionButton(
                 icon = Icons.AutoMirrored.Rounded.ReceiptLong,
                 iconTint = unifiedTint,
-                label = "Lịch sử GD",
+                label = "Lịch sử",
                 isDark = isDark,
                 modifier = Modifier.weight(1f),
                 onClick = onNavigateToHistory,
             )
+        }
+
+        AccountType.MORTGAGE -> Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            QuickActionButton(
+                icon = Icons.Rounded.Payments,
+                iconTint = unifiedTint,
+                label = "Trả nợ khoản vay",
+                isDark = isDark,
+                modifier = Modifier.weight(1f),
+                onClick = onMortgagePayment,
+            )
+            QuickActionButton(
+                icon = Icons.AutoMirrored.Rounded.ReceiptLong,
+                iconTint = unifiedTint,
+                label = "Lịch sử trả nợ",
+                isDark = isDark,
+                modifier = Modifier.weight(1f),
+                onClick = onNavigateToHistory,
+            )
+            QuickActionButton(
+                icon = Icons.Rounded.CalendarMonth,
+                iconTint = unifiedTint,
+                label = "Lịch trả nợ dự kiến",
+                isDark = isDark,
+                modifier = Modifier.weight(1f),
+                onClick = onMortgageSchedule,
+            )
+        }
+
+        else -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                QuickActionButton(
+                    icon = Icons.Rounded.SouthWest,
+                    iconTint = unifiedTint,
+                    label = "Nạp tiền",
+                    isDark = isDark,
+                    modifier = Modifier.weight(1f),
+                    onClick = onNavigateToDeposit,
+                )
+                QuickActionButton(
+                    icon = Icons.Rounded.NorthEast,
+                    iconTint = unifiedTint,
+                    label = "Rút tiền",
+                    isDark = isDark,
+                    modifier = Modifier.weight(1f),
+                    onClick = onNavigateToWithdraw,
+                )
+                QuickActionButton(
+                    icon = Icons.Rounded.SwapHoriz,
+                    iconTint = unifiedTint,
+                    label = "Chuyển tiền",
+                    isDark = isDark,
+                    modifier = Modifier.weight(1f),
+                    onClick = onNavigateToTransfer,
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                QuickActionButton(
+                    icon = Icons.Rounded.QrCode2,
+                    iconTint = unifiedTint,
+                    label = "Mã QR nhận",
+                    isDark = isDark,
+                    modifier = Modifier.weight(1f),
+                    onClick = onNavigateToQr,
+                )
+                QuickActionButton(
+                    icon = Icons.AutoMirrored.Rounded.ReceiptLong,
+                    iconTint = unifiedTint,
+                    label = "Lịch sử GD",
+                    isDark = isDark,
+                    modifier = Modifier.weight(1f),
+                    onClick = onNavigateToHistory,
+                )
+            }
         }
     }
 }
@@ -610,6 +703,8 @@ private fun QuickActionButton(
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = if (isDark) TextPrimaryDark else LightInk,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
             )
         }
     }
@@ -739,8 +834,6 @@ private fun SavingCard(
     profit: Long?,
     formulaNotice: String?,
     isDark: Boolean,
-    onDeposit: () -> Unit,
-    onWithdraw: () -> Unit,
 ) {
     val monthlyProfit = profit ?: ((account.balance * account.interestRate / 100.0) / 12.0).toLong()
     Card(
@@ -779,26 +872,6 @@ private fun SavingCard(
                     color = if (isDark) TextSecondaryDark else LightSub,
                 )
             }
-            Spacer(Modifier.height(14.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Button(
-                    onClick = onDeposit,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text("Nạp thêm gửi", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
-                }
-                OutlinedButton(
-                    onClick = onWithdraw,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text("Rút tiết kiệm", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
-                }
-            }
         }
     }
 }
@@ -809,6 +882,7 @@ private fun MortgageCard(
     accountNumber: String,
     holderName: String,
     isDark: Boolean,
+    paymentRequestKey: Int = 0,
 ) {
     var isBiweekly by remember { mutableStateOf(false) }
     var showOtpSheet by remember { mutableStateOf(false) }
@@ -864,14 +938,87 @@ private fun MortgageCard(
                 }
             }
 
+            val mortgageAppContainer = (LocalContext.current.applicationContext as? MEbankingApplication)?.container
+            val mortgageScope = androidx.compose.runtime.rememberCoroutineScope()
+            var payingSourceChecking by remember { mutableStateOf<Account?>(null) }
+            var mortgagePayError by remember { mutableStateOf<String?>(null) }
+
+            LaunchedEffect(mortgageAppContainer, accountNumber) {
+                val uid = mortgageAppContainer?.sessionManager?.currentSession?.userId
+                if (uid != null) {
+                    val userAccounts = mortgageAppContainer.accountDao.getAccountsByUserIdSync(uid)
+                    payingSourceChecking = userAccounts.firstOrNull {
+                        it.accountType == AccountType.CHECKING && it.status == "ACTIVE"
+                    }?.toDomainModel() ?: userAccounts.firstOrNull {
+                        it.accountType == AccountType.CHECKING
+                    }?.toDomainModel()
+                }
+            }
+
             Spacer(Modifier.height(12.dp))
             DetailRow("Tổng hạn mức vay", CurrencyFormatter.formatVnd(details.loanAmount), isDark)
             DetailRow("Dư nợ thực tế còn lại", CurrencyFormatter.formatVnd(details.remainingBalance), isDark)
             DetailRow("Cần thanh toán kỳ này", CurrencyFormatter.formatVnd(periodAmount), isDark)
             DetailRow("Ngày đến hạn tiếp theo", nextDueDate, isDark)
+            payingSourceChecking?.let { src ->
+                DetailRow(
+                    "TK trích nợ (${src.accountNumber})",
+                    CurrencyFormatter.formatVnd(src.balance),
+                    isDark,
+                )
+            }
+            if (mortgagePayError != null && !showOtpSheet) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = mortgagePayError!!,
+                    color = CosmicCrimsonAlert,
+                    fontSize = 12.sp,
+                )
+            }
             Spacer(Modifier.height(12.dp))
+            val requestMortgagePayment: () -> Unit = request@{
+                mortgagePayError = null
+                if (details.remainingBalance <= 0L) {
+                    mortgagePayError = "Khoản vay đã tất toán."
+                    return@request
+                }
+                val container = mortgageAppContainer
+                val session = container?.sessionManager?.currentSession
+                if (container == null || session == null) {
+                    mortgagePayError = "Phiên đăng nhập không hợp lệ."
+                    return@request
+                }
+                mortgageScope.launch {
+                    val userAccounts = container.accountDao.getAccountsByUserIdSync(session.userId)
+                    val checking = userAccounts.firstOrNull {
+                        it.accountType == AccountType.CHECKING && it.status == "ACTIVE" && it.balance >= periodAmount
+                    }?.toDomainModel() ?: userAccounts.firstOrNull {
+                        it.accountType == AccountType.CHECKING
+                    }?.toDomainModel()
+                    payingSourceChecking = checking
+                    if (checking == null) {
+                        mortgagePayError = "Không tìm thấy tài khoản thanh toán (Checking) để trích nợ."
+                        return@launch
+                    }
+                    if (checking.status != "ACTIVE") {
+                        mortgagePayError = "Tài khoản thanh toán ${checking.accountNumber} đang bị khóa."
+                        return@launch
+                    }
+                    if (checking.balance < periodAmount) {
+                        mortgagePayError = "Số dư TK ${checking.accountNumber} (${CurrencyFormatter.formatVnd(checking.balance)}) không đủ thanh toán kỳ hạn."
+                        return@launch
+                    }
+                    showOtpSheet = true
+                }
+            }
+
+            LaunchedEffect(paymentRequestKey) {
+                if (paymentRequestKey > 0) requestMortgagePayment()
+            }
+
             Button(
-                onClick = { showOtpSheet = true },
+                onClick = requestMortgagePayment,
+                enabled = details.remainingBalance > 0L,
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = if (isDark) Color(0xFF2563EB) else LightRoyalBlue,
@@ -879,7 +1026,11 @@ private fun MortgageCard(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
-                    text = "Thanh toán kỳ hạn vay (${CurrencyFormatter.formatVnd(periodAmount)})",
+                    text = if (details.remainingBalance > 0L) {
+                        "Thanh toán kỳ hạn vay (${CurrencyFormatter.formatVnd(periodAmount)})"
+                    } else {
+                        "Khoản vay đã tất toán"
+                    },
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                 )
@@ -888,28 +1039,107 @@ private fun MortgageCard(
     }
 
     if (showOtpSheet) {
+        val mortgageContainer = (LocalContext.current.applicationContext as? MEbankingApplication)?.container
+        val paymentScope = androidx.compose.runtime.rememberCoroutineScope()
+        val refreshAccount = LocalAccountRefreshCallback.current
+        var mortgageOtpCodeSheet by remember { mutableStateOf("") }
+        var isPaying by remember { mutableStateOf(false) }
+        var otpErr by remember { mutableStateOf<String?>(null) }
+
+        LaunchedEffect(showOtpSheet, mortgageContainer) {
+            val uid = mortgageContainer?.sessionManager?.currentSession?.userId
+            if (uid != null) {
+                val otp = mortgageContainer.otpService.generateOtp(uid).getOrNull()
+                if (otp != null) mortgageOtpCodeSheet = otp.code
+            }
+        }
+
+        val submitMortgagePayment: (String) -> Unit = { enteredCode ->
+            val container = mortgageContainer
+            val session = container?.sessionManager?.currentSession
+            if (container != null && session != null && !isPaying) {
+                isPaying = true
+                otpErr = null
+                paymentScope.launch {
+                    val otpCheck = container.otpService.verifyOtp(session.userId, enteredCode)
+                    if (otpCheck.isFailure) {
+                        otpErr = otpCheck.exceptionOrNull()?.message ?: "Mã OTP không đúng"
+                        isPaying = false
+                        return@launch
+                    }
+                    val mortgageEntity = container.accountDao.getByAccountNumber(accountNumber)
+                    val checkingAccounts = container.accountDao.getAccountsByUserIdSync(session.userId)
+                    val checkingEntity = checkingAccounts
+                        .firstOrNull { it.accountType == AccountType.CHECKING && it.status == "ACTIVE" && it.balance >= periodAmount }
+                        ?: checkingAccounts.firstOrNull { it.accountType == AccountType.CHECKING }
+                    if (mortgageEntity == null || checkingEntity == null) {
+                        otpErr = "Không tìm thấy tài khoản thanh toán hoặc tài khoản vay."
+                        isPaying = false
+                        return@launch
+                    }
+                    container.coreBankingOperations.payMortgageInstallment(
+                        customerSession = session,
+                        checkingAccountId = checkingEntity.id,
+                        mortgageAccountId = mortgageEntity.id,
+                        installmentAmount = periodAmount,
+                        isBiWeekly = isBiweekly,
+                    ).onSuccess { res ->
+                        container.securityRepository.recordDailySpend(session.userId, periodAmount)
+                        val updatedChecking = container.accountDao.getById(checkingEntity.id)?.toDomainModel()
+                        val updatedMortgage = container.accountDao.getById(mortgageEntity.id)?.toDomainModel()
+                        container.cloudSyncService.pushTransactionAsync(
+                            com.mebanking.app.domain.model.Transaction(
+                                id = res.transactionResult.transactionId,
+                                fromAccountId = checkingEntity.id,
+                                toAccountId = mortgageEntity.id,
+                                amount = periodAmount,
+                                type = com.mebanking.app.domain.model.TransactionType.INTERNAL_TRANSFER,
+                                status = com.mebanking.app.domain.model.TransactionStatus.SUCCESS,
+                                note = res.transactionResult.note,
+                                timestamp = res.transactionResult.timestamp,
+                            ),
+                            listOfNotNull(updatedChecking, updatedMortgage),
+                        )
+                        isPaying = false
+                        showOtpSheet = false
+                        refreshAccount()
+                        paidReceipt = com.mebanking.app.ui.common.TransactionReceipt(
+                            transactionId = res.transactionResult.transactionId,
+                            amount = periodAmount,
+                            transactionType = "Thanh toán kỳ hạn vay",
+                            fromAccountNumber = checkingEntity.accountNumber,
+                            fromAccountName = holderName,
+                            toAccountNumber = accountNumber,
+                            toAccountName = "Khoản vay thế chấp YourBank",
+                            bankName = "YourBank • Loan Service",
+                            timestamp = res.transactionResult.timestamp,
+                            note = "Kỳ ${if (isBiweekly) "Bi-weekly" else "Monthly"} • Còn lại: ${CurrencyFormatter.formatVnd(res.remainingMortgagePrincipal)} • Hạn tới: ${res.nextDueDate}",
+                        )
+                    }.onFailure { err ->
+                        otpErr = err.message ?: "Thanh toán kỳ hạn vay thất bại"
+                        isPaying = false
+                    }
+                }
+            }
+        }
+
         com.mebanking.app.ui.common.TransactionAuthSheet(
             transactionTitle = "Thanh toán kỳ hạn vay thế chấp",
             amount = periodAmount,
             requiresBiometricFirst = periodAmount > 10_000_000L,
-            simulatedOtpCode = "123456",
-            isVerifying = false,
-            onVerifyPinOrOtp = {
-                showOtpSheet = false
-                paidReceipt = com.mebanking.app.ui.common.TransactionReceipt(
-                    transactionId = System.currentTimeMillis() % 1_000_000L,
-                    amount = periodAmount,
-                    transactionType = "Thanh toán kỳ hạn vay",
-                    fromAccountNumber = accountNumber,
-                    fromAccountName = holderName,
-                    toAccountNumber = "MORTGAGE-MEBANK",
-                    toAccountName = "Khoản vay thế chấp YourBank",
-                    bankName = "YourBank • Loan Service",
-                    timestamp = System.currentTimeMillis(),
-                    note = "Thanh toán kỳ ${if (isBiweekly) "Bi-weekly" else "Monthly"} • Hạn $nextDueDate",
-                )
+            simulatedOtpCode = mortgageOtpCodeSheet,
+            isVerifying = isPaying,
+            errorMessage = otpErr,
+            onResendOtp = {
+                paymentScope.launch {
+                    val uid = mortgageContainer?.sessionManager?.currentSession?.userId ?: return@launch
+                    val otp = mortgageContainer.otpService.generateOtp(uid).getOrNull()
+                    if (otp != null) mortgageOtpCodeSheet = otp.code
+                }
             },
-            onDismiss = { showOtpSheet = false },
+            onVerifyPinOrOtp = submitMortgagePayment,
+            onVerifyBiometricAndPin = submitMortgagePayment,
+            onDismiss = { if (!isPaying) showOtpSheet = false },
         )
     }
 
@@ -923,6 +1153,76 @@ private fun MortgageCard(
             saveTemplateLabel = "Lưu lịch sử",
         )
     }
+}
+
+@Composable
+private fun MortgageScheduleDialog(
+    details: MortgageAccountDetails,
+    isDark: Boolean,
+    onDismiss: () -> Unit,
+) {
+    val dateFormat = remember { SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()) }
+    val schedule = remember(details.accountId, details.monthlyPayment) {
+        val calendar = Calendar.getInstance().apply {
+            add(Calendar.MONTH, 1)
+            set(Calendar.DAY_OF_MONTH, 29)
+        }
+        (1..12).map { installment ->
+            val date = dateFormat.format(calendar.time)
+            calendar.add(Calendar.MONTH, 1)
+            installment to date
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = if (isDark) CosmicCardSurface else Color.White,
+        title = {
+            Text(
+                text = "Lịch trả nợ dự kiến",
+                fontWeight = FontWeight.Bold,
+                color = if (isDark) TextPrimaryDark else LightInk,
+            )
+        },
+        text = {
+            Column {
+                Text(
+                    text = "Kỳ hạn hàng tháng • ${CurrencyFormatter.formatVnd(details.monthlyPayment)}/kỳ",
+                    fontSize = 12.sp,
+                    color = if (isDark) TextSecondaryDark else LightSub,
+                )
+                Spacer(Modifier.height(10.dp))
+                LazyColumn(modifier = Modifier.heightIn(max = 320.dp)) {
+                    items(schedule.size) { index ->
+                        val (installment, date) = schedule[index]
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 7.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Kỳ $installment • $date",
+                                fontSize = 12.sp,
+                                color = if (isDark) TextPrimaryDark else LightInk,
+                            )
+                            Text(
+                                text = CurrencyFormatter.formatVnd(details.monthlyPayment),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isDark) CosmicAmberGold else LightRoyalBlue,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Đóng")
+            }
+        },
+    )
 }
 
 @Composable

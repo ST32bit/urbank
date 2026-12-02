@@ -140,6 +140,9 @@ class DefaultAppContainer(
             sessionManager = sessionManager,
             authRepository = authRepository,
             passwordHasher = passwordHasher,
+            onMissingUserLookup = { username ->
+                cloudSyncService.pullUserByUsernameFromCloud(database, username)
+            },
         )
     }
 
@@ -149,6 +152,9 @@ class DefaultAppContainer(
             accountDao = accountDao,
             sessionManager = sessionManager,
             passwordHasher = passwordHasher,
+            database = database,
+            transactionDao = transactionDao,
+            cloudSyncService = cloudSyncService,
         )
     }
 
@@ -179,6 +185,7 @@ class DefaultAppContainer(
             accountDao = accountDao,
             transactionDao = transactionDao,
             database = database,
+            cloudSyncService = cloudSyncService,
         )
     }
 
@@ -199,6 +206,7 @@ class DefaultAppContainer(
             notificationRepository = notificationRepository,
             loyaltyRepository = loyaltyRepository,
             securityRepository = securityRepository,
+            cardRepository = cardRepository,
         )
     }
 
@@ -206,12 +214,14 @@ class DefaultAppContainer(
         DefaultCardRepository(
             bankCardDao = database.bankCardDao(),
             notificationRepository = notificationRepository,
+            cloudSyncService = cloudSyncService,
         )
     }
 
     override val notificationRepository: NotificationRepository by lazy {
         DefaultNotificationRepository(
             notificationDao = database.notificationDao(),
+            cloudSyncService = cloudSyncService,
         )
     }
 
@@ -247,6 +257,11 @@ class DefaultAppContainer(
             notificationRepository = notificationRepository,
             securityDao = database.securityDao(),
             cardRepository = cardRepository,
+            cloudSyncService = cloudSyncService,
+            faceRecognitionService = faceRecognitionService,
+            userDao = userDao,
+            transactionDao = transactionDao,
+            accountDao = accountDao,
         )
     }
 
@@ -337,6 +352,6 @@ class DefaultAppContainer(
     }
 
     override val viewModelFactory: ViewModelProvider.Factory by lazy {
-        ViewModelFactory(this)
+        ViewModelFactory(this, context.applicationContext)
     }
 }

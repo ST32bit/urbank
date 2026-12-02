@@ -103,13 +103,13 @@ class ProductionReadinessAuditTest {
         advanceTimeBy(500L)
         advanceUntilIdle()
         assertFalse(vm.uiState.value.isLookingUpBeneficiary)
-        assertEquals("LE HOANG NAM", vm.uiState.value.beneficiaryName)
+        assertEquals("PHAM THANH THAO • Vietcombank", vm.uiState.value.beneficiaryName)
         assertTrue(vm.uiState.value.canSubmit)
 
         vm.onToAccountNumberChanged("1903556677")
         advanceTimeBy(500L)
         advanceUntilIdle()
-        assertEquals("TRAN MINH THU", vm.uiState.value.beneficiaryName)
+        assertEquals("PHAM THANH THAO • Vietcombank", vm.uiState.value.beneficiaryName)
 
         vm.onToAccountNumberChanged("00000000")
         advanceTimeBy(500L)

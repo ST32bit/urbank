@@ -1,10 +1,20 @@
 package com.mebanking.app.ui.navigation
 
+import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
+import android.os.Bundle
+import android.os.Looper
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -57,6 +67,7 @@ import androidx.compose.material.icons.rounded.TurnLeft
 import androidx.compose.material.icons.rounded.TurnRight
 import androidx.compose.material.icons.rounded.TurnSlightLeft
 import androidx.compose.material.icons.rounded.TurnSlightRight
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -64,14 +75,22 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.mebanking.app.ui.common.LocationResolver
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -138,6 +157,7 @@ fun BranchLocatorScreen(
         onNavigateToBranch = viewModel::onNavigateToBranch,
         onDemoPresetSelected = viewModel::selectDemoPreset,
         onMapLongPress = viewModel::setCustomUserLocation,
+        onRealGpsLocationUpdated = viewModel::updateRealGpsLocation,
         onStartInAppNavigation = viewModel::startInAppNavigation,
         onStopInAppNavigation = viewModel::stopInAppNavigation,
         onSelectNavigationStep = viewModel::selectStep,
@@ -146,6 +166,7 @@ fun BranchLocatorScreen(
     )
 }
 
+@SuppressLint("MissingPermission")
 @Composable
 fun BranchLocatorContent(
     uiState: BranchLocatorUiState,
@@ -157,6 +178,7 @@ fun BranchLocatorContent(
     modifier: Modifier = Modifier,
     onDemoPresetSelected: (DemoLocationPreset) -> Unit = {},
     onMapLongPress: (GeoPoint) -> Unit = {},
+    onRealGpsLocationUpdated: (Double, Double) -> Unit = { _, _ -> },
     onStartInAppNavigation: () -> Unit = {},
     onStopInAppNavigation: () -> Unit = {},
     onSelectNavigationStep: (Int) -> Unit = {},
@@ -166,10 +188,98 @@ fun BranchLocatorContent(
     var panOffset by remember { mutableStateOf(Offset.Zero) }
     var isListView by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val realMapController = remember { RealMapController() }
     val hasInternet = remember(context) { isNetworkAvailable(context) }
     var useLiveMap by remember(hasInternet) { mutableStateOf(hasInternet) }
     val isDark = rememberIsDarkTheme()
+
+    var hasLocationPermission by remember { mutableStateOf(LocationResolver.hasLocationPermission(context)) }
+    var isLocationServiceEnabled by remember { mutableStateOf(LocationResolver.isLocationServiceEnabled(context)) }
+    var permissionRequestedOnce by remember { mutableStateOf(false) }
+
+    val applyBestLocation: () -> Unit = {
+        val loc = LocationResolver.getBestLastKnownLocation(context)
+        if (loc != null) {
+            onRealGpsLocationUpdated(loc.latitude, loc.longitude)
+            if (useLiveMap) {
+                realMapController.recenter(GeoPoint(loc.latitude, loc.longitude), zoomLevel = 15.8)
+            }
+        }
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions(),
+    ) {
+        hasLocationPermission = LocationResolver.hasLocationPermission(context)
+        isLocationServiceEnabled = LocationResolver.isLocationServiceEnabled(context)
+        if (hasLocationPermission && isLocationServiceEnabled) {
+            applyBestLocation()
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        if (!hasLocationPermission && !permissionRequestedOnce) {
+            permissionRequestedOnce = true
+            permissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                ),
+            )
+        } else if (hasLocationPermission && isLocationServiceEnabled) {
+            applyBestLocation()
+        }
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                hasLocationPermission = LocationResolver.hasLocationPermission(context)
+                isLocationServiceEnabled = LocationResolver.isLocationServiceEnabled(context)
+                if (hasLocationPermission && isLocationServiceEnabled) {
+                    applyBestLocation()
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    DisposableEffect(hasLocationPermission, isLocationServiceEnabled) {
+        val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+        var listener: LocationListener? = null
+        if (hasLocationPermission && isLocationServiceEnabled && lm != null) {
+            listener = object : LocationListener {
+                override fun onLocationChanged(location: Location) {
+                    onRealGpsLocationUpdated(location.latitude, location.longitude)
+                    if (useLiveMap) {
+                        realMapController.recenter(GeoPoint(location.latitude, location.longitude), zoomLevel = 15.8)
+                    }
+                    runCatching { lm.removeUpdates(this) }
+                }
+
+                @Deprecated("Deprecated in Java")
+                override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+                override fun onProviderEnabled(provider: String) {}
+                override fun onProviderDisabled(provider: String) {}
+            }
+            val activeListener = listener
+            runCatching {
+                if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+                    lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2000L, 10f, activeListener, Looper.getMainLooper())
+                }
+                if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+                    lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 2000L, 10f, activeListener, Looper.getMainLooper())
+                }
+            }
+        }
+        onDispose {
+            if (listener != null && lm != null) {
+                runCatching { lm.removeUpdates(listener) }
+            }
+        }
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
         if (isListView) {
@@ -491,11 +601,30 @@ fun BranchLocatorContent(
                     }
                 },
                 onRecenter = {
-                    if (useLiveMap) {
-                        realMapController.recenter(uiState.userLocation)
+                    hasLocationPermission = LocationResolver.hasLocationPermission(context)
+                    isLocationServiceEnabled = LocationResolver.isLocationServiceEnabled(context)
+                    if (!hasLocationPermission) {
+                        permissionLauncher.launch(
+                            arrayOf(
+                                Manifest.permission.ACCESS_FINE_LOCATION,
+                                Manifest.permission.ACCESS_COARSE_LOCATION,
+                            ),
+                        )
+                    } else if (!isLocationServiceEnabled) {
+                        runCatching { context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }
                     } else {
-                        zoom = 1.0f
-                        panOffset = Offset.Zero
+                        val gpsLoc = LocationResolver.getBestLastKnownLocation(context)
+                        if (gpsLoc != null) {
+                            onRealGpsLocationUpdated(gpsLoc.latitude, gpsLoc.longitude)
+                            if (useLiveMap) {
+                                realMapController.recenter(GeoPoint(gpsLoc.latitude, gpsLoc.longitude), zoomLevel = 15.8)
+                            }
+                        } else if (useLiveMap) {
+                            realMapController.recenter(uiState.userLocation)
+                        } else {
+                            zoom = 1.0f
+                            panOffset = Offset.Zero
+                        }
                     }
                 },
                 isDark = isDark,
@@ -582,6 +711,77 @@ fun BranchLocatorContent(
                 }
             }
         }
+    }
+
+    if (!hasLocationPermission || !isLocationServiceEnabled) {
+        AlertDialog(
+            onDismissRequest = {},
+            containerColor = if (isDark) CosmicCardSolid else Color.White,
+            titleContentColor = if (isDark) TextPrimaryDark else MidnightNavy,
+            textContentColor = if (isDark) TextSecondaryDark else BodySlate,
+            title = {
+                Text(
+                    text = "Bắt buộc bật Vị trí (GPS)",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 17.sp,
+                )
+            },
+            text = {
+                Text(
+                    text = if (!hasLocationPermission) {
+                        "YourBank cần quyền truy cập Vị trí để định vị vị trí thực tế của bạn, tìm các chi nhánh/ATM gần nhất và vẽ tuyến đường đi ngắn nhất."
+                    } else {
+                        "Dịch vụ Vị trí (GPS) trên thiết bị đang tắt. Vui lòng bật GPS để ứng dụng hiển thị vị trí hiện tại và tìm đường tới chi nhánh YourBank gần bạn nhất."
+                    },
+                    fontSize = 13.5.sp,
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (!hasLocationPermission) {
+                            permissionLauncher.launch(
+                                arrayOf(
+                                    Manifest.permission.ACCESS_FINE_LOCATION,
+                                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                                ),
+                            )
+                        } else {
+                            runCatching {
+                                context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (isDark) ChampagneRose else RoyalBlue,
+                        contentColor = if (isDark) Color(0xFF0F172A) else Color.White,
+                    ),
+                ) {
+                    Text(
+                        text = if (!hasLocationPermission) "Cấp quyền Vị trí" else "Bật GPS trong Cài đặt",
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(
+                        onClick = {
+                            hasLocationPermission = LocationResolver.hasLocationPermission(context)
+                            isLocationServiceEnabled = LocationResolver.isLocationServiceEnabled(context)
+                            if (hasLocationPermission && isLocationServiceEnabled) {
+                                applyBestLocation()
+                            }
+                        },
+                    ) {
+                        Text("Kiểm tra lại")
+                    }
+                    OutlinedButton(onClick = onBack) {
+                        Text("Quay lại")
+                    }
+                }
+            },
+        )
     }
 }
 
@@ -774,6 +974,20 @@ private fun TopFloatingSearchCard(
     }
 }
 
+@Suppress("MissingPermission")
+private fun resolveBestDeviceLocation(context: Context): android.location.Location? {
+    return try {
+        val lm = context.getSystemService(Context.LOCATION_SERVICE) as? android.location.LocationManager
+            ?: return null
+        val providers = lm.getProviders(true)
+        providers.mapNotNull { provider ->
+            runCatching { lm.getLastKnownLocation(provider) }.getOrNull()
+        }.maxByOrNull { it.time }
+    } catch (_: Throwable) {
+        null
+    }
+}
+
 @Composable
 private fun FloatingMapControls(
     onZoomIn: () -> Unit,
@@ -782,11 +996,98 @@ private fun FloatingMapControls(
     isDark: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val branchVm: BranchLocatorViewModel? = (context.applicationContext as? com.mebanking.app.MEbankingApplication)?.let { app ->
+        androidx.lifecycle.viewmodel.compose.viewModel<BranchLocatorViewModel>(factory = app.container.viewModelFactory)
+    }
+
+    androidx.compose.runtime.DisposableEffect(branchVm) {
+        RealMapBridge.onMapLongPress = { point ->
+            branchVm?.onUserLocationChanged(point)
+        }
+        onDispose {
+            RealMapBridge.onMapLongPress = null
+        }
+    }
+
+    val fetchRealGpsAndApply: () -> Unit = {
+        val loc = resolveBestDeviceLocation(context)
+        if (loc != null) {
+            branchVm?.onUserLocationChanged(GeoPoint(loc.latitude, loc.longitude))
+            onRecenter()
+            android.widget.Toast.makeText(
+                context,
+                "GPS thực tế: ${String.format(java.util.Locale.US, "%.4f, %.4f", loc.latitude, loc.longitude)}",
+                android.widget.Toast.LENGTH_SHORT,
+            ).show()
+        } else {
+            onRecenter()
+            android.widget.Toast.makeText(
+                context,
+                "Chưa có tín hiệu GPS — nhấn giữ trên bản đồ để chọn điểm xuất phát.",
+                android.widget.Toast.LENGTH_SHORT,
+            ).show()
+        }
+    }
+
+    val locationPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions(),
+    ) { grants ->
+        val granted = grants[android.Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            grants[android.Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (granted) {
+            fetchRealGpsAndApply()
+        } else {
+            android.widget.Toast.makeText(
+                context,
+                "Chưa cấp quyền vị trí. Nhấn giữ trên bản đồ để chọn điểm xuất phát.",
+                android.widget.Toast.LENGTH_SHORT,
+            ).show()
+        }
+    }
+
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.End,
     ) {
+        Surface(
+            onClick = {
+                val hasFine = androidx.core.content.ContextCompat.checkSelfPermission(
+                    context,
+                    android.Manifest.permission.ACCESS_FINE_LOCATION,
+                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                val hasCoarse = androidx.core.content.ContextCompat.checkSelfPermission(
+                    context,
+                    android.Manifest.permission.ACCESS_COARSE_LOCATION,
+                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                if (hasFine || hasCoarse) {
+                    fetchRealGpsAndApply()
+                } else {
+                    locationPermissionLauncher.launch(
+                        arrayOf(
+                            android.Manifest.permission.ACCESS_FINE_LOCATION,
+                            android.Manifest.permission.ACCESS_COARSE_LOCATION,
+                        ),
+                    )
+                }
+            },
+            shape = RoundedCornerShape(14.dp),
+            color = if (isDark) CosmicCardSolid.copy(alpha = 0.94f) else Color.White,
+            shadowElevation = if (isDark) 0.dp else 4.dp,
+            border = BorderStroke(0.8.dp, if (isDark) ChampagneRose.copy(alpha = 0.55f) else RoyalBlue.copy(alpha = 0.45f)),
+            modifier = Modifier.size(44.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Text(
+                    text = "GPS",
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 11.sp,
+                    color = if (isDark) ChampagneRose else RoyalBlue,
+                )
+            }
+        }
+
         Surface(
             onClick = onZoomIn,
             shape = RoundedCornerShape(14.dp),

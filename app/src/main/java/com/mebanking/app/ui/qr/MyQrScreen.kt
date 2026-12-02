@@ -163,10 +163,9 @@ fun MyQrContent(
         }
     }
 
-    // Only keep up to 2 eligible receiving accounts (exclude MORTGAGE)
+    // Only allow active checking (payment) accounts to receive QR transfers
     val receivingAccounts = remember(uiState.accounts) {
-        val eligible = uiState.accounts.filter { it.accountType != AccountType.MORTGAGE }
-        (eligible.ifEmpty { uiState.accounts }).take(2)
+        uiState.accounts.filter { it.accountType == AccountType.CHECKING }
     }
 
     Scaffold(
@@ -592,7 +591,7 @@ fun MyQrContent(
                             }
                         }
 
-                        if (receivingAccounts.isNotEmpty()) {
+                        if (receivingAccounts.size > 1) {
                             Text(
                                 text = "Chọn tài khoản nhận:",
                                 fontSize = 13.5.sp,
@@ -604,15 +603,9 @@ fun MyQrContent(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                receivingAccounts.forEachIndexed { idx, account ->
+                                receivingAccounts.forEach { account ->
                                     val isSelected = uiState.selectedAccountId == account.id
-                                    val labelPrefix = if (idx == 0 && account.accountType == AccountType.CHECKING) {
-                                        "Thanh toán"
-                                    } else if (idx == 1) {
-                                        "Tài khoản phụ"
-                                    } else {
-                                        account.accountType.label()
-                                    }
+                                    val labelPrefix = account.accountType.label()
                                     Surface(
                                         onClick = { onSelectAccount(account.id) },
                                         shape = RoundedCornerShape(50),

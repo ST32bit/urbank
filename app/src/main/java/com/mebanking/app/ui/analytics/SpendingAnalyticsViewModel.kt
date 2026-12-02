@@ -88,7 +88,7 @@ data class SpendingAnalyticsUiState(
     val activeDepositGoal: SavingsGoal? = null,
 
     // Budget Management
-    val monthlyBudget: Long = 15_000_000L,
+    val monthlyBudget: Long = 20_000_000L,
     val isUpdatingBudget: Boolean = false,
 
     // E-Statement Export
@@ -304,10 +304,16 @@ class SpendingAnalyticsViewModel(
 
     fun updateMonthlyBudget(newBudget: Long) {
         if (newBudget <= 0L) return
+        val totalExp = _uiState.value.totalExpense
+        val feedback = if (totalExp > newBudget) {
+            "Đã cập nhật ngân sách. ⚠️ Cảnh báo: Chi tiêu hiện tại đã vượt hạn mức!"
+        } else {
+            "Đã cập nhật hạn mức ngân sách tháng!"
+        }
         _uiState.update {
             it.copy(
                 monthlyBudget = newBudget,
-                successMessage = "Đã cập nhật hạn mức ngân sách tháng!",
+                successMessage = feedback,
             )
         }
         val userId = sessionManager.currentSession?.userId

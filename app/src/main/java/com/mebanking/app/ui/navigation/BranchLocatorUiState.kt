@@ -65,6 +65,7 @@ data class BranchLocatorUiState(
     val currentStepIndex: Int = 0,
     val isSimulatingWalk: Boolean = false,
     val hasArrived: Boolean = false,
+    val hasRealGpsFix: Boolean = false,
     val activePresetId: String = "ben_thanh",
     val demoPresets: List<DemoLocationPreset> = DEFAULT_DEMO_PRESETS,
 )

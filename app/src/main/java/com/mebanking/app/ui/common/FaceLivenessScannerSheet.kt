@@ -127,6 +127,8 @@ fun FaceLivenessScannerSheet(
     subtitle: String = "Đưa khuôn mặt vào khung hình bầu dục theo chuẩn QĐ 2345/QĐ-NHNN.",
     isVerifying: Boolean = false,
     errorMessage: String? = null,
+    enrollMode: Boolean = false,
+    targetUserId: Long? = null,
     onAuthenticated: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -147,13 +149,13 @@ fun FaceLivenessScannerSheet(
     var deviceAuthError by remember { mutableStateOf<String?>(null) }
     var cameraPreviewRef by remember { mutableStateOf<PreviewView?>(null) }
 
+    val appContainer = (context.applicationContext as? com.mebanking.app.MEbankingApplication)?.container
+    var latestFaceJpeg by remember { mutableStateOf<ByteArray?>(null) }
+    var verificationError by remember { mutableStateOf<String?>(null) }
+
     fun captureAndUploadFaceSnapshot() {
         val bmp = runCatching { cameraPreviewRef?.bitmap }.getOrNull() ?: return
-        val userId = (context.applicationContext as? com.mebanking.app.MEbankingApplication)
-            ?.container
-            ?.sessionManager
-            ?.currentSession
-            ?.userId ?: 1L
+        val userId = targetUserId ?: appContainer?.sessionManager?.currentSession?.userId ?: 1L
         com.mebanking.app.ui.profile.AvatarManager.saveEkycPhotoBitmap(context, userId, bmp)
     }
 
@@ -183,14 +185,55 @@ fun FaceLivenessScannerSheet(
         }
     }
 
-    // Trigger automatic completion once liveProgress reaches 1f
+    // Trigger real 128-d feature matching / enrollment once liveProgress reaches 1f
     LaunchedEffect(liveProgress) {
         if (liveProgress >= 1f && !isCompleting) {
             isCompleting = true
-            liveStageMessage = "Xác thực thành công"
-            captureAndUploadFaceSnapshot()
-            delay(450L)
-            onAuthenticated()
+            verificationError = null
+            val capturedBytes = latestFaceJpeg
+            val uid = targetUserId ?: appContainer?.sessionManager?.currentSession?.userId
+            if (!useEmulatorFallback && capturedBytes != null && uid != null && appContainer != null) {
+                com.mebanking.app.ui.profile.AvatarManager.saveEkycPhotoBytes(context, uid, capturedBytes)
+                val shouldEnroll = enrollMode || !appContainer.faceRecognitionService.hasEnrolledFace(uid)
+                if (shouldEnroll) {
+                    appContainer.faceRecognitionService.enrollFace(uid, capturedBytes)
+                    appContainer.cloudSyncService.uploadEkycSnapshotAsync(uid, capturedBytes)
+                    liveStageMessage = "Đã lưu mẫu khuôn mặt 128-d & Cloud"
+                    delay(450L)
+                    onAuthenticated()
+                } else {
+                    when (val matchResult = appContainer.faceRecognitionService.verifyFace(uid, capturedBytes)) {
+                        is com.mebanking.app.domain.model.FaceRecognitionResult.Match -> {
+                            appContainer.cloudSyncService.uploadEkycSnapshotAsync(uid, capturedBytes)
+                            liveStageMessage = "Khớp khuôn mặt (${(matchResult.similarity * 100).toInt()}%)"
+                            delay(450L)
+                            onAuthenticated()
+                        }
+                        is com.mebanking.app.domain.model.FaceRecognitionResult.Mismatch -> {
+                            verificationError = "Khuôn mặt không khớp hồ sơ đã đăng ký (${(matchResult.similarity * 100).toInt()}% < ${(matchResult.threshold * 100).toInt()}%). Vui lòng thử lại."
+                            liveStageMessage = "Chưa khớp khuôn mặt"
+                            liveProgress = 0.08f
+                            steadyStartMs = 0L
+                            blinkDetected = false
+                            latestFaceJpeg = null
+                            isCompleting = false
+                        }
+                        is com.mebanking.app.domain.model.FaceRecognitionResult.Error -> {
+                            verificationError = "Không thể đối chiếu khuôn mặt. Vui lòng giữ camera đủ sáng."
+                            liveStageMessage = "Đưa khuôn mặt vào giữa khung hình"
+                            liveProgress = 0.08f
+                            steadyStartMs = 0L
+                            blinkDetected = false
+                            isCompleting = false
+                        }
+                    }
+                }
+            } else {
+                liveStageMessage = "Xác thực thành công"
+                captureAndUploadFaceSnapshot()
+                delay(450L)
+                onAuthenticated()
+            }
         }
     }
 
@@ -325,6 +368,7 @@ fun FaceLivenessScannerSheet(
                     if (hasCameraPermission && !cameraUnavailableOrDenied && !useEmulatorFallback) {
                         CameraXFaceLivenessPreview(
                             onPreviewReady = { cameraPreviewRef = it },
+                            onCapturedFrame = { latestFaceJpeg = it },
                             onFaceMetrics = { faceCount, validPose, blinked ->
                                 if (isCompleting) return@CameraXFaceLivenessPreview
                                 val now = System.currentTimeMillis()
@@ -435,7 +479,7 @@ fun FaceLivenessScannerSheet(
                 )
             }
 
-            val displayError = deviceAuthError ?: errorMessage
+            val displayError = verificationError ?: deviceAuthError ?: errorMessage
             if (displayError != null) {
                 Text(
                     text = displayError,
@@ -503,27 +547,36 @@ fun FaceLivenessScannerSheet(
                     Text("Hủy", color = secondaryInk, fontWeight = FontWeight.SemiBold)
                 }
 
-                Button(
-                    onClick = {
-                        if (!isCompleting) {
-                            isCompleting = true
-                            captureAndUploadFaceSnapshot()
-                            onAuthenticated()
-                        }
-                    },
-                    shape = RoundedCornerShape(13.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isDark) NebulaSapphire else LightRoyalBlue,
-                        contentColor = Color.White,
-                    ),
-                    modifier = Modifier
-                        .weight(1.55f)
-                        .height(46.dp),
-                ) {
+                if (isRunningOnEmulatorDevice() || useEmulatorFallback || cameraUnavailableOrDenied) {
+                    Button(
+                        onClick = {
+                            if (!isCompleting) {
+                                isCompleting = true
+                                captureAndUploadFaceSnapshot()
+                                onAuthenticated()
+                            }
+                        },
+                        shape = RoundedCornerShape(13.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (isDark) NebulaSapphire else LightRoyalBlue,
+                            contentColor = Color.White,
+                        ),
+                        modifier = Modifier
+                            .weight(1.55f)
+                            .height(46.dp),
+                    ) {
+                        Text(
+                            text = "Hoàn tất mô phỏng (Emulator)",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                } else {
                     Text(
-                        text = "Hoàn tất mô phỏng (Emulator)",
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Bold,
+                        text = "Vui lòng nhìn thẳng vào camera hoặc dùng Vân tay / Face ID thiết bị.",
+                        fontSize = 11.5.sp,
+                        color = secondaryInk,
+                        modifier = Modifier.weight(1.55f),
                     )
                 }
             }
@@ -536,11 +589,13 @@ fun FaceLivenessScannerSheet(
 private fun CameraXFaceLivenessPreview(
     onPreviewReady: (PreviewView) -> Unit,
     onFaceMetrics: (faceCount: Int, validPose: Boolean, blinked: Boolean) -> Unit,
+    onCapturedFrame: (ByteArray) -> Unit,
     onCameraError: () -> Unit,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
+    val lastCapturedAt = remember { java.util.concurrent.atomic.AtomicLong(0L) }
     val detector = remember {
         val options = FaceDetectorOptions.Builder()
             .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST)
@@ -599,6 +654,13 @@ private fun CameraXFaceLivenessPreview(
                                                 (face.leftEyeOpenProbability ?: 1f) < 0.4f ||
                                                     (face.rightEyeOpenProbability ?: 1f) < 0.4f
                                                 )
+                                            if (validPose) {
+                                                val nowMs = System.currentTimeMillis()
+                                                if (nowMs - lastCapturedAt.get() >= 350L) {
+                                                    lastCapturedAt.set(nowMs)
+                                                    imageProxyToJpegBytes(imageProxy)?.let(onCapturedFrame)
+                                                }
+                                            }
                                             onFaceMetrics(faces.size, validPose, blinked)
                                         }
                                         .addOnCompleteListener {
@@ -687,5 +749,42 @@ private fun EmulatorFaceRadarPlaceholder(
                 cap = StrokeCap.Round,
             )
         }
+    }
+}
+
+private fun isRunningOnEmulatorDevice(): Boolean {
+    val fp = android.os.Build.FINGERPRINT
+    val model = android.os.Build.MODEL
+    val hw = android.os.Build.HARDWARE
+    val prod = android.os.Build.PRODUCT
+    return fp.startsWith("generic") ||
+        fp.startsWith("unknown") ||
+        model.contains("google_sdk", ignoreCase = true) ||
+        model.contains("Emulator", ignoreCase = true) ||
+        model.contains("Android SDK built for", ignoreCase = true) ||
+        hw.contains("goldfish", ignoreCase = true) ||
+        hw.contains("ranchu", ignoreCase = true) ||
+        prod.contains("sdk", ignoreCase = true) ||
+        prod.contains("emulator", ignoreCase = true)
+}
+
+private fun imageProxyToJpegBytes(imageProxy: androidx.camera.core.ImageProxy): ByteArray? {
+    return try {
+        val bitmap = imageProxy.toBitmap()
+        val rotation = imageProxy.imageInfo.rotationDegrees.toFloat()
+        val oriented = if (rotation != 0f) {
+            val m = android.graphics.Matrix().apply { postRotate(rotation) }
+            android.graphics.Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, m, true).also {
+                if (it !== bitmap) bitmap.recycle()
+            }
+        } else {
+            bitmap
+        }
+        val out = java.io.ByteArrayOutputStream()
+        oriented.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, out)
+        oriented.recycle()
+        out.toByteArray()
+    } catch (_: Throwable) {
+        null
     }
 }

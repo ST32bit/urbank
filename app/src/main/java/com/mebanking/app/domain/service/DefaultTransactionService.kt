@@ -125,6 +125,11 @@ class DefaultTransactionService(
             if (securityRepository?.observeSettings(session.userId)?.firstOrNull()?.isEmergencyLocked == true) {
                 return Result.failure(DomainError.InvalidData("Tài khoản đang trong trạng thái Khóa khẩn cấp. Không thể chuyển tiền."))
             }
+            if (toAccount.userId != session.userId &&
+                securityRepository?.observeSettings(toAccount.userId)?.firstOrNull()?.isEmergencyLocked == true
+            ) {
+                return Result.failure(DomainError.InvalidData("Tài khoản người nhận đang tạm khóa. Không thể chuyển tiền đến tài khoản này."))
+            }
 
             val isNewExecution = transactionDao.getByIdempotencyKey(request.idempotencyKey) == null
 
@@ -197,6 +202,9 @@ class DefaultTransactionService(
 
         if (account.status != "ACTIVE") {
             return Result.failure(DomainError.AccountInactive("Tài khoản đang bị khóa"))
+        }
+        if (securityRepository?.observeSettings(account.userId)?.firstOrNull()?.isEmergencyLocked == true) {
+            return Result.failure(DomainError.InvalidData("Tài khoản đang bị khóa, không thể thực hiện nạp tiền."))
         }
 
         try {

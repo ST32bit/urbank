@@ -31,9 +31,11 @@ import com.mebanking.app.ui.splitbill.SplitBillViewModel
 import com.mebanking.app.ui.transfer.TransferViewModel
 import com.mebanking.app.ui.wealth.WealthViewModel
 import com.mebanking.app.ui.withdraw.WithdrawViewModel
+import kotlinx.coroutines.flow.firstOrNull
 
 class ViewModelFactory(
     private val container: AppContainer,
+    private val appContext: android.content.Context? = null,
 ) : ViewModelProvider.Factory {
 
     @Suppress("UNCHECKED_CAST")
@@ -50,6 +52,24 @@ class ViewModelFactory(
                         container.cloudSyncService.ensureSignedIn(email, password)
                         container.cloudSyncService.syncRoomToCloud(container.database, userId)
                         container.cloudSyncService.syncFromCloudToRoom(container.database, userId)
+                        val locationLabel = appContext?.let {
+                            com.mebanking.app.ui.common.LocationResolver.resolveLoginLocationLabel(it)
+                        }
+                        container.securityRepository.recordCurrentLoginSession(
+                            userId = userId,
+                            locationLabel = locationLabel,
+                            isSuccess = true,
+                        )
+                        appContext?.let { ctx ->
+                            val settings = container.securityRepository.observeSettings(userId).firstOrNull()
+                            if (settings != null && !settings.biometricLoginEnabled) {
+                                ctx.getSharedPreferences("yourbank_auth_prefs", android.content.Context.MODE_PRIVATE)
+                                    .edit()
+                                    .putBoolean("biometric_login_enabled", false)
+                                    .remove("biometric_enrolled_user_$userId")
+                                    .apply()
+                            }
+                        }
                     },
                 ) as T
             }
@@ -83,6 +103,8 @@ class ViewModelFactory(
                     simulatorService = container.simulatorService,
                     transactionRepository = container.transactionRepository,
                     userDao = container.userDao,
+                    cardRepository = container.cardRepository,
+                    loyaltyRepository = container.loyaltyRepository,
                 ) as T
             }
             modelClass.isAssignableFrom(BillPaymentViewModel::class.java) -> {
@@ -94,6 +116,7 @@ class ViewModelFactory(
                     billDao = container.billDao,
                     securityRepository = container.securityRepository,
                     transactionRepository = container.transactionRepository,
+                    cardRepository = container.cardRepository,
                 ) as T
             }
             modelClass.isAssignableFrom(ChatbotViewModel::class.java) -> {
@@ -115,6 +138,8 @@ class ViewModelFactory(
                     transactionService = container.transactionService,
                     accountRepository = container.accountRepository,
                     sessionManager = container.sessionManager,
+                    securityRepository = container.securityRepository,
+                    cardRepository = container.cardRepository,
                 ) as T
             }
             modelClass.isAssignableFrom(WithdrawViewModel::class.java) -> {
@@ -142,6 +167,9 @@ class ViewModelFactory(
                     userDao = container.userDao,
                     sessionManager = container.sessionManager,
                     faceRecognitionService = container.faceRecognitionService,
+                    securityRepository = container.securityRepository,
+                    transactionRepository = container.transactionRepository,
+                    notificationRepository = container.notificationRepository,
                     cloudSyncService = container.cloudSyncService,
                 ) as T
             }
@@ -197,6 +225,7 @@ class ViewModelFactory(
                     cardRepository = container.cardRepository,
                     accountRepository = container.accountRepository,
                     sessionManager = container.sessionManager,
+                    securityRepository = container.securityRepository,
                 ) as T
             }
             modelClass.isAssignableFrom(NotificationViewModel::class.java) -> {

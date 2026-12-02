@@ -37,27 +37,36 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -119,9 +128,8 @@ import com.mebanking.app.ui.theme.StellarAmber
 import com.mebanking.app.ui.theme.StellarCyan
 import com.mebanking.app.ui.theme.SunsetGlow
 import com.mebanking.app.ui.theme.TextSecondaryDark
-import com.mebanking.app.ui.theme.ThemeManager
-import com.mebanking.app.ui.theme.ThemeMode
 import com.mebanking.app.ui.theme.UniverseBackground
+import com.mebanking.app.ui.theme.rememberIsDarkTheme
 
 // Universe Deep Blue – Amber & Violet Palette Tokens
 private val CosmicBgTop = SpaceNavyTop
@@ -182,6 +190,7 @@ fun TransferScreen(
     initialNote: String? = null,
     initialBankBin: String? = null,
     initialMerchantName: String? = null,
+    initialIsMerchantPayment: Boolean = false,
     onNavigateToBeneficiaries: () -> Unit = {},
     onGoHome: () -> Unit = onBack,
     modifier: Modifier = Modifier,
@@ -191,7 +200,14 @@ fun TransferScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    LaunchedEffect(initialTargetAccount, initialAmount, initialNote, initialBankBin, initialMerchantName) {
+    LaunchedEffect(
+        initialTargetAccount,
+        initialAmount,
+        initialNote,
+        initialBankBin,
+        initialMerchantName,
+        initialIsMerchantPayment,
+    ) {
         if (!initialTargetAccount.isNullOrBlank()) {
             viewModel.onApplyQrCode(
                 accountNumber = initialTargetAccount,
@@ -199,6 +215,7 @@ fun TransferScreen(
                 purpose = initialNote,
                 bankBin = initialBankBin,
                 merchantName = initialMerchantName,
+                isMerchantPayment = initialIsMerchantPayment,
             )
         }
     }
@@ -209,6 +226,7 @@ fun TransferScreen(
         onFromAccountSelected = viewModel::onFromAccountSelected,
         onToAccountNumberChanged = viewModel::onToAccountNumberChanged,
         onAmountChanged = viewModel::onAmountChanged,
+        onAddQuickAmount = viewModel::onAddQuickAmount,
         onNoteChanged = viewModel::onNoteChanged,
         onToggleInterbank = viewModel::setInterbankMode,
         onBankSelected = viewModel::onBankSelected,
@@ -244,6 +262,10 @@ fun TransferContent(
     onNoteChanged: (String) -> Unit,
     onSubmit: () -> Unit,
     modifier: Modifier = Modifier,
+    onAddQuickAmount: (Long) -> Unit = { delta ->
+        val next = ((uiState.parsedAmount ?: 0L) + delta).coerceAtMost(999_999_999_999L)
+        onAmountChanged(next.toString())
+    },
     onToggleInterbank: (Boolean) -> Unit = {},
     onBankSelected: (String) -> Unit = {},
     onToggleSaveBeneficiary: (Boolean) -> Unit = {},
@@ -261,36 +283,69 @@ fun TransferContent(
     onGoHome: () -> Unit = onBack,
     onOpenQrScanner: () -> Unit = {},
     onDismissQrScanner: () -> Unit = {},
-    onApplyQrCode: (String, Long?, String?, String?, String?, String?) -> Unit = { _, _, _, _, _, _ -> },
+    onApplyQrCode: (String, Long?, String?, String?, String?, String?, Boolean) -> Unit = { _, _, _, _, _, _, _ -> },
 ) {
-    val currentThemeMode by ThemeManager.themeMode.collectAsState()
-    val appIsDark = when (currentThemeMode) {
-        ThemeMode.SYSTEM -> isSystemInDarkTheme()
-        ThemeMode.DARK -> true
-        ThemeMode.LIGHT -> false
-    }
+    val isDark = rememberIsDarkTheme()
     val view = LocalView.current
     if (!view.isInEditMode) {
-        DisposableEffect(appIsDark) {
+        DisposableEffect(isDark) {
             val window = (view.context as? Activity)?.window
             val controller = window?.let { WindowCompat.getInsetsController(it, view) }
-            controller?.isAppearanceLightStatusBars = false
+            controller?.isAppearanceLightStatusBars = !isDark
             onDispose {
-                controller?.isAppearanceLightStatusBars = !appIsDark
+                controller?.isAppearanceLightStatusBars = !isDark
             }
         }
     }
 
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(uiState.errorMessage) {
+        uiState.errorMessage?.let { snackbarHostState.showSnackbar(it) }
+    }
+    LaunchedEffect(uiState.successMessage) {
+        uiState.successMessage?.let { snackbarHostState.showSnackbar(it) }
+    }
+
+    var accountDropdownExpanded by remember { mutableStateOf(false) }
+
+    val primaryInk = if (isDark) Color.White else Color(0xFF0F172A)
+    val secondaryInk = if (isDark) MutedSilver else Color(0xFF64748B)
+    val bodyInk = if (isDark) BodySlate else Color(0xFF334155)
+    val cardBg = if (isDark) SoftNebulaCardBg else Color.White
+    val cardBgActive = if (isDark) SoftNebulaCardBgActive else Color(0xFFEFF6FF)
+    val innerBg = if (isDark) SoftNebulaInnerBg.copy(alpha = 0.78f) else Color(0xFFF8FAFC)
+    val borderSubtle = if (isDark) ChampagneRose.copy(alpha = 0.25f) else Color(0xFFE2E8F0)
+    val accentPrimary = if (isDark) ChampagneRose else Color(0xFF2563EB)
+    val accentHighlight = if (isDark) ChampagneRoseLight else Color(0xFF1D4ED8)
+    val emeraldSurface = if (isDark) EmeraldBadgeBg else Color(0xFFECFDF5)
+    val emeraldInk = if (isDark) EmeraldText else Color(0xFF059669)
+    val errorSurface = if (isDark) Color(0xFF450A0A).copy(alpha = 0.65f) else Color(0xFFFEF2F2)
+    val errorBorder = if (isDark) Color(0xFFF87171).copy(alpha = 0.55f) else Color(0xFFEF4444)
+    val errorInk = if (isDark) Color(0xFFFEE2E2) else Color(0xFF991B1B)
+
     Box(modifier = modifier.fillMaxSize()) {
-        SoftCosmicRoseNebulaBackdrop(modifier = Modifier.fillMaxSize())
+        if (isDark) {
+            SoftCosmicRoseNebulaBackdrop(modifier = Modifier.fillMaxSize())
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(Color(0xFFF8FAFC), Color(0xFFEFF6FF)),
+                        ),
+                    ),
+            )
+        }
 
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = Color.Transparent,
-            contentColor = Color.White,
+            contentColor = primaryInk,
+            snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
                 TransferCosmicTopBar(
-                    isInterbankMode = uiState.isInterbankMode,
+                    isDark = isDark,
                     onBack = onBack,
                 )
             },
@@ -303,7 +358,7 @@ fun TransferContent(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    CircularProgressIndicator(color = ChampagneRose)
+                    CircularProgressIndicator(color = accentPrimary)
                 }
 
                 else -> LazyColumn(
@@ -314,115 +369,166 @@ fun TransferContent(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    // 1. Segmented Channel Control
-                    item {
-                        TransferChannelSegmentedControl(
-                            isInterbankMode = uiState.isInterbankMode,
-                            onSelectInternal = { onToggleInterbank(false) },
-                            onSelectInterbank = { onToggleInterbank(true) },
-                        )
-                    }
-
-                    // 2. Source Accounts
+                    // 1. Source Account (ExposedDropdownMenuBox)
                     item {
                         Text(
                             text = "Tài khoản nguồn",
-                            fontSize = 16.sp,
+                            fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = Color.White,
+                            color = primaryInk,
                         )
-                    }
-                    if (uiState.accounts.isEmpty()) {
-                        item {
-                            SoftNebulaCard {
+                        Spacer(Modifier.height(8.dp))
+                        if (uiState.accounts.isEmpty()) {
+                            SoftNebulaCard(
+                                containerColor = cardBg,
+                                borderColor = borderSubtle,
+                            ) {
                                 Text(
                                     text = "Không có tài khoản khả dụng để chuyển tiền",
-                                    color = MutedSilver,
+                                    color = secondaryInk,
                                     modifier = Modifier.padding(16.dp),
                                 )
                             }
-                        }
-                    } else {
-                        item {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                uiState.accounts.forEach { account ->
-                                    SourceAccountRow(
-                                        account = account,
-                                        selected = uiState.selectedFromAccountId == account.id,
-                                        onClick = { onFromAccountSelected(account.id) },
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // 3. Interbank Bank Selector
-                    if (uiState.isInterbankMode) {
-                        item {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
+                        } else {
+                            ExposedDropdownMenuBox(
+                                expanded = accountDropdownExpanded,
+                                onExpandedChange = { accountDropdownExpanded = !accountDropdownExpanded },
+                            ) {
+                                val selectedAcc = uiState.selectedFromAccount
+                                OutlinedTextField(
+                                    value = if (selectedAcc != null) {
+                                        "${selectedAcc.accountType.label()} • ${selectedAcc.accountNumber} (${CurrencyFormatter.formatVnd(selectedAcc.balance)})"
+                                    } else {
+                                        "Chọn tài khoản nguồn"
+                                    },
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    singleLine = true,
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = ThinWalletIcon,
+                                            contentDescription = null,
+                                            tint = accentPrimary,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    },
+                                    trailingIcon = {
+                                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = accountDropdownExpanded)
+                                    },
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = softNebulaTextFieldColors(
+                                        isDark = isDark,
+                                        withBorder = true,
+                                        containerColor = cardBg,
+                                        borderColor = borderSubtle,
+                                        focusedBorderColor = accentPrimary,
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+                                )
+                                ExposedDropdownMenu(
+                                    expanded = accountDropdownExpanded,
+                                    onDismissRequest = { accountDropdownExpanded = false },
                                 ) {
-                                    Text(
-                                        text = "Ngân hàng thụ hưởng (Napas 24/7)",
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = Color.White,
-                                    )
-                                    Surface(
-                                        shape = RoundedCornerShape(99.dp),
-                                        color = EmeraldBadgeBg,
-                                        border = BorderStroke(0.8.dp, EmeraldText.copy(alpha = 0.35f)),
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Bolt,
-                                                contentDescription = null,
-                                                tint = EmeraldText,
-                                                modifier = Modifier.size(13.dp),
-                                            )
-                                            Text(
-                                                text = "Miễn phí 24/7",
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = EmeraldText,
-                                            )
-                                        }
-                                    }
-                                }
-                                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    items(uiState.supportedBanks) { bank ->
-                                        val isSelected = uiState.selectedBankCode == bank.bankCode
-                                        Surface(
-                                            onClick = { onBankSelected(bank.bankCode) },
-                                            shape = RoundedCornerShape(14.dp),
-                                            color = if (isSelected) ChampagneRose.copy(alpha = 0.16f) else SoftNebulaCardBg,
-                                            border = BorderStroke(
-                                                width = if (isSelected) 1.5.dp else 1.dp,
-                                                color = ChampagneRose.copy(alpha = if (isSelected) 1f else 0.22f),
-                                            ),
-                                        ) {
-                                            Text(
-                                                text = bank.shortName,
-                                                fontSize = 13.sp,
-                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                                color = if (isSelected) ChampagneRoseLight else BodySlate,
-                                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                                            )
-                                        }
+                                    uiState.accounts.forEach { account ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Column {
+                                                    Text(
+                                                        text = "${account.accountType.label()} • ${account.accountNumber}",
+                                                        fontWeight = FontWeight.SemiBold,
+                                                    )
+                                                    Text(
+                                                        text = "Số dư: ${CurrencyFormatter.formatVnd(account.balance)}",
+                                                        fontSize = 12.sp,
+                                                        color = accentPrimary,
+                                                        style = MaterialTheme.typography.bodySmall.copy(
+                                                            fontFeatureSettings = "tnum",
+                                                        ),
+                                                    )
+                                                }
+                                            },
+                                            onClick = {
+                                                onFromAccountSelected(account.id)
+                                                accountDropdownExpanded = false
+                                            },
+                                        )
                                     }
                                 }
                             }
                         }
                     }
 
-                    // 4. Recent & Saved Beneficiaries
+                    // 2. Unified Napas 24/7 Bank Selector (includes YourBank + external banks)
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "Ngân hàng thụ hưởng (Napas 24/7)",
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = primaryInk,
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(99.dp),
+                                    color = emeraldSurface,
+                                    border = BorderStroke(0.8.dp, emeraldInk.copy(alpha = 0.35f)),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Bolt,
+                                            contentDescription = null,
+                                            tint = emeraldInk,
+                                            modifier = Modifier.size(13.dp),
+                                        )
+                                        Text(
+                                            text = "Miễn phí 24/7",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = emeraldInk,
+                                        )
+                                    }
+                                }
+                            }
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(uiState.supportedBanks) { bank ->
+                                    val isSelected = uiState.selectedBankCode == bank.bankCode
+                                    Surface(
+                                        onClick = { onBankSelected(bank.bankCode) },
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = if (isSelected) {
+                                            accentPrimary.copy(alpha = if (isDark) 0.16f else 0.12f)
+                                        } else {
+                                            cardBg
+                                        },
+                                        border = BorderStroke(
+                                            width = if (isSelected) 1.5.dp else 1.dp,
+                                            color = if (isSelected) accentPrimary else borderSubtle,
+                                        ),
+                                    ) {
+                                        Text(
+                                            text = bank.shortName,
+                                            fontSize = 13.sp,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isSelected) accentHighlight else bodyInk,
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 3. Recent & Saved Beneficiaries
                     item {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(
@@ -434,7 +540,7 @@ fun TransferContent(
                                     text = "Người nhận đã lưu & Gần đây",
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = Color.White,
+                                    color = primaryInk,
                                 )
                                 TextButton(
                                     onClick = onNavigateToBeneficiaries,
@@ -445,18 +551,19 @@ fun TransferContent(
                                             text = "Danh bạ",
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = ChampagneRose,
+                                            color = accentPrimary,
                                         )
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                             contentDescription = null,
-                                            tint = ChampagneRose,
+                                            tint = accentPrimary,
                                             modifier = Modifier.size(18.dp),
                                         )
                                     }
                                 }
                             }
                             BeneficiaryCarouselRow(
+                                isDark = isDark,
                                 savedBeneficiaries = uiState.savedBeneficiaries,
                                 selectedAccountNumber = uiState.toAccountNumber,
                                 onSelectBeneficiary = onSelectBeneficiary,
@@ -464,24 +571,58 @@ fun TransferContent(
                         }
                     }
 
-                    // 5. Target Account Number Input
+                    if (uiState.isMerchantQrPayment) {
+                        item {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = emeraldSurface,
+                                border = BorderStroke(1.dp, emeraldInk.copy(alpha = 0.45f)),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Storefront,
+                                        contentDescription = null,
+                                        tint = emeraldInk,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                    Column {
+                                        Text(
+                                            text = "Thanh toán QR cửa hàng / Merchant",
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = emeraldInk,
+                                        )
+                                        Text(
+                                            text = "Giao dịch thanh toán tại cửa hàng sẽ được tích điểm YourBank Rewards.",
+                                            fontSize = 11.5.sp,
+                                            color = secondaryInk,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 4. Target Account Number Input
                     item {
-                        val fieldLabel = if (uiState.isInterbankMode) {
-                            "Số tài khoản ${uiState.selectedBank?.shortName ?: "Napas"} nhận tiền"
-                        } else {
-                            "Số tài khoản YourBank nhận tiền"
-                        }
-                        val supportText = if (uiState.isInterbankMode) {
-                            "Chuyển liên ngân hàng Napas 24/7 nhận ngay trong 3 giây"
-                        } else {
-                            "Tài khoản nội bộ YourBank (ví dụ: 200123456789)"
-                        }
+                        val selectedBankName = uiState.selectedBank?.shortName ?: "YourBank"
+                        val expectedDigits = uiState.requiredDigitsForSelectedBank
+                        val fieldLabel = "Số tài khoản $selectedBankName nhận tiền"
+                        val supportText = "Bắt buộc đúng $expectedDigits chữ số đối với ngân hàng $selectedBankName"
 
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Surface(
                                 shape = RoundedCornerShape(16.dp),
-                                color = SoftNebulaCardBg,
-                                border = BorderStroke(1.dp, ChampagneRose.copy(alpha = 0.25f)),
+                                color = cardBg,
+                                border = BorderStroke(
+                                    width = 1.dp,
+                                    color = if (!uiState.beneficiaryLookupError.isNullOrBlank()) errorBorder else borderSubtle,
+                                ),
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 OutlinedTextField(
@@ -490,12 +631,12 @@ fun TransferContent(
                                     placeholder = {
                                         Text(
                                             text = fieldLabel,
-                                            color = MutedSilver,
+                                            color = secondaryInk,
                                             fontSize = 14.sp,
                                         )
                                     },
                                     textStyle = MaterialTheme.typography.bodyLarge.copy(
-                                        color = Color.White,
+                                        color = primaryInk,
                                         fontWeight = FontWeight.SemiBold,
                                         fontFeatureSettings = "tnum",
                                     ),
@@ -505,14 +646,14 @@ fun TransferContent(
                                         keyboardType = KeyboardType.Number,
                                         imeAction = ImeAction.Next,
                                     ),
-                                    colors = softNebulaTextFieldColors(),
+                                    colors = softNebulaTextFieldColors(isDark = isDark),
                                     trailingIcon = {
                                         TextButton(onClick = onOpenQrScanner) {
                                             Row(verticalAlignment = Alignment.CenterVertically) {
                                                 Icon(
                                                     imageVector = Icons.Rounded.QrCodeScanner,
                                                     contentDescription = "Quét QR",
-                                                    tint = ChampagneRose,
+                                                    tint = accentPrimary,
                                                     modifier = Modifier.size(16.dp),
                                                 )
                                                 Spacer(Modifier.width(4.dp))
@@ -520,7 +661,7 @@ fun TransferContent(
                                                     text = "Quét QR",
                                                     fontSize = 12.sp,
                                                     fontWeight = FontWeight.Bold,
-                                                    color = ChampagneRose,
+                                                    color = accentPrimary,
                                                 )
                                             }
                                         }
@@ -531,7 +672,7 @@ fun TransferContent(
                             Text(
                                 text = supportText,
                                 fontSize = 12.sp,
-                                color = MutedSilver,
+                                color = secondaryInk,
                                 modifier = Modifier.padding(horizontal = 4.dp),
                             )
                             if (uiState.isLookingUpBeneficiary) {
@@ -543,12 +684,12 @@ fun TransferContent(
                                     CircularProgressIndicator(
                                         modifier = Modifier.size(16.dp),
                                         strokeWidth = 2.dp,
-                                        color = ChampagneRose,
+                                        color = accentPrimary,
                                     )
                                     Text(
                                         text = "Đang tra cứu tên người thụ hưởng...",
                                         fontSize = 12.sp,
-                                        color = MutedSilver,
+                                        color = secondaryInk,
                                     )
                                 }
                             } else if (!uiState.beneficiaryLookupError.isNullOrBlank()) {
@@ -563,13 +704,13 @@ fun TransferContent(
                         }
                     }
 
-                    // 6. Beneficiary Name Verification Badge
+                    // 5. Beneficiary Name Verification Badge
                     if (!uiState.beneficiaryName.isNullOrBlank()) {
                         item {
                             Surface(
                                 shape = RoundedCornerShape(16.dp),
-                                color = Color(0xFF064E3B).copy(alpha = 0.26f),
-                                border = BorderStroke(1.dp, EmeraldText.copy(alpha = 0.40f)),
+                                color = if (isDark) Color(0xFF064E3B).copy(alpha = 0.26f) else emeraldSurface,
+                                border = BorderStroke(1.dp, emeraldInk.copy(alpha = 0.40f)),
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Row(
@@ -578,14 +719,14 @@ fun TransferContent(
                                 ) {
                                     Surface(
                                         shape = CircleShape,
-                                        color = EmeraldBadgeBg,
+                                        color = emeraldSurface,
                                         modifier = Modifier.size(34.dp),
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
                                                 imageVector = Icons.Rounded.VerifiedUser,
                                                 contentDescription = null,
-                                                tint = EmeraldText,
+                                                tint = emeraldInk,
                                                 modifier = Modifier.size(18.dp),
                                             )
                                         }
@@ -595,13 +736,13 @@ fun TransferContent(
                                         Text(
                                             text = "Tên người thụ hưởng đã tra cứu",
                                             fontSize = 11.sp,
-                                            color = MutedSilver,
+                                            color = secondaryInk,
                                         )
                                         Text(
                                             text = uiState.beneficiaryName,
                                             fontSize = 15.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = ChampagneRoseLight,
+                                            color = accentHighlight,
                                         )
                                     }
                                 }
@@ -609,10 +750,13 @@ fun TransferContent(
                         }
                     }
 
-                    // 7. Amount Input Card + Available Balance + Quick Preset Grid
+                    // 6. Amount Input Card + Available Balance + Cumulative Preset Grid
                     item {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            SoftNebulaCard {
+                            SoftNebulaCard(
+                                containerColor = cardBg,
+                                borderColor = borderSubtle,
+                            ) {
                                 Column(
                                     modifier = Modifier.padding(16.dp),
                                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -626,24 +770,35 @@ fun TransferContent(
                                             text = "Số tiền giao dịch",
                                             fontSize = 14.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = Color.White,
+                                            color = primaryInk,
                                         )
                                         uiState.parsedAmount?.takeIf { it > 0 }?.let { amount ->
-                                            Text(
-                                                text = CurrencyFormatter.formatVnd(amount),
-                                                style = MaterialTheme.typography.titleMedium.copy(
-                                                    fontFeatureSettings = "tnum",
-                                                ),
-                                                fontWeight = FontWeight.ExtraBold,
-                                                color = ChampagneRoseLight,
-                                            )
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            ) {
+                                                Text(
+                                                    text = CurrencyFormatter.formatVnd(amount),
+                                                    style = MaterialTheme.typography.titleMedium.copy(
+                                                        fontFeatureSettings = "tnum",
+                                                    ),
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = accentHighlight,
+                                                )
+                                                TextButton(
+                                                    onClick = { onAmountChanged("") },
+                                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                                                ) {
+                                                    Text("Xóa", fontSize = 12.sp, color = secondaryInk)
+                                                }
+                                            }
                                         }
                                     }
 
                                     Surface(
                                         shape = RoundedCornerShape(14.dp),
-                                        color = SoftNebulaInnerBg.copy(alpha = 0.78f),
-                                        border = BorderStroke(1.dp, ChampagneRose.copy(alpha = 0.22f)),
+                                        color = innerBg,
+                                        border = BorderStroke(1.dp, borderSubtle),
                                         modifier = Modifier.fillMaxWidth(),
                                     ) {
                                         OutlinedTextField(
@@ -651,14 +806,14 @@ fun TransferContent(
                                             onValueChange = onAmountChanged,
                                             placeholder = {
                                                 Text(
-                                                    text = "Nhập số tiền (VND)",
-                                                    color = MutedSilver,
+                                                    text = "Nhập số tiền (≥ 2.000 ₫)",
+                                                    color = secondaryInk,
                                                     fontSize = 16.sp,
                                                 )
                                             },
                                             textStyle = MaterialTheme.typography.headlineSmall.copy(
                                                 fontWeight = FontWeight.Bold,
-                                                color = Color.White,
+                                                color = primaryInk,
                                                 fontFeatureSettings = "tnum",
                                             ),
                                             singleLine = true,
@@ -667,7 +822,7 @@ fun TransferContent(
                                                 keyboardType = KeyboardType.Number,
                                                 imeAction = ImeAction.Next,
                                             ),
-                                            colors = softNebulaTextFieldColors(),
+                                            colors = softNebulaTextFieldColors(isDark = isDark),
                                             modifier = Modifier.fillMaxWidth(),
                                         )
                                     }
@@ -677,38 +832,42 @@ fun TransferContent(
                                         text = if (balance != null) {
                                             "Số dư khả dụng: ${CurrencyFormatter.formatVnd(balance)}"
                                         } else {
-                                            "Nhập số tiền muốn chuyển"
+                                            "Tối thiểu 2.000 đồng"
                                         },
                                         fontSize = 12.sp,
                                         fontWeight = if (balance != null) FontWeight.SemiBold else FontWeight.Normal,
-                                        color = if (balance != null) ChampagneRoseLight else MutedSilver,
+                                        color = if (balance != null) accentHighlight else secondaryInk,
                                         style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                                     )
                                 }
                             }
 
-                            // Quick Preset 2x3 Grid
                             val row1 = listOf(
-                                100_000L to "100.000 ₫",
-                                200_000L to "200.000 ₫",
-                                500_000L to "500.000 ₫",
+                                10_000L to "+10.000",
+                                20_000L to "+20.000",
+                                50_000L to "+50.000",
                             )
-                            val maxBalance = uiState.selectedFromAccount?.balance
                             val row2 = listOf(
-                                1_000_000L to "1 Triệu",
-                                2_000_000L to "2 Triệu",
-                                (maxBalance ?: 0L) to "Tất cả",
+                                100_000L to "+100.000",
+                                200_000L to "+200.000",
+                                500_000L to "+500.000",
                             )
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    text = "Cộng dồn nhanh:",
+                                    fontSize = 12.sp,
+                                    color = secondaryInk,
+                                )
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     row1.forEach { (amt, label) ->
                                         PresetAmountChip(
+                                            isDark = isDark,
                                             label = label,
-                                            selected = uiState.amountInput == amt.toString(),
-                                            onClick = { onAmountChanged(amt.toString()) },
+                                            selected = false,
+                                            onClick = { onAddQuickAmount(amt) },
                                             modifier = Modifier.weight(1f),
                                         )
                                     }
@@ -717,21 +876,12 @@ fun TransferContent(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    row2.forEachIndexed { idx, (amt, label) ->
-                                        val isAll = idx == 2
-                                        val selected = if (isAll) {
-                                            maxBalance != null && maxBalance > 0 && uiState.amountInput == maxBalance.toString()
-                                        } else {
-                                            uiState.amountInput == amt.toString()
-                                        }
+                                    row2.forEach { (amt, label) ->
                                         PresetAmountChip(
+                                            isDark = isDark,
                                             label = label,
-                                            selected = selected,
-                                            onClick = {
-                                                if (!isAll || (maxBalance != null && maxBalance > 0)) {
-                                                    onAmountChanged(amt.toString())
-                                                }
-                                            },
+                                            selected = false,
+                                            onClick = { onAddQuickAmount(amt) },
                                             modifier = Modifier.weight(1f),
                                         )
                                     }
@@ -740,12 +890,12 @@ fun TransferContent(
                         }
                     }
 
-                    // 8. Note Input
+                    // 7. Note Input
                     item {
                         Surface(
                             shape = RoundedCornerShape(16.dp),
-                            color = SoftNebulaCardBg,
-                            border = BorderStroke(1.dp, ChampagneRose.copy(alpha = 0.22f)),
+                            color = cardBg,
+                            border = BorderStroke(1.dp, borderSubtle),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             OutlinedTextField(
@@ -754,14 +904,14 @@ fun TransferContent(
                                 placeholder = {
                                     Text(
                                         text = "Nội dung chuyển khoản (không bắt buộc)",
-                                        color = MutedSilver,
+                                        color = secondaryInk,
                                         fontSize = 14.sp,
                                     )
                                 },
-                                textStyle = MaterialTheme.typography.bodyMedium.copy(color = Color.White),
+                                textStyle = MaterialTheme.typography.bodyMedium.copy(color = primaryInk),
                                 enabled = !uiState.isSubmitting,
                                 maxLines = 2,
-                                colors = softNebulaTextFieldColors(),
+                                colors = softNebulaTextFieldColors(isDark = isDark),
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
@@ -771,8 +921,8 @@ fun TransferContent(
                     item {
                         Surface(
                             shape = RoundedCornerShape(16.dp),
-                            color = SoftNebulaCardBg,
-                            border = BorderStroke(1.dp, ChampagneRose.copy(alpha = 0.22f)),
+                            color = cardBg,
+                            border = BorderStroke(1.dp, borderSubtle),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Row(
@@ -786,16 +936,16 @@ fun TransferContent(
                                     checked = uiState.saveToBeneficiaryBook,
                                     onCheckedChange = onToggleSaveBeneficiary,
                                     colors = CheckboxDefaults.colors(
-                                        checkedColor = ChampagneRose,
-                                        checkmarkColor = CosmicBgTop,
-                                        uncheckedColor = MutedSilver,
+                                        checkedColor = accentPrimary,
+                                        checkmarkColor = if (isDark) CosmicBgTop else Color.White,
+                                        uncheckedColor = secondaryInk,
                                     ),
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 Text(
                                     text = "Lưu vào Sổ Danh bạ Người thụ hưởng Yêu thích",
                                     fontSize = 14.sp,
-                                    color = BodySlate,
+                                    color = bodyInk,
                                 )
                             }
                         }
@@ -806,8 +956,8 @@ fun TransferContent(
                         item {
                             Surface(
                                 shape = RoundedCornerShape(16.dp),
-                                color = Color(0xFF450A0A).copy(alpha = 0.65f),
-                                border = BorderStroke(1.dp, Color(0xFFF87171).copy(alpha = 0.55f)),
+                                color = errorSurface,
+                                border = BorderStroke(1.dp, errorBorder),
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Row(
@@ -818,12 +968,12 @@ fun TransferContent(
                                     Icon(
                                         imageVector = Icons.Rounded.ErrorOutline,
                                         contentDescription = null,
-                                        tint = Color(0xFFFCA5A5),
+                                        tint = errorInk,
                                         modifier = Modifier.size(20.dp),
                                     )
                                     Text(
                                         text = uiState.errorMessage,
-                                        color = Color(0xFFFEE2E2),
+                                        color = errorInk,
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.Medium,
                                     )
@@ -835,14 +985,14 @@ fun TransferContent(
                         item {
                             Surface(
                                 shape = RoundedCornerShape(16.dp),
-                                color = EmeraldBadgeBg,
-                                border = BorderStroke(1.dp, EmeraldText.copy(alpha = 0.45f)),
+                                color = emeraldSurface,
+                                border = BorderStroke(1.dp, emeraldInk.copy(alpha = 0.45f)),
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Text(
                                     text = uiState.successMessage,
                                     modifier = Modifier.padding(14.dp),
-                                    color = EmeraldText,
+                                    color = emeraldInk,
                                     fontWeight = FontWeight.SemiBold,
                                 )
                             }
@@ -855,8 +1005,8 @@ fun TransferContent(
                         item {
                             Surface(
                                 shape = RoundedCornerShape(18.dp),
-                                color = SoftNebulaCardBgActive,
-                                border = BorderStroke(1.dp, ChampagneRose.copy(alpha = 0.35f)),
+                                color = cardBgActive,
+                                border = BorderStroke(1.dp, accentPrimary.copy(alpha = 0.35f)),
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Column(
@@ -871,16 +1021,16 @@ fun TransferContent(
                                         Text(
                                             text = "Tóm tắt lệnh chuyển",
                                             fontSize = 12.sp,
-                                            color = MutedSilver,
+                                            color = secondaryInk,
                                         )
                                         Text(
                                             text = "Phí: 0 ₫",
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = EmeraldText,
+                                            color = emeraldInk,
                                         )
                                     }
-                                    HorizontalDivider(color = ChampagneRose.copy(alpha = 0.16f))
+                                    HorizontalDivider(color = borderSubtle)
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -891,7 +1041,7 @@ fun TransferContent(
                                                 text = uiState.beneficiaryName ?: uiState.toAccountNumber,
                                                 fontSize = 15.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = Color.White,
+                                                color = primaryInk,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
                                             )
@@ -902,7 +1052,7 @@ fun TransferContent(
                                                     "YourBank • ${uiState.toAccountNumber}"
                                                 },
                                                 fontSize = 12.sp,
-                                                color = MutedSilver,
+                                                color = secondaryInk,
                                                 style = MaterialTheme.typography.labelSmall.copy(
                                                     fontFeatureSettings = "tnum",
                                                 ),
@@ -912,7 +1062,7 @@ fun TransferContent(
                                             text = CurrencyFormatter.formatVnd(previewAmount),
                                             fontSize = 16.sp,
                                             fontWeight = FontWeight.ExtraBold,
-                                            color = ChampagneRoseLight,
+                                            color = accentHighlight,
                                             style = MaterialTheme.typography.titleMedium.copy(
                                                 fontFeatureSettings = "tnum",
                                             ),
@@ -927,6 +1077,25 @@ fun TransferContent(
                     item {
                         Spacer(Modifier.height(4.dp))
                         val enabled = uiState.canSubmit && uiState.accounts.isNotEmpty()
+                        val disabledButtonBrush = if (isDark) {
+                            Brush.linearGradient(
+                                listOf(
+                                    GalaxyBlue.copy(alpha = 0.45f),
+                                    CopperRose.copy(alpha = 0.45f),
+                                ),
+                            )
+                        } else {
+                            Brush.linearGradient(
+                                listOf(Color(0xFF94A3B8), Color(0xFFCBD5E1)),
+                            )
+                        }
+                        val activeButtonBrush = if (isDark) {
+                            ActionCtaGradient
+                        } else {
+                            Brush.linearGradient(
+                                listOf(Color(0xFF1D4ED8), Color(0xFF2563EB)),
+                            )
+                        }
                         Button(
                             onClick = onSubmit,
                             enabled = enabled,
@@ -935,7 +1104,7 @@ fun TransferContent(
                                 containerColor = Color.Transparent,
                                 disabledContainerColor = Color.Transparent,
                                 contentColor = Color.White,
-                                disabledContentColor = Color.White.copy(alpha = 0.52f),
+                                disabledContentColor = Color.White.copy(alpha = if (isDark) 0.52f else 0.85f),
                             ),
                             contentPadding = PaddingValues(0.dp),
                             modifier = Modifier
@@ -948,16 +1117,7 @@ fun TransferContent(
                                     .fillMaxSize()
                                     .clip(RoundedCornerShape(16.dp))
                                     .background(
-                                        brush = if (enabled) {
-                                            ActionCtaGradient
-                                        } else {
-                                            Brush.linearGradient(
-                                                listOf(
-                                                    GalaxyBlue.copy(alpha = 0.45f),
-                                                    CopperRose.copy(alpha = 0.45f),
-                                                ),
-                                            )
-                                        },
+                                        brush = if (enabled) activeButtonBrush else disabledButtonBrush,
                                     ),
                             ) {
                                 if (uiState.isSubmitting) {
@@ -974,14 +1134,18 @@ fun TransferContent(
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Rounded.Send,
                                             contentDescription = null,
-                                            tint = Color.White.copy(alpha = if (enabled) 1f else 0.55f),
+                                            tint = Color.White.copy(alpha = if (enabled) 1f else 0.72f),
                                             modifier = Modifier.size(18.dp),
                                         )
                                         Text(
-                                            text = "Xác nhận chuyển khoản",
+                                            text = if (uiState.isMerchantQrPayment) {
+                                                "Xác nhận thanh toán QR"
+                                            } else {
+                                                "Xác nhận chuyển khoản"
+                                            },
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 16.sp,
-                                            color = Color.White.copy(alpha = if (enabled) 1f else 0.55f),
+                                            color = Color.White.copy(alpha = if (enabled) 1f else 0.72f),
                                         )
                                     }
                                 }
@@ -998,13 +1162,13 @@ fun TransferContent(
                             Icon(
                                 imageVector = Icons.Rounded.Lock,
                                 contentDescription = null,
-                                tint = MutedSilver,
+                                tint = secondaryInk,
                                 modifier = Modifier.size(14.dp),
                             )
                             Text(
                                 text = "Giao dịch được bảo mật bởi chính sách FIDO2 256-bit & Smart OTP / Face Verification.",
                                 fontSize = 12.sp,
-                                color = MutedSilver,
+                                color = secondaryInk,
                             )
                         }
                     }
@@ -1063,6 +1227,7 @@ fun TransferContent(
                         null,
                         parsed.bankBin,
                         parsed.merchantName,
+                        parsed.isMerchantPayment,
                     )
                     null
                 } else {
@@ -1099,9 +1264,13 @@ private fun SoftNebulaCard(
 
 @Composable
 private fun TransferCosmicTopBar(
-    isInterbankMode: Boolean,
+    isDark: Boolean,
     onBack: () -> Unit,
 ) {
+    val controlBg = if (isDark) SoftNebulaControlBg else Color.White
+    val borderBrush = if (isDark) HairlineBorder else SolidColor(Color(0xFFE2E8F0))
+    val titleColor = if (isDark) Color.White else Color(0xFF0F172A)
+    val subtitleColor = if (isDark) ChampagneRose else Color(0xFF2563EB)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1113,15 +1282,15 @@ private fun TransferCosmicTopBar(
         Surface(
             onClick = onBack,
             shape = CircleShape,
-            color = SoftNebulaControlBg,
-            border = BorderStroke(1.dp, HairlineBorder),
+            color = controlBg,
+            border = BorderStroke(1.dp, borderBrush),
             modifier = Modifier.size(38.dp),
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                     contentDescription = "Quay lại",
-                    tint = Color.White,
+                    tint = titleColor,
                     modifier = Modifier.size(20.dp),
                 )
             }
@@ -1131,250 +1300,59 @@ private fun TransferCosmicTopBar(
                 text = "Chuyển tiền YourBank",
                 fontWeight = FontWeight.Bold,
                 fontSize = 20.sp,
-                color = Color.White,
+                color = titleColor,
             )
             Text(
-                text = if (isInterbankMode) {
-                    "Chuyển liên ngân hàng Napas 24/7"
-                } else {
-                    "Chuyển khoản nội bộ tức thời"
-                },
+                text = "Chuyển tiền nhanh Napas 24/7",
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
-                color = ChampagneRose,
+                color = subtitleColor,
             )
         }
     }
 }
 
 @Composable
-private fun TransferChannelSegmentedControl(
-    isInterbankMode: Boolean,
-    onSelectInternal: () -> Unit,
-    onSelectInterbank: () -> Unit,
-) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = SoftNebulaCardBg,
-        border = BorderStroke(1.dp, HairlineBorder),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            // Tab 1: Nội bộ MEbanking
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .then(
-                        if (!isInterbankMode) {
-                            Modifier.background(ChampagneMetalGradient)
-                        } else {
-                            Modifier
-                        },
-                    )
-                    .clickable(onClick = onSelectInternal)
-                    .padding(vertical = 11.dp, horizontal = 8.dp),
-            ) {
-                Text(
-                    text = "Nội bộ YourBank",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
-                    color = if (!isInterbankMode) Color.White else MutedSilver,
-                    textAlign = TextAlign.Center,
-                )
-            }
-
-            // Tab 2: Napas 24/7
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .then(
-                        if (isInterbankMode) {
-                            Modifier.background(ChampagneMetalGradient)
-                        } else {
-                            Modifier
-                        },
-                    )
-                    .clickable(onClick = onSelectInterbank)
-                    .padding(vertical = 11.dp, horizontal = 8.dp),
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Bolt,
-                        contentDescription = null,
-                        tint = if (isInterbankMode) Color.White else MutedSilver,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        text = "Napas 24/7",
-                        fontWeight = if (isInterbankMode) FontWeight.Bold else FontWeight.SemiBold,
-                        fontSize = 14.sp,
-                        color = if (isInterbankMode) Color.White else MutedSilver,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun softNebulaTextFieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedTextColor = Color.White,
-    unfocusedTextColor = Color.White,
-    disabledTextColor = BodySlate.copy(alpha = 0.65f),
-    focusedBorderColor = Color.Transparent,
-    unfocusedBorderColor = Color.Transparent,
-    disabledBorderColor = Color.Transparent,
-    focusedContainerColor = Color.Transparent,
-    unfocusedContainerColor = Color.Transparent,
-    disabledContainerColor = Color.Transparent,
-    cursorColor = ChampagneRoseLight,
+private fun softNebulaTextFieldColors(
+    isDark: Boolean = true,
+    withBorder: Boolean = false,
+    containerColor: Color = Color.Transparent,
+    borderColor: Color = Color.Transparent,
+    focusedBorderColor: Color = Color.Transparent,
+) = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = if (isDark) Color.White else Color(0xFF0F172A),
+    unfocusedTextColor = if (isDark) Color.White else Color(0xFF0F172A),
+    disabledTextColor = (if (isDark) BodySlate else Color(0xFF334155)).copy(alpha = 0.65f),
+    focusedBorderColor = if (withBorder) focusedBorderColor else Color.Transparent,
+    unfocusedBorderColor = if (withBorder) borderColor else Color.Transparent,
+    disabledBorderColor = if (withBorder) borderColor.copy(alpha = 0.5f) else Color.Transparent,
+    focusedContainerColor = containerColor,
+    unfocusedContainerColor = containerColor,
+    disabledContainerColor = containerColor,
+    cursorColor = if (isDark) ChampagneRoseLight else Color(0xFF2563EB),
 )
 
 @Composable
-private fun SourceAccountRow(
-    account: Account,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val isPositive = account.balance > 0L
-    val accountIcon = when (account.accountType) {
-        AccountType.CHECKING -> ThinWalletIcon
-        AccountType.SAVING -> MEBankingIcons.Savings
-        AccountType.MORTGAGE -> MEBankingIcons.Home
-    }
-    val iconTint = when {
-        selected -> IceMist
-        isPositive -> PlatinumIce
-        else -> MutedSilver
-    }
-
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(18.dp),
-        color = if (selected) SoftNebulaCardBgActive else SoftNebulaCardBg,
-        border = BorderStroke(
-            width = if (selected) 1.5.dp else 1.dp,
-            brush = if (selected) HairlineBorderSelected else HairlineBorder,
-        ),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = SoftNebulaInnerBg,
-                border = BorderStroke(
-                    width = 1.dp,
-                    color = if (selected) StellarCyan.copy(alpha = 0.55f) else SapphireGlow.copy(alpha = 0.22f),
-                ),
-                modifier = Modifier.size(44.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = accountIcon,
-                        contentDescription = null,
-                        tint = iconTint,
-                        modifier = Modifier.size(21.dp),
-                    )
-                }
-            }
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = account.accountType.label(),
-                    fontSize = 15.sp,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                    color = Color.White,
-                )
-                Text(
-                    text = account.accountNumber,
-                    fontSize = 12.sp,
-                    color = MutedSilver,
-                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                )
-            }
-
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    text = "Khả dụng",
-                    fontSize = 10.sp,
-                    color = MutedSilver,
-                )
-                Spacer(Modifier.height(4.dp))
-                val pillBg = when {
-                    selected && isPositive -> Color(0xFF0284C7).copy(alpha = 0.22f)
-                    isPositive -> SoftNebulaControlBg
-                    else -> SoftNebulaControlBg.copy(alpha = 0.68f)
-                }
-                val pillBorder = when {
-                    selected && isPositive -> BorderStroke(1.dp, ChampagneRose.copy(alpha = 0.50f))
-                    isPositive -> BorderStroke(0.8.dp, Color(0xFF60A5FA).copy(alpha = 0.22f))
-                    else -> BorderStroke(0.8.dp, Color.White.copy(alpha = 0.06f))
-                }
-                val pillFg = when {
-                    selected && isPositive -> Color(0xFFE0F2FE)
-                    isPositive -> BodySlate
-                    else -> MutedSilver
-                }
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = pillBg,
-                    border = pillBorder,
-                ) {
-                    Text(
-                        text = CurrencyFormatter.formatVnd(account.balance),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = pillFg,
-                        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                    )
-                }
-            }
-
-            if (selected) {
-                Icon(
-                    imageVector = Icons.Rounded.CheckCircle,
-                    contentDescription = "Đã chọn",
-                    tint = ChampagneRose,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun BeneficiaryCarouselRow(
+    isDark: Boolean,
     savedBeneficiaries: List<Beneficiary>,
     selectedAccountNumber: String,
     onSelectBeneficiary: (Beneficiary) -> Unit,
 ) {
     val displayList = savedBeneficiaries.ifEmpty {
         listOf(
-            Beneficiary("d1", 1L, "200123456789", "TRẦN VĂN B", "Bạn thân ĐH", "MEbanking Nội bộ", "970422", ""),
-            Beneficiary("d2", 1L, "999123456789", "LÊ CÁN BỘ", "QL MEbanking", "MEbanking Nội bộ", "970422", ""),
-            Beneficiary("d3", 1L, "001100223344", "NGUYỄN THỊ MAI", "Tiền thuê nhà", "Vietcombank", "970436", ""),
+            Beneficiary("d1", 1L, "200123456789", "TRẦN VĂN B", "Bạn thân ĐH", "YourBank", VietQrPayload.MEBANK_BIN, ""),
+            Beneficiary("d2", 1L, "300123456789", "YOURBANK STORE TIỆN ÍCH", "Cửa hàng", "YourBank", VietQrPayload.MEBANK_BIN, ""),
+            Beneficiary("d3", 1L, "0110022334", "NGUYỄN THỊ MAI", "Tiền thuê nhà", "Vietcombank", "970436", ""),
         )
     }
+    val cardBg = if (isDark) SoftNebulaCardBg else Color.White
+    val cardBgActive = if (isDark) SoftNebulaCardBgActive else Color(0xFFEFF6FF)
+    val nameColor = if (isDark) Color.White else Color(0xFF0F172A)
+    val subColor = if (isDark) MutedSilver else Color(0xFF64748B)
+    val selectedStroke = if (isDark) SapphireGlow.copy(alpha = 0.90f) else Color(0xFF2563EB)
+    val unselectedStroke = if (isDark) SapphireGlow.copy(alpha = 0.24f) else Color(0xFFE2E8F0)
+
     LazyRow(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier.fillMaxWidth(),
@@ -1386,10 +1364,10 @@ private fun BeneficiaryCarouselRow(
             Surface(
                 onClick = { onSelectBeneficiary(b) },
                 shape = RoundedCornerShape(16.dp),
-                color = if (isSelected) SoftNebulaCardBgActive else SoftNebulaCardBg,
+                color = if (isSelected) cardBgActive else cardBg,
                 border = BorderStroke(
                     width = if (isSelected) 1.5.dp else 1.dp,
-                    color = SapphireGlow.copy(alpha = if (isSelected) 0.90f else 0.24f),
+                    color = if (isSelected) selectedStroke else unselectedStroke,
                 ),
             ) {
                 Row(
@@ -1421,12 +1399,12 @@ private fun BeneficiaryCarouselRow(
                             text = displayName,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White,
+                            color = nameColor,
                         )
                         Text(
                             text = "${b.bankName} • ${b.accountNumber.takeLast(4)}",
                             fontSize = 11.sp,
-                            color = MutedSilver,
+                            color = subColor,
                             style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                         )
                     }
@@ -1482,14 +1460,30 @@ private fun TransferPreview() {
 
 @Composable
 private fun PresetAmountChip(
+    isDark: Boolean = true,
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val containerColor = if (selected) ChampagneRose.copy(alpha = 0.15f) else SoftNebulaCardBg
-    val borderColor = if (selected) ChampagneRose else ChampagneRose.copy(alpha = 0.22f)
-    val textColor = if (selected) ChampagneRoseLight else BodySlate
+    val containerColor = when {
+        selected && isDark -> ChampagneRose.copy(alpha = 0.15f)
+        isDark -> SoftNebulaCardBg
+        selected -> Color(0xFFEFF6FF)
+        else -> Color.White
+    }
+    val borderColor = when {
+        selected && isDark -> ChampagneRose
+        isDark -> ChampagneRose.copy(alpha = 0.22f)
+        selected -> Color(0xFF2563EB)
+        else -> Color(0xFFE2E8F0)
+    }
+    val textColor = when {
+        selected && isDark -> ChampagneRoseLight
+        isDark -> BodySlate
+        selected -> Color(0xFF1D4ED8)
+        else -> Color(0xFF0F172A)
+    }
 
     Surface(
         onClick = onClick,

@@ -163,7 +163,7 @@ fun LoginScreen(
                         viewModel.loginWithBiometrics(selectedRole)
                     }
                     is DeviceAuthenticationResult.Unavailable -> {
-                        viewModel.loginWithBiometrics(selectedRole)
+                        biometricNotice = "Thiết bị chưa bật hoặc chưa hỗ trợ sinh trắc học. Vui lòng đăng nhập bằng mật khẩu."
                     }
                     DeviceAuthenticationResult.Cancelled -> Unit
                     DeviceAuthenticationResult.TemporarilyLocked -> {
@@ -175,7 +175,7 @@ fun LoginScreen(
                 }
             }
         } else {
-            viewModel.loginWithBiometrics(selectedRole)
+            biometricNotice = "Thiết bị chưa cài đặt khóa sinh trắc học (vân tay/Face ID). Vui lòng nhập mật khẩu để đăng nhập."
         }
     }
 
@@ -216,11 +216,29 @@ fun LoginContent(
     biometricNotice: String? = null,
 ) {
     var passwordVisible by remember { mutableStateOf(false) }
+    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val appContainer = (appContext as? com.mebanking.app.MEbankingApplication)?.container
+    val authPrefs = remember(appContext) {
+        appContext.getSharedPreferences("yourbank_auth_prefs", android.content.Context.MODE_PRIVATE)
+    }
+    var localBioError by remember { mutableStateOf<String?>(null) }
+    val bioScope = androidx.compose.runtime.rememberCoroutineScope()
     val currentThemeMode by ThemeManager.themeMode.collectAsState()
     val isDark = when (currentThemeMode) {
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
         ThemeMode.DARK -> true
         ThemeMode.LIGHT -> false
+    }
+
+    LaunchedEffect(appContainer) {
+        appContainer?.sessionManager?.sessionState?.collect { s ->
+            if (s is com.mebanking.app.domain.model.SessionState.Authenticated) {
+                authPrefs.edit()
+                    .putString("last_username_${s.user.role.name}", s.user.username)
+                    .putString("last_username_ANY", s.user.username)
+                    .apply()
+            }
+        }
     }
 
     val view = LocalView.current
@@ -236,7 +254,7 @@ fun LoginContent(
     val primaryText = if (isDark) Color.White else LightInk
     val labelText = if (isDark) Color(0xFFCBD5E1) else Color(0xFF334155)
     val secondaryText = if (isDark) Color(0xFF94A3B8) else LightMuted
-    val displayedError = uiState.errorMessage ?: biometricNotice
+    val displayedError = uiState.errorMessage ?: localBioError ?: biometricNotice
 
     CosmicNebulaScaffold(isDark = isDark, modifier = modifier) { innerPadding ->
         Box(
@@ -414,7 +432,23 @@ fun LoginContent(
                         }
 
                         Surface(
-                            onClick = onBiometricLogin,
+                            onClick = {
+                                localBioError = null
+                                val fallbackUser = authPrefs.getString("last_username_ANY", null) ?: "customer1"
+                                val candidateUsername = uiState.username.trim().ifBlank { fallbackUser }
+                                bioScope.launch {
+                                    val user = appContainer?.userDao?.getByUsername(candidateUsername)
+                                    val profile = user?.let { appContainer.database.securityDao().getProfile(it.id) }
+                                    if (profile != null && !profile.biometricLoginEnabled) {
+                                        localBioError = "Đăng nhập sinh trắc học đã tắt trong Trung tâm Bảo mật của tài khoản $candidateUsername. Vui lòng nhập mật khẩu."
+                                    } else {
+                                        if (uiState.username.isBlank() && candidateUsername != "customer1") {
+                                            onUsernameChanged(candidateUsername)
+                                        }
+                                        onBiometricLogin()
+                                    }
+                                }
+                            },
                             shape = RoundedCornerShape(16.dp),
                             color = if (isDark) Color(0xFF172547).copy(alpha = 0.90f) else Color(0xFFEFF6FF),
                             border = BorderStroke(

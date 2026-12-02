@@ -21,6 +21,7 @@ interface NotificationRepository {
 
 class DefaultNotificationRepository(
     private val notificationDao: com.mebanking.app.data.local.dao.NotificationDao? = null,
+    private val cloudSyncService: com.mebanking.app.data.remote.FirebaseCloudSyncService? = null,
 ) : NotificationRepository {
 
     private val _notifications = MutableStateFlow<List<BankNotification>>(seedNotifications())
@@ -68,11 +69,11 @@ class DefaultNotificationRepository(
 
     override suspend fun addNotification(notification: BankNotification) {
         if (notificationDao != null) {
-            notificationDao.insert(
-                com.mebanking.app.data.local.entity.NotificationEntity.fromDomainModel(
-                    notification.copy(id = 0L),
-                ),
+            val entity = com.mebanking.app.data.local.entity.NotificationEntity.fromDomainModel(
+                notification.copy(id = 0L),
             )
+            val newId = notificationDao.insert(entity)
+            cloudSyncService?.pushNotificationAsync(entity.copy(id = newId))
             return
         }
         _notifications.update { listOf(notification) + it }

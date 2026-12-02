@@ -85,8 +85,9 @@ class DefaultChatbotServiceTest {
 
         assertEquals("cardless_atm_withdraw", response.intentCode)
         assertEquals("withdraw", response.targetScreen)
-        assertTrue(response.responseText.contains("mọi cây ATM không cần thẻ"))
-        assertEquals("Rút tiền ATM", response.actionChips.first().label)
+        assertTrue(response.responseText.contains("tạo mã/QR nhanh"))
+        assertTrue(response.responseText.contains("rút tiền tại Quầy"))
+        assertEquals("Rút tiền", response.actionChips.first().label)
     }
 
     @Test

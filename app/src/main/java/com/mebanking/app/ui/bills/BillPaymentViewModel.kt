@@ -138,7 +138,7 @@ data class BillPaymentUiState(
 
     val canTopup: Boolean
         get() = !isSubmitting &&
-            phoneNumber.length >= 10 &&
+            phoneNumber.length == 10 &&
             selectedAccount != null &&
             (selectedAccount?.balance ?: 0L) >= topupFinalAmount
 }
@@ -154,6 +154,7 @@ class BillPaymentViewModel(
     private val billDao: BillDao? = null,
     private val securityRepository: SecurityRepository? = null,
     private val transactionRepository: TransactionRepository? = null,
+    private val cardRepository: com.mebanking.app.data.repository.CardRepository? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(BillPaymentUiState())
@@ -250,13 +251,13 @@ class BillPaymentViewModel(
     }
 
     fun onPhoneNumberChanged(phone: String) {
-        val sanitized = phone.filter { it.isDigit() }.take(11)
+        val sanitized = phone.filter { it.isDigit() }.take(10)
         val detectedIndex = detectCarrierIndex(sanitized)
         _uiState.update { state ->
             state.copy(
                 phoneNumber = sanitized,
                 selectedTelcoIndex = detectedIndex?.coerceIn(0, state.telcoProviders.lastIndex) ?: state.selectedTelcoIndex,
-                phoneErrorMessage = if (sanitized.length in 10..11) null else "Số điện thoại phải từ 10 - 11 chữ số",
+                phoneErrorMessage = if (sanitized.length == 10 && sanitized.startsWith("0")) null else "Số điện thoại bắt buộc phải gồm đúng 10 chữ số",
             )
         }
     }
@@ -414,8 +415,8 @@ class BillPaymentViewModel(
             _uiState.update { it.copy(errorMessage = "Phiên đăng nhập đã hết hạn") }
             return
         }
-        if (state.phoneNumber.length < 10) {
-            _uiState.update { it.copy(errorMessage = "Vui lòng nhập số điện thoại hợp lệ (10-11 số)") }
+        if (state.phoneNumber.length != 10 || !state.phoneNumber.startsWith("0")) {
+            _uiState.update { it.copy(errorMessage = "Vui lòng nhập số điện thoại hợp lệ (đủ 10 chữ số, bắt đầu bằng 0)") }
             return
         }
         val account = state.selectedAccount
@@ -441,6 +442,14 @@ class BillPaymentViewModel(
         onDirectExecute: () -> Unit,
     ) {
         val session = sessionManager.currentSession
+        if (session != null) {
+            if (securityRepository?.observeSettings(session.userId)?.firstOrNull()?.isEmergencyLocked == true) {
+                _uiState.update {
+                    it.copy(errorMessage = "Tài khoản đang bị khóa, mọi giao dịch thanh toán trực tuyến tạm ngừng. Vui lòng kiểm tra Trung tâm Bảo mật.")
+                }
+                return
+            }
+        }
         val biometricEnabled = session?.let {
             securityRepository?.observeSettings(it.userId)?.firstOrNull()?.biometricTransactionEnabled
         } ?: true

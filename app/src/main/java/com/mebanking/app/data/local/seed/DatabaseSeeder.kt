@@ -345,6 +345,19 @@ object DatabaseSeeder {
                 totalSeats = 60,
                 availableSeats = 19,
             ),
+            // International test route: booking this flight requires international payment enabled.
+            FlightEntity(
+                id = 6L,
+                flightNumber = "SQ183",
+                airline = "Singapore Airlines",
+                departureCity = "TP. Hồ Chí Minh (SGN)",
+                arrivalCity = "Singapore (SIN)",
+                departureTime = "16:10",
+                arrivalTime = "19:05",
+                price = 4_250_000L,
+                totalSeats = 60,
+                availableSeats = 24,
+            ),
         )
 
         fun initialHotels(): List<HotelEntity> = listOf(

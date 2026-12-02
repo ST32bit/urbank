@@ -35,7 +35,9 @@ import com.mebanking.app.data.local.entity.BeneficiaryEntity
 import com.mebanking.app.data.local.entity.BillEntity
 import com.mebanking.app.data.local.entity.BranchEntity
 import com.mebanking.app.data.local.entity.ChatIntentEntity
+import com.mebanking.app.data.local.entity.CounterWithdrawalEntity
 import com.mebanking.app.data.local.entity.ExternalBankEntity
+import com.mebanking.app.data.local.entity.LimitChangeRequestEntity
 import com.mebanking.app.data.local.entity.LoginAuditLogEntity
 import com.mebanking.app.data.local.entity.LoyaltyProfileEntity
 import com.mebanking.app.data.local.entity.NotificationEntity
@@ -95,11 +97,13 @@ import com.mebanking.app.data.local.entity.lifestyle.ProductEntity
         SecurityProfileEntity::class,
         TrustedDeviceEntity::class,
         LoginAuditLogEntity::class,
+        LimitChangeRequestEntity::class,
+        CounterWithdrawalEntity::class,
         ScheduledTransferEntity::class,
         SplitBillGroupEntity::class,
         SplitParticipantEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -599,6 +603,50 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE security_profiles ADD COLUMN last_lock_action_at_millis INTEGER NOT NULL DEFAULT 0")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS limit_change_requests (
+                        id TEXT NOT NULL,
+                        user_id INTEGER NOT NULL,
+                        username TEXT NOT NULL,
+                        full_name TEXT NOT NULL,
+                        requested_per_tx_limit INTEGER NOT NULL,
+                        requested_daily_transfer_limit INTEGER NOT NULL,
+                        requested_daily_bill_limit INTEGER NOT NULL,
+                        status TEXT NOT NULL,
+                        reviewer_note TEXT,
+                        created_at INTEGER NOT NULL,
+                        reviewed_at INTEGER,
+                        PRIMARY KEY(id)
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_limit_change_requests_user_id ON limit_change_requests(user_id)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS counter_withdrawals (
+                        ticket_code TEXT NOT NULL,
+                        user_id INTEGER NOT NULL,
+                        account_id INTEGER NOT NULL,
+                        account_number TEXT NOT NULL,
+                        customer_name TEXT NOT NULL,
+                        branch_name TEXT NOT NULL,
+                        amount INTEGER NOT NULL,
+                        status TEXT NOT NULL,
+                        created_at INTEGER NOT NULL,
+                        dispensed_at INTEGER,
+                        PRIMARY KEY(ticket_code)
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_counter_withdrawals_user_id ON counter_withdrawals(user_id)")
+            }
+        }
+
         val DATABASE_CALLBACK = object : Callback() {
             override fun onCreate(db: SupportSQLiteDatabase) {
                 super.onCreate(db)
@@ -659,7 +707,7 @@ abstract class AppDatabase : RoomDatabase() {
                 AppDatabase::class.java,
                 databaseName,
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .addCallback(DATABASE_CALLBACK)
                 .build()
         }

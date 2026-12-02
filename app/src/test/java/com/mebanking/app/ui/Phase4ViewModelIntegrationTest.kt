@@ -173,11 +173,12 @@ class Phase4ViewModelIntegrationTest {
         val viewModel = TransferViewModel(transactionService, accountRepository, sessionManager)
         awaitCondition("accounts loaded") { !viewModel.uiState.value.isLoading && viewModel.uiState.value.accounts.isNotEmpty() }
 
+        viewModel.onToAccountNumberChanged("200123456789")
         viewModel.onAmountChanged("0")
         viewModel.submit()
         awaitCondition("validation error") { viewModel.uiState.value.errorMessage != null }
 
-        assertEquals("Số tiền chuyển phải lớn hơn 0", viewModel.uiState.value.errorMessage)
+        assertEquals("Số tiền chuyển tối thiểu là 2.000 đồng", viewModel.uiState.value.errorMessage)
         assertNull(viewModel.uiState.value.successMessage)
         assertEquals(50_000_000L, db.accountDao().getById(1L)?.balance)
     }

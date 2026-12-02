@@ -38,6 +38,7 @@ data class SecurityCenterUiState(
     val showPanicFreezeConfirmDialog: Boolean = false,
     val showUnfreezeDialog: Boolean = false,
     val showAliasDialog: Boolean = false,
+    val showDisableBiometricConfirmDialog: Boolean = false,
     val userMessage: String? = null,
     val errorMessage: String? = null,
 ) {
@@ -96,6 +97,7 @@ class SecurityCenterViewModel(
                     showPanicFreezeConfirmDialog = _uiState.value.showPanicFreezeConfirmDialog,
                     showUnfreezeDialog = _uiState.value.showUnfreezeDialog,
                     showAliasDialog = _uiState.value.showAliasDialog,
+                    showDisableBiometricConfirmDialog = _uiState.value.showDisableBiometricConfirmDialog,
                     userMessage = _uiState.value.userMessage,
                     errorMessage = _uiState.value.errorMessage,
                 )
@@ -117,14 +119,14 @@ class SecurityCenterViewModel(
         val userId = sessionManager.currentSession?.userId ?: return
         viewModelScope.launch {
             val lockResult = securityRepository.activatePanicFreeze(userId)
-            val cardResult = cardRepository.lockAllCardsForUser(userId)
             if (lockResult.isSuccess) {
+                val cardResult = cardRepository.lockAllCardsForUser(userId)
                 val lockedCount = cardResult.getOrDefault(0)
                 _uiState.update {
                     it.copy(
                         showPanicFreezeConfirmDialog = false,
                         isPanicFreezeActive = true,
-                        userMessage = "Đã kích hoạt Khóa Khẩn Cấp: Đóng băng $lockedCount thẻ & hạ hạn mức về 0 ₫!",
+                        userMessage = "Đã khóa tài khoản & $lockedCount thẻ. Chờ 48 giờ để gửi yêu cầu lại hoặc gọi 1900 8888 (miễn phí) khi cần hỗ trợ gấp.",
                         errorMessage = null,
                     )
                 }
@@ -132,7 +134,7 @@ class SecurityCenterViewModel(
                 _uiState.update {
                     it.copy(
                         showPanicFreezeConfirmDialog = false,
-                        errorMessage = lockResult.exceptionOrNull()?.message ?: "Không thể kích hoạt khóa khẩn cấp",
+                        errorMessage = lockResult.exceptionOrNull()?.message ?: "Không thể khóa tài khoản lúc này",
                     )
                 }
             }
@@ -158,7 +160,7 @@ class SecurityCenterViewModel(
                         it.copy(
                             showUnfreezeDialog = false,
                             isPanicFreezeActive = false,
-                            userMessage = "Đã mở khóa an toàn tài khoản, thẻ và khôi phục hạn mức!",
+                            userMessage = "Đã mở khóa tài khoản & giữ nguyên hạn mức! (Chờ 48h cho lần khóa tiếp theo hoặc gọi 1900 8888 miễn phí)",
                             errorMessage = null,
                         )
                     }
@@ -166,7 +168,8 @@ class SecurityCenterViewModel(
                 .onFailure { throwable ->
                     _uiState.update {
                         it.copy(
-                            errorMessage = throwable.message ?: "Mã PIN Smart OTP không chính xác",
+                            showUnfreezeDialog = true,
+                            errorMessage = throwable.message ?: "Không thể mở khóa tài khoản",
                         )
                     }
                 }
@@ -174,18 +177,16 @@ class SecurityCenterViewModel(
     }
 
     fun toggleBiometricLogin(enabled: Boolean) {
+        if (!enabled) {
+            _uiState.update { it.copy(showDisableBiometricConfirmDialog = true, errorMessage = null) }
+            return
+        }
         val userId = sessionManager.currentSession?.userId ?: return
         viewModelScope.launch {
-            securityRepository.toggleBiometricLogin(userId, enabled)
+            securityRepository.toggleBiometricLogin(userId, true)
                 .onSuccess {
                     _uiState.update {
-                        it.copy(
-                            userMessage = if (enabled) {
-                                "Đã bật xác thực sinh trắc học khi đăng nhập (+20đ an toàn)"
-                            } else {
-                                "Đã tắt sinh trắc học khi đăng nhập"
-                            },
-                        )
+                        it.copy(userMessage = "Đã bật xác thực sinh trắc học khi đăng nhập (+20đ an toàn)")
                     }
                 }
         }
@@ -194,18 +195,42 @@ class SecurityCenterViewModel(
     fun toggleBiometricTransaction(enabled: Boolean) {
         val userId = sessionManager.currentSession?.userId ?: return
         viewModelScope.launch {
-            securityRepository.toggleBiometricTransaction(userId, enabled)
+            securityRepository.toggleBiometricTransaction(userId, true)
                 .onSuccess {
                     _uiState.update {
                         it.copy(
                             userMessage = if (enabled) {
-                                "Đã bật bảo vệ QĐ 2345 cho giao dịch > 10 triệu (+25đ an toàn)"
+                                "Đã bật xác thực khuôn mặt > 10.000.000 đ (+25đ an toàn)"
                             } else {
-                                "Đã tạm tắt bảo vệ QĐ 2345 cho giao dịch lớn"
+                                "Xác thực khuôn mặt giao dịch trên 10.000.000 đ là bắt buộc theo quy định."
                             },
                         )
                     }
                 }
+        }
+    }
+
+    fun dismissDisableBiometricDialog() {
+        _uiState.update { it.copy(showDisableBiometricConfirmDialog = false) }
+    }
+
+    fun confirmDisableBiometrics(context: android.content.Context? = null) {
+        val userId = sessionManager.currentSession?.userId ?: return
+        if (context != null) {
+            context.getSharedPreferences("yourbank_auth_prefs", android.content.Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean("biometric_login_enabled", false)
+                .remove("biometric_enrolled_user_$userId")
+                .apply()
+        }
+        viewModelScope.launch {
+            securityRepository.disableAllBiometricsAndDeleteData(userId)
+            _uiState.update {
+                it.copy(
+                    showDisableBiometricConfirmDialog = false,
+                    userMessage = "Đã tắt đăng nhập bằng vân tay / khuôn mặt. Giao dịch trên 10 triệu vẫn bắt buộc quét gương mặt.",
+                )
+            }
         }
     }
 
@@ -257,10 +282,11 @@ class SecurityCenterViewModel(
                 ),
                 SecurityRecommendation(
                     id = "biometric_tx",
-                    title = "Xác thực QĐ 2345/QĐ-NHNN (> 10 triệu)",
-                    description = "Yêu cầu đối chiếu khuôn mặt với giao dịch giá trị lớn",
+                    title = "Xác thực theo quy định nhà nước (> 10 triệu)",
+                    description = "Bắt buộc đối chiếu khuôn mặt với mọi giao dịch giá trị lớn",
                     pointsGain = 25,
-                    isCompleted = settings.biometricTransactionEnabled,
+                    // Mandatory by regulation: always treated as completed, with no disable switch.
+                    isCompleted = true,
                 ),
                 SecurityRecommendation(
                     id = "smart_otp",

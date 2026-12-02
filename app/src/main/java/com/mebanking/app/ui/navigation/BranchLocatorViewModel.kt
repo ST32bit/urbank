@@ -307,10 +307,25 @@ class BranchLocatorViewModel(
         _uiState.update {
             it.copy(
                 activePresetId = "custom",
+                hasRealGpsFix = false,
                 hasArrived = false,
             )
         }
         return onUserLocationChanged(location)
+    }
+
+    fun updateRealGpsLocation(latitude: Double, longitude: Double): Job {
+        stopWalkSimulation()
+        _uiState.update {
+            it.copy(
+                activePresetId = "gps",
+                hasRealGpsFix = true,
+                selectedBranch = null,
+                isNavigating = false,
+                hasArrived = false,
+            )
+        }
+        return onUserLocationChanged(GeoPoint(latitude, longitude))
     }
 
     fun toggleWalkSimulation() {

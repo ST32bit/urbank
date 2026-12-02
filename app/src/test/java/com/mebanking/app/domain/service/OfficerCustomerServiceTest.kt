@@ -213,4 +213,49 @@ class OfficerCustomerServiceTest {
         assertTrue(err is DomainError.Unauthorized)
         assertEquals("Session has expired. Please log in again.", err?.message)
     }
+
+    @Test
+    fun officerAccountOperations_openLockAdjustAndUpdateMortgage_workAtomically() = runTest {
+        sessionManager.login("officer1", "OfficerPass@123")
+        val serviceWithDb = DefaultOfficerCustomerService(
+            userDao = db.userDao(),
+            accountDao = db.accountDao(),
+            sessionManager = sessionManager,
+            database = db,
+            transactionDao = db.transactionDao(),
+        )
+
+        val openedSaving = serviceWithDb.openCustomerAccount(
+            targetUserId = 2L,
+            accountType = com.mebanking.app.domain.model.AccountType.SAVING,
+            initialBalance = 5_000_000L,
+            interestRate = 6.1,
+        ).getOrThrow()
+        assertTrue(openedSaving.accountNumber.startsWith("2001"))
+        assertEquals(5_000_000L, openedSaving.balance)
+
+        val locked = serviceWithDb.setCustomerAccountStatus(openedSaving.id, "LOCKED").getOrThrow()
+        assertEquals("LOCKED", locked.status)
+
+        val adjusted = serviceWithDb.adjustCustomerAccountBalance(
+            accountId = openedSaving.id,
+            amountDelta = 2_000_000L,
+            reason = "Nộp thêm tại quầy",
+        ).getOrThrow()
+        assertEquals(7_000_000L, adjusted.balance)
+
+        val mortgage = serviceWithDb.openCustomerAccount(
+            targetUserId = 2L,
+            accountType = com.mebanking.app.domain.model.AccountType.MORTGAGE,
+            initialBalance = 120_000_000L,
+            interestRate = 8.5,
+        ).getOrThrow()
+        val updatedMortgage = serviceWithDb.updateMortgageTerms(
+            accountId = mortgage.id,
+            interestRate = 7.9,
+            monthlyPayment = 3_500_000L,
+        ).getOrThrow()
+        assertEquals(7.9, updatedMortgage.interestRate, 0.001)
+        assertEquals(3_500_000L, updatedMortgage.monthlyPayment)
+    }
 }

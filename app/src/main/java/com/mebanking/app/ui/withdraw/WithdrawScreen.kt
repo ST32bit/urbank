@@ -61,6 +61,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -129,12 +130,20 @@ private val SlateBorder = Color(0xFFE2E8F0)
 fun WithdrawScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    initialAccountId: Long? = null,
     onGoHome: () -> Unit = {},
     viewModel: WithdrawViewModel = viewModel(
         factory = (LocalContext.current.applicationContext as MEbankingApplication).container.viewModelFactory,
     ),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(initialAccountId, uiState.accounts) {
+        val accountId = initialAccountId ?: return@LaunchedEffect
+        if (uiState.accounts.any { it.id == accountId }) {
+            viewModel.preselectAccount(accountId)
+        }
+    }
 
     WithdrawContent(
         uiState = uiState,
@@ -144,8 +153,10 @@ fun WithdrawScreen(
         onQuickAmountSelected = viewModel::onQuickAmountSelected,
         onNoteChanged = viewModel::onNoteChanged,
         onModeChanged = viewModel::setAtmMode,
-        onGenerateAtmCode = viewModel::generateAtmCode,
+        onGenerateAtmCode = viewModel::initiateAtmAutoWithdrawal,
         onCancelAtmCode = viewModel::cancelAtmCode,
+        onGenerateCounterTicket = viewModel::generateCounterTicket,
+        onCancelCounterTicket = viewModel::cancelCounterTicket,
         onSubmit = viewModel::requestAuthAndSubmit,
         onVerifyOtp = viewModel::onVerifyOtp,
         onVerifyFaceWithPin = viewModel::onVerifyFaceWithPin,
@@ -172,6 +183,8 @@ fun WithdrawContent(
     onCancelAtmCode: () -> Unit,
     onSubmit: () -> Unit,
     modifier: Modifier = Modifier,
+    onGenerateCounterTicket: () -> Unit = {},
+    onCancelCounterTicket: () -> Unit = {},
     onVerifyOtp: (String) -> Unit = {},
     onVerifyFaceWithPin: (String) -> Unit = {},
     onResendOtp: () -> Unit = {},
@@ -242,7 +255,7 @@ fun WithdrawContent(
                 }
             },
             bottomBar = {
-                if (!uiState.isLoading && !uiState.isAtmCodeActive) {
+                if (!uiState.isLoading && !uiState.hasActiveVoucher) {
                     Surface(
                         color = if (isDark) CosmicNavBarSurface else Color.White.copy(alpha = 0.96f),
                         shadowElevation = if (isDark) 0.dp else 6.dp,
@@ -293,7 +306,7 @@ fun WithdrawContent(
                             } else {
                                 if (isDark) {
                                     CosmicPrimaryButton(
-                                        text = "Xác nhận rút tiền tại quầy",
+                                        text = "Tạo phiếu rút tiền tại quầy",
                                         onClick = { showConfirmDialog = true },
                                         enabled = uiState.canSubmit,
                                         isLoading = uiState.isSubmitting,
@@ -328,7 +341,7 @@ fun WithdrawContent(
                                             )
                                             Spacer(Modifier.width(10.dp))
                                             Text(
-                                                text = "Xác nhận rút tiền tại quầy",
+                                                text = "Tạo phiếu rút tiền tại quầy",
                                                 fontSize = 15.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                             )
@@ -400,7 +413,7 @@ fun WithdrawContent(
                     }
 
                     // Success Message
-                    if (uiState.successMessage != null && !uiState.isAtmCodeActive) {
+                    if (uiState.successMessage != null && !uiState.hasActiveVoucher) {
                         item {
                             Card(
                                 colors = CardDefaults.cardColors(
@@ -443,16 +456,29 @@ fun WithdrawContent(
                                     Toast.makeText(context, "Đã sao chép mã rút tiền ATM", Toast.LENGTH_SHORT).show()
                                 },
                                 onCancel = onCancelAtmCode,
-                                onComplete = {
-                                    onSubmit()
-                                    onCancelAtmCode()
+                            )
+                        }
+                    }
+
+                    // Active Counter Withdrawal Reservation Ticket Card (does NOT debit until teller dispenses cash)
+                    if (!uiState.isAtmMode && uiState.isCounterTicketActive && uiState.counterCode != null) {
+                        item {
+                            ActiveCounterTicketCard(
+                                ticketCode = uiState.counterCode,
+                                amount = uiState.parsedAmount ?: 0L,
+                                accountNumber = uiState.selectedAccount?.accountNumber.orEmpty(),
+                                isDark = isDark,
+                                onCopyCode = {
+                                    clipboardManager.setText(AnnotatedString(uiState.counterCode))
+                                    Toast.makeText(context, "Đã sao chép mã phiếu rút tại quầy", Toast.LENGTH_SHORT).show()
                                 },
+                                onCancel = onCancelCounterTicket,
                             )
                         }
                     }
 
                     // Account selection and amount input
-                    if (!uiState.isAtmCodeActive) {
+                    if (!uiState.hasActiveVoucher) {
                         item {
                             Text(
                                 text = "Tài khoản nguồn",
@@ -798,7 +824,7 @@ fun WithdrawContent(
                         )
                     }
                     Text(
-                        text = "Xác nhận rút tiền tại quầy",
+                        text = "Tạo phiếu hẹn rút tiền tại quầy",
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
                         color = if (isDark) TextPrimaryDark else SlateInk,
@@ -818,7 +844,7 @@ fun WithdrawContent(
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             Text(
-                                text = "Số tiền rút",
+                                text = "Số tiền dự kiến rút tại quầy",
                                 fontSize = 11.sp,
                                 color = if (isDark) TextSecondaryDark else SlateMuted,
                             )
@@ -841,7 +867,7 @@ fun WithdrawContent(
                         }
                     }
                     Text(
-                        text = "Bạn xác nhận thực hiện giao dịch này?",
+                        text = "Số dư tài khoản CHƯA bị trừ ngay. Bạn cần mang CCCD & mã phiếu đến quầy giao dịch YourBank để nhận tiền, Giao dịch viên sẽ xác nhận chi tiền và trừ số dư cho bạn.",
                         fontSize = 13.sp,
                         color = if (isDark) TextSecondaryDark else SlateMuted,
                     )
@@ -852,7 +878,7 @@ fun WithdrawContent(
                     Surface(
                         onClick = {
                             showConfirmDialog = false
-                            onSubmit()
+                            onGenerateCounterTicket()
                         },
                         shape = RoundedCornerShape(50),
                         color = Color.Transparent,
@@ -862,14 +888,14 @@ fun WithdrawContent(
                                 .background(Brush.horizontalGradient(listOf(ChampagneMetallicStart, ChampagneMetallicEnd)))
                                 .padding(horizontal = 18.dp, vertical = 9.dp),
                         ) {
-                            Text("Đồng ý", fontWeight = FontWeight.Bold, color = TextOnChampagne)
+                            Text("Tạo phiếu hẹn", fontWeight = FontWeight.Bold, color = TextOnChampagne)
                         }
                     }
                 } else {
                     Button(
                         onClick = {
                             showConfirmDialog = false
-                            onSubmit()
+                            onGenerateCounterTicket()
                         },
                         shape = RoundedCornerShape(50),
                         colors = ButtonDefaults.buttonColors(
@@ -877,7 +903,7 @@ fun WithdrawContent(
                             contentColor = Color.White,
                         ),
                     ) {
-                        Text("Đồng ý", fontWeight = FontWeight.SemiBold)
+                        Text("Tạo phiếu hẹn", fontWeight = FontWeight.SemiBold)
                     }
                 }
             },
@@ -1060,7 +1086,6 @@ private fun ActiveAtmCodeCard(
     isDark: Boolean,
     onCopyCode: () -> Unit,
     onCancel: () -> Unit,
-    onComplete: () -> Unit,
 ) {
     val primaryBrand = if (isDark) ChampagneRose else RoyalBlue
     Card(
@@ -1260,45 +1285,201 @@ private fun ActiveAtmCodeCard(
                     shape = RoundedCornerShape(14.dp),
                     border = BorderStroke(1.dp, errCol.copy(alpha = 0.5f)),
                     modifier = Modifier
-                        .weight(1f)
+                        .fillMaxWidth()
                         .height(48.dp),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = errCol),
                 ) {
                     Text("Hủy mã rút", fontWeight = FontWeight.SemiBold)
                 }
+            }
+        }
+    }
+}
 
-                if (isDark) {
-                    Surface(
-                        onClick = onComplete,
-                        shape = RoundedCornerShape(14.dp),
-                        color = Color.Transparent,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp),
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(CosmicActionGradient),
-                        ) {
-                            Text("Đã nhận tiền", fontWeight = FontWeight.Bold, color = Color.White)
-                        }
-                    }
-                } else {
-                    Button(
-                        onClick = onComplete,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = RoyalBlue,
-                            contentColor = Color.White,
-                        ),
-                    ) {
-                        Text("Đã nhận tiền", fontWeight = FontWeight.Bold)
-                    }
+@Composable
+private fun ActiveCounterTicketCard(
+    ticketCode: String,
+    amount: Long,
+    accountNumber: String,
+    isDark: Boolean,
+    onCopyCode: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    val primaryBrand = if (isDark) ChampagneRose else RoyalBlue
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (!isDark) {
+                    Modifier.shadow(
+                        elevation = 8.dp,
+                        shape = RoundedCornerShape(20.dp),
+                        ambientColor = SlateInk.copy(alpha = 0.05f),
+                        spotColor = SlateInk.copy(alpha = 0.07f),
+                    )
+                } else Modifier
+            ),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = if (isDark) CosmicCardSurface else Color.White),
+        border = BorderStroke(1.dp, if (isDark) CosmicBorderSubtle else SlateBorder),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = if (isDark) Color(0xFF78350F).copy(alpha = 0.35f) else Color(0xFFFFFBEB),
+                border = BorderStroke(0.8.dp, Color(0xFFF59E0B).copy(alpha = 0.45f)),
+            ) {
+                Text(
+                    text = "CHƯA TRỪ TIỀN • CHỜ CHI TIỀN TẠI QUẦY",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFFD97706),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(if (isDark) CosmicControlBg else IceBlueTint)
+                    .border(1.dp, primaryBrand.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
+                    .clickable(onClick = onCopyCode)
+                    .padding(horizontal = 24.dp, vertical = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = ticketCode,
+                    style = TextStyle(
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = primaryBrand,
+                        fontFamily = FontFamily.Monospace,
+                        letterSpacing = 2.sp,
+                        fontFeatureSettings = "tnum",
+                    ),
+                )
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = "Chạm để sao chép mã phiếu giao dịch viên",
+                style = MaterialTheme.typography.bodySmall,
+                color = if (isDark) TextSecondaryDark else SlateMuted,
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Box(
+                modifier = Modifier
+                    .size(148.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color.White)
+                    .border(1.dp, SlateBorder, RoundedCornerShape(16.dp))
+                    .padding(12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(
+                        text = "YB-QUẦY QR",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = RoyalBlue,
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Icon(
+                        imageVector = Icons.Rounded.QrCode2,
+                        contentDescription = "YB-QUẦY QR",
+                        tint = SlateInk,
+                        modifier = Modifier.size(78.dp),
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = accountNumber,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = SlateMuted,
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Text(
+                text = "Số tiền đăng ký rút: ${CurrencyFormatter.formatVnd(amount)}",
+                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                fontWeight = FontWeight.Bold,
+                color = if (isDark) TextPrimaryDark else SlateInk,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "Hiệu lực phiếu: 60 phút · Chưa phát sinh trừ số dư",
+                style = MaterialTheme.typography.bodySmall,
+                color = Color(0xFFD97706),
+                fontWeight = FontWeight.SemiBold,
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (isDark) CosmicControlBg else Color(0xFFF8FAFC))
+                    .border(0.8.dp, if (isDark) CosmicBorderSubtle else SlateBorder, RoundedCornerShape(12.dp))
+                    .padding(12.dp),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(
+                        text = "Quy trình rút tiền mặt tại Quầy YourBank:",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Bold,
+                        color = primaryBrand,
+                    )
+                    Text(
+                        text = "1. Xuất trình CCCD & Mã phiếu $ticketCode cho Giao dịch viên.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (isDark) TextPrimaryDark else Color(0xFF334155),
+                    )
+                    Text(
+                        text = "2. Nhận tiền mặt tại quầy sau khi Giao dịch viên đối chiếu hồ sơ.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (isDark) TextPrimaryDark else Color(0xFF334155),
+                    )
+                    Text(
+                        text = "3. Giao dịch viên YourBank tại quầy sẽ xác nhận chi tiền trên hệ thống và tự động trừ số dư kèm thông báo biên lai.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (isDark) TextPrimaryDark else Color(0xFF334155),
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                val errCol = if (isDark) CosmicCrimsonAlert else MaterialTheme.colorScheme.error
+                OutlinedButton(
+                    onClick = onCancel,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, errCol.copy(alpha = 0.5f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = errCol),
+                ) {
+                    Text("Hủy phiếu", fontWeight = FontWeight.SemiBold)
                 }
             }
         }

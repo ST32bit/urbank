@@ -1,5 +1,6 @@
 package com.mebanking.app.ui.cards
 
+import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -60,6 +61,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -79,6 +81,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -91,6 +94,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -101,6 +105,7 @@ import com.mebanking.app.domain.util.CurrencyFormatter
 import com.mebanking.app.ui.auth.DeviceAuthenticationResult
 import com.mebanking.app.ui.auth.DeviceBiometricHelper
 import com.mebanking.app.ui.home.MEBankingIcons
+import com.mebanking.app.ui.theme.CosmicActionBlue
 import com.mebanking.app.ui.theme.CosmicCardSolid
 import com.mebanking.app.ui.theme.CosmicCardSurface
 import com.mebanking.app.ui.theme.CosmicControlBg
@@ -113,6 +118,7 @@ import com.mebanking.app.ui.theme.SpaceNavyTop
 import com.mebanking.app.ui.theme.StellarAmber
 import com.mebanking.app.ui.theme.TextSecondaryDark
 import com.mebanking.app.ui.theme.UniverseBackground
+import com.mebanking.app.ui.theme.rememberIsDarkTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -141,6 +147,47 @@ fun CardManagementScreen(
     val context = LocalContext.current
     val activity = context as? FragmentActivity
     val coroutineScope = rememberCoroutineScope()
+    val isDark = rememberIsDarkTheme()
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        DisposableEffect(isDark) {
+            val window = (view.context as? Activity)?.window
+            val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+            controller?.isAppearanceLightStatusBars = !isDark
+            onDispose {}
+        }
+    }
+
+    var pendingPinPromptAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var pinPromptTitle by remember { mutableStateOf("Nhập mã PIN xác thực") }
+
+    fun runProtectedCardAction(title: String, subtitle: String, action: () -> Unit) {
+        val helper = activity?.let { DeviceBiometricHelper(it) }
+        if (uiState.isBiometricsEnabled && helper?.canAuthenticate() == true) {
+            coroutineScope.launch {
+                when (helper.authenticate(title = title, subtitle = subtitle)) {
+                    DeviceAuthenticationResult.Authenticated -> action()
+                    is DeviceAuthenticationResult.Unavailable -> {
+                        pinPromptTitle = title
+                        pendingPinPromptAction = action
+                    }
+                    else -> snackbarHostState.showSnackbar("Xác thực sinh trắc học không thành công.")
+                }
+            }
+        } else {
+            pinPromptTitle = title
+            pendingPinPromptAction = action
+        }
+    }
+
+    val primaryInk = if (isDark) Color.White else Color(0xFF0F172A)
+    val secondaryInk = if (isDark) MutedSlate else Color(0xFF64748B)
+    val accentColor = if (isDark) RoseBronze else CosmicActionBlue
+    val iconSurfaceTint = if (isDark) PlatinumIce else CosmicActionBlue
+    val squircleSurface = if (isDark) SquircleBg else Color(0xFFF1F5F9)
+    val dividerColor = if (isDark) DividerSoft else Color(0xFFE2E8F0)
+    val sheetBg = if (isDark) SoftGlassSolid else Color.White
+    val btnContentColor = if (isDark) CosmicBgTop else Color.White
 
     // Auto-hide full card number & CVV after 30 seconds
     LaunchedEffect(uiState.isCardNumberVisible, uiState.isCvvVisible) {
@@ -163,7 +210,19 @@ fun CardManagementScreen(
     }
 
     Box(modifier = modifier.fillMaxSize()) {
-        SoftCosmicBackdrop(modifier = Modifier.fillMaxSize())
+        if (isDark) {
+            SoftCosmicBackdrop(modifier = Modifier.fillMaxSize())
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(Color(0xFFF8FAFC), Color(0xFFEFF6FF)),
+                        ),
+                    ),
+            )
+        }
 
         Scaffold(
             modifier = Modifier.fillMaxSize(),
@@ -172,6 +231,7 @@ fun CardManagementScreen(
             snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
                 SoftNebulaTopBar(
+                    isDark = isDark,
                     onBack = onBack,
                     onNewVirtualCard = { viewModel.showIssueDialog(true) },
                 )
@@ -184,7 +244,7 @@ fun CardManagementScreen(
                         .padding(innerPadding),
                     contentAlignment = Alignment.Center,
                 ) {
-                    CircularProgressIndicator(color = RoseBronze)
+                    CircularProgressIndicator(color = accentColor)
                 }
             } else if (uiState.cards.isEmpty()) {
                 Box(
@@ -198,14 +258,14 @@ fun CardManagementScreen(
                             modifier = Modifier
                                 .size(64.dp)
                                 .clip(CircleShape)
-                                .background(SquircleBg)
-                                .border(1.dp, RoseBronze.copy(alpha = 0.35f), CircleShape),
+                                .background(squircleSurface)
+                                .border(1.dp, accentColor.copy(alpha = 0.35f), CircleShape),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
                                 imageVector = MEBankingIcons.CreditCard,
                                 contentDescription = null,
-                                tint = RoseBronze,
+                                tint = accentColor,
                                 modifier = Modifier.size(30.dp),
                             )
                         }
@@ -214,17 +274,17 @@ fun CardManagementScreen(
                             text = "Chưa có thẻ nào",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White,
+                            color = primaryInk,
                         )
                         Spacer(Modifier.height(14.dp))
                         Button(
                             onClick = { viewModel.showIssueDialog(true) },
                             shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = RoseBronze),
+                            colors = ButtonDefaults.buttonColors(containerColor = accentColor),
                         ) {
                             Text(
                                 text = "Phát hành thẻ ảo ngay",
-                                color = CosmicBgTop,
+                                color = btnContentColor,
                                 fontWeight = FontWeight.Bold,
                             )
                         }
@@ -276,20 +336,14 @@ fun CardManagementScreen(
                                     isCardNumberVisible = isActivePage && uiState.isCardNumberVisible,
                                     isCvvVisible = isActivePage && uiState.isCvvVisible,
                                     onToggleCardNumber = {
-                                        if (uiState.isCardNumberVisible || activity == null) {
+                                        if (uiState.isCardNumberVisible) {
                                             viewModel.toggleCardNumberVisibility()
                                         } else {
-                                            coroutineScope.launch {
-                                                when (
-                                                    DeviceBiometricHelper(activity).authenticate(
-                                                        title = "Xem đầy đủ số thẻ",
-                                                        subtitle = "Xác thực sinh trắc học để hiển thị 16 số thẻ trong 30 giây",
-                                                    )
-                                                ) {
-                                                    DeviceAuthenticationResult.Authenticated,
-                                                    is DeviceAuthenticationResult.Unavailable -> viewModel.toggleCardNumberVisibility()
-                                                    else -> snackbarHostState.showSnackbar("Cần xác thực sinh trắc học để xem số thẻ.")
-                                                }
+                                            runProtectedCardAction(
+                                                title = "Xem đầy đủ số thẻ",
+                                                subtitle = "Xác thực sinh trắc học để hiển thị 16 số thẻ trong 30 giây",
+                                            ) {
+                                                viewModel.toggleCardNumberVisibility()
                                             }
                                         }
                                     },
@@ -301,20 +355,14 @@ fun CardManagementScreen(
                                         }
                                     },
                                     onToggleCvv = {
-                                        if (uiState.isCvvVisible || activity == null) {
+                                        if (uiState.isCvvVisible) {
                                             viewModel.toggleCvvVisibility()
                                         } else {
-                                            coroutineScope.launch {
-                                                when (
-                                                    DeviceBiometricHelper(activity).authenticate(
-                                                        title = "Xem mã bảo mật CVV",
-                                                        subtitle = "Xác thực sinh trắc học để hiển thị mã CVV trong 30 giây",
-                                                    )
-                                                ) {
-                                                    DeviceAuthenticationResult.Authenticated,
-                                                    is DeviceAuthenticationResult.Unavailable -> viewModel.toggleCvvVisibility()
-                                                    else -> snackbarHostState.showSnackbar("Cần xác thực sinh trắc học để xem mã CVV.")
-                                                }
+                                            runProtectedCardAction(
+                                                title = "Xem mã bảo mật CVV",
+                                                subtitle = "Xác thực sinh trắc học để hiển thị mã CVV trong 30 giây",
+                                            ) {
+                                                viewModel.toggleCvvVisibility()
                                             }
                                         }
                                     },
@@ -356,6 +404,7 @@ fun CardManagementScreen(
                     // 2. Card "Diện mạo thẻ"
                     item {
                         SoftNebulaCard(
+                            isDark = isDark,
                             onClick = { viewModel.showSkinPicker(true) },
                             padding = 14.dp,
                             modifier = Modifier.padding(horizontal = 16.dp),
@@ -379,7 +428,7 @@ fun CardManagementScreen(
                                                     ),
                                                 ),
                                             )
-                                            .border(0.8.dp, RoseBronze.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
+                                            .border(0.8.dp, accentColor.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
                                             .padding(4.dp),
                                     ) {
                                         Box(
@@ -398,17 +447,17 @@ fun CardManagementScreen(
                                             text = "Diện mạo thẻ",
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 14.sp,
-                                            color = Color.White,
+                                            color = primaryInk,
                                         )
                                         Text(
                                             text = selectedCard.currentSkin.title,
                                             fontSize = 12.sp,
-                                            color = MutedSlate,
+                                            color = secondaryInk,
                                         )
                                     }
                                 }
 
-                                SettingActionLink(label = "Thay đổi", color = RoseBronze)
+                                SettingActionLink(label = "Thay đổi", color = accentColor)
                             }
                         }
                     }
@@ -419,7 +468,7 @@ fun CardManagementScreen(
                             text = "Bảo mật & Cài đặt thẻ",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White,
+                            color = primaryInk,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
                         )
                     }
@@ -427,35 +476,32 @@ fun CardManagementScreen(
                     // Card 1: 3 công tắc gạt
                     item {
                         SoftNebulaCard(
+                            isDark = isDark,
                             padding = 0.dp,
                             modifier = Modifier.padding(horizontal = 16.dp),
                         ) {
                             CardSettingRow(
+                                isDark = isDark,
                                 icon = if (selectedCard.isLocked) MEBankingIcons.Lock else MEBankingIcons.LockOpen,
-                                iconTint = if (selectedCard.isLocked) WarningAmber else PlatinumIce,
+                                iconTint = if (selectedCard.isLocked) WarningAmber else iconSurfaceTint,
                                 title = if (selectedCard.isLocked) "Thẻ đang tạm khóa" else "Khóa thẻ an toàn",
-                                titleColor = if (selectedCard.isLocked) WarningAmber else Color.White,
+                                titleColor = if (selectedCard.isLocked) WarningAmber else primaryInk,
                                 subtitle = if (selectedCard.isLocked) "Chạm để kích hoạt lại thẻ ngay" else "Tạm ngưng mọi giao dịch thanh toán",
-                                subtitleColor = MutedSlate,
+                                subtitleColor = secondaryInk,
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                                 trailing = {
                                     CosmicSwitch(
+                                        isDark = isDark,
                                         checked = selectedCard.isLocked,
                                         onCheckedChange = {
-                                            if (!selectedCard.isLocked || activity == null) {
+                                            if (!selectedCard.isLocked) {
                                                 viewModel.toggleCardLock(selectedCard.id)
                                             } else {
-                                                coroutineScope.launch {
-                                                    when (
-                                                        DeviceBiometricHelper(activity).authenticate(
-                                                            title = "Mở khóa thẻ an toàn",
-                                                            subtitle = "Xác thực sinh trắc học trước khi kích hoạt lại thẻ",
-                                                        )
-                                                    ) {
-                                                        DeviceAuthenticationResult.Authenticated,
-                                                        is DeviceAuthenticationResult.Unavailable -> viewModel.toggleCardLock(selectedCard.id)
-                                                        else -> snackbarHostState.showSnackbar("Đã hủy mở khóa thẻ.")
-                                                    }
+                                                runProtectedCardAction(
+                                                    title = "Mở khóa thẻ an toàn",
+                                                    subtitle = "Xác thực sinh trắc học trước khi kích hoạt lại thẻ",
+                                                ) {
+                                                    viewModel.toggleCardLock(selectedCard.id)
                                                 }
                                             }
                                         },
@@ -466,20 +512,22 @@ fun CardManagementScreen(
 
                             HorizontalDivider(
                                 thickness = 1.dp,
-                                color = DividerSoft,
+                                color = dividerColor,
                                 modifier = Modifier.padding(horizontal = 14.dp),
                             )
 
                             CardSettingRow(
+                                isDark = isDark,
                                 icon = MEBankingIcons.Globe,
-                                iconTint = PlatinumIce,
+                                iconTint = iconSurfaceTint,
                                 title = "Thanh toán trực tuyến",
-                                titleColor = Color.White,
+                                titleColor = primaryInk,
                                 subtitle = "Chi tiêu trực tuyến trong nước",
-                                subtitleColor = MutedSlate,
+                                subtitleColor = secondaryInk,
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                                 trailing = {
                                     CosmicSwitch(
+                                        isDark = isDark,
                                         checked = selectedCard.isOnlinePaymentEnabled,
                                         onCheckedChange = { viewModel.toggleOnlinePayment(selectedCard.id) },
                                     )
@@ -488,20 +536,22 @@ fun CardManagementScreen(
 
                             HorizontalDivider(
                                 thickness = 1.dp,
-                                color = DividerSoft,
+                                color = dividerColor,
                                 modifier = Modifier.padding(horizontal = 14.dp),
                             )
 
                             CardSettingRow(
+                                isDark = isDark,
                                 icon = MEBankingIcons.Plane,
-                                iconTint = PlatinumIce,
+                                iconTint = iconSurfaceTint,
                                 title = "Thanh toán quốc tế",
-                                titleColor = Color.White,
+                                titleColor = primaryInk,
                                 subtitle = "Chi tiêu POS & online ngoại tệ",
-                                subtitleColor = MutedSlate,
+                                subtitleColor = secondaryInk,
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                                 trailing = {
                                     CosmicSwitch(
+                                        isDark = isDark,
                                         checked = selectedCard.isInternationalPaymentEnabled,
                                         onCheckedChange = { viewModel.toggleInternationalPayment(selectedCard.id) },
                                     )
@@ -513,44 +563,47 @@ fun CardManagementScreen(
                     // Card 2: Hạn mức chi tiêu ngày & Đổi mã PIN thẻ ATM
                     item {
                         SoftNebulaCard(
+                            isDark = isDark,
                             padding = 0.dp,
                             modifier = Modifier.padding(horizontal = 16.dp),
                         ) {
                             CardSettingRow(
+                                isDark = isDark,
                                 icon = MEBankingIcons.Sliders,
-                                iconTint = PlatinumIce,
+                                iconTint = iconSurfaceTint,
                                 title = "Hạn mức chi tiêu ngày",
-                                titleColor = Color.White,
+                                titleColor = primaryInk,
                                 subtitle = CurrencyFormatter.formatVnd(selectedCard.dailyLimit),
-                                subtitleColor = RoseBronze,
+                                subtitleColor = accentColor,
                                 subtitleBold = true,
                                 subtitleTabular = true,
                                 modifier = Modifier
                                     .clickable { viewModel.showLimitDialog(true) }
                                     .padding(horizontal = 14.dp, vertical = 13.dp),
                                 trailing = {
-                                    SettingActionLink(label = "Điều chỉnh", color = RoseBronze)
+                                    SettingActionLink(label = "Điều chỉnh", color = accentColor)
                                 },
                             )
 
                             HorizontalDivider(
                                 thickness = 1.dp,
-                                color = DividerSoft,
+                                color = dividerColor,
                                 modifier = Modifier.padding(horizontal = 14.dp),
                             )
 
                             CardSettingRow(
+                                isDark = isDark,
                                 icon = MEBankingIcons.KeyRound,
-                                iconTint = PlatinumIce,
+                                iconTint = iconSurfaceTint,
                                 title = "Đổi mã PIN thẻ ATM",
-                                titleColor = Color.White,
+                                titleColor = primaryInk,
                                 subtitle = "Thiết lập lại PIN rút tiền tại cây ATM",
-                                subtitleColor = MutedSlate,
+                                subtitleColor = secondaryInk,
                                 modifier = Modifier
                                     .clickable { viewModel.showPinDialog(true) }
                                     .padding(horizontal = 14.dp, vertical = 13.dp),
                                 trailing = {
-                                    SettingActionLink(label = "Đổi", color = RoseBronze)
+                                    SettingActionLink(label = "Đổi", color = accentColor)
                                 },
                             )
                         }
@@ -558,6 +611,68 @@ fun CardManagementScreen(
                 }
             }
         }
+    }
+
+    // Dialog: App PIN fallback when Biometrics is OFF or unavailable on phone
+    if (pendingPinPromptAction != null) {
+        var enteredPin by remember { mutableStateOf("") }
+        var pinError by remember { mutableStateOf<String?>(null) }
+        AlertDialog(
+            onDismissRequest = { pendingPinPromptAction = null },
+            containerColor = sheetBg,
+            titleContentColor = primaryInk,
+            textContentColor = secondaryInk,
+            title = { Text(pinPromptTitle, fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Nhập mã PIN bảo mật 6 chữ số để xác thực thao tác trên thẻ.",
+                        fontSize = 13.sp,
+                        color = secondaryInk,
+                    )
+                    OutlinedTextField(
+                        value = enteredPin,
+                        onValueChange = { if (it.length <= 6 && it.all(Char::isDigit)) enteredPin = it },
+                        label = { Text("Mã PIN 6 số") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    pinError?.let {
+                        Text(text = it, color = Color(0xFFDC2626), fontSize = 12.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (enteredPin.length != 6) {
+                            pinError = "Mã PIN phải gồm đúng 6 chữ số"
+                            return@Button
+                        }
+                        coroutineScope.launch {
+                            if (viewModel.verifyAppPin(enteredPin)) {
+                                val action = pendingPinPromptAction
+                                pendingPinPromptAction = null
+                                action?.invoke()
+                            } else {
+                                pinError = "Mã PIN không chính xác"
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = accentColor),
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    Text("Xác nhận", color = btnContentColor, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingPinPromptAction = null }) {
+                    Text("Hủy", color = secondaryInk)
+                }
+            },
+        )
     }
 
     // Dialog: Change Daily Limit
@@ -937,9 +1052,14 @@ private fun SoftCosmicBackdrop(modifier: Modifier = Modifier) {
 
 @Composable
 private fun SoftNebulaTopBar(
+    isDark: Boolean = true,
     onBack: () -> Unit,
     onNewVirtualCard: () -> Unit,
 ) {
+    val ink = if (isDark) Color.White else Color(0xFF0F172A)
+    val accent = if (isDark) RoseBronze else CosmicActionBlue
+    val chipBg = if (isDark) SquircleBg else Color.White
+    val borderColor = if (isDark) StellarAmber.copy(alpha = 0.45f) else CosmicActionBlue.copy(alpha = 0.35f)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -953,7 +1073,7 @@ private fun SoftNebulaTopBar(
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                     contentDescription = "Quay lại",
-                    tint = Color.White,
+                    tint = ink,
                 )
             }
             Spacer(Modifier.width(2.dp))
@@ -961,20 +1081,20 @@ private fun SoftNebulaTopBar(
                 text = "Quản lý thẻ",
                 fontWeight = FontWeight.Bold,
                 fontSize = 20.sp,
-                color = Color.White,
+                color = ink,
             )
         }
 
         Surface(
             onClick = onNewVirtualCard,
             shape = RoundedCornerShape(14.dp),
-            color = SquircleBg,
-            border = BorderStroke(1.dp, StellarAmber.copy(alpha = 0.45f)),
+            color = chipBg,
+            border = BorderStroke(1.dp, borderColor),
             modifier = Modifier.padding(end = 8.dp),
         ) {
             Text(
                 text = "+ Thẻ ảo mới",
-                color = RoseBronze,
+                color = accent,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 13.sp,
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
@@ -985,19 +1105,21 @@ private fun SoftNebulaTopBar(
 
 @Composable
 private fun SoftNebulaCard(
+    isDark: Boolean = true,
     modifier: Modifier = Modifier,
     padding: Dp = 16.dp,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(20.dp)
-    val border = BorderStroke(1.dp, HairlineBorder)
+    val border = if (isDark) BorderStroke(1.dp, HairlineBorder) else BorderStroke(1.dp, Color(0xFFE2E8F0))
+    val container = if (isDark) SoftGlassSurface else Color.White
 
     if (onClick != null) {
         Surface(
             onClick = onClick,
             shape = shape,
-            color = SoftGlassSurface,
+            color = container,
             border = border,
             modifier = modifier.fillMaxWidth(),
         ) {
@@ -1006,7 +1128,7 @@ private fun SoftNebulaCard(
     } else {
         Surface(
             shape = shape,
-            color = SoftGlassSurface,
+            color = container,
             border = border,
             modifier = modifier.fillMaxWidth(),
         ) {
@@ -1286,9 +1408,10 @@ private fun EmvChipGraphic() {
 
 @Composable
 private fun CosmicSwitch(
+    isDark: Boolean = true,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
-    activeTrack: Color = SwitchActiveTrack,
+    activeTrack: Color = if (isDark) SwitchActiveTrack else CosmicActionBlue,
 ) {
     Switch(
         checked = checked,
@@ -1297,15 +1420,16 @@ private fun CosmicSwitch(
             checkedThumbColor = Color.White,
             checkedTrackColor = activeTrack,
             checkedBorderColor = activeTrack,
-            uncheckedThumbColor = Color.White,
-            uncheckedTrackColor = SquircleBg,
-            uncheckedBorderColor = RoseBronze.copy(alpha = 0.20f),
+            uncheckedThumbColor = if (isDark) Color.White else Color(0xFF64748B),
+            uncheckedTrackColor = if (isDark) SquircleBg else Color(0xFFE2E8F0),
+            uncheckedBorderColor = if (isDark) RoseBronze.copy(alpha = 0.20f) else Color(0xFFCBD5E1),
         ),
     )
 }
 
 @Composable
 private fun CardSettingRow(
+    isDark: Boolean = true,
     icon: ImageVector,
     iconTint: Color,
     title: String,
@@ -1317,6 +1441,8 @@ private fun CardSettingRow(
     subtitleTabular: Boolean = false,
     trailing: @Composable () -> Unit,
 ) {
+    val iconBoxBg = if (isDark) SquircleBg else Color(0xFFEFF6FF)
+    val iconBoxBorder = if (isDark) CosmicViolet.copy(alpha = 0.22f) else Color(0xFFBFDBFE)
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -1325,8 +1451,8 @@ private fun CardSettingRow(
             modifier = Modifier
                 .size(44.dp)
                 .clip(RoundedCornerShape(14.dp))
-                .background(SquircleBg)
-                .border(1.dp, CosmicViolet.copy(alpha = 0.22f), RoundedCornerShape(14.dp)),
+                .background(iconBoxBg)
+                .border(1.dp, iconBoxBorder, RoundedCornerShape(14.dp)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(

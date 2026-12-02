@@ -1,16 +1,50 @@
 package com.mebanking.app.data.repository
 
+import com.mebanking.app.domain.model.CounterWithdrawalTicket
+import com.mebanking.app.domain.model.LimitChangeRequest
 import com.mebanking.app.domain.model.LoginAuditLog
 import com.mebanking.app.domain.model.SecuritySettings
 import com.mebanking.app.domain.model.TransactionLimits
 import com.mebanking.app.domain.model.TrustedDevice
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 interface SecurityRepository {
     fun observeLimits(userId: Long): Flow<TransactionLimits>
     fun observeSettings(userId: Long): Flow<SecuritySettings>
     fun observeTrustedDevices(userId: Long): Flow<List<TrustedDevice>>
     fun observeAuditLogs(userId: Long): Flow<List<LoginAuditLog>>
+
+    fun observeLimitRequests(userId: Long): Flow<List<LimitChangeRequest>> = flowOf(emptyList())
+    fun observeAllLimitRequests(): Flow<List<LimitChangeRequest>> = flowOf(emptyList())
+    suspend fun submitLimitChangeRequest(
+        userId: Long,
+        username: String,
+        fullName: String,
+        perTx: Long,
+        dailyTransfer: Long,
+        dailyBill: Long,
+    ): Result<LimitChangeRequest> = Result.failure(UnsupportedOperationException())
+
+    suspend fun reviewLimitChangeRequest(
+        requestId: String,
+        approve: Boolean,
+        reviewerNote: String? = null,
+    ): Result<LimitChangeRequest> = Result.failure(UnsupportedOperationException())
+
+    suspend fun disableAllBiometricsAndDeleteData(userId: Long): Result<Unit> = Result.success(Unit)
+    suspend fun recordCurrentLoginSession(
+        userId: Long,
+        locationLabel: String?,
+        isSuccess: Boolean,
+        failureReason: String? = null,
+    ) {}
+
+    fun observeCounterWithdrawals(userId: Long): Flow<List<CounterWithdrawalTicket>> = flowOf(emptyList())
+    fun observeAllCounterWithdrawals(): Flow<List<CounterWithdrawalTicket>> = flowOf(emptyList())
+    suspend fun saveCounterWithdrawalTicket(ticket: CounterWithdrawalTicket): Result<Unit> = Result.success(Unit)
+    suspend fun markCounterWithdrawalDispensed(ticketCode: String): Result<CounterWithdrawalTicket> =
+        Result.failure(UnsupportedOperationException())
 
     suspend fun updateLimits(
         userId: Long,

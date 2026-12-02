@@ -68,6 +68,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -124,11 +125,19 @@ fun TransactionHistoryScreen(
     onBack: () -> Unit,
     onRetransfer: (targetAccount: String, amount: Long, note: String) -> Unit = { _, _, _ -> },
     modifier: Modifier = Modifier,
+    initialAccountId: Long? = null,
     viewModel: TransactionHistoryViewModel = viewModel(
         factory = (LocalContext.current.applicationContext as MEbankingApplication).container.viewModelFactory,
     ),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(initialAccountId, uiState.accounts) {
+        val accountId = initialAccountId ?: return@LaunchedEffect
+        if (uiState.accounts.any { it.id == accountId }) {
+            viewModel.onAccountFilterSelected(accountId)
+        }
+    }
 
     TransactionHistoryContent(
         uiState = uiState,

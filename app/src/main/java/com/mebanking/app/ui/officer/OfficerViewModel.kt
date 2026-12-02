@@ -6,18 +6,28 @@ import com.mebanking.app.data.local.dao.UserDao
 import com.mebanking.app.data.local.entity.UserEntity
 import com.mebanking.app.data.remote.FirebaseCloudSyncService
 import com.mebanking.app.data.repository.AccountRepository
+import com.mebanking.app.data.repository.NotificationRepository
+import com.mebanking.app.data.repository.SecurityRepository
+import com.mebanking.app.data.repository.TransactionRepository
 import com.mebanking.app.domain.model.Account
 import com.mebanking.app.domain.model.AccountType
+import com.mebanking.app.domain.model.BankNotification
+import com.mebanking.app.domain.model.CounterWithdrawalTicket
+import com.mebanking.app.domain.model.LimitChangeRequest
+import com.mebanking.app.domain.model.LimitRequestStatus
+import com.mebanking.app.domain.model.NotificationType
 import com.mebanking.app.domain.model.Role
 import com.mebanking.app.domain.model.toDomainError
 import com.mebanking.app.domain.service.AccountService
 import com.mebanking.app.domain.service.FaceRecognitionService
 import com.mebanking.app.domain.service.OfficerCustomerService
 import com.mebanking.app.domain.service.SessionManager
+import com.mebanking.app.domain.util.CurrencyFormatter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -25,6 +35,8 @@ data class OfficerUiState(
     val isLoading: Boolean = true,
     val customers: List<UserEntity> = emptyList(),
     val pendingAccounts: List<Account> = emptyList(),
+    val pendingLimitRequests: List<LimitChangeRequest> = emptyList(),
+    val pendingCounterWithdrawals: List<CounterWithdrawalTicket> = emptyList(),
     val searchQuery: String = "",
     val selectedCustomer: UserEntity? = null,
     val customerAccounts: List<Account> = emptyList(),
@@ -73,6 +85,9 @@ class OfficerViewModel(
     private val userDao: UserDao,
     private val sessionManager: SessionManager,
     private val faceRecognitionService: FaceRecognitionService? = null,
+    private val securityRepository: SecurityRepository? = null,
+    private val transactionRepository: TransactionRepository? = null,
+    private val notificationRepository: NotificationRepository? = null,
     private val cloudSyncService: FirebaseCloudSyncService? = null,
 ) : ViewModel() {
 
@@ -82,6 +97,118 @@ class OfficerViewModel(
     init {
         loadCustomers()
         observePendingApprovals()
+        observeLimitRequestsAndCounterWithdrawals()
+    }
+
+    private fun observeLimitRequestsAndCounterWithdrawals() {
+        val secRepo = securityRepository ?: return
+        viewModelScope.launch {
+            try {
+                secRepo.observeAllLimitRequests().collect { list ->
+                    _uiState.update {
+                        it.copy(pendingLimitRequests = list.filter { req -> req.status == LimitRequestStatus.PENDING })
+                    }
+                }
+            } catch (_: Exception) {
+            }
+        }
+        viewModelScope.launch {
+            try {
+                secRepo.observeAllCounterWithdrawals().collect { tickets ->
+                    _uiState.update {
+                        it.copy(pendingCounterWithdrawals = tickets.filter { t -> t.status == "PENDING" })
+                    }
+                }
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    fun reviewLimitRequest(request: LimitChangeRequest, approve: Boolean) {
+        val secRepo = securityRepository ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSubmitting = true, errorMessage = null, successMessage = null) }
+            val result = secRepo.reviewLimitChangeRequest(
+                requestId = request.id,
+                approve = approve,
+                reviewerNote = if (approve) "Đã duyệt bởi nhân viên ngân hàng" else "Chưa đáp ứng điều kiện nâng hạn mức",
+            )
+            result.onSuccess {
+                _uiState.update {
+                    it.copy(
+                        isSubmitting = false,
+                        successMessage = if (approve) {
+                            "Đã phê duyệt đổi hạn mức cho ${request.fullName} & gửi thông báo!"
+                        } else {
+                            "Đã từ chối yêu cầu đổi hạn mức của ${request.fullName} & gửi thông báo!"
+                        },
+                    )
+                }
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(isSubmitting = false, errorMessage = err.message ?: "Không thể xử lý yêu cầu hạn mức")
+                }
+            }
+        }
+    }
+
+    fun confirmCounterWithdrawal(ticket: CounterWithdrawalTicket) {
+        val secRepo = securityRepository ?: return
+        val txRepo = transactionRepository ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSubmitting = true, errorMessage = null, successMessage = null) }
+            try {
+                val acc = accountRepository.getAccountById(ticket.accountId)
+                if (acc == null || acc.balance < ticket.amount) {
+                    _uiState.update {
+                        it.copy(
+                            isSubmitting = false,
+                            errorMessage = "Số dư tài khoản ${ticket.accountNumber} không đủ để chi tiền tại quầy!",
+                        )
+                    }
+                    return@launch
+                }
+                val idemKey = "cw_dispense_${ticket.ticketCode}"
+                val txRes = txRepo.executeWithdrawal(
+                    accountId = ticket.accountId,
+                    amount = ticket.amount,
+                    note = "Rút tiền mặt tại quầy (${ticket.branchName}) • Mã ${ticket.ticketCode}",
+                    idempotencyKey = idemKey,
+                )
+                txRes.onSuccess { res ->
+                    secRepo.markCounterWithdrawalDispensed(ticket.ticketCode)
+                    secRepo.recordDailySpend(ticket.userId, ticket.amount)
+                    notificationRepository?.addNotification(
+                        BankNotification(
+                            userId = ticket.userId,
+                            title = "Quầy đã chi tiền thành công",
+                            message = "Giao dịch viên đã chi ${CurrencyFormatter.formatVnd(ticket.amount)} cho phiếu ${ticket.ticketCode} tại ${ticket.branchName}.",
+                            type = NotificationType.BALANCE_FLUCTUATION,
+                            amountChange = -ticket.amount,
+                        ),
+                    )
+                    accountRepository.getAccountById(ticket.accountId)?.let { updatedAcc ->
+                        cloudSyncService?.pushAccountAsync(updatedAcc)
+                    }
+                    _uiState.update {
+                        it.copy(
+                            isSubmitting = false,
+                            successMessage = "Đã chi ${CurrencyFormatter.formatVnd(ticket.amount)} cho phiếu ${ticket.ticketCode} (#${res.transactionId})",
+                        )
+                    }
+                }.onFailure { err ->
+                    _uiState.update {
+                        it.copy(isSubmitting = false, errorMessage = err.message ?: "Chi tiền tại quầy thất bại")
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(isSubmitting = false, errorMessage = e.toDomainError().message ?: "Chi tiền tại quầy thất bại")
+                }
+            }
+        }
     }
 
     private fun observePendingApprovals() {
@@ -102,9 +229,7 @@ class OfficerViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmitting = true, errorMessage = null, successMessage = null) }
             try {
-                val approvedAccount = account.copy(status = "ACTIVE")
-                accountRepository.updateAccount(approvedAccount)
-                cloudSyncService?.pushAccountAsync(approvedAccount)
+                accountRepository.updateAccount(account.copy(status = "ACTIVE"))
                 val owner = _uiState.value.customers.firstOrNull { it.id == account.userId }
                 if (owner != null && !owner.kycVerified) {
                     officerCustomerService.updateCustomerProfile(
@@ -114,7 +239,6 @@ class OfficerViewModel(
                         phone = owner.phone,
                         kycVerified = true,
                     )
-                    cloudSyncService?.pushUserEntityAsync(owner.copy(kycVerified = true))
                 }
                 _uiState.update {
                     it.copy(
@@ -136,9 +260,7 @@ class OfficerViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmitting = true, errorMessage = null, successMessage = null) }
             try {
-                val rejectedAccount = account.copy(status = "REJECTED")
-                accountRepository.updateAccount(rejectedAccount)
-                cloudSyncService?.pushAccountAsync(rejectedAccount)
+                accountRepository.updateAccount(account.copy(status = "REJECTED"))
                 _uiState.update {
                     it.copy(
                         isSubmitting = false,
@@ -205,7 +327,7 @@ class OfficerViewModel(
     fun onNewPasswordChanged(v: String) = _uiState.update { it.copy(newPassword = v) }
     fun onNewFullNameChanged(v: String) = _uiState.update { it.copy(newFullName = v) }
     fun onNewEmailChanged(v: String) = _uiState.update { it.copy(newEmail = v) }
-    fun onNewPhoneChanged(v: String) = _uiState.update { it.copy(newPhone = v) }
+    fun onNewPhoneChanged(v: String) = _uiState.update { it.copy(newPhone = v.filter(Char::isDigit).take(10)) }
     fun onNewKycChanged(v: Boolean) = _uiState.update { it.copy(isNewCustomerKycVerified = v) }
 
     fun createCustomer() {
@@ -224,10 +346,6 @@ class OfficerViewModel(
             )
             result
                 .onSuccess { newUserId ->
-                    userDao.getById(newUserId)?.let { cloudSyncService?.pushUserEntityAsync(it) }
-                    accountRepository.getAccountsByUserIdSync(newUserId).forEach {
-                        cloudSyncService?.pushAccountAsync(it)
-                    }
                     _uiState.update {
                         it.copy(
                             isSubmitting = false,
@@ -257,7 +375,7 @@ class OfficerViewModel(
     fun closeEditCustomerDialog() = _uiState.update { it.copy(showEditCustomerDialog = false) }
     fun onEditFullNameChanged(v: String) = _uiState.update { it.copy(editFullName = v) }
     fun onEditEmailChanged(v: String) = _uiState.update { it.copy(editEmail = v) }
-    fun onEditPhoneChanged(v: String) = _uiState.update { it.copy(editPhone = v) }
+    fun onEditPhoneChanged(v: String) = _uiState.update { it.copy(editPhone = v.filter(Char::isDigit).take(10)) }
     fun onEditKycChanged(v: Boolean) = _uiState.update { it.copy(editKycVerified = v) }
 
     fun saveCustomerProfile() {
@@ -280,7 +398,6 @@ class OfficerViewModel(
                         phone = s.editPhone,
                         kycVerified = s.editKycVerified,
                     )
-                    cloudSyncService?.pushUserEntityAsync(updated)
                     _uiState.update {
                         it.copy(
                             isSubmitting = false,
@@ -323,8 +440,8 @@ class OfficerViewModel(
     fun applyGlobalSavingRate() {
         val session = sessionManager.currentSession ?: return
         val rate = _uiState.value.globalSavingRateInput.toDoubleOrNull()
-        if (rate == null || rate < 0.0 || rate > 25.0) {
-            _uiState.update { it.copy(errorMessage = "Lãi suất chính sách không hợp lệ (0% - 25%/năm)") }
+        if (rate == null || !rate.isFinite() || rate < 0.0 || rate > 20.0) {
+            _uiState.update { it.copy(errorMessage = "Lãi suất chính sách không hợp lệ (0% - 20%/năm)") }
             return
         }
         viewModelScope.launch {
@@ -336,12 +453,27 @@ class OfficerViewModel(
                     for (acc in accs) {
                         if (acc.accountType == AccountType.SAVING) {
                             val res = accountService.modifySavingInterestRate(acc.id, rate, session)
-                            if (res.isSuccess) {
-                                updatedCount++
-                                res.getOrNull()?.let { cloudSyncService?.pushAccountAsync(it) }
-                            }
+                            if (res.isSuccess) updatedCount++
                         }
                     }
+                }
+                val notificationRepo = notificationRepository
+                if (notificationRepo != null) {
+                    val allUserIds = runCatching {
+                        userDao.getAll().firstOrNull().orEmpty().map { it.id }
+                    }.getOrDefault(emptyList())
+                    (allUserIds + _uiState.value.customers.map { it.id })
+                        .distinct()
+                        .forEach { customerId ->
+                            notificationRepo.addNotification(
+                                BankNotification(
+                                    userId = customerId,
+                                    title = "Lãi suất tiết kiệm đã được đồng bộ",
+                                    message = "YourBank đã cập nhật lãi suất tiết kiệm mới ${rate}%/năm cho các sổ tiết kiệm. Vui lòng kiểm tra chi tiết trong ứng dụng.",
+                                    type = NotificationType.SYSTEM,
+                                ),
+                            )
+                        }
                 }
                 val refreshed = _uiState.value.selectedCustomer?.let {
                     accountRepository.getAccountsByUserIdSync(it.id)
@@ -364,7 +496,6 @@ class OfficerViewModel(
     }
 
     fun markCustomerEkycVerified(customer: UserEntity) {
-        val session = sessionManager.currentSession ?: return
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
             val result = officerCustomerService.updateCustomerProfile(
@@ -376,7 +507,6 @@ class OfficerViewModel(
             )
             result.onSuccess {
                 val updated = customer.copy(kycVerified = true)
-                cloudSyncService?.pushUserEntityAsync(updated)
                 _uiState.update {
                     it.copy(
                         isSubmitting = false,
@@ -396,8 +526,8 @@ class OfficerViewModel(
         val account = _uiState.value.selectedSavingAccount ?: return
         val session = sessionManager.currentSession ?: return
         val rate = _uiState.value.interestRateInput.toDoubleOrNull()
-        if (rate == null || rate < 0.0 || rate > 25.0) {
-            _uiState.update { it.copy(errorMessage = "Lãi suất không hợp lệ (0% - 25%/năm)") }
+        if (rate == null || !rate.isFinite() || rate < 0.0 || rate > 20.0) {
+            _uiState.update { it.copy(errorMessage = "Lãi suất không hợp lệ (0% - 20%/năm)") }
             return
         }
 
@@ -410,7 +540,6 @@ class OfficerViewModel(
             )
             result
                 .onSuccess { updatedAccount ->
-                    cloudSyncService?.pushAccountAsync(updatedAccount)
                     val updatedAccounts = _uiState.value.customerAccounts.map {
                         if (it.id == updatedAccount.id) updatedAccount else it
                     }

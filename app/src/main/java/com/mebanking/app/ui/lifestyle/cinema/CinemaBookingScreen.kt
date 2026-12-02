@@ -582,6 +582,14 @@ private fun SeatSelectionDialog(
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
                 )
+                uiState.errorMessage?.let { seatErr ->
+                    Text(
+                        text = seatErr,
+                        color = Color(0xFFDC2626),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
             }
         },
         confirmButton = {

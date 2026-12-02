@@ -13,6 +13,8 @@ fun FaceVerificationDialog(
     isVerifying: Boolean,
     errorMessage: String? = null,
     reasonText: String? = null,
+    enrollMode: Boolean = false,
+    targetUserId: Long? = null,
     onConfirmScan: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -22,6 +24,8 @@ fun FaceVerificationDialog(
             ?: "Giao dịch giá trị cao ($amountText) vượt hạn mức 10.000.000 ₫ theo QĐ 2345/QĐ-NHNN. Đưa khuôn mặt vào khung hình bầu dục.",
         isVerifying = isVerifying,
         errorMessage = errorMessage,
+        enrollMode = enrollMode,
+        targetUserId = targetUserId,
         onAuthenticated = {
             SecurityGatekeeper.markEkycVerified()
             onConfirmScan()

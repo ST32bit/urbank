@@ -120,6 +120,7 @@ fun SecurityCenterScreen(
     ),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     var showFaceEkycDialog by remember { mutableStateOf(false) }
@@ -145,7 +146,7 @@ fun SecurityCenterScreen(
         if (isDark) {
             CosmicTopBar(
                 title = "Trung tâm Bảo mật VIP",
-                subtitle = "Zero-Trust · AES-256 · FIDO2",
+                subtitle = "Bảo mật đa lớp YourBank",
                 onBack = onBack,
             )
         } else {
@@ -195,7 +196,7 @@ fun SecurityCenterScreen(
                                 modifier = Modifier.size(13.dp),
                             )
                             Text(
-                                text = "Zero-Trust · AES-256 · FIDO2",
+                                text = "Bảo mật đa lớp YourBank",
                                 fontSize = 12.sp,
                                 color = LightRoyal,
                                 fontWeight = FontWeight.Medium,
@@ -249,7 +250,6 @@ fun SecurityCenterScreen(
                         isDark = isDark,
                         uiState = uiState,
                         onToggleBiometricLogin = viewModel::toggleBiometricLogin,
-                        onToggleBiometricTx = viewModel::toggleBiometricTransaction,
                         onOpenAliasDialog = viewModel::openAliasDialog,
                         onOpenFaceScan = { showFaceEkycDialog = true },
                     )
@@ -312,16 +312,51 @@ fun SecurityCenterScreen(
 
     if (showFaceEkycDialog) {
         com.mebanking.app.ui.common.FaceLivenessScannerSheet(
-            title = "Cập nhật sinh trắc học eKYC",
-            subtitle = "Kiểm tra và cập nhật dữ liệu khuôn mặt eKYC Cấp độ 2 theo chuẩn QĐ 2345/QĐ-NHNN.",
+            title = "Quét gương mặt bảo mật",
+            subtitle = "Mở camera để cập nhật thông tin gương mặt theo quy định của nhà nước.",
+            enrollMode = true,
             onAuthenticated = {
                 val stamp = SecurityGatekeeper.markEkycVerified()
                 showFaceEkycDialog = false
                 coroutineScope.launch {
-                    snackbarHostState.showSnackbar("Đã xác thực khuôn mặt eKYC Cấp độ 2 ($stamp)")
+                    snackbarHostState.showSnackbar("Đã xác thực gương mặt thành công ($stamp)")
                 }
             },
             onDismiss = { showFaceEkycDialog = false },
+        )
+    }
+
+    if (uiState.showDisableBiometricConfirmDialog) {
+        AlertDialog(
+            onDismissRequest = viewModel::dismissDisableBiometricDialog,
+            containerColor = if (isDark) CosmicCardSolid else LightCardBg,
+            title = {
+                Text(
+                    text = "Xác nhận tắt Vân tay / Gương mặt?",
+                    fontWeight = FontWeight.Bold,
+                    color = if (isDark) TextPrimaryDark else LightMidnight,
+                )
+            },
+            text = {
+                Text(
+                    text = "Nếu tắt, dữ liệu vân tay/gương mặt dùng để đăng nhập sẽ bị xóa. Giao dịch trên 10.000.000 đ vẫn bắt buộc xác thực khuôn mặt theo quy định của nhà nước.",
+                    fontSize = 13.sp,
+                    color = if (isDark) TextSecondaryDark else LightCoolGray,
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = { viewModel.confirmDisableBiometrics(context) },
+                    colors = ButtonDefaults.buttonColors(containerColor = CosmicCrimsonAlert),
+                ) {
+                    Text("Tắt & Xóa dữ liệu", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = viewModel::dismissDisableBiometricDialog) {
+                    Text("Hủy")
+                }
+            },
         )
     }
 }
@@ -402,9 +437,9 @@ private fun PanicFreezeBanner(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = if (isActive) {
-                            "Tài khoản đang bị khóa khẩn cấp"
+                            "Tài khoản đang bị khóa (tạm ngừng giao dịch)"
                         } else {
-                            "Khóa khẩn cấp 1-chạm (Panic Freeze)"
+                            "Khóa tài khoản ngân hàng"
                         },
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
@@ -412,9 +447,9 @@ private fun PanicFreezeBanner(
                     )
                     Text(
                         text = if (isActive) {
-                            "Đã đóng băng $lockedCards/$totalCards thẻ & hạ hạn mức về 0đ"
+                            "Đã đóng băng $lockedCards/$totalCards thẻ & tạm ngưng quyền giao dịch. Số dư và hạn mức được giữ nguyên. Chờ 48h để request lại hoặc gọi 1900 8888 (miễn phí)."
                         } else {
-                            "Đóng băng ngay toàn bộ thẻ ATM/Visa & hạ hạn mức về 0đ khi nghi ngờ lộ lọt"
+                            "Tạm ngưng quyền giao dịch (nạp tiền, chuyển tiền, rút tiền, thanh toán, giải ngân) và đóng băng thẻ liên kết; số dư và hạn mức được giữ nguyên. Có thể do bạn chủ động hoặc ngân hàng khóa theo quy định pháp luật."
                         },
                         fontSize = 12.sp,
                         color = subColor,
@@ -472,7 +507,7 @@ private fun PanicFreezeBanner(
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = "Khóa khẩn cấp (Panic Freeze)",
+                            text = "Khóa tài khoản ngay",
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 13.sp,
                             color = if (isDark) Color(0xFFFCA5A5) else Color(0xFFDC2626),
@@ -644,7 +679,6 @@ private fun MultiLayerProtectionCard(
     isDark: Boolean,
     uiState: SecurityCenterUiState,
     onToggleBiometricLogin: (Boolean) -> Unit,
-    onToggleBiometricTx: (Boolean) -> Unit,
     onOpenAliasDialog: () -> Unit = {},
     onOpenFaceScan: () -> Unit = {},
 ) {
@@ -677,7 +711,7 @@ private fun MultiLayerProtectionCard(
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 13.sp,
                     )
-                    Text("Face ID / Vân tay FIDO2", color = secondaryText, fontSize = 11.sp)
+                    Text("Vân tay / Khuôn mặt thiết bị", color = secondaryText, fontSize = 11.sp)
                 }
                 Switch(
                     checked = uiState.settings.biometricLoginEnabled,
@@ -702,25 +736,34 @@ private fun MultiLayerProtectionCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Bảo vệ QĐ 2345 (>10 triệu)",
+                        text = "Xác thực khuôn mặt (> 10 triệu đ)",
                         color = primaryText,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 13.sp,
                     )
-                    Text("Xác thực khuôn mặt giao dịch lớn", color = secondaryText, fontSize = 11.sp)
+                    Text(
+                        "Bắt buộc theo quy định • Không thể tắt",
+                        color = if (isDark) CosmicEmeraldText else Color(0xFF059669),
+                        fontSize = 11.sp,
+                    )
                 }
-                Switch(
-                    checked = uiState.settings.biometricTransactionEnabled,
-                    onCheckedChange = onToggleBiometricTx,
-                    colors = if (isDark) {
-                        cosmicSwitchColors()
-                    } else {
-                        SwitchDefaults.colors(
-                            checkedThumbColor = Color.White,
-                            checkedTrackColor = LightRoyal,
-                        )
-                    },
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.CheckCircle,
+                        contentDescription = null,
+                        tint = if (isDark) CosmicEmeraldText else Color(0xFF059669),
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = "Bắt buộc",
+                        color = if (isDark) CosmicEmeraldText else Color(0xFF059669),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
             }
 
             HorizontalDivider(color = dividerColor)
@@ -946,7 +989,7 @@ private fun PanicFreezeConfirmDialog(
         containerColor = if (isDark) CosmicCardSolid else LightCardBg,
         title = {
             Text(
-                text = "Xác nhận Khóa Khẩn Cấp?",
+                text = "Xác nhận Khóa tài khoản?",
                 fontWeight = FontWeight.ExtraBold,
                 color = if (isDark) Color(0xFFFEE2E2) else Color(0xFF991B1B),
             )
@@ -955,13 +998,13 @@ private fun PanicFreezeConfirmDialog(
             val detailColor = if (isDark) Color(0xFFFCA5A5) else Color(0xFFDC2626)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Hành động này sẽ kích hoạt chế độ phong tỏa khẩn cấp tức thì:",
+                    text = "Khóa tài khoản sẽ tạm ngừng toàn bộ giao dịch (chuyển tiền, rút tiền, thanh toán trực tuyến, nhận tiền):",
                     color = if (isDark) TextPrimaryDark else LightMidnight,
                     fontSize = 13.sp,
                 )
-                Text("• Đóng băng toàn bộ $totalCards thẻ ATM & Visa", color = detailColor, fontSize = 12.sp)
-                Text("• Hạ hạn mức chuyển khoản & thanh toán về 0 đ", color = detailColor, fontSize = 12.sp)
-                Text("• Ghi nhận nhật ký bảo mật Zero-Trust", color = detailColor, fontSize = 12.sp)
+                Text("• Đóng băng toàn bộ $totalCards thẻ & tạm ngưng quyền giao dịch (giữ nguyên số dư, hạn mức)", color = detailColor, fontSize = 12.sp)
+                Text("• Tránh request liên tục: Vui lòng chờ 48 giờ để gửi yêu cầu lại", color = detailColor, fontSize = 12.sp)
+                Text("• Liên hệ hotline 1900 8888 (miễn phí) để khóa tài khoản gấp nếu bạn đổi ý", color = detailColor, fontSize = 12.sp)
             }
         },
         confirmButton = {
@@ -1007,7 +1050,7 @@ private fun UnfreezeAccountDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Nhập mã PIN Smart OTP 6 chữ số để xác thực mở khóa khẩn cấp (Demo PIN: 123456).",
+                    text = "Nhập mã PIN Smart OTP 6 chữ số để xác thực mở khóa tài khoản (lưu ý chờ 48h cho yêu cầu khóa tiếp theo; gọi hotline 1900 8888 miễn phí nếu cần khóa gấp).",
                     fontSize = 12.sp,
                     color = if (isDark) TextSecondaryDark else LightCoolGray,
                 )

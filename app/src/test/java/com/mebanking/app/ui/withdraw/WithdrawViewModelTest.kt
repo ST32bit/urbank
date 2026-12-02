@@ -257,4 +257,35 @@ class WithdrawViewModelTest {
         assertNull(state.atmCode)
         assertNull(state.atmExpiresAt)
     }
+
+    @Test
+    fun generateCounterTicket_reservesWithoutDebitingUntilConfirmed() = runTest {
+        val fakeService = FakeTransactionService()
+        val viewModel = WithdrawViewModel(
+            transactionService = fakeService,
+            accountRepository = FakeAccountRepository(accounts),
+            sessionManager = FakeSessionManager(session),
+        )
+        advanceUntilIdle()
+
+        viewModel.setAtmMode(false)
+        viewModel.onAmountChanged("600000")
+        viewModel.generateCounterTicket()
+        advanceUntilIdle()
+
+        val ticketState = viewModel.uiState.value
+        assertTrue(ticketState.isCounterTicketActive)
+        assertNotNull(ticketState.counterCode)
+        assertTrue(ticketState.counterCode!!.startsWith("YB-CNT-"))
+        assertTrue(ticketState.counterExpiresAt!! > System.currentTimeMillis())
+        // Must NOT call executeWithdrawal just by creating a counter reservation ticket
+        assertNull(fakeService.lastWithdrawAccountId)
+
+        // Cancel leaves balance untouched
+        viewModel.cancelCounterTicket()
+        val canceled = viewModel.uiState.value
+        assertFalse(canceled.isCounterTicketActive)
+        assertNull(canceled.counterCode)
+        assertNull(fakeService.lastWithdrawAccountId)
+    }
 }

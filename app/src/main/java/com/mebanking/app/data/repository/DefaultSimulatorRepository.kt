@@ -37,6 +37,7 @@ class DefaultSimulatorRepository(
     private val transactionDao: TransactionDao,
     private val database: AppDatabase,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val cloudSyncService: com.mebanking.app.data.remote.FirebaseCloudSyncService? = null,
 ) : SimulatorRepository {
 
     override fun getSupportedBanks(): Flow<List<ExternalBank>> {
@@ -137,6 +138,22 @@ class DefaultSimulatorRepository(
                     note = txEntity.note,
                 )
             }
+            val updatedSource = accountDao.getById(fromAccountId)?.toDomainModel()
+            cloudSyncService?.pushTransactionAsync(
+                com.mebanking.app.domain.model.Transaction(
+                    id = result.transactionId,
+                    fromAccountId = fromAccountId,
+                    toAccountId = null,
+                    externalBankId = bank.id,
+                    toAccountNo = toAccountNo,
+                    amount = amount,
+                    type = TransactionType.INTERBANK_TRANSFER,
+                    status = TransactionStatus.SUCCESS,
+                    note = result.note,
+                    timestamp = result.timestamp,
+                ),
+                listOfNotNull(updatedSource),
+            )
             Result.success(result)
         } catch (e: CancellationException) {
             throw e
@@ -200,7 +217,7 @@ class DefaultSimulatorRepository(
                 )
                 val txId = transactionDao.insert(txEntity)
 
-                BillPaymentResult(
+                val billPaymentResult = BillPaymentResult(
                     billId = billId,
                     transactionId = txId,
                     amount = amount,
@@ -213,8 +230,23 @@ class DefaultSimulatorRepository(
                         SimulatorState.Completed,
                     ),
                 )
+                txEntity.copy(id = txId) to billPaymentResult
             }
-            Result.success(result)
+            val updatedSource = accountDao.getById(fromAccountId)?.toDomainModel()
+            cloudSyncService?.pushTransactionAsync(
+                com.mebanking.app.domain.model.Transaction(
+                    id = result.first.id,
+                    fromAccountId = fromAccountId,
+                    toAccountId = null,
+                    amount = amount,
+                    type = TransactionType.BILL_PAYMENT,
+                    status = TransactionStatus.SUCCESS,
+                    note = result.first.note,
+                    timestamp = result.first.timestamp,
+                ),
+                listOfNotNull(updatedSource),
+            )
+            Result.success(result.second)
         } catch (e: CancellationException) {
             throw e
         } catch (e: DomainError) {

@@ -67,6 +67,15 @@ object AvatarManager {
         }
     }
 
+    fun saveEkycPhotoBytes(context: Context, userId: Long, jpegBytes: ByteArray): Boolean {
+        return try {
+            val decoded = BitmapFactory.decodeByteArray(jpegBytes, 0, jpegBytes.size) ?: return false
+            saveEkycPhotoBitmap(context, userId, decoded)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     fun saveEkycPhotoUri(context: Context, userId: Long, uri: Uri): Boolean {
         return try {
             val decoded = context.contentResolver.openInputStream(uri)?.use { stream ->

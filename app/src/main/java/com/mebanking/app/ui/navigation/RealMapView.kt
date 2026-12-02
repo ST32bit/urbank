@@ -234,6 +234,26 @@ fun RealMapView(
                 }
                 else -> emptyList()
             }
+            // Long-press anywhere on OSM map to set custom start origin
+            view.overlays.add(
+                org.osmdroid.views.overlay.MapEventsOverlay(
+                    object : org.osmdroid.events.MapEventsReceiver {
+                        override fun singleTapConfirmedHelper(p: OsmGeoPoint?): Boolean = false
+                        override fun longPressHelper(p: OsmGeoPoint?): Boolean {
+                            if (p != null) {
+                                RealMapBridge.onMapLongPress?.invoke(GeoPoint(p.latitude, p.longitude))
+                                android.widget.Toast.makeText(
+                                    context,
+                                    "Đã đặt điểm xuất phát (${String.format(java.util.Locale.US, "%.4f, %.4f", p.latitude, p.longitude)})",
+                                    android.widget.Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+                            return p != null
+                        }
+                    },
+                ),
+            )
+
             if (routeGeoPoints.size >= 2) {
                 val outerLine = Polyline(view).apply {
                     setPoints(routeGeoPoints)
@@ -256,7 +276,7 @@ fun RealMapView(
                     val stepMarker = Marker(view).apply {
                         position = OsmGeoPoint(routeNodes[i].latitude, routeNodes[i].longitude)
                         setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
-                        icon = createWaypointDrawable(context)
+                        icon = RealMapBridge.drawableCache.getOrPut("waypoint") { createWaypointDrawable(context) }
                         setInfoWindow(null)
                     }
                     view.overlays.add(stepMarker)
@@ -267,7 +287,7 @@ fun RealMapView(
             val gpsMarker = Marker(view).apply {
                 position = OsmGeoPoint(userLocation.latitude, userLocation.longitude)
                 setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
-                icon = createUserGpsDrawable(context)
+                icon = RealMapBridge.drawableCache.getOrPut("gps") { createUserGpsDrawable(context) }
                 title = "Vị trí của bạn"
             }
             view.overlays.add(gpsMarker)
@@ -290,11 +310,13 @@ fun RealMapView(
                 val marker = Marker(view).apply {
                     position = OsmGeoPoint(b.latitude, b.longitude)
                     setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-                    icon = createPinDrawable(
-                        context = context,
-                        isSelected = isSelected,
-                        pinCategory = pinCategory,
-                    )
+                    icon = RealMapBridge.drawableCache.getOrPut("pin_${pinCategory}_$isSelected") {
+                        createPinDrawable(
+                            context = context,
+                            isSelected = isSelected,
+                            pinCategory = pinCategory,
+                        )
+                    }
                     title = b.name
                     snippet = "$distMeters m • $etaMins phút đi bộ"
                     setOnMarkerClickListener { _, _ ->
@@ -308,6 +330,12 @@ fun RealMapView(
             view.invalidate()
         },
     )
+}
+
+internal object RealMapBridge {
+    @Volatile
+    var onMapLongPress: ((GeoPoint) -> Unit)? = null
+    val drawableCache = java.util.concurrent.ConcurrentHashMap<String, Drawable>()
 }
 
 private fun createWaypointDrawable(context: Context): Drawable {

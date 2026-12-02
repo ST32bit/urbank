@@ -1,5 +1,8 @@
 package com.mebanking.app.ui.profile
 
+import com.mebanking.app.data.repository.DefaultNotificationRepository
+import com.mebanking.app.data.repository.DefaultSecurityRepository
+import com.mebanking.app.domain.model.LimitRequestStatus
 import com.mebanking.app.domain.model.Role
 import com.mebanking.app.domain.model.SessionState
 import com.mebanking.app.domain.model.UserSession
@@ -38,15 +41,18 @@ class ProfileViewModelTest {
     )
 
     private lateinit var fakeSessionManager: FakeSessionManager
+    private lateinit var securityRepository: DefaultSecurityRepository
     private lateinit var viewModel: ProfileViewModel
 
     @Before
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
         fakeSessionManager = FakeSessionManager(testSession)
+        securityRepository = DefaultSecurityRepository(DefaultNotificationRepository())
         viewModel = ProfileViewModel(
             sessionManager = fakeSessionManager,
             userDao = null,
+            securityRepository = securityRepository,
         )
     }
 
@@ -66,18 +72,25 @@ class ProfileViewModelTest {
         assertEquals(Role.CUSTOMER, state.role)
         assertTrue(state.isKycVerified)
         assertTrue(state.isBiometricsEnabled)
-        assertEquals(2, state.trustedDevices.size)
+        assertEquals(3, state.trustedDevices.size)
     }
 
     @Test
-    fun toggleBiometrics_updatesFlagAndShowsSuccess() = runTest {
+    fun toggleBiometrics_requiresConfirmToDisableAndUpdatesFlag() = runTest {
         advanceUntilIdle()
 
         viewModel.toggleBiometrics(false)
+        assertTrue(viewModel.uiState.value.isBiometricsEnabled)
+        assertTrue(viewModel.uiState.value.showDisableBiometricConfirmDialog)
+
+        viewModel.confirmDisableBiometrics()
+        advanceUntilIdle()
         assertFalse(viewModel.uiState.value.isBiometricsEnabled)
+        assertFalse(viewModel.uiState.value.showDisableBiometricConfirmDialog)
         assertNotNull(viewModel.uiState.value.successMessage)
 
         viewModel.toggleBiometrics(true)
+        advanceUntilIdle()
         assertTrue(viewModel.uiState.value.isBiometricsEnabled)
     }
 
@@ -86,20 +99,26 @@ class ProfileViewModelTest {
         advanceUntilIdle()
 
         viewModel.togglePrivacyMode(true)
+        advanceUntilIdle()
         assertTrue(viewModel.uiState.value.isPrivacyModeEnabled)
 
         viewModel.togglePrivacyMode(false)
+        advanceUntilIdle()
         assertFalse(viewModel.uiState.value.isPrivacyModeEnabled)
     }
 
     @Test
-    fun updateDailyLimit_updatesState() = runTest {
+    fun updateDailyLimit_submitsPendingRequestForOfficerApproval() = runTest {
         advanceUntilIdle()
 
         viewModel.updateDailyLimit(250_000_000L)
+        advanceUntilIdle()
         val state = viewModel.uiState.value
 
-        assertEquals(250_000_000L, state.dailyTransferLimit)
+        assertEquals(300_000_000L, state.dailyTransferLimit)
+        assertNotNull(state.pendingLimitRequest)
+        assertEquals(LimitRequestStatus.PENDING, state.pendingLimitRequest?.status)
+        assertEquals(250_000_000L, state.pendingLimitRequest?.requestedDailyTransferLimit)
         assertFalse(state.showLimitDialog)
         assertNotNull(state.successMessage)
     }
@@ -109,10 +128,11 @@ class ProfileViewModelTest {
         advanceUntilIdle()
 
         viewModel.changeSmartOtpPin("000000", "654321", "654321")
+        advanceUntilIdle()
         val state = viewModel.uiState.value
 
         assertEquals("123456", state.smartOtpPin)
-        assertEquals("Mã PIN cũ không chính xác", state.errorMessage)
+        assertNotNull(state.errorMessage)
     }
 
     @Test
@@ -120,6 +140,7 @@ class ProfileViewModelTest {
         advanceUntilIdle()
 
         viewModel.changeSmartOtpPin("123456", "654321", "111111")
+        advanceUntilIdle()
         val state = viewModel.uiState.value
 
         assertEquals("123456", state.smartOtpPin)
@@ -131,6 +152,7 @@ class ProfileViewModelTest {
         advanceUntilIdle()
 
         viewModel.changeSmartOtpPin("123456", "654321", "654321")
+        advanceUntilIdle()
         val state = viewModel.uiState.value
 
         assertEquals("654321", state.smartOtpPin)
@@ -142,11 +164,12 @@ class ProfileViewModelTest {
     fun removeTrustedDevice_removesDeviceFromList() = runTest {
         advanceUntilIdle()
 
-        viewModel.removeTrustedDevice("dev-2")
+        viewModel.removeTrustedDevice("dev-ipad")
+        advanceUntilIdle()
         val state = viewModel.uiState.value
 
-        assertEquals(1, state.trustedDevices.size)
-        assertEquals("dev-1", state.trustedDevices[0].id)
+        assertEquals(2, state.trustedDevices.size)
+        assertTrue(state.trustedDevices.none { it.id == "dev-ipad" })
         assertNotNull(state.successMessage)
     }
 

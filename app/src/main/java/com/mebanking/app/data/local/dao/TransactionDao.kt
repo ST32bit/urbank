@@ -14,6 +14,9 @@ interface TransactionDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(transaction: TransactionEntity): Long
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(transaction: TransactionEntity)
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertAll(transactions: List<TransactionEntity>): List<Long>
 
@@ -33,6 +36,14 @@ interface TransactionDao {
         ORDER BY timestamp DESC
     """)
     fun getTransactionsForUser(userId: Long): Flow<List<TransactionEntity>>
+
+    @Query("""
+        SELECT * FROM transactions 
+        WHERE from_account_id IN (SELECT id FROM accounts WHERE user_id = :userId) 
+           OR to_account_id IN (SELECT id FROM accounts WHERE user_id = :userId) 
+        ORDER BY timestamp DESC LIMIT :limit
+    """)
+    suspend fun getTransactionsForUserSync(userId: Long, limit: Int = 100): List<TransactionEntity>
 
     @Query("SELECT * FROM transactions ORDER BY timestamp DESC")
     fun getAll(): Flow<List<TransactionEntity>>

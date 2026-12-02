@@ -77,6 +77,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -562,7 +563,7 @@ private fun QuietCashFlowTile(
                     )
                 }
             }
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = label,
                     fontSize = 11.sp,
@@ -571,10 +572,12 @@ private fun QuietCashFlowTile(
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = amount,
-                    fontSize = 15.sp,
+                    fontSize = if (amount.length > 13) 12.5.sp else 14.sp,
+                    lineHeight = 17.sp,
                     fontWeight = FontWeight.Bold,
                     color = amountColor,
-                    maxLines = 1,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                     style = TextStyle(fontFeatureSettings = "tnum"),
                 )
             }
@@ -1113,6 +1116,29 @@ private fun MonthlyBudgetCard(
                     color = badgeText,
                     style = TextStyle(fontFeatureSettings = "tnum"),
                 )
+            }
+
+            if (uiState.budgetStatus == BudgetStatus.DANGER || uiState.budgetStatus == BudgetStatus.WARNING) {
+                Spacer(Modifier.height(10.dp))
+                val overAmount = (uiState.totalExpense - uiState.monthlyBudget).coerceAtLeast(0L)
+                val alertMsg = if (uiState.budgetStatus == BudgetStatus.DANGER) {
+                    "⚠️ Cảnh báo: Bạn đã chi vượt ngân sách tháng ${CurrencyFormatter.formatVnd(overAmount)}!"
+                } else {
+                    "⚠️ Lưu ý: Chi tiêu đã đạt $usedPercent% hạn mức ngân sách tháng."
+                }
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = badgeBg,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = alertMsg,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = badgeText,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    )
+                }
             }
         }
     }

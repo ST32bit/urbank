@@ -62,6 +62,9 @@ data class SecurityProfileEntity(
 
     @ColumnInfo(name = "monthly_budget_vnd")
     val monthlyBudgetVnd: Long,
+
+    @ColumnInfo(name = "last_lock_action_at_millis")
+    val lastLockActionAtMillis: Long = 0L,
 ) {
     fun toTransactionLimits(): TransactionLimits = TransactionLimits(
         userId = userId,
@@ -79,6 +82,7 @@ data class SecurityProfileEntity(
         smartOtpPinLength = smartOtpPinLength,
         accountAlias = accountAlias,
         isEmergencyLocked = isEmergencyLocked,
+        lastLockActionAtMillis = lastLockActionAtMillis,
     )
 }
 
@@ -188,4 +192,110 @@ data class LoginAuditLogEntity(
             failureReason = item.failureReason,
         )
     }
+}
+
+@Entity(
+    tableName = "limit_change_requests",
+    indices = [Index(value = ["user_id"])],
+)
+data class LimitChangeRequestEntity(
+    @PrimaryKey
+    @ColumnInfo(name = "id")
+    val id: String,
+
+    @ColumnInfo(name = "user_id")
+    val userId: Long,
+
+    @ColumnInfo(name = "username")
+    val username: String,
+
+    @ColumnInfo(name = "full_name")
+    val fullName: String,
+
+    @ColumnInfo(name = "requested_per_tx_limit")
+    val requestedPerTxLimit: Long,
+
+    @ColumnInfo(name = "requested_daily_transfer_limit")
+    val requestedDailyTransferLimit: Long,
+
+    @ColumnInfo(name = "requested_daily_bill_limit")
+    val requestedDailyBillLimit: Long,
+
+    @ColumnInfo(name = "status")
+    val status: String, // PENDING, APPROVED, REJECTED
+
+    @ColumnInfo(name = "reviewer_note")
+    val reviewerNote: String? = null,
+
+    @ColumnInfo(name = "created_at")
+    val createdAt: Long,
+
+    @ColumnInfo(name = "reviewed_at")
+    val reviewedAt: Long? = null,
+) {
+    fun toDomainModel(): com.mebanking.app.domain.model.LimitChangeRequest =
+        com.mebanking.app.domain.model.LimitChangeRequest(
+            id = id,
+            userId = userId,
+            username = username,
+            fullName = fullName,
+            requestedPerTxLimit = requestedPerTxLimit,
+            requestedDailyTransferLimit = requestedDailyTransferLimit,
+            requestedDailyBillLimit = requestedDailyBillLimit,
+            status = com.mebanking.app.domain.model.LimitRequestStatus.fromString(status),
+            reviewerNote = reviewerNote,
+            createdAt = createdAt,
+            reviewedAt = reviewedAt,
+        )
+}
+
+@Entity(
+    tableName = "counter_withdrawals",
+    indices = [Index(value = ["user_id"])],
+)
+data class CounterWithdrawalEntity(
+    @PrimaryKey
+    @ColumnInfo(name = "ticket_code")
+    val ticketCode: String,
+
+    @ColumnInfo(name = "user_id")
+    val userId: Long,
+
+    @ColumnInfo(name = "account_id")
+    val accountId: Long,
+
+    @ColumnInfo(name = "account_number")
+    val accountNumber: String,
+
+    @ColumnInfo(name = "customer_name")
+    val customerName: String,
+
+    @ColumnInfo(name = "branch_name")
+    val branchName: String,
+
+    @ColumnInfo(name = "amount")
+    val amount: Long,
+
+    @ColumnInfo(name = "status")
+    val status: String, // PENDING, DISPENSED, REJECTED
+
+    @ColumnInfo(name = "created_at")
+    val createdAt: Long,
+
+    @ColumnInfo(name = "dispensed_at")
+    val dispensedAt: Long? = null,
+) {
+    fun toDomainModel(): com.mebanking.app.domain.model.CounterWithdrawalTicket =
+        com.mebanking.app.domain.model.CounterWithdrawalTicket(
+            ticketCode = ticketCode,
+            userId = userId,
+            accountId = accountId,
+            accountNumber = accountNumber,
+            customerName = customerName,
+            branchName = branchName,
+            amount = amount,
+            status = status,
+            createdAt = createdAt,
+            dispensedAt = dispensedAt,
+        )
 }

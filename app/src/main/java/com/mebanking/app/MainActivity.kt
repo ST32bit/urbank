@@ -12,6 +12,9 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            window.setHideOverlayWindows(true)
+        }
         if (!BuildConfig.DEBUG) {
             // Block screenshots and screen recording of real financial data in
             // release builds. Debug builds stay recordable for the course demo.

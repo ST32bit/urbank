@@ -4,6 +4,8 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import com.mebanking.app.data.local.entity.CounterWithdrawalEntity
+import com.mebanking.app.data.local.entity.LimitChangeRequestEntity
 import com.mebanking.app.data.local.entity.LoginAuditLogEntity
 import com.mebanking.app.data.local.entity.SecurityProfileEntity
 import com.mebanking.app.data.local.entity.TrustedDeviceEntity
@@ -39,14 +41,26 @@ interface SecurityDao {
     @Query("SELECT COUNT(*) FROM trusted_devices WHERE user_id = :userId")
     suspend fun countTrustedDevices(userId: Long): Int
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertTrustedDevice(device: TrustedDeviceEntity)
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertTrustedDevicesIfAbsent(devices: List<TrustedDeviceEntity>)
+
+    @Query("UPDATE trusted_devices SET is_current_device = 0 WHERE user_id = :userId AND id != :activeDeviceId")
+    suspend fun markOtherDevicesInactive(userId: Long, activeDeviceId: String): Int
 
     @Query("DELETE FROM trusted_devices WHERE user_id = :userId AND id = :deviceId")
     suspend fun deleteTrustedDevice(userId: Long, deviceId: String): Int
 
+    @Query("DELETE FROM trusted_devices WHERE user_id = :userId")
+    suspend fun deleteAllTrustedDevicesForUser(userId: Long): Int
+
     @Query("SELECT * FROM login_audit_logs WHERE user_id = :userId ORDER BY timestamp DESC")
     fun observeLoginAuditLogs(userId: Long): Flow<List<LoginAuditLogEntity>>
+
+    @Query("SELECT * FROM login_audit_logs WHERE user_id = :userId ORDER BY timestamp DESC LIMIT :limit")
+    suspend fun getLoginAuditLogs(userId: Long, limit: Int = 50): List<LoginAuditLogEntity>
 
     @Query("SELECT COUNT(*) FROM login_audit_logs WHERE user_id = :userId")
     suspend fun countLoginAuditLogs(userId: Long): Int
@@ -56,4 +70,39 @@ interface SecurityDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertLoginAuditLogsIfAbsent(logs: List<LoginAuditLogEntity>)
+
+    @Query("DELETE FROM login_audit_logs WHERE user_id = :userId")
+    suspend fun deleteAllLoginAuditLogsForUser(userId: Long): Int
+
+    // Transfer Limit Change Requests (24h Cooldown + Officer Approval)
+    @Query("SELECT * FROM limit_change_requests WHERE user_id = :userId ORDER BY created_at DESC")
+    fun observeLimitRequestsByUser(userId: Long): Flow<List<LimitChangeRequestEntity>>
+
+    @Query("SELECT * FROM limit_change_requests ORDER BY created_at DESC")
+    fun observeAllLimitRequests(): Flow<List<LimitChangeRequestEntity>>
+
+    @Query("SELECT * FROM limit_change_requests WHERE user_id = :userId ORDER BY created_at DESC LIMIT 1")
+    suspend fun getLatestLimitRequest(userId: Long): LimitChangeRequestEntity?
+
+    @Query("SELECT * FROM limit_change_requests WHERE user_id = :userId AND status = 'PENDING' ORDER BY created_at DESC LIMIT 1")
+    suspend fun getPendingLimitRequest(userId: Long): LimitChangeRequestEntity?
+
+    @Query("SELECT * FROM limit_change_requests WHERE id = :requestId LIMIT 1")
+    suspend fun getLimitRequestById(requestId: String): LimitChangeRequestEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertLimitRequest(request: LimitChangeRequestEntity)
+
+    // Counter Withdrawals (Officer Confirmation Queue)
+    @Query("SELECT * FROM counter_withdrawals WHERE user_id = :userId ORDER BY created_at DESC")
+    fun observeCounterWithdrawalsByUser(userId: Long): Flow<List<CounterWithdrawalEntity>>
+
+    @Query("SELECT * FROM counter_withdrawals ORDER BY created_at DESC")
+    fun observeAllCounterWithdrawals(): Flow<List<CounterWithdrawalEntity>>
+
+    @Query("SELECT * FROM counter_withdrawals WHERE ticket_code = :ticketCode LIMIT 1")
+    suspend fun getCounterWithdrawalByCode(ticketCode: String): CounterWithdrawalEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertCounterWithdrawal(ticket: CounterWithdrawalEntity)
 }

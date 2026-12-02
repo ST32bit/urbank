@@ -64,10 +64,17 @@ class DefaultChatbotService(
         ),
         ExtendedIntent(
             intentCode = "cardless_atm_withdraw",
-            patterns = listOf("rút tiền không thẻ", "rut tien khong the", "mã rút tiền", "ma rut tien", "rút tiền atm", "rut tien atm"),
-            responseText = "MEbanking hỗ trợ rút tiền mặt tại mọi cây ATM không cần thẻ vật lý! Bạn chỉ cần tạo Mã số rút tiền 6 số hoặc quét mã QR trên ứng dụng.",
+            patterns = listOf("rút tiền không thẻ", "rut tien khong the", "mã rút tiền", "ma rut tien", "rút tiền atm", "rut tien atm", "rút tiền tại quầy"),
+            responseText = "Rút tiền ATM trên YourBank hỗ trợ tạo mã/QR nhanh, còn rút tiền tại Quầy sẽ lập phiếu chờ Giao dịch viên kiểm tra CCCD và xác nhận chi tiền trên hệ thống.",
             targetScreen = "withdraw",
-            chipLabel = "Rút tiền ATM",
+            chipLabel = "Rút tiền",
+        ),
+        ExtendedIntent(
+            intentCode = "transaction_history",
+            patterns = listOf("lịch sử", "lich su", "sao kê", "sao ke", "giao dịch gần đây", "giao dich gan day", "biến động số dư", "bien dong so du"),
+            responseText = "Bạn có thể tra cứu toàn bộ lịch sử giao dịch, xuất sao kê PDF/CSV có mộc điện tử YourBank Verified ngay tại mục Lịch sử giao dịch.",
+            targetScreen = "history",
+            chipLabel = "Lịch sử giao dịch",
         ),
     )
 

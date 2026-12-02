@@ -220,7 +220,11 @@ class Phase5BackendIntegrityTest {
         vm.setInterbankMode(true)
         vm.onFromAccountSelected(checking.id)
         vm.onBankSelected(bank.bankCode)
-        vm.onToAccountNumberChanged("9988776655")
+        val validTargetNo = "9988776655".padEnd(
+            com.mebanking.app.ui.transfer.TransferUiState.requiredDigitsForBank(bank.bankCode),
+            '4',
+        )
+        vm.onToAccountNumberChanged(validTargetNo)
         vm.onAmountChanged("1500000")
         vm.onNoteChanged("Chuyen lien ngan hang demo")
         vm.submit()

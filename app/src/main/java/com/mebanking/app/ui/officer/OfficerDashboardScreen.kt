@@ -24,14 +24,21 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Group
+import androidx.compose.material.icons.rounded.PersonAdd
+import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -42,16 +49,41 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.mebanking.app.MEbankingApplication
+import com.mebanking.app.data.local.entity.UserEntity
+import com.mebanking.app.data.remote.CloudSyncStatus
+import com.mebanking.app.domain.model.Account
+import com.mebanking.app.domain.model.AccountType
+import com.mebanking.app.domain.model.CounterWithdrawalTicket
+import com.mebanking.app.domain.model.LimitChangeRequest
+import com.mebanking.app.domain.service.SecurityGatekeeper
+import com.mebanking.app.domain.util.CurrencyFormatter
+import com.mebanking.app.ui.common.FaceLivenessScannerSheet
+import com.mebanking.app.ui.common.label
 import com.mebanking.app.ui.profile.AvatarManager
 import com.mebanking.app.ui.theme.CosmicActionBlue
 import com.mebanking.app.ui.theme.CosmicCardSolid
@@ -61,33 +93,8 @@ import com.mebanking.app.ui.theme.IceMist
 import com.mebanking.app.ui.theme.SpaceNavyTop
 import com.mebanking.app.ui.theme.TextPrimaryDark
 import com.mebanking.app.ui.theme.rememberIsDarkTheme
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Group
-import androidx.compose.material.icons.rounded.PersonAdd
-import androidx.compose.material.icons.rounded.VerifiedUser
-import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material3.Icon
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.mebanking.app.MEbankingApplication
-import com.mebanking.app.data.local.entity.UserEntity
-import com.mebanking.app.domain.model.Account
-import com.mebanking.app.domain.model.AccountType
-import com.mebanking.app.domain.util.CurrencyFormatter
-import com.mebanking.app.ui.common.label
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.launch
 
 @Composable
 fun OfficerDashboardScreen(
@@ -127,6 +134,9 @@ fun OfficerDashboardScreen(
         onEkycVerified = viewModel::markCustomerEkycVerified,
         onApprovePendingAccount = viewModel::approvePendingAccount,
         onRejectPendingAccount = viewModel::rejectPendingAccount,
+        onApproveLimitRequest = { req -> viewModel.reviewLimitRequest(req, true) },
+        onRejectLimitRequest = { req -> viewModel.reviewLimitRequest(req, false) },
+        onConfirmCounterWithdrawal = viewModel::confirmCounterWithdrawal,
         modifier = modifier,
     )
 }
@@ -162,6 +172,9 @@ fun OfficerDashboardContent(
     onEkycVerified: (UserEntity) -> Unit = {},
     onApprovePendingAccount: (Account) -> Unit = {},
     onRejectPendingAccount: (Account) -> Unit = {},
+    onApproveLimitRequest: (LimitChangeRequest) -> Unit = {},
+    onRejectLimitRequest: (LimitChangeRequest) -> Unit = {},
+    onConfirmCounterWithdrawal: (CounterWithdrawalTicket) -> Unit = {},
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     val isDark = rememberIsDarkTheme()
@@ -240,83 +253,277 @@ fun OfficerDashboardContent(
                         selected = selectedTab == 2,
                         onClick = { selectedTab = 2 },
                         text = {
+                            val pendingTotal = uiState.pendingAccounts.size +
+                                uiState.pendingLimitRequests.size +
+                                uiState.pendingCounterWithdrawals.size
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 Icon(Icons.Rounded.VerifiedUser, null, modifier = Modifier.size(16.dp))
-                                Text("Duyệt (${uiState.pendingAccounts.size})", fontWeight = FontWeight.SemiBold)
+                                Text("Duyệt ($pendingTotal)", fontWeight = FontWeight.SemiBold)
                             }
                         },
                     )
                 }
 
-            if (uiState.errorMessage != null) {
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                    ),
+                if (uiState.errorMessage != null) {
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                    ) {
+                        Text(
+                            text = uiState.errorMessage,
+                            modifier = Modifier.padding(12.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+
+                if (uiState.successMessage != null) {
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                    ) {
+                        Text(
+                            text = uiState.successMessage,
+                            modifier = Modifier.padding(12.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+
+                // Firebase Cloud Sync + Direct Officer Account Management Controls
+                val officerContext = LocalContext.current
+                val officerContainer = (officerContext.applicationContext as? MEbankingApplication)?.container
+                val officerScope = rememberCoroutineScope()
+                val cloudSyncStatus by (officerContainer?.cloudSyncService?.status?.collectAsStateWithLifecycle()
+                    ?: remember { mutableStateOf(CloudSyncStatus()) })
+                var showOpenAccountDialog by remember { mutableStateOf(false) }
+                var showManageAccountsDialog by remember { mutableStateOf(false) }
+                var officerActionNotice by remember { mutableStateOf<String?>(null) }
+
+                LaunchedEffect(uiState.successMessage) {
+                    val msg = uiState.successMessage ?: return@LaunchedEffect
+                    val container = officerContainer ?: return@LaunchedEffect
+                    uiState.selectedCustomer?.let { cust ->
+                        container.cloudSyncService.pushUserAsync(cust.toDomainModel())
+                    }
+                    uiState.customerAccounts.forEach { acc ->
+                        container.cloudSyncService.pushAccountAsync(acc)
+                    }
+                    uiState.globalSavingRateInput.toDoubleOrNull()?.let { globalRate ->
+                        officerContext.getSharedPreferences("yourbank_bank_config", android.content.Context.MODE_PRIVATE)
+                            .edit()
+                            .putString("global_saving_rate", globalRate.toString())
+                            .apply()
+                        container.cloudSyncService.pushGlobalSavingRateAsync(globalRate)
+                    }
+                    if (msg.contains("phê duyệt", ignoreCase = true)) {
+                        container.accountDao.getAll().firstOrNull()?.forEach { accEntity ->
+                            container.cloudSyncService.pushAccountAsync(accEntity.toDomainModel())
+                        }
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
                 ) {
-                    Text(
-                        text = uiState.errorMessage,
-                        modifier = Modifier.padding(12.dp),
-                        style = MaterialTheme.typography.bodySmall,
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (cloudSyncStatus.isFirebaseConfigured) {
+                                        "Firebase Cloud Firestore: Sẵn sàng"
+                                    } else {
+                                        "Firebase Cloud: Chế độ Offline Room"
+                                    },
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    text = cloudSyncStatus.lastSyncedAt?.let { "Đồng bộ gần nhất: $it" }
+                                        ?: (officerActionNotice ?: "Tự động đồng bộ khi Officer lưu thay đổi"),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            TextButton(
+                                onClick = {
+                                    val container = officerContainer ?: return@TextButton
+                                    officerScope.launch {
+                                        uiState.customers.forEach { u ->
+                                            container.cloudSyncService.pushUserAsync(u.toDomainModel())
+                                        }
+                                        uiState.customerAccounts.forEach { a ->
+                                            container.cloudSyncService.pushAccountAsync(a)
+                                        }
+                                        uiState.globalSavingRateInput.toDoubleOrNull()?.let { r ->
+                                            container.cloudSyncService.pushGlobalSavingRateAsync(r)
+                                        }
+                                        officerActionNotice = "Đã đẩy dữ liệu lên Cloud Firestore"
+                                    }
+                                },
+                            ) {
+                                Text("Đồng bộ", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
+                        }
+
+                        uiState.selectedCustomer?.let { selectedCust ->
+                            if (selectedTab == 0) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    OutlinedButton(
+                                        onClick = { showOpenAccountDialog = true },
+                                        modifier = Modifier.weight(1f),
+                                        shape = RoundedCornerShape(10.dp),
+                                    ) {
+                                        Text("+ Mở TK (${selectedCust.username})", fontSize = 11.5.sp, maxLines = 1)
+                                    }
+                                    Button(
+                                        onClick = { showManageAccountsDialog = true },
+                                        modifier = Modifier.weight(1f),
+                                        shape = RoundedCornerShape(10.dp),
+                                    ) {
+                                        Text("Điều chỉnh / Khóa TK", fontSize = 11.5.sp, maxLines = 1)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                uiState.selectedCustomer?.let { selectedCust ->
+                    if (showOpenAccountDialog) {
+                        OfficerOpenAccountDialog(
+                            customer = selectedCust,
+                            defaultSavingRate = uiState.globalSavingRateInput.toDoubleOrNull() ?: 5.5,
+                            onDismiss = { showOpenAccountDialog = false },
+                            onConfirm = { accType, initialBalance, rate ->
+                                val container = officerContainer ?: return@OfficerOpenAccountDialog
+                                officerScope.launch {
+                                    container.officerCustomerService.openCustomerAccount(
+                                        targetUserId = selectedCust.id,
+                                        accountType = accType,
+                                        initialBalance = initialBalance,
+                                        interestRate = rate,
+                                    ).onSuccess { created ->
+                                        showOpenAccountDialog = false
+                                        officerActionNotice = "Đã mở TK ${created.accountNumber} (${CurrencyFormatter.formatVnd(created.balance)})"
+                                        onCustomerSelected(selectedCust)
+                                    }.onFailure { err ->
+                                        officerActionNotice = err.message ?: "Không thể mở tài khoản"
+                                    }
+                                }
+                            },
+                        )
+                    }
+
+                    if (showManageAccountsDialog) {
+                        OfficerManageAccountsDialog(
+                            customer = selectedCust,
+                            accounts = uiState.customerAccounts,
+                            onDismiss = { showManageAccountsDialog = false },
+                            onToggleStatus = { acc ->
+                                val container = officerContainer ?: return@OfficerManageAccountsDialog
+                                val nextStatus = if (acc.status == "ACTIVE") "LOCKED" else "ACTIVE"
+                                officerScope.launch {
+                                    container.officerCustomerService.setCustomerAccountStatus(acc.id, nextStatus)
+                                        .onSuccess { updated ->
+                                            officerActionNotice = "TK ${updated.accountNumber} -> ${updated.status}"
+                                            onCustomerSelected(selectedCust)
+                                        }
+                                        .onFailure { err ->
+                                            officerActionNotice = err.message
+                                        }
+                                }
+                            },
+                            onAdjustBalance = { acc, delta, reason ->
+                                val container = officerContainer ?: return@OfficerManageAccountsDialog
+                                officerScope.launch {
+                                    container.officerCustomerService.adjustCustomerAccountBalance(acc.id, delta, reason)
+                                        .onSuccess { updated ->
+                                            officerActionNotice = "TK ${updated.accountNumber}: ${CurrencyFormatter.formatVnd(updated.balance)}"
+                                            onCustomerSelected(selectedCust)
+                                        }
+                                        .onFailure { err ->
+                                            officerActionNotice = err.message
+                                        }
+                                }
+                            },
+                            onUpdateMortgage = { acc, newRate, newMonthly ->
+                                val container = officerContainer ?: return@OfficerManageAccountsDialog
+                                officerScope.launch {
+                                    container.officerCustomerService.updateMortgageTerms(acc.id, newRate, newMonthly)
+                                        .onSuccess { updated ->
+                                            officerActionNotice = "Cập nhật vay ${updated.accountNumber}: ${updated.interestRate}%"
+                                            onCustomerSelected(selectedCust)
+                                        }
+                                        .onFailure { err ->
+                                            officerActionNotice = err.message
+                                        }
+                                }
+                            },
+                        )
+                    }
+                }
+
+                when (selectedTab) {
+                    0 -> CustomerListTab(
+                        uiState = uiState,
+                        onSearchQueryChanged = onSearchQueryChanged,
+                        onCustomerSelected = onCustomerSelected,
+                        onOpenEditDialog = onOpenEditCustomerDialog,
+                        onOpenInterestDialog = onOpenModifyInterestDialog,
+                        onGlobalRateChanged = onGlobalRateChanged,
+                        onApplyGlobalRate = onApplyGlobalRate,
+                        onEkycVerified = onEkycVerified,
+                    )
+                    1 -> CreateCustomerTab(
+                        uiState = uiState,
+                        onUsernameChanged = onNewUsernameChanged,
+                        onPasswordChanged = onNewPasswordChanged,
+                        onFullNameChanged = onNewFullNameChanged,
+                        onEmailChanged = onNewEmailChanged,
+                        onPhoneChanged = onNewPhoneChanged,
+                        onKycChanged = onNewKycChanged,
+                        onSubmit = onCreateCustomer,
+                    )
+                    2 -> PendingApprovalsTab(
+                        uiState = uiState,
+                        onApprove = onApprovePendingAccount,
+                        onReject = onRejectPendingAccount,
+                        onApproveLimit = onApproveLimitRequest,
+                        onRejectLimit = onRejectLimitRequest,
+                        onConfirmCounterWithdrawal = onConfirmCounterWithdrawal,
                     )
                 }
-            }
-
-            if (uiState.successMessage != null) {
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                ) {
-                    Text(
-                        text = uiState.successMessage,
-                        modifier = Modifier.padding(12.dp),
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-            }
-
-            when (selectedTab) {
-                0 -> CustomerListTab(
-                    uiState = uiState,
-                    onSearchQueryChanged = onSearchQueryChanged,
-                    onCustomerSelected = onCustomerSelected,
-                    onOpenEditDialog = onOpenEditCustomerDialog,
-                    onOpenInterestDialog = onOpenModifyInterestDialog,
-                    onGlobalRateChanged = onGlobalRateChanged,
-                    onApplyGlobalRate = onApplyGlobalRate,
-                    onEkycVerified = onEkycVerified,
-                )
-                1 -> CreateCustomerTab(
-                    uiState = uiState,
-                    onUsernameChanged = onNewUsernameChanged,
-                    onPasswordChanged = onNewPasswordChanged,
-                    onFullNameChanged = onNewFullNameChanged,
-                    onEmailChanged = onNewEmailChanged,
-                    onPhoneChanged = onNewPhoneChanged,
-                    onKycChanged = onNewKycChanged,
-                    onSubmit = onCreateCustomer,
-                )
-                2 -> PendingApprovalsTab(
-                    uiState = uiState,
-                    onApprove = onApprovePendingAccount,
-                    onReject = onRejectPendingAccount,
-                )
             }
         }
-    }
     }
 
     if (uiState.showEditCustomerDialog) {
@@ -341,6 +548,242 @@ fun OfficerDashboardContent(
             onDismiss = onCloseModifyInterestDialog,
         )
     }
+}
+
+@Composable
+private fun OfficerOpenAccountDialog(
+    customer: UserEntity,
+    defaultSavingRate: Double,
+    onDismiss: () -> Unit,
+    onConfirm: (AccountType, Long, Double) -> Unit,
+) {
+    var selectedType by remember { mutableStateOf(AccountType.SAVING) }
+    var amountText by remember { mutableStateOf("10000000") }
+    var rateText by remember { mutableStateOf(defaultSavingRate.toString()) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Mở tài khoản mới (${customer.fullName})", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    listOf(
+                        AccountType.CHECKING to "Checking",
+                        AccountType.SAVING to "Saving",
+                        AccountType.MORTGAGE to "Mortgage",
+                    ).forEach { (type, title) ->
+                        val active = selectedType == type
+                        OutlinedButton(
+                            onClick = {
+                                selectedType = type
+                                rateText = when (type) {
+                                    AccountType.CHECKING -> "0.0"
+                                    AccountType.SAVING -> defaultSavingRate.toString()
+                                    AccountType.MORTGAGE -> "8.5"
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(
+                                if (active) 1.5.dp else 1.dp,
+                                if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                            ),
+                        ) {
+                            Text(title, fontSize = 11.5.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = amountText,
+                    onValueChange = { amountText = it.filter(Char::isDigit).take(12) },
+                    label = { Text(if (selectedType == AccountType.MORTGAGE) "Hạn mức giải ngân (VND)" else "Số dư ban đầu (VND)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = rateText,
+                    onValueChange = { rateText = it },
+                    label = { Text("Lãi suất (%/năm)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val amount = amountText.toLongOrNull() ?: 0L
+                    val rate = rateText.toDoubleOrNull() ?: 0.0
+                    onConfirm(selectedType, amount, rate)
+                },
+            ) {
+                Text("Mở & Đồng bộ")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Hủy") }
+        },
+    )
+}
+
+@Composable
+private fun OfficerManageAccountsDialog(
+    customer: UserEntity,
+    accounts: List<Account>,
+    onDismiss: () -> Unit,
+    onToggleStatus: (Account) -> Unit,
+    onAdjustBalance: (Account, Long, String) -> Unit,
+    onUpdateMortgage: (Account, Double, Long) -> Unit,
+) {
+    var activeAccount by remember(accounts) { mutableStateOf(accounts.firstOrNull()) }
+    var deltaText by remember { mutableStateOf("1000000") }
+    var reasonText by remember { mutableStateOf("Giao dịch điều chỉnh tại quầy") }
+    var mortgageRateText by remember(activeAccount) { mutableStateOf((activeAccount?.interestRate ?: 8.5).toString()) }
+    var mortgageMonthlyText by remember(activeAccount) { mutableStateOf((activeAccount?.monthlyPayment ?: 5_000_000L).toString()) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Quản lý TK: ${customer.fullName}", fontWeight = FontWeight.Bold) },
+        text = {
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().height(360.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(accounts, key = { it.id }) { acc ->
+                    val isSelected = activeAccount?.id == acc.id
+                    Card(
+                        onClick = { activeAccount = acc },
+                        border = BorderStroke(
+                            if (isSelected) 1.5.dp else 1.dp,
+                            if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "${acc.accountType.name} • ${acc.accountNumber}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    text = acc.status,
+                                    color = if (acc.status == "ACTIVE") Color(0xFF047857) else Color(0xFFDC2626),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.5.sp,
+                                )
+                            }
+                            Text("Số dư/Dư nợ: ${CurrencyFormatter.formatVnd(acc.balance)} • Lãi: ${acc.interestRate}%")
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                OutlinedButton(
+                                    onClick = { onToggleStatus(acc) },
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Text(if (acc.status == "ACTIVE") "Khóa TK" else "Mở khóa", fontSize = 11.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                activeAccount?.let { target ->
+                    item {
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                        Text(
+                            text = "Điều chỉnh số dư tại quầy (${target.accountNumber})",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        OutlinedTextField(
+                            value = deltaText,
+                            onValueChange = { deltaText = it.filter(Char::isDigit).take(12) },
+                            label = { Text("Số tiền (VND)") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        OutlinedTextField(
+                            value = reasonText,
+                            onValueChange = { reasonText = it },
+                            label = { Text("Diễn giải nghiệp vụ") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Button(
+                                onClick = {
+                                    val amt = deltaText.toLongOrNull() ?: 0L
+                                    if (amt > 0L) onAdjustBalance(target, amt, reasonText)
+                                },
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text("+ Nạp tiền", fontSize = 11.5.sp)
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    val amt = deltaText.toLongOrNull() ?: 0L
+                                    if (amt > 0L) onAdjustBalance(target, -amt, reasonText)
+                                },
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text("- Rút/Giảm", fontSize = 11.5.sp)
+                            }
+                        }
+                    }
+
+                    if (target.accountType == AccountType.MORTGAGE) {
+                        item {
+                            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                            Text(
+                                text = "Điều khoản khoản vay Thế chấp",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            OutlinedTextField(
+                                value = mortgageRateText,
+                                onValueChange = { mortgageRateText = it },
+                                label = { Text("Lãi suất vay (%/năm)") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            OutlinedTextField(
+                                value = mortgageMonthlyText,
+                                onValueChange = { mortgageMonthlyText = it.filter(Char::isDigit).take(12) },
+                                label = { Text("Kỳ trả hàng tháng (VND)") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Button(
+                                onClick = {
+                                    val r = mortgageRateText.toDoubleOrNull() ?: target.interestRate
+                                    val m = mortgageMonthlyText.toLongOrNull() ?: (target.monthlyPayment ?: 1L)
+                                    onUpdateMortgage(target, r, m)
+                                },
+                                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                            ) {
+                                Text("Lưu điều khoản vay")
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Đóng") }
+        },
+    )
 }
 
 @Composable
@@ -656,7 +1099,7 @@ private fun CustomerListTab(
             title = { Text("Đăng ký sinh trắc học eKYC", fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Quét khuôn mặt Liveness 3D (QĐ 2345), chụp ảnh trực tiếp hoặc chọn ảnh từ thư viện để hoàn tất eKYC cho ${target.fullName}.")
+                    Text("Mở camera quét gương mặt, chụp ảnh trực tiếp hoặc chọn ảnh từ thư viện để cập nhật sinh trắc học cho ${target.fullName}.")
                     Button(
                         onClick = {
                             livenessTargetCustomer = target
@@ -664,12 +1107,12 @@ private fun CustomerListTab(
                         },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
-                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        colors = ButtonDefaults.buttonColors(
                             containerColor = if (isDarkDialog) CosmicActionBlue else Color(0xFF1E3A8A),
                             contentColor = Color.White,
                         ),
                     ) {
-                        Text("Quét khuôn mặt Liveness 3D (CameraX)")
+                        Text("Mở camera quét gương mặt")
                     }
                 }
             },
@@ -697,11 +1140,13 @@ private fun CustomerListTab(
     }
 
     livenessTargetCustomer?.let { target ->
-        com.mebanking.app.ui.common.FaceLivenessScannerSheet(
-            title = "eKYC Khách hàng: ${target.fullName}",
-            subtitle = "Nhân viên ngân hàng hỗ trợ quét khuôn mặt Liveness 3D chuẩn QĐ 2345/QĐ-NHNN cho tài khoản @${target.username}.",
+        FaceLivenessScannerSheet(
+            title = "Quét gương mặt: ${target.fullName}",
+            subtitle = "Nhân viên ngân hàng hỗ trợ mở camera quét gương mặt theo chuẩn QĐ 2345/QĐ-NHNN cho @${target.username}.",
+            enrollMode = true,
+            targetUserId = target.id,
             onAuthenticated = {
-                com.mebanking.app.domain.service.SecurityGatekeeper.markEkycVerified()
+                SecurityGatekeeper.markEkycVerified()
                 onEkycVerified(target)
                 livenessTargetCustomer = null
             },
@@ -866,8 +1311,9 @@ private fun EditCustomerDialog(
                 )
                 OutlinedTextField(
                     value = uiState.editPhone,
-                    onValueChange = onPhoneChanged,
-                    label = { Text("Số điện thoại") },
+                    onValueChange = { onPhoneChanged(it.filter(Char::isDigit).take(10)) },
+                    label = { Text("Số điện thoại (đủ 10 số, bắt đầu 0)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
@@ -886,7 +1332,7 @@ private fun EditCustomerDialog(
                 onClick = onConfirm,
                 enabled = !uiState.isSubmitting,
                 shape = RoundedCornerShape(12.dp),
-                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                colors = ButtonDefaults.buttonColors(
                     containerColor = if (isDarkDialog) CosmicActionBlue else Color(0xFF1E3A8A),
                     contentColor = Color.White,
                 ),
@@ -947,7 +1393,7 @@ private fun ModifyInterestDialog(
                 onClick = onConfirm,
                 enabled = !isSubmitting,
                 shape = RoundedCornerShape(12.dp),
-                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                colors = ButtonDefaults.buttonColors(
                     containerColor = if (isDarkDialog) CosmicActionBlue else Color(0xFF1E3A8A),
                     contentColor = Color.White,
                 ),
@@ -968,11 +1414,18 @@ private fun PendingApprovalsTab(
     uiState: OfficerUiState,
     onApprove: (Account) -> Unit,
     onReject: (Account) -> Unit,
+    onApproveLimit: (LimitChangeRequest) -> Unit = {},
+    onRejectLimit: (LimitChangeRequest) -> Unit = {},
+    onConfirmCounterWithdrawal: (CounterWithdrawalTicket) -> Unit = {},
 ) {
     val context = LocalContext.current
     val ekycPhotos by AvatarManager.ekycPhotos.collectAsStateWithLifecycle()
 
-    if (uiState.pendingAccounts.isEmpty()) {
+    if (
+        uiState.pendingAccounts.isEmpty() &&
+        uiState.pendingLimitRequests.isEmpty() &&
+        uiState.pendingCounterWithdrawals.isEmpty()
+    ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -980,7 +1433,7 @@ private fun PendingApprovalsTab(
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = "Hiện không có hồ sơ mở tài khoản & eKYC nào đang chờ duyệt.",
+                text = "Hiện không có hồ sơ, hạn mức hay lệnh rút tại quầy nào đang chờ duyệt.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -994,69 +1447,177 @@ private fun PendingApprovalsTab(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        items(uiState.pendingAccounts, key = { it.id }) { pending ->
-            val owner = uiState.customers.firstOrNull { it.id == pending.userId }
-            LaunchedEffect(pending.userId) {
-                AvatarManager.loadEkycPhoto(context, pending.userId)
+        if (uiState.pendingLimitRequests.isNotEmpty()) {
+            item {
+                Text(
+                    text = "Yêu cầu đổi Hạn mức chuyển khoản (${uiState.pendingLimitRequests.size})",
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleSmall,
+                )
             }
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+            items(uiState.pendingLimitRequests, key = { "lmt_${it.id}" }) { req ->
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = owner?.fullName ?: "Khách hàng #${pending.userId}",
-                                fontWeight = FontWeight.Bold,
-                                style = MaterialTheme.typography.titleSmall,
-                            )
-                            Text(
-                                text = "${pending.accountType.label()} • ${pending.accountNumber}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                            Text(
-                                text = "Số tiền: ${CurrencyFormatter.formatVnd(pending.balance)}",
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
-                        ekycPhotos[pending.userId]?.let { bmp ->
-                            Image(
-                                bitmap = bmp.asImageBitmap(),
-                                contentDescription = "Ảnh eKYC",
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(CircleShape),
-                            )
+                        Text(
+                            text = "${req.fullName} (@${req.username})",
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Text(
+                            text = "Mã: ${req.id} • Hạn mức ngày đề xuất: ${CurrencyFormatter.formatVnd(req.requestedDailyTransferLimit)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(
+                            text = "Tối đa/lần: ${CurrencyFormatter.formatVnd(req.requestedPerTxLimit)}",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Button(
+                                onClick = { onApproveLimit(req) },
+                                enabled = !uiState.isSubmitting,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text("Duyệt hạn mức", fontWeight = FontWeight.Bold)
+                            }
+                            OutlinedButton(
+                                onClick = { onRejectLimit(req) },
+                                enabled = !uiState.isSubmitting,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text("Từ chối", color = Color(0xFFDC2626))
+                            }
                         }
                     }
+                }
+            }
+        }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        if (uiState.pendingCounterWithdrawals.isNotEmpty()) {
+            item {
+                Text(
+                    text = "Lệnh Rút tiền tại Quầy chờ chi tiền (${uiState.pendingCounterWithdrawals.size})",
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleSmall,
+                )
+            }
+            items(uiState.pendingCounterWithdrawals, key = { "cw_${it.ticketCode}" }) { ticket ->
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        Text(
+                            text = "${ticket.customerName} • Phiếu ${ticket.ticketCode}",
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Text(
+                            text = "STK ${ticket.accountNumber} • Quầy: ${ticket.branchName}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(
+                            text = "Số tiền chi trả: ${CurrencyFormatter.formatVnd(ticket.amount)}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
                         Button(
-                            onClick = { onApprove(pending) },
+                            onClick = { onConfirmCounterWithdrawal(ticket) },
                             enabled = !uiState.isSubmitting,
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Text("Phê duyệt", fontWeight = FontWeight.Bold)
+                            Text("Xác nhận Quầy đã chi tiền", fontWeight = FontWeight.Bold)
                         }
-                        OutlinedButton(
-                            onClick = { onReject(pending) },
-                            enabled = !uiState.isSubmitting,
-                            modifier = Modifier.weight(1f),
+                    }
+                }
+            }
+        }
+
+        if (uiState.pendingAccounts.isNotEmpty()) {
+            item {
+                Text(
+                    text = "Hồ sơ mở tài khoản chờ duyệt (${uiState.pendingAccounts.size})",
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleSmall,
+                )
+            }
+            items(uiState.pendingAccounts, key = { it.id }) { pending ->
+                val owner = uiState.customers.firstOrNull { it.id == pending.userId }
+                LaunchedEffect(pending.userId) {
+                    AvatarManager.loadEkycPhoto(context, pending.userId)
+                }
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text("Từ chối", color = Color(0xFFDC2626))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = owner?.fullName ?: "Khách hàng #${pending.userId}",
+                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.titleSmall,
+                                )
+                                Text(
+                                    text = "${pending.accountType.label()} • ${pending.accountNumber}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                                Text(
+                                    text = "Số tiền: ${CurrencyFormatter.formatVnd(pending.balance)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
+                            ekycPhotos[pending.userId]?.let { bmp ->
+                                Image(
+                                    bitmap = bmp.asImageBitmap(),
+                                    contentDescription = "Ảnh eKYC",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(CircleShape),
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Button(
+                                onClick = { onApprove(pending) },
+                                enabled = !uiState.isSubmitting,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text("Phê duyệt", fontWeight = FontWeight.Bold)
+                            }
+                            OutlinedButton(
+                                onClick = { onReject(pending) },
+                                enabled = !uiState.isSubmitting,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text("Từ chối", color = Color(0xFFDC2626))
+                            }
                         }
                     }
                 }

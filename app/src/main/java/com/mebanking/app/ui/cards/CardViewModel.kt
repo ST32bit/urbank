@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mebanking.app.data.repository.AccountRepository
 import com.mebanking.app.data.repository.CardRepository
+import com.mebanking.app.data.repository.SecurityRepository
 import com.mebanking.app.domain.model.Account
 import com.mebanking.app.domain.model.BankCard
 import com.mebanking.app.domain.model.CardSkin
@@ -22,6 +23,7 @@ data class CardUiState(
     val isCvvVisible: Boolean = false,
     val isCardNumberVisible: Boolean = false,
     val isIssuingCard: Boolean = false,
+    val isBiometricsEnabled: Boolean = true,
     val successMessage: String? = null,
     val errorMessage: String? = null,
     val showLimitDialog: Boolean = false,
@@ -37,6 +39,7 @@ class CardViewModel(
     private val cardRepository: CardRepository,
     private val accountRepository: AccountRepository,
     private val sessionManager: SessionManager,
+    private val securityRepository: SecurityRepository? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CardUiState())
@@ -53,16 +56,28 @@ class CardViewModel(
             return
         }
 
+        if (securityRepository != null) {
+            viewModelScope.launch {
+                securityRepository.observeSettings(session.userId).collect { settings ->
+                    _uiState.update { it.copy(isBiometricsEnabled = settings.biometricLoginEnabled) }
+                }
+            }
+        }
+
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
             val accounts = accountRepository.getAccountsByUserIdSync(session.userId)
             cardRepository.observeCardsByUserId(session.userId).collect { cards ->
                 _uiState.update { current ->
+                    val nextIndex = if (current.selectedCardIndex >= cards.size) 0 else current.selectedCardIndex
+                    cards.getOrNull(nextIndex)?.let { active ->
+                        cardRepository.setSelectedCardForUser(session.userId, active.id)
+                    }
                     current.copy(
                         isLoading = false,
                         cards = cards,
                         accounts = accounts,
-                        selectedCardIndex = if (current.selectedCardIndex >= cards.size) 0 else current.selectedCardIndex,
+                        selectedCardIndex = nextIndex,
                     )
                 }
             }
@@ -71,8 +86,18 @@ class CardViewModel(
 
     fun onSelectCard(index: Int) {
         if (index in _uiState.value.cards.indices) {
+            val session = sessionManager.currentSession
+            val card = _uiState.value.cards[index]
+            if (session != null) {
+                cardRepository.setSelectedCardForUser(session.userId, card.id)
+            }
             _uiState.update { it.copy(selectedCardIndex = index, isCvvVisible = false, isCardNumberVisible = false) }
         }
+    }
+
+    suspend fun verifyAppPin(pin: String): Boolean {
+        val session = sessionManager.currentSession ?: return false
+        return securityRepository?.verifySmartOtpPin(session.userId, pin.trim()) ?: false
     }
 
     fun toggleCvvVisibility() {

@@ -238,6 +238,110 @@ class DefaultFaceRecognitionService(
     // -------------------------------------------------------------------------
 
     private fun extractEmbedding(imageBytes: ByteArray): FloatArray {
+        // Real on-device visual descriptor for JPEG/PNG camera frames; deterministic PRNG fallback for synthetic test tokens
+        val decoded = try {
+            android.graphics.BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size)
+        } catch (_: Throwable) {
+            null
+        }
+        if (decoded != null) {
+            try {
+                val cropW = (decoded.width * 0.70f).toInt().coerceAtLeast(16).coerceAtMost(decoded.width)
+                val cropH = (decoded.height * 0.70f).toInt().coerceAtLeast(16).coerceAtMost(decoded.height)
+                val cropX = ((decoded.width - cropW) / 2).coerceAtLeast(0)
+                val cropY = ((decoded.height - cropH) / 2).coerceAtLeast(0)
+                val cropped = android.graphics.Bitmap.createBitmap(decoded, cropX, cropY, cropW, cropH)
+                val scaled = android.graphics.Bitmap.createScaledBitmap(cropped, 16, 16, true)
+                val pixels = IntArray(256)
+                scaled.getPixels(pixels, 0, 16, 0, 0, 16, 16)
+                if (scaled !== cropped) scaled.recycle()
+                if (cropped !== decoded) cropped.recycle()
+                decoded.recycle()
+
+                val luma = FloatArray(256)
+                val rgDiff = FloatArray(256)
+                val gbDiff = FloatArray(256)
+                for (i in 0 until 256) {
+                    val c = pixels[i]
+                    val r = ((c ushr 16) and 0xFF) / 255f
+                    val g = ((c ushr 8) and 0xFF) / 255f
+                    val b = (c and 0xFF) / 255f
+                    luma[i] = 0.299f * r + 0.587f * g + 0.114f * b
+                    rgDiff[i] = r - g
+                    gbDiff[i] = g - b
+                }
+
+                val descriptor = FloatArray(EMBEDDING_DIMENSION)
+                // 0..63: 8x8 spatial zero-mean luminance grid
+                var lumaMean = 0f
+                for (by in 0 until 8) {
+                    for (bx in 0 until 8) {
+                        var sum = 0f
+                        for (dy in 0..1) {
+                            for (dx in 0..1) {
+                                sum += luma[(by * 2 + dy) * 16 + (bx * 2 + dx)]
+                            }
+                        }
+                        val avg = sum * 0.25f
+                        descriptor[by * 8 + bx] = avg
+                        lumaMean += avg
+                    }
+                }
+                lumaMean /= 64f
+                for (i in 0 until 64) {
+                    descriptor[i] -= lumaMean
+                }
+
+                // 64..95: 4x4 directional edge gradients (dx, dy)
+                var idx = 64
+                for (by in 0 until 4) {
+                    for (bx in 0 until 4) {
+                        var gx = 0f
+                        var gy = 0f
+                        for (py in 0 until 4) {
+                            for (px in 0 until 4) {
+                                val y = by * 4 + py
+                                val x = bx * 4 + px
+                                val xNext = (x + 1).coerceAtMost(15)
+                                val yNext = (y + 1).coerceAtMost(15)
+                                gx += luma[y * 16 + xNext] - luma[y * 16 + x]
+                                gy += luma[yNext * 16 + x] - luma[y * 16 + x]
+                            }
+                        }
+                        descriptor[idx++] = gx / 8f
+                        descriptor[idx++] = gy / 8f
+                    }
+                }
+
+                // 96..127: 4x4 chrominance ratios (R-G, G-B)
+                for (by in 0 until 4) {
+                    for (bx in 0 until 4) {
+                        var rg = 0f
+                        var gb = 0f
+                        for (py in 0 until 4) {
+                            for (px in 0 until 4) {
+                                val p = (by * 4 + py) * 16 + (bx * 4 + px)
+                                rg += rgDiff[p]
+                                gb += gbDiff[p]
+                            }
+                        }
+                        descriptor[idx++] = rg / 16f
+                        descriptor[idx++] = gb / 16f
+                    }
+                }
+
+                var vecNormSq = 0f
+                for (v in descriptor) vecNormSq += v * v
+                val vecNorm = sqrt(vecNormSq)
+                if (vecNorm > 1e-6f) {
+                    for (i in descriptor.indices) descriptor[i] /= vecNorm
+                    return descriptor
+                }
+            } catch (_: Throwable) {
+                runCatching { decoded.recycle() }
+            }
+        }
+
         val embedding = FloatArray(EMBEDDING_DIMENSION)
         var seed = 0L
         for (b in imageBytes) {

@@ -3,6 +3,8 @@ package com.mebanking.app.ui.deposit
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mebanking.app.data.repository.AccountRepository
+import com.mebanking.app.data.repository.CardRepository
+import com.mebanking.app.data.repository.SecurityRepository
 import com.mebanking.app.domain.model.Account
 import com.mebanking.app.domain.model.UserSession
 import com.mebanking.app.domain.model.toDomainError
@@ -12,6 +14,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -19,7 +22,7 @@ import java.util.UUID
 enum class PaymentGateway(val displayName: String, val iconEmoji: String) {
     VNPAY("Cổng VNPAY QR", "🔵"),
     STRIPE("Thẻ Quốc tế Stripe", "💳"),
-    INTERNAL("Quầy MEbanking", "🏦"),
+    INTERNAL("Quầy YourBank", "🏦"),
 }
 
 data class DepositUiState(
@@ -32,6 +35,7 @@ data class DepositUiState(
     val isSubmitting: Boolean = false,
     val errorMessage: String? = null,
     val successMessage: String? = null,
+    val otpErrorMessage: String? = null,
 ) {
     val selectedAccount: Account?
         get() = accounts.firstOrNull { it.id == selectedAccountId }
@@ -42,22 +46,40 @@ data class DepositUiState(
     val canSubmit: Boolean
         get() = !isSubmitting &&
             selectedAccountId != null &&
-            (parsedAmount ?: 0L) > 0L
+            (parsedAmount ?: 0L) >= MIN_DEPOSIT_AMOUNT
+
+    companion object {
+        const val MIN_DEPOSIT_AMOUNT = 10_000L
+    }
 }
 
 class DepositViewModel(
     private val transactionService: TransactionService,
     private val accountRepository: AccountRepository,
     private val sessionManager: SessionManager,
+    private val securityRepository: SecurityRepository? = null,
+    private val cardRepository: CardRepository? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DepositUiState())
     val uiState: StateFlow<DepositUiState> = _uiState.asStateFlow()
 
     private var idempotencyKey: String? = null
+    private var preferredAccountId: Long? = null
 
     init {
         loadAccounts()
+    }
+
+    fun preselectAccount(accountId: Long) {
+        preferredAccountId = accountId
+        _uiState.update { state ->
+            if (state.accounts.any { it.id == accountId }) {
+                state.copy(selectedAccountId = accountId)
+            } else {
+                state
+            }
+        }
     }
 
     fun loadAccounts() {
@@ -74,8 +96,10 @@ class DepositViewModel(
                 val accounts = accountRepository.getAccountsByUserIdSync(session.userId)
                     .filter { it.status == "ACTIVE" }
                 _uiState.update { state ->
-                    val selected = state.selectedAccountId
+                    val selected = preferredAccountId
                         ?.takeIf { id -> accounts.any { it.id == id } }
+                        ?: state.selectedAccountId
+                            ?.takeIf { id -> accounts.any { it.id == id } }
                         ?: accounts.firstOrNull()?.id
                     state.copy(isLoading = false, accounts = accounts, selectedAccountId = selected)
                 }
@@ -108,7 +132,98 @@ class DepositViewModel(
     }
 
     fun onQuickAmountSelected(amount: Long) {
-        onAmountChanged(amount.toString())
+        val current = _uiState.value.parsedAmount ?: 0L
+        val next = (current + amount).coerceAtMost(999_999_999_999L)
+        onAmountChanged(next.toString())
+    }
+
+    fun clearOtpError() {
+        _uiState.update { it.copy(otpErrorMessage = null) }
+    }
+
+    fun verifyDepositOtp(enteredCode: String, onSuccess: () -> Unit) {
+        val session = sessionManager.currentSession
+        if (session == null) {
+            _uiState.update { it.copy(otpErrorMessage = "Phiên đăng nhập đã hết hạn") }
+            return
+        }
+        val trimmed = enteredCode.trim()
+        viewModelScope.launch {
+            val secRepo = securityRepository
+            if (secRepo != null) {
+                if (secRepo.isSmartOtpLocked(session.userId)) {
+                    _uiState.update {
+                        it.copy(otpErrorMessage = "Smart OTP đã bị tạm khóa do nhập sai nhiều lần. Vui lòng dùng Xác thực khuôn mặt hoặc kiểm tra Trung tâm bảo mật.")
+                    }
+                    return@launch
+                }
+                val valid = secRepo.verifySmartOtpPin(session.userId, trimmed)
+                if (valid) {
+                    _uiState.update { it.copy(otpErrorMessage = null) }
+                    onSuccess()
+                } else {
+                    val isLockedNow = secRepo.isSmartOtpLocked(session.userId)
+                    _uiState.update {
+                        it.copy(
+                            otpErrorMessage = if (isLockedNow) {
+                                "Smart OTP đã bị khóa tạm thời do nhập sai 5 lần liên tiếp."
+                            } else {
+                                "Mã PIN Smart OTP không chính xác. Vui lòng thử lại."
+                            },
+                        )
+                    }
+                }
+            } else {
+                if (trimmed == "123456") {
+                    _uiState.update { it.copy(otpErrorMessage = null) }
+                    onSuccess()
+                } else {
+                    _uiState.update {
+                        it.copy(otpErrorMessage = "Mã PIN Smart OTP không chính xác. Vui lòng thử lại.")
+                    }
+                }
+            }
+        }
+    }
+
+    fun validateAndStartDeposit(onProceed: () -> Unit) {
+        val state = _uiState.value
+        if (state.isSubmitting) return
+        val session = sessionManager.currentSession
+        if (session == null) {
+            _uiState.update { it.copy(errorMessage = "Phiên đăng nhập đã hết hạn") }
+            return
+        }
+        val accountId = state.selectedAccountId
+        if (accountId == null) {
+            _uiState.update { it.copy(errorMessage = "Vui lòng chọn tài khoản đích") }
+            return
+        }
+        val amount = state.parsedAmount
+        if (amount == null || amount < DepositUiState.MIN_DEPOSIT_AMOUNT) {
+            _uiState.update { it.copy(errorMessage = "Số tiền nạp tối thiểu là 10.000 đồng") }
+            return
+        }
+        viewModelScope.launch {
+            if (securityRepository?.observeSettings(session.userId)?.firstOrNull()?.isEmergencyLocked == true) {
+                _uiState.update {
+                    it.copy(errorMessage = "Tài khoản đang ở chế độ Khóa Khẩn Cấp. Vui lòng mở khóa trước khi nạp tiền.")
+                }
+                return@launch
+            }
+            if (state.selectedGateway == PaymentGateway.STRIPE) {
+                cardRepository?.checkOnlinePaymentAllowed(session.userId)?.onFailure { err ->
+                    _uiState.update { it.copy(errorMessage = err.message ?: "Thanh toán trực tuyến đang tắt") }
+                    return@launch
+                }
+                cardRepository?.checkInternationalPaymentAllowed(session.userId)?.onFailure { err ->
+                    _uiState.update { it.copy(errorMessage = err.message ?: "Thanh toán quốc tế đang tắt") }
+                    return@launch
+                }
+            }
+            _uiState.update { it.copy(errorMessage = null, otpErrorMessage = null) }
+            onProceed()
+        }
     }
 
     fun onNoteChanged(value: String) {
@@ -131,14 +246,37 @@ class DepositViewModel(
             return
         }
         val amount = state.parsedAmount
-        if (amount == null || amount <= 0L) {
-            _uiState.update { it.copy(errorMessage = "Số tiền nạp phải lớn hơn 0") }
+        if (amount == null || amount < DepositUiState.MIN_DEPOSIT_AMOUNT) {
+            _uiState.update { it.copy(errorMessage = "Số tiền nạp tối thiểu là 10.000 đồng") }
             return
         }
 
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmitting = true, errorMessage = null, successMessage = null) }
             try {
+                if (securityRepository?.observeSettings(session.userId)?.firstOrNull()?.isEmergencyLocked == true) {
+                    _uiState.update {
+                        it.copy(
+                            isSubmitting = false,
+                            errorMessage = "Tài khoản đang ở chế độ Khóa Khẩn Cấp. Vui lòng mở khóa trước khi nạp tiền.",
+                        )
+                    }
+                    return@launch
+                }
+                if (state.selectedGateway == PaymentGateway.STRIPE) {
+                    cardRepository?.checkOnlinePaymentAllowed(session.userId)?.onFailure { err ->
+                        _uiState.update {
+                            it.copy(isSubmitting = false, errorMessage = err.message ?: "Thanh toán trực tuyến đang tắt")
+                        }
+                        return@launch
+                    }
+                    cardRepository?.checkInternationalPaymentAllowed(session.userId)?.onFailure { err ->
+                        _uiState.update {
+                            it.copy(isSubmitting = false, errorMessage = err.message ?: "Thanh toán quốc tế đang tắt")
+                        }
+                        return@launch
+                    }
+                }
                 val key = idempotencyKey ?: UUID.randomUUID().toString().also { idempotencyKey = it }
                 val result = transactionService.executeDeposit(
                     accountId = accountId,

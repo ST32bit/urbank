@@ -320,7 +320,7 @@ class TransferViewModelTest {
         viewModel.onBankSelected("BIDV")
         assertEquals("BIDV", viewModel.uiState.value.selectedBankCode)
 
-        viewModel.onToAccountNumberChanged("12345678")
+        viewModel.onToAccountNumberChanged("12345678901234")
         advanceUntilIdle()
         val state = viewModel.uiState.value
         assertNotNull(state.beneficiaryName)

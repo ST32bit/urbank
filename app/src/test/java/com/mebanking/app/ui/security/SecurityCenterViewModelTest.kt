@@ -67,7 +67,7 @@ class SecurityCenterViewModelTest {
     }
 
     @Test
-    fun triggerPanicFreeze_activatesFreezeLocksCardsAndZeroesLimits() = runTest {
+    fun triggerPanicFreeze_activatesFreezeLocksCardsAndPreservesLimits() = runTest {
         advanceUntilIdle()
         assertFalse(viewModel.uiState.value.isPanicFreezeActive)
         assertEquals(0, viewModel.uiState.value.lockedCardCount)
@@ -78,8 +78,8 @@ class SecurityCenterViewModelTest {
         val state = viewModel.uiState.value
         assertTrue(state.isPanicFreezeActive)
         assertEquals(2, state.lockedCardCount)
-        assertEquals(0L, state.limits.dailyTransferLimit)
-        assertEquals(0L, state.limits.perTransactionLimit)
+        assertEquals(300_000_000L, state.limits.dailyTransferLimit)
+        assertEquals(100_000_000L, state.limits.perTransactionLimit)
         assertFalse(state.showPanicFreezeConfirmDialog)
         assertNotNull(state.userMessage)
     }
@@ -139,7 +139,7 @@ class SecurityCenterViewModelTest {
     }
 
     @Test
-    fun computeSecurityHealthScore_noFactorsEnabled_returnsZeroAtRisk() {
+    fun computeSecurityHealthScore_noOptionalFactorsEnabled_keepsMandatoryFacePoints() {
         val settings = SecuritySettings(
             userId = 1L,
             biometricLoginEnabled = false,
@@ -153,9 +153,9 @@ class SecurityCenterViewModelTest {
         }
 
         val score = SecurityCenterViewModel.computeSecurityHealthScore(settings, devices)
-        assertEquals(0, score.score)
+        assertEquals(25, score.score)
         assertEquals(SecurityLevel.AT_RISK, score.level)
-        assertTrue(score.recommendations.none { it.isCompleted })
+        assertTrue(score.recommendations.single { it.id == "biometric_tx" }.isCompleted)
     }
 
     @Test
@@ -164,6 +164,11 @@ class SecurityCenterViewModelTest {
         assertEquals(100, viewModel.uiState.value.healthScore.score)
 
         viewModel.toggleBiometricLogin(false)
+        advanceUntilIdle()
+        assertEquals(100, viewModel.uiState.value.healthScore.score)
+        assertTrue(viewModel.uiState.value.showDisableBiometricConfirmDialog)
+
+        viewModel.confirmDisableBiometrics()
         advanceUntilIdle()
         assertEquals(80, viewModel.uiState.value.healthScore.score)
         assertEquals(SecurityLevel.GOOD, viewModel.uiState.value.healthScore.level)

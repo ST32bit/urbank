@@ -46,6 +46,7 @@ class DefaultAuthService(
     private val sessionManager: SessionManager,
     private val authRepository: AuthRepository? = null,
     private val passwordHasher: PasswordHasher = PasswordHasher,
+    private val onMissingUserLookup: (suspend (String) -> User?)? = null,
 ) : AuthService {
 
     constructor(
@@ -61,7 +62,16 @@ class DefaultAuthService(
     override val sessionState: StateFlow<SessionState> = sessionManager.sessionState
 
     override suspend fun login(username: String, password: CharSequence): Result<UserSession> {
-        return sessionManager.login(username, password)
+        val localResult = sessionManager.login(username, password)
+        if (localResult.isSuccess || onMissingUserLookup == null) {
+            return localResult
+        }
+        val cleanUser = username.trim()
+        if (authRepository?.getUserByUsername(cleanUser) == null && cleanUser.isNotBlank()) {
+            onMissingUserLookup.invoke(cleanUser)
+            return sessionManager.login(username, password)
+        }
+        return localResult
     }
 
     override suspend fun logout(): Result<Unit> {

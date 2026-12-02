@@ -155,8 +155,45 @@ class CinemaBookingViewModel(
                     current.add(seatId)
                 }
             }
-            s.copy(selectedSeats = current)
+            val isolated = findSingleIsolatedSeats(current, s.bookedSeats)
+            val seatWarning = if (isolated.isNotEmpty()) {
+                "Không được để trống 1 ghế đơn lẻ (${isolated.joinToString(", ")}). Vui lòng chọn thêm hoặc đổi ghế."
+            } else {
+                null
+            }
+            s.copy(selectedSeats = current, errorMessage = seatWarning)
         }
+    }
+
+    private fun findSingleIsolatedSeats(
+        selectedSeats: Set<String>,
+        bookedSeats: Set<String>,
+    ): List<String> {
+        if (selectedSeats.isEmpty()) return emptyList()
+        val rows = listOf("A", "B", "C", "D", "E")
+        val cols = 1..8
+        val isolated = mutableListOf<String>()
+        for (row in rows) {
+            val rowSelectedCols = selectedSeats.mapNotNull { id ->
+                if (id.startsWith(row)) id.removePrefix(row).toIntOrNull() else null
+            }
+            if (rowSelectedCols.isEmpty()) continue
+            for (c in cols) {
+                val id = "$row$c"
+                val occupiedNow = id in bookedSeats || id in selectedSeats
+                if (occupiedNow) continue
+                val leftBlockedNow = c == 1 || ("$row${c - 1}" in bookedSeats || "$row${c - 1}" in selectedSeats)
+                val rightBlockedNow = c == 8 || ("$row${c + 1}" in bookedSeats || "$row${c + 1}" in selectedSeats)
+                if (leftBlockedNow && rightBlockedNow) {
+                    val leftBlockedBefore = c == 1 || ("$row${c - 1}" in bookedSeats)
+                    val rightBlockedBefore = c == 8 || ("$row${c + 1}" in bookedSeats)
+                    if (!(leftBlockedBefore && rightBlockedBefore)) {
+                        isolated.add(id)
+                    }
+                }
+            }
+        }
+        return isolated
     }
 
     fun onAccountSelected(account: Account) {
@@ -172,6 +209,15 @@ class CinemaBookingViewModel(
 
         if (seats.isEmpty()) {
             _uiState.update { it.copy(errorMessage = "Vui lòng chọn ít nhất 1 ghế") }
+            return
+        }
+        val isolated = findSingleIsolatedSeats(state.selectedSeats, state.bookedSeats)
+        if (isolated.isNotEmpty()) {
+            _uiState.update {
+                it.copy(
+                    errorMessage = "Quy tắc rạp: Không được để trống 1 ghế đơn lẻ (${isolated.joinToString(", ")}). Vui lòng chọn thêm hoặc đổi ghế.",
+                )
+            }
             return
         }
         if (account == null || session == null) {
