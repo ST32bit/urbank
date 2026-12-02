@@ -573,18 +573,32 @@ object DatabaseSeeder {
             val needsEmailFix = existing.email.equals("khach.nguyen@example.com", ignoreCase = true) ||
                 existing.email.contains("mebank", ignoreCase = true) ||
                 existing.email.equals("quan.pham@urbank.vn", ignoreCase = true)
-            if (needsNameFix || needsEmailFix) {
+            val needsCccdFix = existing.cccd.isBlank()
+            val needsDobFix = existing.dateOfBirth.isBlank()
+            if (needsNameFix || needsEmailFix || needsCccdFix || needsDobFix) {
                 db.userDao().update(
                     existing.copy(
                         fullName = if (needsNameFix) "Phạm Minh Quân" else existing.fullName,
                         email = if (needsEmailFix) "quan.pham@urbanking.vn" else existing.email,
+                        cccd = if (needsCccdFix) "079200012345" else existing.cccd,
+                        dateOfBirth = if (needsDobFix) "15/05/1995" else existing.dateOfBirth,
                     ),
                 )
             }
         }
         db.userDao().getByUsername(TestFixtures.OFFICER_USERNAME)?.let { officer ->
-            if (officer.email.contains("mebank", ignoreCase = true) || officer.email.equals("canbo.tran@urbank.vn", ignoreCase = true)) {
-                db.userDao().update(officer.copy(email = "canbo.tran@urbanking.vn"))
+            val needsOfficerEmail = officer.email.contains("mebank", ignoreCase = true) ||
+                officer.email.equals("canbo.tran@urbank.vn", ignoreCase = true)
+            val needsOfficerCccd = officer.cccd.isBlank()
+            val needsOfficerDob = officer.dateOfBirth.isBlank()
+            if (needsOfficerEmail || needsOfficerCccd || needsOfficerDob) {
+                db.userDao().update(
+                    officer.copy(
+                        email = if (needsOfficerEmail) "canbo.tran@urbanking.vn" else officer.email,
+                        cccd = if (needsOfficerCccd) "079090054321" else officer.cccd,
+                        dateOfBirth = if (needsOfficerDob) "10/10/1990" else officer.dateOfBirth,
+                    ),
+                )
             }
         }
         db.accountDao().insertAll(TestFixtures.initialAccounts())

@@ -36,7 +36,7 @@ data class ProfileUiState(
     val username: String = "",
     val email: String = "",
     val phone: String = "",
-    val idNumberMasked: String = "079201******",
+    val idNumberMasked: String = "",
     val cccd: String = "",
     val dateOfBirth: String = "",
     val isKycVerified: Boolean = true,
@@ -160,11 +160,30 @@ class ProfileViewModel(
 
         viewModelScope.launch {
             try {
-                userDao?.getById(session.userId)?.let { entity ->
-                    val maskedCccd = if (entity.cccd.length >= 6) {
-                        entity.cccd.take(6) + "*".repeat((entity.cccd.length - 6).coerceAtLeast(3))
+                userDao?.getById(session.userId)?.let { loaded ->
+                    val healedCccd = when {
+                        loaded.cccd.isNotBlank() -> loaded.cccd
+                        loaded.username == "customer1" -> "079200012345"
+                        loaded.username == "officer1" -> "079090054321"
+                        else -> ""
+                    }
+                    val healedDob = when {
+                        loaded.dateOfBirth.isNotBlank() -> loaded.dateOfBirth
+                        loaded.username == "customer1" -> "15/05/1995"
+                        loaded.username == "officer1" -> "10/10/1990"
+                        else -> ""
+                    }
+                    val entity = if (healedCccd != loaded.cccd || healedDob != loaded.dateOfBirth) {
+                        val updated = loaded.copy(cccd = healedCccd, dateOfBirth = healedDob)
+                        userDao.update(updated)
+                        updated
                     } else {
-                        entity.cccd.ifBlank { _uiState.value.idNumberMasked }
+                        loaded
+                    }
+                    val maskedCccd = when {
+                        entity.cccd.length >= 6 -> entity.cccd.take(6) + "*".repeat((entity.cccd.length - 6).coerceAtLeast(3))
+                        entity.cccd.isNotBlank() -> entity.cccd
+                        else -> "Chưa cập nhật"
                     }
                     _uiState.update { state ->
                         state.copy(
@@ -179,7 +198,6 @@ class ProfileViewModel(
                     }
                 }
             } catch (_: Exception) {
-                // Giữ fallback từ UserSession
             }
         }
     }

@@ -915,10 +915,11 @@ fun AccountInfoCard(
 ) {
     val palette = LocalProfilePalette.current
     var showFullCccd by remember { mutableStateOf(false) }
-    val cccdDisplay = if (showFullCccd) {
-        uiState.cccd.ifBlank { uiState.idNumberMasked }
-    } else {
-        uiState.idNumberMasked
+    val hasCccd = uiState.cccd.isNotBlank()
+    val cccdDisplay = when {
+        !hasCccd -> "Chưa cập nhật"
+        showFullCccd -> uiState.cccd
+        else -> uiState.idNumberMasked.ifBlank { uiState.cccd.take(6) + "******" }
     }
     LuxuryWhiteSectionCard(
         title = "Thông tin tài khoản",
@@ -963,16 +964,18 @@ fun AccountInfoCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                IconButton(
-                    onClick = { showFullCccd = !showFullCccd },
-                    modifier = Modifier.size(30.dp),
-                ) {
-                    Icon(
-                        imageVector = if (showFullCccd) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                        contentDescription = if (showFullCccd) "Ẩn số CCCD" else "Hiển thị đầy đủ số CCCD",
-                        tint = palette.actionAccent,
-                        modifier = Modifier.size(18.dp),
-                    )
+                if (hasCccd) {
+                    IconButton(
+                        onClick = { showFullCccd = !showFullCccd },
+                        modifier = Modifier.size(30.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (showFullCccd) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                            contentDescription = if (showFullCccd) "Ẩn số CCCD" else "Hiển thị đầy đủ số CCCD",
+                            tint = palette.actionAccent,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                 }
             }
         }

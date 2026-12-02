@@ -654,6 +654,8 @@ abstract class AppDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE users ADD COLUMN cccd TEXT NOT NULL DEFAULT ''")
                 db.execSQL("ALTER TABLE users ADD COLUMN date_of_birth TEXT NOT NULL DEFAULT ''")
                 db.execSQL("ALTER TABLE users ADD COLUMN is_login_locked INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("UPDATE users SET cccd = '079200012345', date_of_birth = '15/05/1995' WHERE username = 'customer1' AND cccd = ''")
+                db.execSQL("UPDATE users SET cccd = '079090054321', date_of_birth = '10/10/1990' WHERE username = 'officer1' AND cccd = ''")
                 db.execSQL(
                     """
                     CREATE TABLE IF NOT EXISTS officer_support_requests (

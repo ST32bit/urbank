@@ -129,6 +129,8 @@ class FirebaseCloudSyncService(
                     "fullName" to user.fullName,
                     "email" to user.email,
                     "phone" to user.phone,
+                    "cccd" to user.cccd,
+                    "dateOfBirth" to user.dateOfBirth,
                     "role" to user.role.name,
                     "kycVerified" to user.kycVerified,
                     "updatedAt" to System.currentTimeMillis(),
@@ -355,6 +357,7 @@ class FirebaseCloudSyncService(
             val doc = snap.documents.firstOrNull() ?: return@runCatching null
             val uid = doc.getLong("id") ?: return@runCatching null
             val roleStr = doc.getString("role") ?: "CUSTOMER"
+            val existingLocal = database.userDao().getById(uid)
             val entity = UserEntity(
                 id = uid,
                 username = doc.getString("username") ?: username,
@@ -362,6 +365,9 @@ class FirebaseCloudSyncService(
                 fullName = doc.getString("fullName") ?: username,
                 email = doc.getString("email") ?: "$username@urbanking.vn",
                 phone = doc.getString("phone") ?: "0900000000",
+                cccd = doc.getString("cccd")?.takeIf { it.isNotBlank() } ?: existingLocal?.cccd.orEmpty(),
+                dateOfBirth = doc.getString("dateOfBirth")?.takeIf { it.isNotBlank() } ?: existingLocal?.dateOfBirth.orEmpty(),
+                isLoginLocked = doc.getBoolean("isLoginLocked") ?: existingLocal?.isLoginLocked ?: false,
                 role = Role.entries.firstOrNull { it.name == roleStr } ?: Role.CUSTOMER,
                 kycVerified = doc.getBoolean("kycVerified") ?: false,
                 faceImagePath = doc.getString("faceUrl") ?: doc.getString("faceImagePath"),
@@ -396,6 +402,8 @@ class FirebaseCloudSyncService(
                         fullName = uDoc.getString("fullName")?.takeIf { it.isNotBlank() } ?: local.fullName,
                         email = uDoc.getString("email")?.takeIf { it.isNotBlank() } ?: local.email,
                         phone = uDoc.getString("phone")?.takeIf { it.isNotBlank() } ?: local.phone,
+                        cccd = uDoc.getString("cccd")?.takeIf { it.isNotBlank() } ?: local.cccd,
+                        dateOfBirth = uDoc.getString("dateOfBirth")?.takeIf { it.isNotBlank() } ?: local.dateOfBirth,
                         kycVerified = uDoc.getBoolean("kycVerified") ?: local.kycVerified,
                         faceImagePath = uDoc.getString("faceUrl") ?: local.faceImagePath,
                     )
