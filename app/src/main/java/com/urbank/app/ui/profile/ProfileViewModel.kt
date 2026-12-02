@@ -3,6 +3,7 @@ package com.urbank.app.ui.profile
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.urbank.app.data.local.dao.UserDao
+import com.urbank.app.data.local.security.PasswordHasher
 import com.urbank.app.data.repository.SecurityRepository
 import com.urbank.app.domain.model.LimitChangeRequest
 import com.urbank.app.domain.model.LimitRequestStatus
@@ -36,6 +37,8 @@ data class ProfileUiState(
     val email: String = "",
     val phone: String = "",
     val idNumberMasked: String = "079201******",
+    val cccd: String = "",
+    val dateOfBirth: String = "",
     val isKycVerified: Boolean = true,
     val membershipTier: String = "Ur-Priority Diamond",
     val role: Role = Role.CUSTOMER,
@@ -46,6 +49,8 @@ data class ProfileUiState(
     val trustedDevices: List<TrustedDevice> = emptyList(),
     val limitRequests: List<LimitChangeRequest> = emptyList(),
     val showChangePinDialog: Boolean = false,
+    val showChangePasswordDialog: Boolean = false,
+    val showContactOfficerDialog: Boolean = false,
     val showLimitDialog: Boolean = false,
     val showEditProfileDialog: Boolean = false,
     val showLogoutConfirmDialog: Boolean = false,
@@ -80,7 +85,7 @@ class ProfileViewModel(
         viewModelScope.launch {
             repo.observeSettings(userId).collect { settings ->
                 _uiState.update {
-                    it.copy(isBiometricsEnabled = settings.biometricLoginEnabled || settings.biometricTransactionEnabled)
+                    it.copy(isBiometricsEnabled = settings.biometricLoginEnabled)
                 }
             }
         }
@@ -149,18 +154,26 @@ class ProfileViewModel(
                 fullName = session.fullName.ifBlank { com.urbank.app.domain.model.UserState.DEFAULT_HOLDER_NAME },
                 role = session.role,
                 phone = "0901234567",
-                email = "quan.pham@urbank.vn",
+                email = "quan.pham@urbanking.vn",
             )
         }
 
         viewModelScope.launch {
             try {
                 userDao?.getById(session.userId)?.let { entity ->
+                    val maskedCccd = if (entity.cccd.length >= 6) {
+                        entity.cccd.take(6) + "*".repeat((entity.cccd.length - 6).coerceAtLeast(3))
+                    } else {
+                        entity.cccd.ifBlank { _uiState.value.idNumberMasked }
+                    }
                     _uiState.update { state ->
                         state.copy(
                             fullName = entity.fullName.ifBlank { state.fullName },
                             email = entity.email.ifBlank { state.email },
                             phone = entity.phone.ifBlank { state.phone },
+                            cccd = entity.cccd,
+                            dateOfBirth = entity.dateOfBirth,
+                            idNumberMasked = maskedCccd,
                             isKycVerified = entity.kycVerified,
                         )
                     }
@@ -180,14 +193,13 @@ class ProfileViewModel(
         _uiState.update {
             it.copy(
                 isBiometricsEnabled = true,
-                successMessage = "Đã bật xác thực sinh trắc học Vân tay / Khuôn mặt",
+                successMessage = "Đã bật xác thực sinh trắc học thiết bị",
                 errorMessage = null,
             )
         }
         if (securityRepository != null && userId != null) {
             viewModelScope.launch {
                 securityRepository.toggleBiometricLogin(userId, true)
-                securityRepository.toggleBiometricTransaction(userId, true)
             }
         }
     }
@@ -209,13 +221,13 @@ class ProfileViewModel(
             it.copy(
                 isBiometricsEnabled = false,
                 showDisableBiometricConfirmDialog = false,
-                successMessage = "Đã tắt đăng nhập sinh trắc học. Giao dịch trên 10 triệu vẫn bắt buộc quét gương mặt",
+                successMessage = "Đã tắt sinh trắc học thiết bị. Giao dịch trên 10 triệu vẫn bắt buộc quét gương mặt",
                 errorMessage = null,
             )
         }
         if (securityRepository != null && userId != null) {
             viewModelScope.launch {
-                securityRepository.disableAllBiometricsAndDeleteData(userId)
+                securityRepository.toggleBiometricLogin(userId, false)
             }
         }
     }
@@ -362,6 +374,131 @@ class ProfileViewModel(
 
     fun dismissChangePinDialog() {
         _uiState.update { it.copy(showChangePinDialog = false, errorMessage = null) }
+    }
+
+    fun openChangePasswordDialog() {
+        _uiState.update { it.copy(showChangePasswordDialog = true, errorMessage = null) }
+    }
+
+    fun dismissChangePasswordDialog() {
+        _uiState.update { it.copy(showChangePasswordDialog = false, errorMessage = null) }
+    }
+
+    fun openContactOfficerDialog() {
+        _uiState.update { it.copy(showContactOfficerDialog = true, errorMessage = null) }
+    }
+
+    fun dismissContactOfficerDialog() {
+        _uiState.update { it.copy(showContactOfficerDialog = false, errorMessage = null) }
+    }
+
+    fun changeAccountPassword(
+        cccdInput: String,
+        fullNameInput: String,
+        dobInput: String,
+        currentPassword: String,
+        newPassword: String,
+        confirmPassword: String,
+    ) {
+        when {
+            cccdInput.isBlank() || fullNameInput.isBlank() || dobInput.isBlank() -> {
+                _uiState.update {
+                    it.copy(errorMessage = "Vui lòng nhập đầy đủ CCCD, Họ và tên và Ngày sinh để xác minh.")
+                }
+                return
+            }
+            currentPassword.isBlank() -> {
+                _uiState.update { it.copy(errorMessage = "Vui lòng nhập mật khẩu hiện tại.") }
+                return
+            }
+            newPassword.length < 6 -> {
+                _uiState.update { it.copy(errorMessage = "Mật khẩu mới phải có ít nhất 6 ký tự.") }
+                return
+            }
+            newPassword != confirmPassword -> {
+                _uiState.update { it.copy(errorMessage = "Mật khẩu xác nhận không khớp.") }
+                return
+            }
+        }
+        val userId = sessionManager.currentSession?.userId ?: _uiState.value.userId
+        val dao = userDao
+        if (dao == null || userId <= 0L) {
+            _uiState.update { it.copy(errorMessage = "Không thể truy cập hồ sơ người dùng hiện tại.") }
+            return
+        }
+        viewModelScope.launch {
+            val entity = dao.getById(userId)
+            if (entity == null) {
+                _uiState.update { it.copy(errorMessage = "Không tìm thấy hồ sơ người dùng.") }
+                return@launch
+            }
+            if (!PasswordHasher.verifyPassword(currentPassword, entity.passwordHash)) {
+                _uiState.update { it.copy(errorMessage = "Mật khẩu hiện tại không chính xác.") }
+                return@launch
+            }
+            if (entity.cccd.isBlank() || entity.dateOfBirth.isBlank()) {
+                _uiState.update {
+                    it.copy(errorMessage = "Hồ sơ chưa có CCCD hoặc Ngày sinh. Vui lòng chọn 'Liên hệ Officer' để hỗ trợ.")
+                }
+                return@launch
+            }
+            val matchesIdentity =
+                entity.cccd.trim().equals(cccdInput.trim(), ignoreCase = true) &&
+                    entity.fullName.trim().equals(fullNameInput.trim(), ignoreCase = true) &&
+                    entity.dateOfBirth.trim().equals(dobInput.trim(), ignoreCase = true)
+            if (!matchesIdentity) {
+                _uiState.update {
+                    it.copy(
+                        errorMessage = "Số CCCD, Họ và tên hoặc Ngày sinh không khớp hồ sơ ngân hàng. Vui lòng chọn 'Liên hệ Officer' nếu cần chỉnh sửa hồ sơ.",
+                    )
+                }
+                return@launch
+            }
+            dao.update(entity.copy(passwordHash = PasswordHasher.hashPasswordV1(newPassword)))
+            _uiState.update {
+                it.copy(
+                    showChangePasswordDialog = false,
+                    errorMessage = null,
+                    successMessage = "Đổi mật khẩu tài khoản thành công.",
+                )
+            }
+        }
+    }
+
+    fun submitSupportRequest(requestType: String, message: String) {
+        val cleanMsg = message.trim()
+        if (cleanMsg.length < 5) {
+            _uiState.update { it.copy(errorMessage = "Vui lòng nhập nội dung yêu cầu (ít nhất 5 ký tự).") }
+            return
+        }
+        val repo = securityRepository
+        if (repo == null) {
+            _uiState.update { it.copy(errorMessage = "Không thể kết nối dịch vụ hỗ trợ Officer.") }
+            return
+        }
+        val session = sessionManager.currentSession
+        val userId = session?.userId ?: _uiState.value.userId
+        val username = session?.username ?: _uiState.value.username
+        val fullName = session?.fullName ?: _uiState.value.fullName
+        viewModelScope.launch {
+            repo.submitSupportRequest(
+                userId = userId,
+                username = username,
+                fullName = fullName,
+                requestType = requestType,
+                message = cleanMsg,
+            ).onSuccess {
+                _uiState.update {
+                    it.copy(
+                        showContactOfficerDialog = false,
+                        errorMessage = null,
+                        successMessage = "Đã gửi yêu cầu hỗ trợ lên Officer thành công.",
+                    )
+                }
+            }.onFailure { err ->
+                _uiState.update { it.copy(errorMessage = err.message ?: "Gửi yêu cầu thất bại.") }
+            }
+        }
     }
 
     fun openLimitDialog() {

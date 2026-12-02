@@ -33,6 +33,7 @@ interface AuthRepository {
         kycVerified: Boolean? = null,
     ): Result<User>
     suspend fun updatePasswordHash(userId: Long, newHash: String): Result<Unit>
+    suspend fun setLoginLocked(userId: Long, locked: Boolean): Result<Unit> = Result.success(Unit)
     suspend fun isUsernameTaken(username: String): Boolean
     fun observeAllUsers(): Flow<List<User>>
 }
@@ -118,6 +119,19 @@ class DefaultAuthRepository(
             throw e
         } catch (e: Exception) {
             Result.failure(DomainError.SystemError("Failed to update password hash: ${e.message}", e))
+        }
+    }
+
+    override suspend fun setLoginLocked(userId: Long, locked: Boolean): Result<Unit> = withContext(ioDispatcher) {
+        try {
+            val existing = userDao.getById(userId)
+                ?: return@withContext Result.failure(DomainError.NotFound("User not found with ID: $userId"))
+            userDao.update(existing.copy(isLoginLocked = locked))
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(DomainError.SystemError("Failed to update login lock state: ${e.message}", e))
         }
     }
 

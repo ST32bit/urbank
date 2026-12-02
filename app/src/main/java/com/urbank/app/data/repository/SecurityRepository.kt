@@ -3,6 +3,7 @@ package com.urbank.app.data.repository
 import com.urbank.app.domain.model.CounterWithdrawalTicket
 import com.urbank.app.domain.model.LimitChangeRequest
 import com.urbank.app.domain.model.LoginAuditLog
+import com.urbank.app.domain.model.OfficerSupportRequest
 import com.urbank.app.domain.model.SecuritySettings
 import com.urbank.app.domain.model.TransactionLimits
 import com.urbank.app.domain.model.TrustedDevice
@@ -46,6 +47,21 @@ interface SecurityRepository {
     suspend fun markCounterWithdrawalDispensed(ticketCode: String): Result<CounterWithdrawalTicket> =
         Result.failure(UnsupportedOperationException())
 
+    fun observeAllSupportRequests(): Flow<List<OfficerSupportRequest>> = flowOf(emptyList())
+    fun observeSupportRequests(userId: Long): Flow<List<OfficerSupportRequest>> = flowOf(emptyList())
+    suspend fun submitSupportRequest(
+        userId: Long,
+        username: String,
+        fullName: String,
+        requestType: String,
+        message: String,
+    ): Result<OfficerSupportRequest> = Result.failure(UnsupportedOperationException())
+    suspend fun reviewSupportRequest(
+        requestId: String,
+        approve: Boolean,
+        replyNote: String? = null,
+    ): Result<OfficerSupportRequest> = Result.failure(UnsupportedOperationException())
+
     suspend fun updateLimits(
         userId: Long,
         perTx: Long,
@@ -70,5 +86,6 @@ interface SecurityRepository {
     suspend fun recordDailySpend(userId: Long, amount: Long) {}
     suspend fun checkTransferAllowed(userId: Long, amount: Long): Result<Unit> = Result.success(Unit)
     suspend fun verifySmartOtpPin(userId: Long, pin: String): Boolean = (pin == "123456" || pin == "000000")
+    suspend fun getPinLockoutMessage(userId: Long): String? = null
     suspend fun seedDefaultsIfEmpty(userId: Long = 1L) {}
 }

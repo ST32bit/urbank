@@ -90,6 +90,7 @@ import com.urbank.app.domain.model.Account
 import com.urbank.app.domain.model.AccountType
 import com.urbank.app.domain.model.CounterWithdrawalTicket
 import com.urbank.app.domain.model.LimitChangeRequest
+import com.urbank.app.domain.model.OfficerSupportRequest
 import com.urbank.app.domain.util.CurrencyFormatter
 import com.urbank.app.ui.common.label
 
@@ -113,6 +114,8 @@ fun OfficerDashboardScreen(
         onNewFullNameChanged = viewModel::onNewFullNameChanged,
         onNewEmailChanged = viewModel::onNewEmailChanged,
         onNewPhoneChanged = viewModel::onNewPhoneChanged,
+        onNewCccdChanged = viewModel::onNewCccdChanged,
+        onNewDateOfBirthChanged = viewModel::onNewDateOfBirthChanged,
         onNewKycChanged = viewModel::onNewKycChanged,
         onCreateCustomer = viewModel::createCustomer,
         onOpenEditCustomerDialog = viewModel::openEditCustomerDialog,
@@ -120,6 +123,8 @@ fun OfficerDashboardScreen(
         onEditFullNameChanged = viewModel::onEditFullNameChanged,
         onEditEmailChanged = viewModel::onEditEmailChanged,
         onEditPhoneChanged = viewModel::onEditPhoneChanged,
+        onEditCccdChanged = viewModel::onEditCccdChanged,
+        onEditDateOfBirthChanged = viewModel::onEditDateOfBirthChanged,
         onEditKycChanged = viewModel::onEditKycChanged,
         onSaveCustomerProfile = viewModel::saveCustomerProfile,
         onOpenModifyInterestDialog = viewModel::openModifyInterestDialog,
@@ -134,6 +139,8 @@ fun OfficerDashboardScreen(
         onApproveLimitRequest = { req -> viewModel.reviewLimitRequest(req, true) },
         onRejectLimitRequest = { req -> viewModel.reviewLimitRequest(req, false) },
         onConfirmCounterWithdrawal = viewModel::confirmCounterWithdrawal,
+        onUnlockCustomerLogin = viewModel::unlockCustomerLogin,
+        onReviewSupportRequest = viewModel::reviewSupportRequest,
         modifier = modifier,
     )
 }
@@ -164,6 +171,10 @@ fun OfficerDashboardContent(
     onInterestRateInputChanged: (String) -> Unit,
     onSaveInterestRate: () -> Unit,
     modifier: Modifier = Modifier,
+    onNewCccdChanged: (String) -> Unit = {},
+    onNewDateOfBirthChanged: (String) -> Unit = {},
+    onEditCccdChanged: (String) -> Unit = {},
+    onEditDateOfBirthChanged: (String) -> Unit = {},
     onGlobalRateChanged: (String) -> Unit = {},
     onApplyGlobalRate: () -> Unit = {},
     onEkycVerified: (UserEntity) -> Unit = {},
@@ -172,6 +183,13 @@ fun OfficerDashboardContent(
     onApproveLimitRequest: (LimitChangeRequest) -> Unit = {},
     onRejectLimitRequest: (LimitChangeRequest) -> Unit = {},
     onConfirmCounterWithdrawal: (CounterWithdrawalTicket) -> Unit = {},
+    onUnlockCustomerLogin: (UserEntity) -> Unit = {},
+    onReviewSupportRequest: (
+        request: OfficerSupportRequest,
+        approve: Boolean,
+        newPasswordInput: String,
+        replyNote: String,
+    ) -> Unit = { _, _, _, _ -> },
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     val isDark = rememberIsDarkTheme()
@@ -252,7 +270,8 @@ fun OfficerDashboardContent(
                         text = {
                             val pendingTotal = uiState.pendingAccounts.size +
                                 uiState.pendingLimitRequests.size +
-                                uiState.pendingCounterWithdrawals.size
+                                uiState.pendingCounterWithdrawals.size +
+                                uiState.pendingSupportRequests.size
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -420,7 +439,7 @@ fun OfficerDashboardContent(
                         customer = selectedCust,
                         defaultSavingRate = uiState.globalSavingRateInput.toDoubleOrNull() ?: 5.5,
                         onDismiss = { showOpenAccountDialog = false },
-                        onConfirm = { accType, initialBalance, rate ->
+                        onConfirm = { accType, initialBalance, rate, preferredNumber ->
                             val container = officerContainer ?: return@OfficerOpenAccountDialog
                             officerScope.launch {
                                 container.officerCustomerService.openCustomerAccount(
@@ -428,6 +447,7 @@ fun OfficerDashboardContent(
                                     accountType = accType,
                                     initialBalance = initialBalance,
                                     interestRate = rate,
+                                    preferredAccountNumber = preferredNumber,
                                 ).onSuccess { created ->
                                     showOpenAccountDialog = false
                                     officerActionNotice = "Đã mở TK ${created.accountNumber} (${CurrencyFormatter.formatVnd(created.balance)})"
@@ -499,6 +519,7 @@ fun OfficerDashboardContent(
                     onGlobalRateChanged = onGlobalRateChanged,
                     onApplyGlobalRate = onApplyGlobalRate,
                     onEkycVerified = onEkycVerified,
+                    onUnlockCustomerLogin = onUnlockCustomerLogin,
                 )
                 1 -> CreateCustomerTab(
                     uiState = uiState,
@@ -507,6 +528,8 @@ fun OfficerDashboardContent(
                     onFullNameChanged = onNewFullNameChanged,
                     onEmailChanged = onNewEmailChanged,
                     onPhoneChanged = onNewPhoneChanged,
+                    onCccdChanged = onNewCccdChanged,
+                    onDateOfBirthChanged = onNewDateOfBirthChanged,
                     onKycChanged = onNewKycChanged,
                     onSubmit = onCreateCustomer,
                 )
@@ -517,6 +540,7 @@ fun OfficerDashboardContent(
                     onApproveLimit = onApproveLimitRequest,
                     onRejectLimit = onRejectLimitRequest,
                     onConfirmCounterWithdrawal = onConfirmCounterWithdrawal,
+                    onReviewSupportRequest = onReviewSupportRequest,
                 )
             }
         }
@@ -529,6 +553,8 @@ fun OfficerDashboardContent(
             onFullNameChanged = onEditFullNameChanged,
             onEmailChanged = onEditEmailChanged,
             onPhoneChanged = onEditPhoneChanged,
+            onCccdChanged = onEditCccdChanged,
+            onDateOfBirthChanged = onEditDateOfBirthChanged,
             onKycChanged = onEditKycChanged,
             onConfirm = onSaveCustomerProfile,
             onDismiss = onCloseEditCustomerDialog,
@@ -552,11 +578,12 @@ private fun OfficerOpenAccountDialog(
     customer: UserEntity,
     defaultSavingRate: Double,
     onDismiss: () -> Unit,
-    onConfirm: (AccountType, Long, Double) -> Unit,
+    onConfirm: (AccountType, Long, Double, String) -> Unit,
 ) {
-    var selectedType by remember { mutableStateOf(AccountType.SAVING) }
-    var amountText by remember { mutableStateOf("10000000") }
-    var rateText by remember { mutableStateOf(defaultSavingRate.toString()) }
+    var selectedType by remember { mutableStateOf(AccountType.CHECKING) }
+    var amountText by remember { mutableStateOf("1000000") }
+    var rateText by remember { mutableStateOf("0.0") }
+    var accountNumberText by remember { mutableStateOf("") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -576,10 +603,16 @@ private fun OfficerOpenAccountDialog(
                         OutlinedButton(
                             onClick = {
                                 selectedType = type
+                                accountNumberText = ""
                                 rateText = when (type) {
                                     AccountType.CHECKING -> "0.0"
                                     AccountType.SAVING -> defaultSavingRate.toString()
                                     AccountType.MORTGAGE -> "8.5"
+                                }
+                                amountText = when (type) {
+                                    AccountType.CHECKING -> "0"
+                                    AccountType.SAVING -> "1000000"
+                                    AccountType.MORTGAGE -> "1500000000"
                                 }
                             },
                             modifier = Modifier.weight(1f),
@@ -591,29 +624,53 @@ private fun OfficerOpenAccountDialog(
                     }
                 }
                 OutlinedTextField(
-                    value = amountText,
-                    onValueChange = { amountText = it.filter(Char::isDigit).take(12) },
-                    label = { Text(if (selectedType == AccountType.MORTGAGE) "Hạn mức giải ngân (VND)" else "Số dư ban đầu (VND)") },
+                    value = accountNumberText,
+                    onValueChange = { accountNumberText = it.filter(Char::isDigit).take(12) },
+                    label = { Text("Số TK UrBank (tùy chọn, 12 số)") },
+                    placeholder = {
+                        val p = when (selectedType) {
+                            AccountType.CHECKING -> "1001..."
+                            AccountType.SAVING -> "2001..."
+                            AccountType.MORTGAGE -> "3001..."
+                        }
+                        Text("Bỏ trống để tự sinh ($p)")
+                    },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                OutlinedTextField(
-                    value = rateText,
-                    onValueChange = { rateText = it },
-                    label = { Text("Lãi suất (%/năm)") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                if (selectedType == AccountType.CHECKING) {
+                    Text(
+                        text = "Tài khoản thanh toán khởi tạo số dư mặc định 0 đồng (duy trì tối thiểu 0 đồng).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    OutlinedTextField(
+                        value = amountText,
+                        onValueChange = { amountText = it.filter(Char::isDigit).take(13) },
+                        label = { Text(if (selectedType == AccountType.MORTGAGE) "Hạn mức giải ngân ban đầu (70–85% TSĐB)" else "Số tiền gửi gốc tại quầy (VND)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = rateText,
+                        onValueChange = { rateText = it },
+                        label = { Text("Lãi suất (%/năm)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
         },
         confirmButton = {
             Button(
                 onClick = {
-                    val amount = amountText.toLongOrNull() ?: 0L
-                    val rate = rateText.toDoubleOrNull() ?: 0.0
-                    onConfirm(selectedType, amount, rate)
+                    val amount = if (selectedType == AccountType.CHECKING) 0L else (amountText.toLongOrNull() ?: 0L)
+                    val rate = if (selectedType == AccountType.CHECKING) 0.0 else (rateText.toDoubleOrNull() ?: 0.0)
+                    onConfirm(selectedType, amount, rate, accountNumberText)
                 },
             ) {
                 Text("Mở & Đồng bộ")
@@ -790,11 +847,14 @@ private fun CustomerListTab(
     onGlobalRateChanged: (String) -> Unit = {},
     onApplyGlobalRate: () -> Unit = {},
     onEkycVerified: (UserEntity) -> Unit = {},
+    onUnlockCustomerLogin: (UserEntity) -> Unit = {},
 ) {
     val context = LocalContext.current
     val ekycPhotos by AvatarManager.ekycPhotos.collectAsStateWithLifecycle()
     var ekycTargetCustomer by remember { mutableStateOf<UserEntity?>(null) }
     var livenessTargetCustomer by remember { mutableStateOf<UserEntity?>(null) }
+
+    val cloudSyncService = (context.applicationContext as? com.urbank.app.UrBankApplication)?.container?.cloudSyncService
 
     val cameraLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicturePreview(),
@@ -802,6 +862,9 @@ private fun CustomerListTab(
         val target = ekycTargetCustomer
         if (bitmap != null && target != null) {
             AvatarManager.saveEkycPhotoBitmap(context, target.id, bitmap)
+            AvatarManager.getEkycPhotoBytes(context, target.id)?.let { bytes ->
+                cloudSyncService?.uploadEkycSnapshotAsync(target.id, bytes)
+            }
             onEkycVerified(target)
         }
         ekycTargetCustomer = null
@@ -813,6 +876,9 @@ private fun CustomerListTab(
         val target = ekycTargetCustomer
         if (uri != null && target != null) {
             AvatarManager.saveEkycPhotoUri(context, target.id, uri)
+            AvatarManager.getEkycPhotoBytes(context, target.id)?.let { bytes ->
+                cloudSyncService?.uploadEkycSnapshotAsync(target.id, bytes)
+            }
             onEkycVerified(target)
         }
         ekycTargetCustomer = null
@@ -983,10 +1049,28 @@ private fun CustomerListTab(
                             }
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "Email: ${customer.email}",
+                                text = "Email: ${customer.email} • CCCD: ${customer.cccd.ifBlank { "Chưa có" }} • NS: ${customer.dateOfBirth.ifBlank { "Chưa có" }}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                            if (customer.isLoginLocked) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = "Tài khoản đang bị khóa đăng nhập",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color(0xFFDC2626),
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    OutlinedButton(onClick = { onUnlockCustomerLogin(customer) }) {
+                                        Text("Mở khóa ĐN", fontSize = 11.sp, color = Color(0xFF047857))
+                                    }
+                                }
+                            }
 
                             if (isSelected) {
                                 Spacer(modifier = Modifier.height(10.dp))
@@ -1157,6 +1241,8 @@ private fun CreateCustomerTab(
     onFullNameChanged: (String) -> Unit,
     onEmailChanged: (String) -> Unit,
     onPhoneChanged: (String) -> Unit,
+    onCccdChanged: (String) -> Unit = {},
+    onDateOfBirthChanged: (String) -> Unit = {},
     onKycChanged: (Boolean) -> Unit,
     onSubmit: () -> Unit,
 ) {
@@ -1233,6 +1319,28 @@ private fun CreateCustomerTab(
         }
 
         item {
+            OutlinedTextField(
+                value = uiState.newCccd,
+                onValueChange = onCccdChanged,
+                label = { Text("Số CCCD (12 số)") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            )
+        }
+
+        item {
+            OutlinedTextField(
+                value = uiState.newDateOfBirth,
+                onValueChange = onDateOfBirthChanged,
+                label = { Text("Ngày sinh (dd/MM/yyyy)") },
+                placeholder = { Text("VD: 15/05/1995") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+            )
+        }
+
+        item {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.clickable { onKycChanged(!uiState.isNewCustomerKycVerified) },
@@ -1273,6 +1381,8 @@ private fun EditCustomerDialog(
     onFullNameChanged: (String) -> Unit,
     onEmailChanged: (String) -> Unit,
     onPhoneChanged: (String) -> Unit,
+    onCccdChanged: (String) -> Unit = {},
+    onDateOfBirthChanged: (String) -> Unit = {},
     onKycChanged: (Boolean) -> Unit,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
@@ -1308,6 +1418,23 @@ private fun EditCustomerDialog(
                     onValueChange = { onPhoneChanged(it.filter(Char::isDigit).take(10)) },
                     label = { Text("Số điện thoại (đủ 10 số, bắt đầu 0)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                )
+                OutlinedTextField(
+                    value = uiState.editCccd,
+                    onValueChange = { onCccdChanged(it.filter(Char::isDigit).take(12)) },
+                    label = { Text("Số CCCD") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                )
+                OutlinedTextField(
+                    value = uiState.editDateOfBirth,
+                    onValueChange = onDateOfBirthChanged,
+                    label = { Text("Ngày sinh (dd/MM/yyyy)") },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
@@ -1411,6 +1538,12 @@ private fun PendingApprovalsTab(
     onApproveLimit: (LimitChangeRequest) -> Unit = {},
     onRejectLimit: (LimitChangeRequest) -> Unit = {},
     onConfirmCounterWithdrawal: (CounterWithdrawalTicket) -> Unit = {},
+    onReviewSupportRequest: (
+        request: OfficerSupportRequest,
+        approve: Boolean,
+        newPasswordInput: String,
+        replyNote: String,
+    ) -> Unit = { _, _, _, _ -> },
 ) {
     val context = LocalContext.current
     val ekycPhotos by AvatarManager.ekycPhotos.collectAsStateWithLifecycle()
@@ -1418,7 +1551,8 @@ private fun PendingApprovalsTab(
     if (
         uiState.pendingAccounts.isEmpty() &&
         uiState.pendingLimitRequests.isEmpty() &&
-        uiState.pendingCounterWithdrawals.isEmpty()
+        uiState.pendingCounterWithdrawals.isEmpty() &&
+        uiState.pendingSupportRequests.isEmpty()
     ) {
         Box(
             modifier = Modifier
@@ -1427,7 +1561,7 @@ private fun PendingApprovalsTab(
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = "Hiện không có hồ sơ, hạn mức hay lệnh rút tại quầy nào đang chờ duyệt.",
+                text = "Hiện không có hồ sơ, hạn mức, hỗ trợ mở khóa hay lệnh rút tại quầy nào đang chờ duyệt.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -1441,6 +1575,94 @@ private fun PendingApprovalsTab(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        if (uiState.pendingSupportRequests.isNotEmpty()) {
+            item {
+                Text(
+                    text = "Yêu cầu Mở khóa / Cấp lại MK / Hỗ trợ KH (${uiState.pendingSupportRequests.size})",
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleSmall,
+                )
+            }
+            items(uiState.pendingSupportRequests, key = { "sup_${it.id}" }) { req ->
+                var tempPassword by remember(req.id) { mutableStateOf("") }
+                var replyNote by remember(req.id) { mutableStateOf("") }
+                val typeLabel = when (req.requestType) {
+                    "UNLOCK_ACCOUNT" -> "Mở khóa tài khoản"
+                    "FORGOT_PASSWORD" -> "Cấp lại mật khẩu"
+                    else -> "Yêu cầu hỗ trợ"
+                }
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "${req.fullName} (@${req.username})",
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = Color(0xFFDBEAFE),
+                            ) {
+                                Text(
+                                    text = typeLabel,
+                                    color = Color(0xFF1E40AF),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                )
+                            }
+                        }
+                        Text(
+                            text = "Nội dung KH gửi: ${req.message}",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        OutlinedTextField(
+                            value = tempPassword,
+                            onValueChange = { tempPassword = it },
+                            label = { Text("Mật khẩu mới cho KH (bỏ trống nếu chỉ mở khóa)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        OutlinedTextField(
+                            value = replyNote,
+                            onValueChange = { replyNote = it },
+                            label = { Text("Ghi chú phản hồi của Officer") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Button(
+                                onClick = { onReviewSupportRequest(req, true, tempPassword, replyNote) },
+                                enabled = !uiState.isSubmitting,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text("Phê duyệt & Xử lý", fontWeight = FontWeight.Bold)
+                            }
+                            OutlinedButton(
+                                onClick = { onReviewSupportRequest(req, false, "", replyNote) },
+                                enabled = !uiState.isSubmitting,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text("Từ chối", color = Color(0xFFDC2626))
+                            }
+                        }
+                    }
+                }
+            }
+        }
         if (uiState.pendingLimitRequests.isNotEmpty()) {
             item {
                 Text(

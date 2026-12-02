@@ -41,6 +41,7 @@ import com.urbank.app.data.local.entity.LimitChangeRequestEntity
 import com.urbank.app.data.local.entity.LoginAuditLogEntity
 import com.urbank.app.data.local.entity.LoyaltyProfileEntity
 import com.urbank.app.data.local.entity.NotificationEntity
+import com.urbank.app.data.local.entity.OfficerSupportRequestEntity
 import com.urbank.app.data.local.entity.OtpCodeEntity
 import com.urbank.app.data.local.entity.PointTransactionEntity
 import com.urbank.app.data.local.entity.RedeemedVoucherEntity
@@ -99,11 +100,12 @@ import com.urbank.app.data.local.entity.lifestyle.ProductEntity
         LoginAuditLogEntity::class,
         LimitChangeRequestEntity::class,
         CounterWithdrawalEntity::class,
+        OfficerSupportRequestEntity::class,
         ScheduledTransferEntity::class,
         SplitBillGroupEntity::class,
         SplitParticipantEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -647,6 +649,32 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE users ADD COLUMN cccd TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE users ADD COLUMN date_of_birth TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE users ADD COLUMN is_login_locked INTEGER NOT NULL DEFAULT 0")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS officer_support_requests (
+                        id TEXT NOT NULL,
+                        user_id INTEGER NOT NULL,
+                        username TEXT NOT NULL,
+                        full_name TEXT NOT NULL,
+                        request_type TEXT NOT NULL,
+                        message TEXT NOT NULL,
+                        status TEXT NOT NULL,
+                        officer_reply TEXT,
+                        created_at INTEGER NOT NULL,
+                        reviewed_at INTEGER,
+                        PRIMARY KEY(id)
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_officer_support_requests_user_id ON officer_support_requests(user_id)")
+            }
+        }
+
         val DATABASE_CALLBACK = object : Callback() {
             override fun onCreate(db: SupportSQLiteDatabase) {
                 super.onCreate(db)
@@ -707,7 +735,7 @@ abstract class AppDatabase : RoomDatabase() {
                 AppDatabase::class.java,
                 databaseName,
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .addCallback(DATABASE_CALLBACK)
                 .build()
         }

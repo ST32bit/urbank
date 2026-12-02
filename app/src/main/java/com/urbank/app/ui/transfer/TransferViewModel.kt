@@ -56,6 +56,9 @@ data class TransferUiState(
     val saveToBeneficiaryBook: Boolean = false,
     val savedBeneficiaries: List<Beneficiary> = emptyList(),
     val isMerchantQrPayment: Boolean = false,
+    val useVnPaySandbox: Boolean = false,
+    val showVnPaySheet: Boolean = false,
+    val vnPayReference: String? = null,
 
     // 2FA Security states
     val showOtpDialog: Boolean = false,
@@ -659,6 +662,40 @@ class TransferViewModel(
         return null
     }
 
+    fun onToggleVnPaySandbox(enabled: Boolean) {
+        _uiState.update {
+            it.copy(
+                useVnPaySandbox = enabled,
+                showVnPaySheet = false,
+                vnPayReference = null,
+                errorMessage = null,
+            )
+        }
+    }
+
+    fun dismissVnPaySheet() {
+        _uiState.update { it.copy(showVnPaySheet = false) }
+    }
+
+    fun onVnPayFailed(message: String) {
+        _uiState.update { it.copy(showVnPaySheet = false, errorMessage = message) }
+    }
+
+    fun onVnPayConfirmed(gatewayDetail: String) {
+        val session = sessionManager.currentSession ?: return
+        val amount = _uiState.value.parsedAmount ?: return
+        _uiState.update {
+            it.copy(
+                showVnPaySheet = false,
+                vnPayReference = gatewayDetail,
+                errorMessage = null,
+            )
+        }
+        viewModelScope.launch {
+            startTransferAuthChallenge(session, amount)
+        }
+    }
+
     fun initiateTransfer() {
         val state = _uiState.value
         if (state.isSubmitting) return
@@ -676,33 +713,49 @@ class TransferViewModel(
                 return@launch
             }
             val amount = state.parsedAmount ?: return@launch
-            val isSingleHighValue = amount > DefaultTransactionAuthenticationPolicy.HIGH_VALUE_THRESHOLD
+            if (state.useVnPaySandbox && state.vnPayReference == null) {
+                _uiState.update { it.copy(showVnPaySheet = true, errorMessage = null) }
+                return@launch
+            }
+            startTransferAuthChallenge(session, amount)
+        }
+    }
 
-            if (isSingleHighValue) {
-                val challenge = otpService?.generateOtp(session.userId)?.getOrNull()
+    private suspend fun startTransferAuthChallenge(session: UserSession, amount: Long) {
+        val state = _uiState.value
+        val challenge = com.urbank.app.ui.common.CoreBankingAuthSupport.evaluateAuthChallenge(
+            userId = session.userId,
+            amount = amount,
+            accounts = state.accounts,
+            otpService = otpService,
+            securityRepository = securityRepository,
+            transactionRepository = transactionRepository,
+            defaultReasonAbove10M = "Giao dịch vượt 10.000.000 ₫. Vui lòng quét gương mặt và nhập mã Smart OTP để xác thực.",
+        )
+
+        if (challenge.requiresBiometricFirst) {
+            _uiState.update {
+                it.copy(
+                    showFaceDialog = true,
+                    simulatedOtpCode = challenge.simulatedOtpCode,
+                    faceErrorMessage = null,
+                    otpErrorMessage = null,
+                    faceReasonMessage = challenge.reasonText
+                        ?: "Giao dịch vượt 10.000.000 ₫. Vui lòng quét gương mặt và nhập mã Smart OTP để xác thực.",
+                )
+            }
+        } else {
+            val otp = otpService
+            if (otp != null) {
                 _uiState.update {
                     it.copy(
-                        showFaceDialog = true,
-                        simulatedOtpCode = challenge?.code ?: "123456",
-                        faceErrorMessage = null,
+                        showOtpDialog = true,
+                        simulatedOtpCode = challenge.simulatedOtpCode,
                         otpErrorMessage = null,
-                        faceReasonMessage = "Giao dịch vượt 10.000.000 ₫. Vui lòng quét gương mặt và nhập mã Smart OTP để xác thực.",
                     )
                 }
             } else {
-                val otp = otpService
-                if (otp != null) {
-                    val challenge = otp.generateOtp(session.userId).getOrNull()
-                    _uiState.update {
-                        it.copy(
-                            showOtpDialog = true,
-                            simulatedOtpCode = challenge?.code ?: "123456",
-                            otpErrorMessage = null,
-                        )
-                    }
-                } else {
-                    submit()
-                }
+                submit()
             }
         }
     }
@@ -718,6 +771,11 @@ class TransferViewModel(
         }
         viewModelScope.launch {
             _uiState.update { it.copy(isVerifyingOtp = true, otpErrorMessage = null) }
+            val lockoutMsg = securityRepository?.getPinLockoutMessage(session.userId)
+            if (lockoutMsg != null) {
+                _uiState.update { it.copy(isVerifyingOtp = false, otpErrorMessage = lockoutMsg) }
+                return@launch
+            }
             val pinValid = securityRepository?.verifySmartOtpPin(session.userId, trimmed) == true
             val otpValid = otp?.verifyOtp(session.userId, trimmed)?.getOrNull() == true
             if (pinValid || otpValid) {
@@ -726,10 +784,11 @@ class TransferViewModel(
                 _uiState.update { it.copy(isVerifyingOtp = false, showOtpDialog = false) }
                 submit()
             } else {
+                val updatedLock = securityRepository?.getPinLockoutMessage(session.userId)
                 _uiState.update {
                     it.copy(
                         isVerifyingOtp = false,
-                        otpErrorMessage = "Mã Smart OTP không chính xác hoặc đã hết hạn",
+                        otpErrorMessage = updatedLock ?: "Mã Smart OTP không chính xác hoặc đã hết hạn",
                     )
                 }
             }
@@ -799,7 +858,7 @@ class TransferViewModel(
                     .equals(TransferUiState.URBANK_BANK_CODE, ignoreCase = true)
 
                 val key = idempotencyKey ?: UUID.randomUUID().toString().also { idempotencyKey = it }
-                val noteText = when {
+                val baseNote = when {
                     state.isMerchantQrPayment -> "[Thanh toán QR cửa hàng] ${state.note.ifBlank { state.beneficiaryName ?: toNumber }}"
                     !isUrBank -> {
                         val bank = state.selectedBank?.shortName ?: "NAPAS"
@@ -807,6 +866,7 @@ class TransferViewModel(
                     }
                     else -> state.note.ifBlank { "Chuyển tiền nội bộ UrBank" }
                 }
+                val noteText = state.vnPayReference?.let { ref -> "[$ref] $baseNote" } ?: baseNote
 
                 val result = if (!isUrBank && simulatorService != null) {
                     simulatorService.simulateInterbankTransfer(
@@ -841,6 +901,7 @@ class TransferViewModel(
                     .onSuccess { tx ->
                         idempotencyKey = null
                         val txLabel = when {
+                            state.vnPayReference != null -> "Chuyển tiền qua VNPAY Sandbox"
                             state.isMerchantQrPayment -> "Thanh toán QR cửa hàng"
                             !isUrBank -> "Chuyển tiền Napas 24/7"
                             else -> "Chuyển tiền nội bộ UrBank"
@@ -894,6 +955,7 @@ class TransferViewModel(
                                 amountInput = "",
                                 note = "",
                                 isMerchantQrPayment = false,
+                                vnPayReference = null,
                             )
                         }
                         refreshBalances(session)

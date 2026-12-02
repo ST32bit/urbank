@@ -46,7 +46,7 @@ class ViewModelFactory(
                     authService = container.authService,
                     awaitDatabaseReady = { container.databaseReady.await() },
                     onCloudSync = { userId, username, password ->
-                        val email = if (username.contains("@")) username else "$username@urbank.vn"
+                        val email = if (username.contains("@")) username else "$username@urbanking.vn"
                         container.cloudSyncService.ensureSignedIn(email, password)
                         container.cloudSyncService.syncFromCloudToRoom(container.database, userId)
                         val locationLabel = appContext?.let {
@@ -135,6 +135,7 @@ class ViewModelFactory(
                     sessionManager = container.sessionManager,
                     securityRepository = container.securityRepository,
                     cardRepository = container.cardRepository,
+                    otpService = container.otpService,
                 ) as T
             }
             modelClass.isAssignableFrom(WithdrawViewModel::class.java) -> {

@@ -184,14 +184,10 @@ fun BranchLocatorContent(
     onSelectNavigationStep: (Int) -> Unit = {},
     onToggleWalkSimulation: () -> Unit = {},
 ) {
-    var zoom by remember { mutableFloatStateOf(1.0f) }
-    var panOffset by remember { mutableStateOf(Offset.Zero) }
     var isListView by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val realMapController = remember { RealMapController() }
-    val hasInternet = remember(context) { isNetworkAvailable(context) }
-    var useLiveMap by remember(hasInternet) { mutableStateOf(hasInternet) }
     val isDark = rememberIsDarkTheme()
 
     var hasLocationPermission by remember { mutableStateOf(LocationResolver.hasLocationPermission(context)) }
@@ -202,9 +198,7 @@ fun BranchLocatorContent(
         val loc = LocationResolver.getBestLastKnownLocation(context)
         if (loc != null) {
             onRealGpsLocationUpdated(loc.latitude, loc.longitude)
-            if (useLiveMap) {
-                realMapController.recenter(GeoPoint(loc.latitude, loc.longitude), zoomLevel = 15.8)
-            }
+            realMapController.recenter(GeoPoint(loc.latitude, loc.longitude), zoomLevel = 15.8)
         }
     }
 
@@ -253,9 +247,7 @@ fun BranchLocatorContent(
             listener = object : LocationListener {
                 override fun onLocationChanged(location: Location) {
                     onRealGpsLocationUpdated(location.latitude, location.longitude)
-                    if (useLiveMap) {
-                        realMapController.recenter(GeoPoint(location.latitude, location.longitude), zoomLevel = 15.8)
-                    }
+                    realMapController.recenter(GeoPoint(location.latitude, location.longitude), zoomLevel = 15.8)
                     runCatching { lm.removeUpdates(this) }
                 }
 
@@ -309,8 +301,6 @@ fun BranchLocatorContent(
                             onClick = {
                                 onBranchSelected(item)
                                 onNavigateToBranch(item.branch.id)
-                                zoom = 1.0f
-                                panOffset = Offset.Zero
                                 isListView = false
                             },
                             shape = RoundedCornerShape(18.dp),
@@ -402,46 +392,19 @@ fun BranchLocatorContent(
                 }
             }
         } else {
-            // 1. Live OpenStreetMap (when online) or Offline Vector Map fallback
-            if (useLiveMap) {
-                RealMapView(
-                    userLocation = uiState.userLocation,
-                    branches = uiState.branches,
-                    selectedBranch = uiState.selectedBranch,
-                    currentRoute = uiState.currentRoute,
-                    onBranchClick = { branch ->
-                        onBranchSelected(branch)
-                    },
-                    controller = realMapController,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                OfflineMapView(
-                    userLocation = uiState.userLocation,
-                    roadGraph = uiState.roadGraph,
-                    branches = uiState.branches,
-                    selectedBranch = uiState.selectedBranch,
-                    currentRoute = uiState.currentRoute,
-                    onBranchClick = { branch ->
-                        onBranchSelected(branch)
-                    },
-                    zoom = zoom,
-                    panOffset = panOffset,
-                    onTransform = { zChange, pChange ->
-                        zoom = (zoom * zChange).coerceIn(MapProjection.MIN_ZOOM, MapProjection.MAX_ZOOM)
-                        panOffset += pChange
-                    },
-                    onMapLongPress = { point ->
-                        onMapLongPress(point)
-                        zoom = 1.0f
-                        panOffset = Offset.Zero
-                    },
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
+            RealMapView(
+                userLocation = uiState.userLocation,
+                branches = uiState.branches,
+                selectedBranch = uiState.selectedBranch,
+                currentRoute = uiState.currentRoute,
+                onBranchClick = { branch ->
+                    onBranchSelected(branch)
+                },
+                controller = realMapController,
+                modifier = Modifier.fillMaxSize(),
+            )
         }
 
-        // 2. Top Search Card + Demo Presets OR Turn-by-Turn Navigation Header
         if (uiState.isNavigating && !isListView) {
             InAppTurnByTurnHeader(
                 steps = uiState.navigationSteps,
@@ -474,7 +437,6 @@ fun BranchLocatorContent(
                     .fillMaxWidth(),
             )
 
-            // 2b. Map Mode Pill + Quick Demo GPS Preset Strip
             if (!isListView) {
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -485,51 +447,12 @@ fun BranchLocatorContent(
                         .padding(top = 148.dp)
                         .fillMaxWidth(),
                 ) {
-                    item(key = "map_mode") {
-                        Surface(
-                            onClick = { useLiveMap = !useLiveMap },
-                            shape = RoundedCornerShape(16.dp),
-                            color = if (isDark) CosmicCardSolid.copy(alpha = 0.92f) else Color.White.copy(alpha = 0.94f),
-                            border = BorderStroke(1.dp, if (isDark) CosmicBorderSubtle else CardBorder),
-                            shadowElevation = if (isDark) 0.dp else 3.dp,
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(8.dp)
-                                        .background(
-                                            color = if (useLiveMap) {
-                                                if (isDark) CosmicEmeraldText else EmeraldText
-                                            } else {
-                                                if (isDark) TextSecondaryDark else CoolGray
-                                            },
-                                            shape = CircleShape,
-                                        ),
-                                )
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    text = if (useLiveMap) "Bản đồ thực tế (OSM)" else "Offline Vector",
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (isDark) TextPrimaryDark else MidnightNavy,
-                                )
-                            }
-                        }
-                    }
-
                     items(uiState.demoPresets, key = { it.id }) { preset ->
                         val isPresetActive = uiState.activePresetId == preset.id
                         Surface(
                             onClick = {
                                 onDemoPresetSelected(preset)
-                                zoom = 1.0f
-                                panOffset = Offset.Zero
-                                if (useLiveMap) {
-                                    realMapController.recenter(preset.geoPoint, zoomLevel = 15.8)
-                                }
+                                realMapController.recenter(preset.geoPoint, zoomLevel = 15.8)
                             },
                             shape = RoundedCornerShape(16.dp),
                             color = when {
@@ -583,23 +506,10 @@ fun BranchLocatorContent(
             }
         }
 
-        // 3. Floating Map Controls on right (positioned cleanly above bottom card)
         if (!isListView) {
             FloatingMapControls(
-                onZoomIn = {
-                    if (useLiveMap) {
-                        realMapController.zoomIn()
-                    } else {
-                        zoom = (zoom * 1.3f).coerceIn(MapProjection.MIN_ZOOM, MapProjection.MAX_ZOOM)
-                    }
-                },
-                onZoomOut = {
-                    if (useLiveMap) {
-                        realMapController.zoomOut()
-                    } else {
-                        zoom = (zoom / 1.3f).coerceIn(MapProjection.MIN_ZOOM, MapProjection.MAX_ZOOM)
-                    }
-                },
+                onZoomIn = { realMapController.zoomIn() },
+                onZoomOut = { realMapController.zoomOut() },
                 onRecenter = {
                     hasLocationPermission = LocationResolver.hasLocationPermission(context)
                     isLocationServiceEnabled = LocationResolver.isLocationServiceEnabled(context)
@@ -616,14 +526,9 @@ fun BranchLocatorContent(
                         val gpsLoc = LocationResolver.getBestLastKnownLocation(context)
                         if (gpsLoc != null) {
                             onRealGpsLocationUpdated(gpsLoc.latitude, gpsLoc.longitude)
-                            if (useLiveMap) {
-                                realMapController.recenter(GeoPoint(gpsLoc.latitude, gpsLoc.longitude), zoomLevel = 15.8)
-                            }
-                        } else if (useLiveMap) {
-                            realMapController.recenter(uiState.userLocation)
+                            realMapController.recenter(GeoPoint(gpsLoc.latitude, gpsLoc.longitude), zoomLevel = 15.8)
                         } else {
-                            zoom = 1.0f
-                            panOffset = Offset.Zero
+                            realMapController.recenter(uiState.userLocation)
                         }
                     }
                 },

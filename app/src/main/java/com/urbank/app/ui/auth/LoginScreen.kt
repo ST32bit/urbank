@@ -41,17 +41,21 @@ import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -95,6 +99,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.urbank.app.UrBankApplication
+import com.urbank.app.data.local.security.PasswordHasher
 import com.urbank.app.ui.profile.AvatarManager
 import com.urbank.app.ui.theme.UrBankTheme
 import com.urbank.app.ui.theme.ThemeManager
@@ -222,6 +227,11 @@ fun LoginContent(
         appContext.getSharedPreferences("urbank_auth_prefs", android.content.Context.MODE_PRIVATE)
     }
     var localBioError by remember { mutableStateOf<String?>(null) }
+    var showForgotPasswordDialog by remember { mutableStateOf(false) }
+    var showContactOfficerDialog by remember { mutableStateOf(false) }
+    var contactDefaultType by remember { mutableStateOf("UNLOCK_ACCOUNT") }
+    var contactDefaultMessage by remember { mutableStateOf("") }
+    var authNoticeMessage by remember { mutableStateOf<String?>(null) }
     val bioScope = androidx.compose.runtime.rememberCoroutineScope()
     val currentThemeMode by ThemeManager.themeMode.collectAsState()
     val isDark = when (currentThemeMode) {
@@ -434,12 +444,15 @@ fun LoginContent(
                         Surface(
                             onClick = {
                                 localBioError = null
+                                authNoticeMessage = null
                                 val fallbackUser = authPrefs.getString("last_username_ANY", null) ?: "customer1"
                                 val candidateUsername = uiState.username.trim().ifBlank { fallbackUser }
                                 bioScope.launch {
                                     val user = appContainer?.userDao?.getByUsername(candidateUsername)
                                     val profile = user?.let { appContainer.database.securityDao().getProfile(it.id) }
-                                    if (profile != null && !profile.biometricLoginEnabled) {
+                                    if (user?.isLoginLocked == true) {
+                                        localBioError = "Tài khoản $candidateUsername đã bị khóa do nhập sai mật khẩu quá giới hạn. Vui lòng chọn 'Liên hệ Officer' để mở khóa."
+                                    } else if (profile != null && !profile.biometricLoginEnabled) {
                                         localBioError = "Đăng nhập sinh trắc học đã tắt trong Trung tâm Bảo mật của tài khoản $candidateUsername. Vui lòng nhập mật khẩu."
                                     } else {
                                         if (uiState.username.isBlank() && candidateUsername != "customer1") {
@@ -468,6 +481,168 @@ fun LoginContent(
                             }
                         }
                     }
+
+                    if (authNoticeMessage != null) {
+                        Spacer(Modifier.height(10.dp))
+                        Surface(
+                            color = if (isDark) Color(0xFF064E3B).copy(alpha = 0.85f) else Color(0xFFECFDF5),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, if (isDark) Color(0xFF34D399) else Color(0xFFA7F3D0)),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = null,
+                                    tint = if (isDark) Color(0xFF6EE7B7) else Color(0xFF059669),
+                                    modifier = Modifier.size(17.dp),
+                                )
+                                Text(
+                                    text = authNoticeMessage!!,
+                                    color = if (isDark) Color(0xFFD1FAE5) else Color(0xFF065F46),
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+
+                    // Hàng 2 nút: Đổi mật khẩu (Quên MK / xác minh CCCD) và Liên hệ Officer
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                authNoticeMessage = null
+                                showForgotPasswordDialog = true
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(
+                                1.dp,
+                                if (isDark) SapphireAccent.copy(alpha = 0.45f) else Color(0xFFBFDBFE),
+                            ),
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                        ) {
+                            Text(
+                                text = "Quên / Đổi mật khẩu",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isDark) SapphireAccent else RoyalBluePrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                authNoticeMessage = null
+                                contactDefaultType = "UNLOCK_ACCOUNT"
+                                contactDefaultMessage = ""
+                                showContactOfficerDialog = true
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(
+                                1.dp,
+                                if (isDark) SapphireAccent.copy(alpha = 0.45f) else Color(0xFFBFDBFE),
+                            ),
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                        ) {
+                            Text(
+                                text = "Liên hệ Officer",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isDark) SapphireAccent else RoyalBluePrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+
+                if (showForgotPasswordDialog && appContainer != null) {
+                    ForgotPasswordDialog(
+                        initialUsername = uiState.username.trim().ifBlank {
+                            authPrefs.getString("last_username_ANY", null) ?: ""
+                        },
+                        onDismiss = { showForgotPasswordDialog = false },
+                        onVerifyAndReset = { username, cccd, fullName, dob, newPassword ->
+                            val user = appContainer.userDao.getByUsername(username.trim())
+                            if (user == null) {
+                                Result.failure(IllegalArgumentException("Không tìm thấy tài khoản \"$username\"."))
+                            } else if (user.isLoginLocked) {
+                                Result.failure(
+                                    IllegalStateException("Tài khoản đã bị khóa vĩnh viễn sau nhiều lần nhập sai. Vui lòng gửi yêu cầu mở khóa lên Officer."),
+                                )
+                            } else if (user.cccd.isBlank() || user.dateOfBirth.isBlank()) {
+                                Result.failure(
+                                    IllegalStateException("Hồ sơ tài khoản chưa đầy đủ CCCD/Ngày sinh. Vui lòng gửi yêu cầu hỗ trợ lên Officer."),
+                                )
+                            } else if (
+                                !user.cccd.trim().equals(cccd.trim(), ignoreCase = true) ||
+                                !user.fullName.trim().equals(fullName.trim(), ignoreCase = true) ||
+                                !user.dateOfBirth.trim().equals(dob.trim(), ignoreCase = true)
+                            ) {
+                                Result.failure(
+                                    IllegalArgumentException("CCCD, Họ và tên hoặc Ngày sinh không khớp thông tin đã đăng ký."),
+                                )
+                            } else {
+                                appContainer.userDao.update(
+                                    user.copy(passwordHash = PasswordHasher.hashPasswordV1(newPassword)),
+                                )
+                                appContainer.sessionManager.clearLoginLockout(user.username)
+                                Result.success(Unit)
+                            }
+                        },
+                        onSuccess = { username ->
+                            showForgotPasswordDialog = false
+                            localBioError = null
+                            onUsernameChanged(username)
+                            onPasswordChanged("")
+                            authNoticeMessage = "Đã đổi mật khẩu cho $username. Bạn có thể đăng nhập bằng mật khẩu mới."
+                        },
+                        onEscalateToOfficer = { username, presetNote ->
+                            showForgotPasswordDialog = false
+                            if (username.isNotBlank()) onUsernameChanged(username)
+                            contactDefaultType = "FORGOT_PASSWORD"
+                            contactDefaultMessage = presetNote
+                            showContactOfficerDialog = true
+                        },
+                    )
+                }
+
+                if (showContactOfficerDialog && appContainer != null) {
+                    ContactOfficerLoginDialog(
+                        initialUsername = uiState.username.trim().ifBlank {
+                            authPrefs.getString("last_username_ANY", null) ?: ""
+                        },
+                        initialRequestType = contactDefaultType,
+                        initialMessage = contactDefaultMessage,
+                        onDismiss = { showContactOfficerDialog = false },
+                        onSubmit = { username, requestType, message ->
+                            val cleanUser = username.trim()
+                            val user = appContainer.userDao.getByUsername(cleanUser)
+                            appContainer.securityRepository.submitSupportRequest(
+                                userId = user?.id ?: 0L,
+                                username = cleanUser,
+                                fullName = user?.fullName ?: cleanUser,
+                                requestType = requestType,
+                                message = message.trim(),
+                            )
+                        },
+                        onSuccess = {
+                            showContactOfficerDialog = false
+                            localBioError = null
+                            authNoticeMessage = "Đã gửi yêu cầu hỗ trợ lên Officer. Vui lòng chờ Officer kiểm tra và xử lý."
+                        },
+                    )
                 }
 
                 Spacer(Modifier.height(20.dp))
@@ -864,6 +1039,272 @@ private fun NebulaInputField(
             )
         }
     }
+}
+
+@Composable
+private fun ForgotPasswordDialog(
+    initialUsername: String,
+    onDismiss: () -> Unit,
+    onVerifyAndReset: suspend (
+        username: String,
+        cccd: String,
+        fullName: String,
+        dob: String,
+        newPassword: String,
+    ) -> Result<Unit>,
+    onSuccess: (String) -> Unit,
+    onEscalateToOfficer: (username: String, presetNote: String) -> Unit,
+) {
+    var username by remember { mutableStateOf(initialUsername) }
+    var cccd by remember { mutableStateOf("") }
+    var fullName by remember { mutableStateOf("") }
+    var dob by remember { mutableStateOf("") }
+    var newPassword by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+    var canEscalate by remember { mutableStateOf(false) }
+    var isSubmitting by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    AlertDialog(
+        onDismissRequest = { if (!isSubmitting) onDismiss() },
+        title = {
+            Text(
+                text = "Xác minh đổi / khôi phục mật khẩu",
+                fontWeight = FontWeight.Bold,
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = "Nhập đúng số CCCD, Họ và tên và Ngày sinh (dd/MM/yyyy) trùng với hồ sơ để tự đặt lại mật khẩu. Nếu sai thông tin hoặc tài khoản đã bị khóa, vui lòng gửi yêu cầu lên Officer.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = username,
+                    onValueChange = { username = it; errorMsg = null },
+                    label = { Text("Tên đăng nhập") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = cccd,
+                    onValueChange = { cccd = it; errorMsg = null },
+                    label = { Text("Số CCCD") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = fullName,
+                    onValueChange = { fullName = it; errorMsg = null },
+                    label = { Text("Họ và tên") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = dob,
+                    onValueChange = { dob = it; errorMsg = null },
+                    label = { Text("Ngày sinh (dd/MM/yyyy)") },
+                    placeholder = { Text("VD: 15/05/1995") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = newPassword,
+                    onValueChange = { newPassword = it; errorMsg = null },
+                    label = { Text("Mật khẩu mới (>= 6 ký tự)") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = confirmPassword,
+                    onValueChange = { confirmPassword = it; errorMsg = null },
+                    label = { Text("Xác nhận mật khẩu mới") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                if (errorMsg != null) {
+                    Text(
+                        text = errorMsg!!,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+
+                if (canEscalate) {
+                    OutlinedButton(
+                        onClick = {
+                            val note = "Yêu cầu cấp lại mật khẩu / xác minh hồ sơ cho tài khoản ${username.trim()} (CCCD nhập: ${cccd.trim()}, Họ tên: ${fullName.trim()}, Ngày sinh: ${dob.trim()})."
+                            onEscalateToOfficer(username.trim(), note)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Gửi yêu cầu lên Officer")
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = !isSubmitting,
+                onClick = {
+                    errorMsg = null
+                    when {
+                        username.isBlank() || cccd.isBlank() || fullName.isBlank() || dob.isBlank() -> {
+                            errorMsg = "Vui lòng nhập đầy đủ Tên đăng nhập, CCCD, Họ tên và Ngày sinh."
+                        }
+                        newPassword.length < 6 -> {
+                            errorMsg = "Mật khẩu mới phải có ít nhất 6 ký tự."
+                        }
+                        newPassword != confirmPassword -> {
+                            errorMsg = "Mật khẩu xác nhận không khớp."
+                        }
+                        else -> {
+                            isSubmitting = true
+                            scope.launch {
+                                val res = onVerifyAndReset(username, cccd, fullName, dob, newPassword)
+                                isSubmitting = false
+                                res.onSuccess {
+                                    onSuccess(username.trim())
+                                }.onFailure { err ->
+                                    canEscalate = true
+                                    errorMsg = err.message ?: "Không thể xác minh thông tin cá nhân."
+                                }
+                            }
+                        }
+                    }
+                },
+            ) {
+                Text(if (isSubmitting) "Đang kiểm tra..." else "Xác nhận đổi MK")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !isSubmitting) {
+                Text("Đóng")
+            }
+        },
+    )
+}
+
+@Composable
+private fun ContactOfficerLoginDialog(
+    initialUsername: String,
+    initialRequestType: String,
+    initialMessage: String,
+    onDismiss: () -> Unit,
+    onSubmit: suspend (username: String, requestType: String, message: String) -> Result<*>,
+    onSuccess: () -> Unit,
+) {
+    var username by remember { mutableStateOf(initialUsername) }
+    var requestType by remember { mutableStateOf(initialRequestType) }
+    var message by remember { mutableStateOf(initialMessage) }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+    var isSubmitting by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    val requestTypes = listOf(
+        "UNLOCK_ACCOUNT" to "Mở khóa tài khoản",
+        "FORGOT_PASSWORD" to "Cấp lại mật khẩu",
+        "GENERAL_SUPPORT" to "Hỗ trợ khác",
+    )
+
+    AlertDialog(
+        onDismissRequest = { if (!isSubmitting) onDismiss() },
+        title = {
+            Text(
+                text = "Liên hệ Officer hỗ trợ",
+                fontWeight = FontWeight.Bold,
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                OutlinedTextField(
+                    value = username,
+                    onValueChange = { username = it; errorMsg = null },
+                    label = { Text("Tên đăng nhập cần hỗ trợ") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "Loại yêu cầu:",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    requestTypes.forEach { (code, label) ->
+                        FilterChip(
+                            selected = requestType == code,
+                            onClick = { requestType = code },
+                            label = { Text(label) },
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = message,
+                    onValueChange = { message = it; errorMsg = null },
+                    label = { Text("Nội dung gửi lên Officer") },
+                    placeholder = { Text("Mô tả lý do khóa tài khoản, thông tin đối chiếu hoặc yêu cầu cấp lại mật khẩu...") },
+                    minLines = 3,
+                    maxLines = 5,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (errorMsg != null) {
+                    Text(
+                        text = errorMsg!!,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = !isSubmitting,
+                onClick = {
+                    if (username.isBlank()) {
+                        errorMsg = "Vui lòng nhập Tên đăng nhập."
+                        return@Button
+                    }
+                    if (message.trim().length < 5) {
+                        errorMsg = "Vui lòng nhập nội dung yêu cầu (ít nhất 5 ký tự)."
+                        return@Button
+                    }
+                    isSubmitting = true
+                    scope.launch {
+                        val res = onSubmit(username, requestType, message)
+                        isSubmitting = false
+                        res.onSuccess {
+                            onSuccess()
+                        }.onFailure { err ->
+                            errorMsg = err.message ?: "Gửi yêu cầu thất bại."
+                        }
+                    }
+                },
+            ) {
+                Text(if (isSubmitting) "Đang gửi..." else "Gửi yêu cầu")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !isSubmitting) {
+                Text("Đóng")
+            }
+        },
+    )
 }
 
 @Preview(showBackground = true)

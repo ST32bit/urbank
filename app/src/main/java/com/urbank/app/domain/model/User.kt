@@ -9,5 +9,8 @@ data class User(
     val role: Role,
     val kycVerified: Boolean = false,
     val faceImagePath: String? = null,
+    val cccd: String = "",
+    val dateOfBirth: String = "",
+    val isLoginLocked: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
 )

@@ -59,8 +59,7 @@ class CardViewModel(
         if (securityRepository != null) {
             viewModelScope.launch {
                 securityRepository.observeSettings(session.userId).collect { settings ->
-                    val enabled = settings.biometricLoginEnabled || settings.biometricTransactionEnabled
-                    _uiState.update { it.copy(isBiometricsEnabled = enabled) }
+                    _uiState.update { it.copy(isBiometricsEnabled = settings.biometricLoginEnabled) }
                 }
             }
         }

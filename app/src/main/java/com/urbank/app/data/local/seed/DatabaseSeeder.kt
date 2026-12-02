@@ -50,10 +50,12 @@ object DatabaseSeeder {
                 username = CUSTOMER_USERNAME,
                 passwordHash = customerPasswordHash,
                 fullName = "Phạm Minh Quân",
-                email = "quan.pham@urbank.vn",
+                email = "quan.pham@urbanking.vn",
                 phone = "0901234567",
                 role = Role.CUSTOMER,
                 kycVerified = true,
+                cccd = "079200012345",
+                dateOfBirth = "15/05/1995",
                 createdAt = 1700000000000L,
             ),
             UserEntity(
@@ -61,10 +63,12 @@ object DatabaseSeeder {
                 username = OFFICER_USERNAME,
                 passwordHash = officerPasswordHash,
                 fullName = "Trần Thị Cán Bộ",
-                email = "canbo.tran@urbank.vn",
+                email = "canbo.tran@urbanking.vn",
                 phone = "0987654321",
                 role = Role.OFFICER,
                 kycVerified = true,
+                cccd = "079090054321",
+                dateOfBirth = "10/10/1990",
                 createdAt = 1700000000000L,
             ),
         )
@@ -566,14 +570,21 @@ object DatabaseSeeder {
         db.userDao().insertAll(TestFixtures.initialUsers())
         db.userDao().getByUsername(TestFixtures.CUSTOMER_USERNAME)?.let { existing ->
             val needsNameFix = existing.fullName.equals("Nguyễn Văn Khách", ignoreCase = true)
-            val needsEmailFix = existing.email.equals("khach.nguyen@example.com", ignoreCase = true)
+            val needsEmailFix = existing.email.equals("khach.nguyen@example.com", ignoreCase = true) ||
+                existing.email.contains("mebank", ignoreCase = true) ||
+                existing.email.equals("quan.pham@urbank.vn", ignoreCase = true)
             if (needsNameFix || needsEmailFix) {
                 db.userDao().update(
                     existing.copy(
                         fullName = if (needsNameFix) "Phạm Minh Quân" else existing.fullName,
-                        email = if (needsEmailFix) "quan.pham@urbank.vn" else existing.email,
+                        email = if (needsEmailFix) "quan.pham@urbanking.vn" else existing.email,
                     ),
                 )
+            }
+        }
+        db.userDao().getByUsername(TestFixtures.OFFICER_USERNAME)?.let { officer ->
+            if (officer.email.contains("mebank", ignoreCase = true) || officer.email.equals("canbo.tran@urbank.vn", ignoreCase = true)) {
+                db.userDao().update(officer.copy(email = "canbo.tran@urbanking.vn"))
             }
         }
         db.accountDao().insertAll(TestFixtures.initialAccounts())

@@ -445,23 +445,31 @@ class BillPaymentViewModel(
         if (session != null) {
             if (securityRepository?.observeSettings(session.userId)?.firstOrNull()?.isEmergencyLocked == true) {
                 _uiState.update {
-                    it.copy(errorMessage = "Tài khoản đang bị khóa, mọi giao dịch thanh toán trực tuyến tạm ngừng. Vui lòng kiểm tra Trung tâm Bảo mật.")
+                    it.copy(errorMessage = "Tài khoản đang bị khóa, mọi giao dịch thanh toán tạm ngừng. Vui lòng kiểm tra Trung tâm Bảo mật.")
                 }
                 return
             }
         }
-        val isSingleHigh = amount > DefaultTransactionAuthenticationPolicy.HIGH_VALUE_THRESHOLD
+        val challenge = if (session != null) {
+            com.urbank.app.ui.common.CoreBankingAuthSupport.evaluateAuthChallenge(
+                userId = session.userId,
+                amount = amount,
+                accounts = _uiState.value.accounts,
+                otpService = otpService,
+                securityRepository = securityRepository,
+                transactionRepository = transactionRepository,
+                defaultReasonAbove10M = "Giao dịch hóa đơn vượt 10.000.000 ₫ theo quy định của nhà nước. Vui lòng mở camera quét gương mặt và nhập Smart OTP.",
+            )
+        } else null
 
-        if (isSingleHigh) {
-            val reason = "Giao dịch hóa đơn vượt 10.000.000 ₫ theo quy định của nhà nước. Vui lòng mở camera quét gương mặt và nhập Smart OTP."
-            val challenge = session?.let { otpService?.generateOtp(it.userId)?.getOrNull() }
+        if (challenge?.requiresBiometricFirst == true) {
             _uiState.update {
                 it.copy(
                     showFaceDialog = true,
-                    simulatedOtpCode = challenge?.code ?: "123456",
+                    simulatedOtpCode = challenge.simulatedOtpCode,
                     faceErrorMessage = null,
                     otpErrorMessage = null,
-                    faceReasonMessage = reason,
+                    faceReasonMessage = challenge.reasonText,
                     facePendingAmount = amount,
                 )
             }

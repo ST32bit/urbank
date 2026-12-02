@@ -48,6 +48,15 @@ data class UserEntity(
     @ColumnInfo(name = "face_image_path")
     val faceImagePath: String? = null,
 
+    @ColumnInfo(name = "cccd")
+    val cccd: String = "",
+
+    @ColumnInfo(name = "date_of_birth")
+    val dateOfBirth: String = "",
+
+    @ColumnInfo(name = "is_login_locked")
+    val isLoginLocked: Boolean = false,
+
     @ColumnInfo(name = "created_at")
     val createdAt: Long = System.currentTimeMillis(),
 ) {
@@ -61,6 +70,9 @@ data class UserEntity(
             role = role,
             kycVerified = kycVerified,
             faceImagePath = faceImagePath,
+            cccd = cccd,
+            dateOfBirth = dateOfBirth,
+            isLoginLocked = isLoginLocked,
             createdAt = createdAt,
         )
     }
@@ -77,6 +89,9 @@ data class UserEntity(
                 role = user.role,
                 kycVerified = user.kycVerified,
                 faceImagePath = user.faceImagePath,
+                cccd = user.cccd,
+                dateOfBirth = user.dateOfBirth,
+                isLoginLocked = user.isLoginLocked,
                 createdAt = user.createdAt,
             )
         }

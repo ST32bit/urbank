@@ -35,6 +35,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AccountBalance
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Info
@@ -47,7 +48,11 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -489,154 +494,62 @@ fun WithdrawContent(
                         }
 
                         item {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                uiState.accounts.forEach { account ->
-                                    val isSelected = account.id == uiState.selectedAccountId
-                                    val hasBalance = account.balance > 0L
-
-                                    Surface(
-                                        onClick = { onAccountSelected(account.id) },
-                                        shape = RoundedCornerShape(18.dp),
-                                        color = if (isDark) CosmicCardSurface else Color.White,
-                                        border = BorderStroke(
-                                            width = if (isSelected) 1.5.dp else 1.dp,
-                                            color = when {
-                                                isSelected -> primaryBrand
-                                                isDark -> CosmicBorderSubtle
-                                                else -> SlateBorder
+                            var accountDropdownExpanded by remember { mutableStateOf(false) }
+                            val selectedAcc = uiState.selectedAccount ?: uiState.accounts.firstOrNull()
+                            ExposedDropdownMenuBox(
+                                expanded = accountDropdownExpanded,
+                                onExpandedChange = { accountDropdownExpanded = !accountDropdownExpanded },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                OutlinedTextField(
+                                    value = selectedAcc?.let {
+                                        "${it.accountType.label()} • ${it.accountNumber} (${CurrencyFormatter.formatVnd(it.balance)})"
+                                    } ?: "Chọn tài khoản nguồn",
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    singleLine = true,
+                                    label = { Text("Tài khoản nguồn") },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Rounded.AccountBalanceWallet,
+                                            contentDescription = null,
+                                            tint = primaryBrand,
+                                        )
+                                    },
+                                    trailingIcon = {
+                                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = accountDropdownExpanded)
+                                    },
+                                    colors = if (isDark) cosmicOutlinedTextFieldColors() else OutlinedTextFieldDefaults.colors(),
+                                    shape = RoundedCornerShape(16.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+                                )
+                                ExposedDropdownMenu(
+                                    expanded = accountDropdownExpanded,
+                                    onDismissRequest = { accountDropdownExpanded = false },
+                                ) {
+                                    uiState.accounts.forEach { account ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Column {
+                                                    Text(
+                                                        text = "${account.accountType.label()} • ${account.accountNumber}",
+                                                        fontWeight = FontWeight.SemiBold,
+                                                    )
+                                                    Text(
+                                                        text = CurrencyFormatter.formatVnd(account.balance),
+                                                        fontSize = 12.sp,
+                                                        color = primaryBrand,
+                                                        style = TextStyle(fontFeatureSettings = "tnum"),
+                                                    )
+                                                }
                                             },
-                                        ),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .then(
-                                                if (!isDark && isSelected) {
-                                                    Modifier.shadow(
-                                                        elevation = 6.dp,
-                                                        shape = RoundedCornerShape(16.dp),
-                                                        ambientColor = RoyalBlue.copy(alpha = 0.08f),
-                                                        spotColor = RoyalBlue.copy(alpha = 0.12f),
-                                                    )
-                                                } else if (!isDark) {
-                                                    Modifier.shadow(
-                                                        elevation = 2.dp,
-                                                        shape = RoundedCornerShape(16.dp),
-                                                        ambientColor = SlateInk.copy(alpha = 0.03f),
-                                                        spotColor = SlateInk.copy(alpha = 0.04f),
-                                                    )
-                                                } else Modifier
-                                            ),
-                                    ) {
-                                        Box(modifier = Modifier.fillMaxWidth()) {
-                                            if (isSelected) {
-                                                Canvas(modifier = Modifier.matchParentSize()) {
-                                                    val waveColor = primaryBrand.copy(alpha = 0.08f)
-                                                    for (i in 0..3) {
-                                                        val offset = i * 9.dp.toPx()
-                                                        val path = Path().apply {
-                                                            moveTo(size.width * 0.42f, size.height)
-                                                            cubicTo(
-                                                                size.width * 0.56f, size.height * 0.35f + offset,
-                                                                size.width * 0.78f, size.height * 0.72f + offset,
-                                                                size.width, size.height * 0.20f + offset,
-                                                            )
-                                                        }
-                                                        drawPath(path, waveColor, style = Stroke(width = 1.dp.toPx()))
-                                                    }
-                                                }
-                                            }
-
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically,
-                                            ) {
-                                                Column(modifier = Modifier.weight(1f)) {
-                                                    Row(
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        horizontalArrangement = Arrangement.spacedBy(7.dp),
-                                                    ) {
-                                                        if (isSelected) {
-                                                            Icon(
-                                                                imageVector = Icons.Rounded.CheckCircle,
-                                                                contentDescription = "Đang chọn",
-                                                                tint = primaryBrand,
-                                                                modifier = Modifier.size(18.dp),
-                                                            )
-                                                        }
-                                                        Text(
-                                                            text = account.accountType.label(),
-                                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                                            fontSize = 15.sp,
-                                                            color = if (isDark) {
-                                                                if (isSelected) TextPrimaryDark else Color(0xFFCBD5E1)
-                                                            } else {
-                                                                if (isSelected) SlateInk else Color(0xFF334155)
-                                                            },
-                                                        )
-                                                    }
-                                                    Spacer(Modifier.height(4.dp))
-                                                    Text(
-                                                        text = account.accountNumber,
-                                                        style = TextStyle(
-                                                            fontFamily = FontFamily.Monospace,
-                                                            fontSize = 12.5.sp,
-                                                            color = if (isDark) TextSecondaryDark else SlateMuted,
-                                                            fontFeatureSettings = "tnum",
-                                                        ),
-                                                    )
-                                                }
-
-                                                Column(horizontalAlignment = Alignment.End) {
-                                                    Text(
-                                                        text = "Khả dụng",
-                                                        fontSize = 10.5.sp,
-                                                        color = if (isDark) TextSecondaryDark else SlateMuted,
-                                                    )
-                                                    Spacer(Modifier.height(4.dp))
-                                                    val pillBg = when {
-                                                        isSelected && hasBalance && !isDark -> IceBlueTint
-                                                        isSelected && hasBalance && isDark -> Color(0xFF0284C7).copy(alpha = 0.22f)
-                                                        hasBalance && isDark -> CosmicControlBg
-                                                        isDark -> CosmicControlBg.copy(alpha = 0.68f)
-                                                        hasBalance -> Color(0xFFF1F5F9)
-                                                        else -> Color(0xFFF8FAFC)
-                                                    }
-                                                    val pillBorder = when {
-                                                        isSelected && hasBalance && !isDark -> BorderStroke(0.9.dp, RoyalBlue.copy(alpha = 0.30f))
-                                                        isSelected && hasBalance && isDark -> BorderStroke(1.dp, StellarCyan.copy(alpha = 0.50f))
-                                                        hasBalance && isDark -> BorderStroke(0.8.dp, CosmicBorderSubtle)
-                                                        isDark -> BorderStroke(0.8.dp, Color.White.copy(alpha = 0.06f))
-                                                        else -> BorderStroke(0.8.dp, SlateBorder)
-                                                    }
-                                                    val pillText = when {
-                                                        isSelected && hasBalance && !isDark -> RoyalBlue
-                                                        isSelected && hasBalance && isDark -> Color(0xFFE0F2FE)
-                                                        hasBalance && isDark -> PlatinumIce
-                                                        isDark -> TextSecondaryDark
-                                                        hasBalance -> SlateInk
-                                                        else -> SlateMuted
-                                                    }
-                                                    Surface(
-                                                        shape = RoundedCornerShape(50),
-                                                        color = pillBg,
-                                                        border = pillBorder,
-                                                    ) {
-                                                        Text(
-                                                            text = CurrencyFormatter.formatVnd(account.balance),
-                                                            fontSize = 14.sp,
-                                                            fontWeight = FontWeight.Bold,
-                                                            color = pillText,
-                                                            style = MaterialTheme.typography.bodyMedium.copy(
-                                                                fontFeatureSettings = "tnum",
-                                                            ),
-                                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }
+                                            onClick = {
+                                                onAccountSelected(account.id)
+                                                accountDropdownExpanded = false
+                                            },
+                                        )
                                     }
                                 }
                             }
@@ -716,7 +629,7 @@ fun WithdrawContent(
 
                         item {
                             Text(
-                                text = "Gợi ý số tiền nhanh",
+                                text = "Cộng dồn số tiền nhanh (tối thiểu 10.000 ₫)",
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Medium,
                                 color = if (isDark) TextSecondaryDark else SlateMuted,
@@ -726,37 +639,23 @@ fun WithdrawContent(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
-                                val quickAmounts = listOf(100_000L, 200_000L, 500_000L, 1_000_000L, 2_000_000L, 5_000_000L)
+                                val quickAmounts = listOf(10_000L, 20_000L, 50_000L, 100_000L, 200_000L, 500_000L)
                                 items(quickAmounts) { amount ->
-                                    val isChosen = uiState.parsedAmount == amount
                                     Surface(
                                         onClick = { onQuickAmountSelected(amount) },
                                         shape = RoundedCornerShape(50),
-                                        color = when {
-                                            isChosen && !isDark -> IceBlueTint
-                                            isChosen && isDark -> ChampagneRose.copy(alpha = 0.18f)
-                                            isDark -> CosmicCardSurface
-                                            else -> Color.White
-                                        },
+                                        color = if (isDark) CosmicCardSurface else Color.White,
                                         border = BorderStroke(
-                                            width = if (isChosen) 1.2.dp else 0.9.dp,
-                                            color = when {
-                                                isChosen -> primaryBrand
-                                                isDark -> CosmicBorderSubtle
-                                                else -> Color(0xFFCBD5E1)
-                                            },
+                                            width = 0.9.dp,
+                                            color = if (isDark) CosmicBorderSubtle else Color(0xFFCBD5E1),
                                         ),
                                     ) {
                                         Text(
-                                            text = CurrencyFormatter.formatVnd(amount),
+                                            text = "+${CurrencyFormatter.formatVnd(amount)}",
                                             style = TextStyle(
                                                 fontSize = 12.5.sp,
-                                                fontWeight = if (isChosen) FontWeight.Bold else FontWeight.Medium,
-                                                color = when {
-                                                    isChosen -> primaryBrand
-                                                    isDark -> TextSecondaryDark
-                                                    else -> SlateInk
-                                                },
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = if (isDark) TextPrimaryDark else SlateInk,
                                                 fontFeatureSettings = "tnum",
                                             ),
                                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),

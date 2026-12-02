@@ -7,6 +7,7 @@ import androidx.room.Query
 import com.urbank.app.data.local.entity.CounterWithdrawalEntity
 import com.urbank.app.data.local.entity.LimitChangeRequestEntity
 import com.urbank.app.data.local.entity.LoginAuditLogEntity
+import com.urbank.app.data.local.entity.OfficerSupportRequestEntity
 import com.urbank.app.data.local.entity.SecurityProfileEntity
 import com.urbank.app.data.local.entity.TrustedDeviceEntity
 import kotlinx.coroutines.flow.Flow
@@ -105,4 +106,17 @@ interface SecurityDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertCounterWithdrawal(ticket: CounterWithdrawalEntity)
+
+    // Officer Support / Unlock / Password Reset Requests
+    @Query("SELECT * FROM officer_support_requests ORDER BY created_at DESC")
+    fun observeAllSupportRequests(): Flow<List<OfficerSupportRequestEntity>>
+
+    @Query("SELECT * FROM officer_support_requests WHERE user_id = :userId ORDER BY created_at DESC")
+    fun observeSupportRequestsByUser(userId: Long): Flow<List<OfficerSupportRequestEntity>>
+
+    @Query("SELECT * FROM officer_support_requests WHERE id = :requestId LIMIT 1")
+    suspend fun getSupportRequestById(requestId: String): OfficerSupportRequestEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertSupportRequest(request: OfficerSupportRequestEntity)
 }

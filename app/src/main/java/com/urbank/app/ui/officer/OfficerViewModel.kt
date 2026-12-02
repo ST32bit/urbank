@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.urbank.app.data.local.dao.UserDao
 import com.urbank.app.data.local.entity.UserEntity
+import com.urbank.app.data.local.security.PasswordHasher
 import com.urbank.app.data.remote.FirebaseCloudSyncService
 import com.urbank.app.data.repository.AccountRepository
 import com.urbank.app.data.repository.NotificationRepository
@@ -16,6 +17,7 @@ import com.urbank.app.domain.model.CounterWithdrawalTicket
 import com.urbank.app.domain.model.LimitChangeRequest
 import com.urbank.app.domain.model.LimitRequestStatus
 import com.urbank.app.domain.model.NotificationType
+import com.urbank.app.domain.model.OfficerSupportRequest
 import com.urbank.app.domain.model.Role
 import com.urbank.app.domain.model.toDomainError
 import com.urbank.app.domain.service.AccountService
@@ -37,6 +39,7 @@ data class OfficerUiState(
     val pendingAccounts: List<Account> = emptyList(),
     val pendingLimitRequests: List<LimitChangeRequest> = emptyList(),
     val pendingCounterWithdrawals: List<CounterWithdrawalTicket> = emptyList(),
+    val pendingSupportRequests: List<OfficerSupportRequest> = emptyList(),
     val searchQuery: String = "",
     val selectedCustomer: UserEntity? = null,
     val customerAccounts: List<Account> = emptyList(),
@@ -50,6 +53,8 @@ data class OfficerUiState(
     val newFullName: String = "",
     val newEmail: String = "",
     val newPhone: String = "",
+    val newCccd: String = "",
+    val newDateOfBirth: String = "",
     val isNewCustomerKycVerified: Boolean = false,
 
     // Edit customer dialog
@@ -57,6 +62,8 @@ data class OfficerUiState(
     val editFullName: String = "",
     val editEmail: String = "",
     val editPhone: String = "",
+    val editCccd: String = "",
+    val editDateOfBirth: String = "",
     val editKycVerified: Boolean = false,
 
     // Modify interest rate dialog
@@ -120,6 +127,116 @@ class OfficerViewModel(
                     }
                 }
             } catch (_: Exception) {
+            }
+        }
+        viewModelScope.launch {
+            try {
+                secRepo.observeAllSupportRequests().collect { supportList ->
+                    _uiState.update {
+                        it.copy(pendingSupportRequests = supportList.filter { req -> req.status == "PENDING" })
+                    }
+                }
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    fun unlockCustomerLogin(customer: UserEntity) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSubmitting = true, errorMessage = null, successMessage = null) }
+            try {
+                val updated = customer.copy(isLoginLocked = false)
+                userDao.update(updated)
+                sessionManager.clearLoginLockout(customer.username)
+                _uiState.update { state ->
+                    state.copy(
+                        isSubmitting = false,
+                        selectedCustomer = if (state.selectedCustomer?.id == customer.id) updated else state.selectedCustomer,
+                        successMessage = "Đã mở khóa đăng nhập cho tài khoản @${customer.username}.",
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(isSubmitting = false, errorMessage = e.message ?: "Không thể mở khóa tài khoản")
+                }
+            }
+        }
+    }
+
+    fun reviewSupportRequest(
+        request: OfficerSupportRequest,
+        approve: Boolean,
+        newPasswordInput: String = "",
+        replyNote: String = "",
+    ) {
+        val secRepo = securityRepository ?: return
+        val trimmedNewPass = newPasswordInput.trim()
+        if (approve && trimmedNewPass.isNotEmpty() && trimmedNewPass.length < 6) {
+            _uiState.update { it.copy(errorMessage = "Mật khẩu cấp lại phải có ít nhất 6 ký tự.") }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSubmitting = true, errorMessage = null, successMessage = null) }
+            try {
+                if (approve) {
+                    val targetUser = if (request.userId > 0L) {
+                        userDao.getById(request.userId) ?: userDao.getByUsername(request.username)
+                    } else {
+                        userDao.getByUsername(request.username)
+                    }
+                    if (targetUser != null) {
+                        val updatedHash = if (trimmedNewPass.length >= 6) {
+                            PasswordHasher.hashPasswordV1(trimmedNewPass)
+                        } else {
+                            targetUser.passwordHash
+                        }
+                        val updatedUser = targetUser.copy(
+                            isLoginLocked = false,
+                            passwordHash = updatedHash,
+                        )
+                        userDao.update(updatedUser)
+                        sessionManager.clearLoginLockout(targetUser.username)
+                        if (_uiState.value.selectedCustomer?.id == updatedUser.id) {
+                            _uiState.update { it.copy(selectedCustomer = updatedUser) }
+                        }
+                    } else if (request.username.isNotBlank()) {
+                        sessionManager.clearLoginLockout(request.username)
+                    }
+                }
+                val defaultNote = if (approve) {
+                    if (trimmedNewPass.length >= 6) {
+                        "Officer đã mở khóa & cấp lại mật khẩu mới"
+                    } else {
+                        "Officer đã mở khóa & xử lý yêu cầu hỗ trợ"
+                    }
+                } else {
+                    "Officer từ chối yêu cầu (thông tin đối chiếu chưa phù hợp)"
+                }
+                val finalNote = replyNote.trim().ifBlank { defaultNote }
+                secRepo.reviewSupportRequest(
+                    requestId = request.id,
+                    approve = approve,
+                    replyNote = finalNote,
+                ).onSuccess {
+                    _uiState.update {
+                        it.copy(
+                            isSubmitting = false,
+                            successMessage = if (approve) {
+                                "Đã phê duyệt yêu cầu hỗ trợ của @${request.username}."
+                            } else {
+                                "Đã từ chối yêu cầu hỗ trợ của @${request.username}."
+                            },
+                        )
+                    }
+                }.onFailure { err ->
+                    _uiState.update {
+                        it.copy(isSubmitting = false, errorMessage = err.message ?: "Không thể xử lý yêu cầu")
+                    }
+                }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(isSubmitting = false, errorMessage = e.message ?: "Lỗi xử lý yêu cầu hỗ trợ")
+                }
             }
         }
     }
@@ -229,6 +346,23 @@ class OfficerViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmitting = true, errorMessage = null, successMessage = null) }
             try {
+                if (account.accountType == AccountType.SAVING &&
+                    account.payCycle?.startsWith("SRC_") == true &&
+                    account.balance > 0L
+                ) {
+                    val srcId = account.payCycle.substringAfter("SRC_").substringBefore("|").toLongOrNull()
+                    val srcAcc = srcId?.let { accountRepository.getAccountById(it) }
+                    if (srcAcc == null || srcAcc.status != "ACTIVE" || srcAcc.balance < account.balance) {
+                        _uiState.update {
+                            it.copy(
+                                isSubmitting = false,
+                                errorMessage = "Tài khoản thanh toán nguồn không đủ số dư để kích hoạt sổ tiết kiệm ${account.accountNumber}.",
+                            )
+                        }
+                        return@launch
+                    }
+                    accountRepository.updateAccount(srcAcc.copy(balance = srcAcc.balance - account.balance))
+                }
                 accountRepository.updateAccount(account.copy(status = "ACTIVE"))
                 val owner = _uiState.value.customers.firstOrNull { it.id == account.userId }
                 if (owner != null && !owner.kycVerified) {
@@ -240,6 +374,15 @@ class OfficerViewModel(
                         kycVerified = true,
                     )
                 }
+                notificationRepository?.addNotification(
+                    BankNotification(
+                        userId = account.userId,
+                        title = "Tài khoản đã được phê duyệt",
+                        message = "Tài khoản ${account.accountNumber} đã được Officer kích hoạt và sẵn sàng sử dụng.",
+                        type = NotificationType.SECURITY,
+                        timestamp = System.currentTimeMillis(),
+                    ),
+                )
                 _uiState.update {
                     it.copy(
                         isSubmitting = false,
@@ -313,6 +456,8 @@ class OfficerViewModel(
                         editFullName = customer.fullName,
                         editEmail = customer.email,
                         editPhone = customer.phone,
+                        editCccd = customer.cccd,
+                        editDateOfBirth = customer.dateOfBirth,
                         editKycVerified = customer.kycVerified,
                     )
                 }
@@ -328,6 +473,8 @@ class OfficerViewModel(
     fun onNewFullNameChanged(v: String) = _uiState.update { it.copy(newFullName = v) }
     fun onNewEmailChanged(v: String) = _uiState.update { it.copy(newEmail = v) }
     fun onNewPhoneChanged(v: String) = _uiState.update { it.copy(newPhone = v.filter(Char::isDigit).take(10)) }
+    fun onNewCccdChanged(v: String) = _uiState.update { it.copy(newCccd = v.filter(Char::isDigit).take(12)) }
+    fun onNewDateOfBirthChanged(v: String) = _uiState.update { it.copy(newDateOfBirth = v) }
     fun onNewKycChanged(v: Boolean) = _uiState.update { it.copy(isNewCustomerKycVerified = v) }
 
     fun createCustomer() {
@@ -343,6 +490,8 @@ class OfficerViewModel(
                 email = s.newEmail,
                 phone = s.newPhone,
                 kycVerified = s.isNewCustomerKycVerified,
+                cccd = s.newCccd,
+                dateOfBirth = s.newDateOfBirth,
             )
             result
                 .onSuccess { newUserId ->
@@ -355,6 +504,8 @@ class OfficerViewModel(
                             newFullName = "",
                             newEmail = "",
                             newPhone = "",
+                            newCccd = "",
+                            newDateOfBirth = "",
                             isNewCustomerKycVerified = false,
                         )
                     }
@@ -376,6 +527,8 @@ class OfficerViewModel(
     fun onEditFullNameChanged(v: String) = _uiState.update { it.copy(editFullName = v) }
     fun onEditEmailChanged(v: String) = _uiState.update { it.copy(editEmail = v) }
     fun onEditPhoneChanged(v: String) = _uiState.update { it.copy(editPhone = v.filter(Char::isDigit).take(10)) }
+    fun onEditCccdChanged(v: String) = _uiState.update { it.copy(editCccd = v.filter(Char::isDigit).take(12)) }
+    fun onEditDateOfBirthChanged(v: String) = _uiState.update { it.copy(editDateOfBirth = v) }
     fun onEditKycChanged(v: Boolean) = _uiState.update { it.copy(editKycVerified = v) }
 
     fun saveCustomerProfile() {
@@ -389,6 +542,8 @@ class OfficerViewModel(
                 email = s.editEmail,
                 phone = s.editPhone,
                 kycVerified = s.editKycVerified,
+                cccd = s.editCccd,
+                dateOfBirth = s.editDateOfBirth,
             )
             result
                 .onSuccess {
@@ -396,6 +551,8 @@ class OfficerViewModel(
                         fullName = s.editFullName,
                         email = s.editEmail,
                         phone = s.editPhone,
+                        cccd = s.editCccd.trim(),
+                        dateOfBirth = s.editDateOfBirth.trim(),
                         kycVerified = s.editKycVerified,
                     )
                     _uiState.update {
@@ -508,12 +665,16 @@ class OfficerViewModel(
                 kycVerified = true,
             )
             result.onSuccess {
-                val updated = customer.copy(kycVerified = true)
+                val facePath = "ekyc_face_${customer.id}.jpg"
+                val latestEntity = userDao.getById(customer.id) ?: customer
+                val updated = latestEntity.copy(kycVerified = true, faceImagePath = facePath)
+                runCatching { userDao.update(updated) }
                 _uiState.update {
                     it.copy(
                         isSubmitting = false,
                         selectedCustomer = updated,
-                        successMessage = "Đã lưu ảnh khuôn mặt eKYC & xác thực sinh trắc học cho ${customer.fullName}",
+                        customers = it.customers.map { c -> if (c.id == updated.id) updated else c },
+                        successMessage = "Đã lưu ảnh khuôn mặt eKYC vào CSDL & xác thực sinh trắc học cho ${customer.fullName}",
                     )
                 }
             }.onFailure { err ->
@@ -542,6 +703,14 @@ class OfficerViewModel(
             )
             result
                 .onSuccess { updatedAccount ->
+                    notificationRepository?.addNotification(
+                        BankNotification(
+                            userId = updatedAccount.userId,
+                            title = "Cập nhật lãi suất tiết kiệm",
+                            message = "Lãi suất sổ tiết kiệm ${updatedAccount.accountNumber} đã được cập nhật thành ${rate}%/năm.",
+                            type = NotificationType.SYSTEM,
+                        ),
+                    )
                     val updatedAccounts = _uiState.value.customerAccounts.map {
                         if (it.id == updatedAccount.id) updatedAccount else it
                     }

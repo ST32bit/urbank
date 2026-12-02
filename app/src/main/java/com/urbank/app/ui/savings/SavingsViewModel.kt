@@ -229,32 +229,37 @@ class SavingsViewModel(
                 }
                 return@launch
             }
-            val isSingleHigh = amount > DefaultTransactionAuthenticationPolicy.HIGH_VALUE_THRESHOLD
-
             pendingAuthAction = action
-            if (isSingleHigh) {
-                val reason = "Giao dịch tiết kiệm vượt 10.000.000 ₫ theo quy định của nhà nước. Vui lòng mở camera quét gương mặt và nhập Smart OTP."
-                val challenge = otpService?.generateOtp(userId)?.getOrNull()
+            val challenge = com.urbank.app.ui.common.CoreBankingAuthSupport.evaluateAuthChallenge(
+                userId = userId,
+                amount = amount,
+                accounts = _uiState.value.accounts,
+                otpService = otpService,
+                securityRepository = securityRepository,
+                transactionRepository = transactionRepository,
+                defaultReasonAbove10M = "Giao dịch tiết kiệm vượt 10.000.000 ₫ theo quy định của nhà nước. Vui lòng mở camera quét gương mặt và nhập Smart OTP.",
+            )
+
+            if (challenge.requiresBiometricFirst) {
                 _uiState.update {
                     it.copy(
                         showFaceDialog = true,
-                        simulatedOtpCode = challenge?.code ?: "123456",
+                        simulatedOtpCode = challenge.simulatedOtpCode,
                         pendingAuthAmount = amount,
                         pendingAuthTitle = title,
                         faceErrorMessage = null,
                         otpErrorMessage = null,
-                        faceReasonMessage = reason,
+                        faceReasonMessage = challenge.reasonText,
                     )
                 }
                 return@launch
             }
 
-            if (otpService != null || securityRepository != null) {
-                val challenge = otpService?.generateOtp(userId)?.getOrNull()
+            if (challenge.requiresAuth) {
                 _uiState.update {
                     it.copy(
                         showOtpDialog = true,
-                        simulatedOtpCode = challenge?.code ?: "123456",
+                        simulatedOtpCode = challenge.simulatedOtpCode,
                         pendingAuthAmount = amount,
                         pendingAuthTitle = title,
                         otpErrorMessage = null,

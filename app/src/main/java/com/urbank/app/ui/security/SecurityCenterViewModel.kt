@@ -120,13 +120,11 @@ class SecurityCenterViewModel(
         viewModelScope.launch {
             val lockResult = securityRepository.activatePanicFreeze(userId)
             if (lockResult.isSuccess) {
-                val cardResult = cardRepository.lockAllCardsForUser(userId)
-                val lockedCount = cardResult.getOrDefault(0)
                 _uiState.update {
                     it.copy(
                         showPanicFreezeConfirmDialog = false,
                         isPanicFreezeActive = true,
-                        userMessage = "Đã khóa tài khoản & $lockedCount thẻ. Chờ 48 giờ để gửi yêu cầu lại hoặc gọi 1900 8888 (miễn phí) khi cần hỗ trợ gấp.",
+                        userMessage = "Đã khóa tài khoản (số dư và hạn mức giữ nguyên). Chờ 48 giờ để gửi yêu cầu lại hoặc gọi 1900 8888 (miễn phí) khi cần hỗ trợ gấp.",
                         errorMessage = null,
                     )
                 }
@@ -155,7 +153,6 @@ class SecurityCenterViewModel(
             val result = securityRepository.deactivatePanicFreeze(userId, pin)
             result
                 .onSuccess {
-                    cardRepository.unlockAllCardsForUser(userId)
                     _uiState.update {
                         it.copy(
                             showUnfreezeDialog = false,
@@ -193,7 +190,6 @@ class SecurityCenterViewModel(
     }
 
     fun toggleBiometricTransaction(enabled: Boolean) {
-        // Mandatory transaction authentication cannot be disabled from the UI.
         val userId = sessionManager.currentSession?.userId ?: return
         viewModelScope.launch {
             securityRepository.toggleBiometricTransaction(userId, true)
@@ -225,11 +221,11 @@ class SecurityCenterViewModel(
                 .apply()
         }
         viewModelScope.launch {
-            securityRepository.disableAllBiometricsAndDeleteData(userId)
+            securityRepository.toggleBiometricLogin(userId, false)
             _uiState.update {
                 it.copy(
                     showDisableBiometricConfirmDialog = false,
-                    userMessage = "Đã tắt đăng nhập bằng vân tay / khuôn mặt. Giao dịch trên 10 triệu vẫn bắt buộc quét gương mặt.",
+                    userMessage = "Đã tắt sinh trắc học thiết bị. Giao dịch trên 10 triệu vẫn bắt buộc quét gương mặt.",
                 )
             }
         }

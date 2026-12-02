@@ -137,8 +137,7 @@ fun TransactionAuthSheet(
     }.collectAsState(initial = SecuritySettings(userId = currentUserId ?: 0L))
 
     val biometricHelper = remember(activity) { activity?.let { DeviceBiometricHelper(it) } }
-    val accountBioEnabled = isBiometricEnabledOverride
-        ?: (secSettings.biometricLoginEnabled || secSettings.biometricTransactionEnabled)
+    val accountBioEnabled = isBiometricEnabledOverride ?: secSettings.biometricLoginEnabled
     val canUseDeviceFingerprint = accountBioEnabled && (biometricHelper?.canAuthenticate() == true)
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)

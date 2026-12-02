@@ -5,12 +5,12 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 enum class TurnDirection(val label: String) {
-    START("Xuất phát"),
+    START("Đi thẳng"),
     STRAIGHT("Đi thẳng"),
-    SLIGHT_RIGHT("Chếch sang phải"),
-    RIGHT("Rẽ phải"),
-    SLIGHT_LEFT("Chếch sang trái"),
-    LEFT("Rẽ trái"),
+    SLIGHT_RIGHT("Hướng phải"),
+    RIGHT("Hướng phải"),
+    SLIGHT_LEFT("Hướng trái"),
+    LEFT("Hướng trái"),
     ARRIVE("Đến nơi"),
 }
 
@@ -58,9 +58,10 @@ data class RouteResult(
             val streetName: String,
             val distanceMeters: Double,
             val startNode: RoadNode,
+            val firstNextNode: RoadNode,
+            val lastPrevNode: RoadNode,
             val endNode: RoadNode,
-            val prevBearingNode: RoadNode,
-            val nextBearingNode: RoadNode,
+            val explicitDirection: TurnDirection? = null,
         )
 
         val merged = mutableListOf<Segment>()
@@ -69,40 +70,47 @@ data class RouteResult(
             val fromNode = nodes.getOrNull(i) ?: continue
             val toNode = nodes.getOrNull(i + 1) ?: continue
             val last = merged.lastOrNull()
-            if (last != null && last.streetName.equals(edge.streetName, ignoreCase = true)) {
+            val canMerge = last != null &&
+                last.streetName.equals(edge.streetName, ignoreCase = true) &&
+                (edge.maneuverDirection == null || edge.maneuverDirection == TurnDirection.STRAIGHT)
+            if (canMerge && last != null) {
                 merged[merged.lastIndex] = last.copy(
                     distanceMeters = last.distanceMeters + edge.distanceMeters,
+                    lastPrevNode = fromNode,
                     endNode = toNode,
-                    nextBearingNode = toNode,
                 )
             } else {
                 merged += Segment(
                     streetName = edge.streetName,
                     distanceMeters = edge.distanceMeters,
                     startNode = fromNode,
+                    firstNextNode = toNode,
+                    lastPrevNode = fromNode,
                     endNode = toNode,
-                    prevBearingNode = fromNode,
-                    nextBearingNode = toNode,
+                    explicitDirection = edge.maneuverDirection,
                 )
             }
         }
 
         return merged.mapIndexed { idx, seg ->
-            val direction = if (idx == 0) {
-                TurnDirection.START
-            } else {
-                val prev = merged[idx - 1]
-                computeTurnDirection(
-                    a = prev.startNode,
-                    b = seg.startNode,
-                    c = seg.endNode,
-                )
+            val direction = when {
+                idx == 0 -> TurnDirection.START
+                seg.explicitDirection != null -> seg.explicitDirection
+                else -> {
+                    val prev = merged[idx - 1]
+                    computeTurnDirection(
+                        a = prev.lastPrevNode,
+                        b = seg.startNode,
+                        c = seg.firstNextNode,
+                    )
+                }
             }
             val meters = seg.distanceMeters.toInt().coerceAtLeast(1)
             val instruction = when (direction) {
-                TurnDirection.START -> "Xuất phát theo ${seg.streetName} ($meters m)"
-                TurnDirection.STRAIGHT -> "Tiếp tục đi thẳng theo ${seg.streetName} ($meters m)"
-                else -> "${direction.label} vào ${seg.streetName} ($meters m)"
+                TurnDirection.START, TurnDirection.STRAIGHT -> "Đi thẳng theo ${seg.streetName} ($meters m)"
+                TurnDirection.RIGHT, TurnDirection.SLIGHT_RIGHT -> "Hướng phải vào ${seg.streetName} ($meters m)"
+                TurnDirection.LEFT, TurnDirection.SLIGHT_LEFT -> "Hướng trái vào ${seg.streetName} ($meters m)"
+                TurnDirection.ARRIVE -> "Đến ${seg.streetName}"
             }
             RouteStep(
                 stepIndex = idx,

@@ -37,6 +37,9 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -1567,6 +1570,69 @@ private fun CreateGoalDialog(
 }
 
 // Dialog: Deposit to Goal
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SavingsAccountExposedDropdown(
+    isDark: Boolean,
+    label: String,
+    accounts: List<Account>,
+    selectedAccountId: Long,
+    onAccountSelected: (Long) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val selected = accounts.firstOrNull { it.id == selectedAccountId } ?: accounts.firstOrNull()
+    val textFieldColors = if (isDark) cosmicOutlinedTextFieldColors() else OutlinedTextFieldDefaults.colors()
+
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = { expanded = !expanded },
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        OutlinedTextField(
+            value = selected?.let {
+                "${it.accountNumber} (${CurrencyFormatter.formatVnd(it.balance)})"
+            } ?: "Không có tài khoản",
+            onValueChange = {},
+            readOnly = true,
+            singleLine = true,
+            label = { Text(label) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            colors = textFieldColors,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+        )
+        ExposedDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+        ) {
+            accounts.forEach { acc ->
+                DropdownMenuItem(
+                    text = {
+                        Column {
+                            Text(
+                                text = "${acc.accountNumber} • ${acc.accountType}",
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                text = "Khả dụng: ${CurrencyFormatter.formatVnd(acc.balance)}",
+                                fontSize = 12.sp,
+                                color = if (isDark) ChampagneRose else SavingsPrimaryBlue,
+                                style = TextStyle(fontFeatureSettings = "tnum"),
+                            )
+                        }
+                    },
+                    onClick = {
+                        onAccountSelected(acc.id)
+                        expanded = false
+                    },
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun DepositGoalDialog(
     isDark: Boolean,
@@ -1579,7 +1645,7 @@ private fun DepositGoalDialog(
     var amountStr by remember { mutableStateOf("") }
     var selectedAccountId by remember { mutableStateOf(accounts.firstOrNull()?.id ?: 0L) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
-    val quickAmounts = listOf(200_000L, 500_000L, 1_000_000L, 2_000_000L, 5_000_000L)
+    val quickAmounts = listOf(10_000L, 20_000L, 50_000L, 100_000L, 200_000L, 500_000L)
     val textFieldColors = if (isDark) cosmicOutlinedTextFieldColors() else OutlinedTextFieldDefaults.colors()
 
     AlertDialog(
@@ -1590,46 +1656,18 @@ private fun DepositGoalDialog(
         title = { Text("Nạp tiền vào \"${goal.name}\"", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Chọn tài khoản nguồn:", style = MaterialTheme.typography.labelSmall)
-                accounts.forEach { acc ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { selectedAccountId = acc.id }
-                            .padding(vertical = 4.dp),
-                    ) {
-                        RadioButton(
-                            selected = selectedAccountId == acc.id,
-                            onClick = { selectedAccountId = acc.id },
-                            colors = RadioButtonDefaults.colors(
-                                selectedColor = if (isDark) ChampagneRose else SavingsPrimaryBlue,
-                                unselectedColor = if (isDark) TextSecondaryDark else SavingsMidnightNavy,
-                            ),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                "${acc.accountNumber} • ${acc.accountType}",
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (isDark) TextPrimaryDark else SavingsMidnightNavy,
-                                style = TextStyle(fontFeatureSettings = "tnum"),
-                            )
-                            Text(
-                                text = "Khả dụng: ${CurrencyFormatter.formatVnd(acc.balance)}",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (acc.balance > 0L) CosmicEmeraldText else TextSecondaryDark,
-                                style = TextStyle(fontFeatureSettings = "tnum"),
-                            )
-                        }
-                    }
-                }
+                SavingsAccountExposedDropdown(
+                    isDark = isDark,
+                    label = "Tài khoản nguồn",
+                    accounts = accounts,
+                    selectedAccountId = selectedAccountId,
+                    onAccountSelected = { selectedAccountId = it },
+                )
 
                 OutlinedTextField(
                     value = amountStr,
                     onValueChange = { if (it.all(Char::isDigit)) amountStr = it },
-                    label = { Text("Số tiền nạp (₫)") },
+                    label = { Text("Số tiền nạp (tối thiểu 10.000 ₫)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
@@ -1639,22 +1677,20 @@ private fun DepositGoalDialog(
 
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(quickAmounts) { amt ->
-                        val active = amountStr == amt.toString()
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = when {
-                                isDark && active -> ChampagneRose.copy(alpha = 0.2f)
-                                isDark -> CosmicControlBg
-                                else -> MaterialTheme.colorScheme.surfaceVariant
+                            color = if (isDark) CosmicControlBg else MaterialTheme.colorScheme.surfaceVariant,
+                            border = if (isDark) BorderStroke(1.dp, CosmicBorderSubtle) else null,
+                            modifier = Modifier.clickable {
+                                val cur = amountStr.toLongOrNull() ?: 0L
+                                amountStr = (cur + amt).coerceAtMost(999_999_999_999L).toString()
                             },
-                            border = if (isDark) BorderStroke(1.dp, if (active) ChampagneRose else CosmicBorderSubtle) else null,
-                            modifier = Modifier.clickable { amountStr = amt.toString() },
                         ) {
                             Text(
                                 text = "+${CurrencyFormatter.formatVnd(amt)}",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isDark && active) ChampagneRose else if (isDark) TextPrimaryDark else SavingsMidnightNavy,
+                                color = if (isDark) TextPrimaryDark else SavingsMidnightNavy,
                                 style = TextStyle(fontFeatureSettings = "tnum"),
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
                             )
@@ -1671,8 +1707,8 @@ private fun DepositGoalDialog(
             Button(
                 onClick = {
                     val amount = amountStr.toLongOrNull() ?: 0L
-                    if (amount <= 0) {
-                        errorMsg = "Vui lòng nhập số tiền hợp lệ"
+                    if (amount < 10_000L) {
+                        errorMsg = "Số tiền nạp tối thiểu là 10.000 đồng"
                     } else {
                         onConfirm(selectedAccountId, amount)
                     }
@@ -1708,6 +1744,7 @@ private fun WithdrawGoalDialog(
     var amountStr by remember { mutableStateOf(goal.currentAmount.toString()) }
     var selectedAccountId by remember { mutableStateOf(accounts.firstOrNull()?.id ?: 0L) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
+    val quickAmounts = listOf(10_000L, 20_000L, 50_000L, 100_000L, 200_000L, 500_000L)
     val textFieldColors = if (isDark) cosmicOutlinedTextFieldColors() else OutlinedTextFieldDefaults.colors()
 
     AlertDialog(
@@ -1724,42 +1761,47 @@ private fun WithdrawGoalDialog(
                     color = if (isDark) TextPrimaryDark else SavingsMidnightNavy,
                 )
 
-                Text("Chọn tài khoản nhận:", style = MaterialTheme.typography.labelSmall)
-                accounts.forEach { acc ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { selectedAccountId = acc.id }
-                            .padding(vertical = 4.dp),
-                    ) {
-                        RadioButton(
-                            selected = selectedAccountId == acc.id,
-                            onClick = { selectedAccountId = acc.id },
-                            colors = RadioButtonDefaults.colors(
-                                selectedColor = if (isDark) ChampagneRose else SavingsPrimaryBlue,
-                                unselectedColor = if (isDark) TextSecondaryDark else SavingsMidnightNavy,
-                            ),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            "${acc.accountNumber} • ${CurrencyFormatter.formatVnd(acc.balance)}",
-                            color = if (isDark) TextPrimaryDark else SavingsMidnightNavy,
-                            style = TextStyle(fontFeatureSettings = "tnum"),
-                        )
-                    }
-                }
+                SavingsAccountExposedDropdown(
+                    isDark = isDark,
+                    label = "Tài khoản nhận",
+                    accounts = accounts,
+                    selectedAccountId = selectedAccountId,
+                    onAccountSelected = { selectedAccountId = it },
+                )
 
                 OutlinedTextField(
                     value = amountStr,
                     onValueChange = { if (it.all(Char::isDigit)) amountStr = it },
-                    label = { Text("Số tiền rút (₫)") },
+                    label = { Text("Số tiền rút (tối thiểu 10.000 ₫)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     colors = textFieldColors,
                     modifier = Modifier.fillMaxWidth(),
                 )
+
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(quickAmounts) { amt ->
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (isDark) CosmicControlBg else MaterialTheme.colorScheme.surfaceVariant,
+                            border = if (isDark) BorderStroke(1.dp, CosmicBorderSubtle) else null,
+                            modifier = Modifier.clickable {
+                                val cur = amountStr.toLongOrNull() ?: 0L
+                                amountStr = (cur + amt).coerceAtMost(goal.currentAmount).toString()
+                            },
+                        ) {
+                            Text(
+                                text = "+${CurrencyFormatter.formatVnd(amt)}",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isDark) TextPrimaryDark else SavingsMidnightNavy,
+                                style = TextStyle(fontFeatureSettings = "tnum"),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                            )
+                        }
+                    }
+                }
 
                 if (errorMsg != null) {
                     Text(errorMsg!!, color = CosmicCrimsonAlert, style = MaterialTheme.typography.bodySmall)
@@ -1770,8 +1812,9 @@ private fun WithdrawGoalDialog(
             Button(
                 onClick = {
                     val amount = amountStr.toLongOrNull() ?: 0L
-                    if (amount <= 0 || amount > goal.currentAmount) {
-                        errorMsg = "Số tiền rút không hợp lệ"
+                    val minAllowed = if (goal.currentAmount >= 10_000L) 10_000L else 1L
+                    if (amount < minAllowed || amount > goal.currentAmount) {
+                        errorMsg = if (amount < minAllowed) "Số tiền rút tối thiểu là 10.000 đồng" else "Số tiền rút không hợp lệ"
                     } else {
                         onConfirm(selectedAccountId, amount)
                     }
@@ -1838,32 +1881,13 @@ private fun OpenTermDepositDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text("Tài khoản trích tiền:", style = MaterialTheme.typography.labelSmall)
-                accounts.forEach { acc ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { selectedAccountId = acc.id }
-                            .padding(vertical = 2.dp),
-                    ) {
-                        RadioButton(
-                            selected = selectedAccountId == acc.id,
-                            onClick = { selectedAccountId = acc.id },
-                            colors = RadioButtonDefaults.colors(
-                                selectedColor = if (isDark) ChampagneRose else SavingsPrimaryBlue,
-                                unselectedColor = if (isDark) TextSecondaryDark else SavingsMidnightNavy,
-                            ),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            "${acc.accountNumber} (${CurrencyFormatter.formatVnd(acc.balance)})",
-                            fontSize = 13.sp,
-                            color = if (isDark) TextPrimaryDark else SavingsMidnightNavy,
-                            style = TextStyle(fontFeatureSettings = "tnum"),
-                        )
-                    }
-                }
+                SavingsAccountExposedDropdown(
+                    isDark = isDark,
+                    label = "Tài khoản trích tiền",
+                    accounts = accounts,
+                    selectedAccountId = selectedAccountId,
+                    onAccountSelected = { selectedAccountId = it },
+                )
 
                 OutlinedTextField(
                     value = principalStr,
@@ -2099,31 +2123,13 @@ private fun SettleTermDepositDialog(
                     }
                 }
 
-                Text("Tài khoản thụ hưởng:", style = MaterialTheme.typography.labelSmall)
-                accounts.forEach { acc ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { selectedAccountId = acc.id }
-                            .padding(vertical = 2.dp),
-                    ) {
-                        RadioButton(
-                            selected = selectedAccountId == acc.id,
-                            onClick = { selectedAccountId = acc.id },
-                            colors = RadioButtonDefaults.colors(
-                                selectedColor = if (isDark) ChampagneRose else SavingsPrimaryBlue,
-                                unselectedColor = if (isDark) TextSecondaryDark else SavingsMidnightNavy,
-                            ),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            "${acc.accountNumber} • ${CurrencyFormatter.formatVnd(acc.balance)}",
-                            color = if (isDark) TextPrimaryDark else SavingsMidnightNavy,
-                            style = TextStyle(fontFeatureSettings = "tnum"),
-                        )
-                    }
-                }
+                SavingsAccountExposedDropdown(
+                    isDark = isDark,
+                    label = "Tài khoản thụ hưởng",
+                    accounts = accounts,
+                    selectedAccountId = selectedAccountId,
+                    onAccountSelected = { selectedAccountId = it },
+                )
             }
         },
         confirmButton = {

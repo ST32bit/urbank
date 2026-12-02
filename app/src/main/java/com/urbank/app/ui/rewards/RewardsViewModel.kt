@@ -181,14 +181,17 @@ class RewardsViewModel(
     fun markVoucherUsed(id: String) {
         viewModelScope.launch {
             loyaltyRepository.markVoucherUsed(id)
-            _uiState.update { current ->
-                if (current.viewingVoucher?.id == id) {
-                    current.copy(
-                        viewingVoucher = current.viewingVoucher.copy(status = com.urbank.app.domain.model.VoucherStatus.USED),
-                        successMessage = "Đã đánh dấu đã sử dụng voucher thành công!",
-                    )
-                } else current
-            }
+                .onSuccess {
+                    _uiState.update { current ->
+                        current.copy(
+                            viewingVoucher = if (current.viewingVoucher?.id == id) null else current.viewingVoucher,
+                            successMessage = "Đã xác nhận sử dụng & xóa voucher khỏi danh sách!",
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(errorMessage = err.message ?: "Không thể xóa voucher") }
+                }
         }
     }
 

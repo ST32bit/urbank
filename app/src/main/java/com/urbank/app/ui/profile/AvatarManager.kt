@@ -78,6 +78,24 @@ object AvatarManager {
         }
     }
 
+    fun getEkycPhotoBytes(context: Context, userId: Long): ByteArray? {
+        return try {
+            val file = File(context.filesDir, "ekyc_face_$userId.jpg")
+            if (file.exists()) {
+                file.readBytes()
+            } else {
+                _ekycPhotos.value[userId]?.let { bmp ->
+                    java.io.ByteArrayOutputStream().use { bos ->
+                        bmp.compress(Bitmap.CompressFormat.JPEG, 90, bos)
+                        bos.toByteArray()
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     fun saveAvatar(context: Context, uri: Uri): Boolean {
         return try {
             val decoded = context.contentResolver.openInputStream(uri)?.use { stream ->

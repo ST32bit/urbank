@@ -98,7 +98,11 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -314,7 +318,7 @@ fun HomeScreen(
     onNavigateToSecurityCenter: () -> Unit = {},
     onNavigateToWealth: () -> Unit = {},
     onNavigateToAccountDetail: (Long) -> Unit = {},
-    onSubmitEkycAccountRequest: (com.urbank.app.domain.model.AccountType, Long, Boolean) -> Unit = { _, _, _ -> },
+    onSubmitEkycAccountRequest: (com.urbank.app.domain.model.AccountType, Long, Boolean, String, Long?, Int, String) -> Unit = { _, _, _, _, _, _, _ -> },
     onClearAccountOpenMessage: () -> Unit = {},
     onLogout: () -> Unit = {},
     isCustomer: Boolean = true,
@@ -1216,7 +1220,7 @@ private fun AccountsContent(
     onNavigateToSecurityCenter: () -> Unit,
     onNavigateToWealth: () -> Unit,
     onNavigateToAccountDetail: (Long) -> Unit,
-    onSubmitEkycAccountRequest: (com.urbank.app.domain.model.AccountType, Long, Boolean) -> Unit = { _, _, _ -> },
+    onSubmitEkycAccountRequest: (com.urbank.app.domain.model.AccountType, Long, Boolean, String, Long?, Int, String) -> Unit = { _, _, _, _, _, _, _ -> },
     onClearAccountOpenMessage: () -> Unit = {},
     onRecentTransactionClick: (Int) -> Unit = {},
     isCustomer: Boolean,
@@ -1523,10 +1527,11 @@ private fun AccountsContent(
 
     if (showOpenAccountEkycDialog) {
         OpenAccountEkycDialog(
+            existingAccounts = uiState.accounts,
             onDismiss = { showOpenAccountEkycDialog = false },
-            onSubmit = { type, amount, verified ->
+            onSubmit = { type, amount, verified, accountNum, sourceId, termMonths, payoutMethod ->
                 showOpenAccountEkycDialog = false
-                onSubmitEkycAccountRequest(type, amount, verified)
+                onSubmitEkycAccountRequest(type, amount, verified, accountNum, sourceId, termMonths, payoutMethod)
             },
         )
     }
@@ -1576,13 +1581,58 @@ private fun AccountsContent(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun OpenAccountEkycDialog(
+    existingAccounts: List<com.urbank.app.data.model.Account> = emptyList(),
     onDismiss: () -> Unit,
-    onSubmit: (com.urbank.app.domain.model.AccountType, Long, Boolean) -> Unit,
+    onSubmit: (
+        accountType: com.urbank.app.domain.model.AccountType,
+        initialAmount: Long,
+        faceVerified: Boolean,
+        chosenAccountNumber: String,
+        sourceCheckingAccountId: Long?,
+        termMonths: Int,
+        payoutMethod: String,
+    ) -> Unit,
 ) {
     val context = LocalContext.current
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    var selectedType by remember { mutableStateOf(com.urbank.app.domain.model.AccountType.SAVING) }
-    var amountInput by remember { mutableStateOf("5000000") }
+    var selectedType by remember { mutableStateOf(com.urbank.app.domain.model.AccountType.CHECKING) }
+
+    fun prefixFor(type: com.urbank.app.domain.model.AccountType): String = when (type) {
+        com.urbank.app.domain.model.AccountType.CHECKING -> "1001"
+        com.urbank.app.domain.model.AccountType.SAVING -> "2001"
+        com.urbank.app.domain.model.AccountType.MORTGAGE -> "3001"
+    }
+
+    fun generateCandidates(type: com.urbank.app.domain.model.AccountType): List<String> {
+        val p = prefixFor(type)
+        val set = linkedSetOf<String>()
+        while (set.size < 6) {
+            set += "$p${(10000000..99999999).random()}"
+        }
+        return set.toList()
+    }
+
+    var suggestedNumbers by remember { mutableStateOf(generateCandidates(selectedType)) }
+    var chosenAccountNumber by remember { mutableStateOf(suggestedNumbers.first()) }
+    var accountNumberError by remember { mutableStateOf<String?>(null) }
+
+    val checkingAccounts = remember(existingAccounts) {
+        existingAccounts.filter { it.iban.startsWith("1") }
+    }
+    var selectedSourceCheckingId by remember(checkingAccounts) {
+        mutableStateOf(checkingAccounts.firstOrNull()?.id?.toLongOrNull())
+    }
+    var sourceDropdownExpanded by remember { mutableStateOf(false) }
+
+    var savingAmountInput by remember { mutableStateOf("1000000") }
+    var selectedSavingTermMonths by remember { mutableIntStateOf(6) }
+    var selectedPayoutMethod by remember { mutableStateOf("Cuối kỳ") }
+
+    var collateralValueInput by remember { mutableStateOf("2000000000") }
+    var selectedLtvPercent by remember { mutableIntStateOf(75) }
+    var mortgageAmountInput by remember { mutableStateOf("1500000000") }
+    var selectedMortgageTermMonths by remember { mutableIntStateOf(120) }
+
     var faceVerified by remember { mutableStateOf(false) }
     var showLivenessSheet by remember { mutableStateOf(false) }
 
@@ -1603,7 +1653,6 @@ private fun OpenAccountEkycDialog(
     val borderSubtle = if (isDark) CosmicBorderSubtle else Color(0xFFE2E8F0)
     val emerald = if (isDark) Color(0xFF34D399) else Color(0xFF059669)
 
-    val parsedAmount = amountInput.toLongOrNull() ?: 0L
     val appContainer = (context.applicationContext as? com.urbank.app.UrBankApplication)?.container
     val dynamicSavingRate = remember(context, appContainer) {
         val prefRate = context.getSharedPreferences("urbank_bank_config", android.content.Context.MODE_PRIVATE)
@@ -1612,9 +1661,45 @@ private fun OpenAccountEkycDialog(
     }
     val accountTypes = remember(dynamicSavingRate) {
         listOf(
-            Triple(com.urbank.app.domain.model.AccountType.CHECKING, "Thanh toán", "Đầu số 1001 · 24/7"),
-            Triple(com.urbank.app.domain.model.AccountType.SAVING, "Tiết kiệm", "Lãi ${dynamicSavingRate}%/năm"),
-            Triple(com.urbank.app.domain.model.AccountType.MORTGAGE, "Thế chấp", "Lãi 8.5%/năm"),
+            Triple(com.urbank.app.domain.model.AccountType.CHECKING, "Thanh toán", "Số dư 0đ"),
+            Triple(com.urbank.app.domain.model.AccountType.SAVING, "Tiết kiệm", "Lãi ${dynamicSavingRate}%"),
+            Triple(com.urbank.app.domain.model.AccountType.MORTGAGE, "Thế chấp", "Dư nợ vay"),
+        )
+    }
+
+    val currentPrefix = prefixFor(selectedType)
+    val isValidUrBankAccount = chosenAccountNumber.length == 12 &&
+        chosenAccountNumber.all { it.isDigit() } &&
+        chosenAccountNumber.startsWith(currentPrefix)
+
+    val parsedSavingAmount = savingAmountInput.toLongOrNull() ?: 0L
+    val selectedCheckingAcc = checkingAccounts.firstOrNull { it.id.toLongOrNull() == selectedSourceCheckingId }
+    val collateralValue = collateralValueInput.toLongOrNull() ?: 0L
+    val maxAllowedLoan = (collateralValue * 85L) / 100L
+    val parsedMortgageAmount = mortgageAmountInput.toLongOrNull() ?: 0L
+
+    val savingValid = selectedCheckingAcc != null &&
+        parsedSavingAmount >= 100_000L &&
+        parsedSavingAmount <= selectedCheckingAcc.balance
+    val mortgageValid = collateralValue >= 20_000_000L &&
+        parsedMortgageAmount in 10_000_000L..maxAllowedLoan.coerceAtLeast(10_000_000L)
+
+    val canSubmit = faceVerified && isValidUrBankAccount && when (selectedType) {
+        com.urbank.app.domain.model.AccountType.CHECKING -> true
+        com.urbank.app.domain.model.AccountType.SAVING -> savingValid
+        com.urbank.app.domain.model.AccountType.MORTGAGE -> mortgageValid
+    }
+
+    val fieldColors = if (isDark) {
+        com.urbank.app.ui.theme.cosmicOutlinedTextFieldColors()
+    } else {
+        OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = Color(0xFFF8FAFC),
+            unfocusedContainerColor = Color(0xFFF8FAFC),
+            focusedBorderColor = Color(0xFF1E3A8A),
+            unfocusedBorderColor = Color(0xFFE2E8F0),
+            focusedTextColor = Color(0xFF0F172A),
+            unfocusedTextColor = Color(0xFF0F172A),
         )
     }
 
@@ -1634,7 +1719,6 @@ private fun OpenAccountEkycDialog(
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // Header Pill + Title
             Surface(
                 shape = RoundedCornerShape(50),
                 color = if (isDark) CosmicControlBg else Color(0xFFEFF6FF),
@@ -1669,14 +1753,13 @@ private fun OpenAccountEkycDialog(
                     color = primaryInk,
                 )
                 Text(
-                    text = "Chọn loại tài khoản, nhập hạn mức khởi tạo và mở camera quét gương mặt để gửi cán bộ ngân hàng phê duyệt.",
+                    text = "Chọn loại tài khoản, chọn số tài khoản UrBank mong muốn và xác thực khuôn mặt để Officer phê duyệt.",
                     fontSize = 12.5.sp,
                     color = secondaryInk,
                     lineHeight = 18.sp,
                 )
             }
 
-            // 1. Account Type Cards
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = "LOẠI TÀI KHOẢN",
@@ -1692,7 +1775,13 @@ private fun OpenAccountEkycDialog(
                     accountTypes.forEach { (type, title, sub) ->
                         val active = selectedType == type
                         Surface(
-                            onClick = { selectedType = type },
+                            onClick = {
+                                selectedType = type
+                                val fresh = generateCandidates(type)
+                                suggestedNumbers = fresh
+                                chosenAccountNumber = fresh.first()
+                                accountNumberError = null
+                            },
                             shape = RoundedCornerShape(14.dp),
                             color = when {
                                 active && isDark -> SapphireGlow.copy(alpha = 0.24f)
@@ -1730,7 +1819,6 @@ private fun OpenAccountEkycDialog(
                 }
             }
 
-            // 2. Amount Input + Quick Chips
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1738,93 +1826,381 @@ private fun OpenAccountEkycDialog(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = if (selectedType == com.urbank.app.domain.model.AccountType.MORTGAGE) {
-                            "HẠN MỨC VAY ĐỀ XUẤT"
-                        } else {
-                            "SỐ DƯ KHỞI TẠO (VND)"
-                        },
-                        fontSize = 11.sp,
+                        text = "Chọn số tài khoản UrBank",
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.6.sp,
-                        color = secondaryInk,
+                        color = primaryInk,
                     )
-                    if (parsedAmount > 0L) {
+                    TextButton(
+                        onClick = {
+                            val fresh = generateCandidates(selectedType)
+                            suggestedNumbers = fresh
+                            chosenAccountNumber = fresh.first()
+                            accountNumberError = null
+                        },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                    ) {
                         Text(
-                            text = CurrencyFormatter.formatVnd(parsedAmount),
+                            text = "Tạo dãy số mới",
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             color = accentColor,
                         )
                     }
                 }
 
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(suggestedNumbers) { num ->
+                        val isPicked = chosenAccountNumber == num
+                        Surface(
+                            onClick = {
+                                chosenAccountNumber = num
+                                accountNumberError = null
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isPicked) accentColor.copy(alpha = 0.16f) else cardBg,
+                            border = BorderStroke(
+                                width = if (isPicked) 1.4.dp else 0.9.dp,
+                                color = if (isPicked) accentColor else borderSubtle,
+                            ),
+                        ) {
+                            Text(
+                                text = num,
+                                fontSize = 13.sp,
+                                fontWeight = if (isPicked) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isPicked) accentColor else primaryInk,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                            )
+                        }
+                    }
+                }
+
                 OutlinedTextField(
-                    value = amountInput,
-                    onValueChange = { amountInput = it.filter(Char::isDigit).take(12) },
-                    placeholder = { Text("Nhập số tiền (VND)", fontSize = 13.sp, color = secondaryInk) },
-                    trailingIcon = {
+                    value = chosenAccountNumber,
+                    onValueChange = { raw ->
+                        val digits = raw.filter(Char::isDigit).take(12)
+                        chosenAccountNumber = digits
+                        accountNumberError = if (digits.isNotEmpty() && (digits.length != 12 || !digits.startsWith(currentPrefix))) {
+                            "Số tài khoản UrBank phải gồm đúng 12 chữ số bắt đầu bằng $currentPrefix"
+                        } else null
+                    },
+                    label = { Text("Chọn hoặc nhập số tài khoản UrBank (12 số)") },
+                    supportingText = {
                         Text(
-                            text = "VNĐ",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = accentColor,
-                            modifier = Modifier.padding(end = 12.dp),
+                            text = accountNumberError ?: "Định dạng UrBank: $currentPrefix + 8 chữ số bất kỳ",
+                            color = if (accountNumberError != null) Color(0xFFDC2626) else secondaryInk,
+                            fontSize = 11.sp,
                         )
                     },
+                    isError = accountNumberError != null,
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                         keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
                     ),
-                    colors = if (isDark) {
-                        com.urbank.app.ui.theme.cosmicOutlinedTextFieldColors()
-                    } else {
-                        OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = Color(0xFFF8FAFC),
-                            unfocusedContainerColor = Color(0xFFF8FAFC),
-                            focusedBorderColor = Color(0xFF1E3A8A),
-                            unfocusedBorderColor = Color(0xFFE2E8F0),
-                            focusedTextColor = Color(0xFF0F172A),
-                            unfocusedTextColor = Color(0xFF0F172A),
-                        )
-                    },
+                    colors = fieldColors,
                     modifier = Modifier.fillMaxWidth(),
                 )
+            }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    listOf(
-                        5_000_000L to "5 triệu",
-                        20_000_000L to "20 triệu",
-                        100_000_000L to "100 triệu",
-                    ).forEach { (preset, label) ->
-                        val isPresetSelected = parsedAmount == preset
-                        Surface(
-                            onClick = { amountInput = preset.toString() },
-                            shape = RoundedCornerShape(50),
-                            color = if (isPresetSelected) accentColor.copy(alpha = 0.14f) else cardBg,
-                            border = BorderStroke(
-                                0.8.dp,
-                                if (isPresetSelected) accentColor else borderSubtle,
-                            ),
-                            modifier = Modifier.weight(1f),
+            when (selectedType) {
+                com.urbank.app.domain.model.AccountType.CHECKING -> {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = cardBg,
+                        border = BorderStroke(0.9.dp, borderSubtle),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             Text(
-                                text = label,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (isPresetSelected) accentColor else secondaryInk,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.padding(vertical = 7.dp),
+                                text = "Thông tin Tài khoản thanh toán",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = primaryInk,
                             )
+                            Text(
+                                text = "• Số dư khởi tạo: 0 đồng (không cần nạp tiền ngay)\n• Số dư duy trì tối thiểu: 0 đồng\n• Kích hoạt và sử dụng ngay sau khi xác thực eKYC & Officer duyệt",
+                                fontSize = 12.sp,
+                                color = secondaryInk,
+                                lineHeight = 18.sp,
+                            )
+                        }
+                    }
+                }
+
+                com.urbank.app.domain.model.AccountType.SAVING -> {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = "TÀI KHOẢN THANH TOÁN NGUỒN (BẮT BUỘC)",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = secondaryInk,
+                        )
+                        if (checkingAccounts.isEmpty()) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color(0xFFFEF2F2),
+                                border = BorderStroke(1.dp, Color(0xFFFCA5A5)),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    text = "Bạn chưa có Tài khoản thanh toán hoạt động. Vui lòng mở Tài khoản thanh toán trước khi gửi tiết kiệm online.",
+                                    color = Color(0xFF991B1B),
+                                    fontSize = 12.sp,
+                                    modifier = Modifier.padding(12.dp),
+                                )
+                            }
+                        } else {
+                            ExposedDropdownMenuBox(
+                                expanded = sourceDropdownExpanded,
+                                onExpandedChange = { sourceDropdownExpanded = !sourceDropdownExpanded },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                OutlinedTextField(
+                                    value = selectedCheckingAcc?.let {
+                                        "${it.iban} (${CurrencyFormatter.formatVnd(it.balance)})"
+                                    } ?: "Chọn tài khoản thanh toán nguồn",
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    singleLine = true,
+                                    label = { Text("Trích tiền từ tài khoản thanh toán") },
+                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = sourceDropdownExpanded) },
+                                    colors = fieldColors,
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+                                )
+                                ExposedDropdownMenu(
+                                    expanded = sourceDropdownExpanded,
+                                    onDismissRequest = { sourceDropdownExpanded = false },
+                                ) {
+                                    checkingAccounts.forEach { acc ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text("${acc.iban} (${CurrencyFormatter.formatVnd(acc.balance)})")
+                                            },
+                                            onClick = {
+                                                selectedSourceCheckingId = acc.id.toLongOrNull()
+                                                sourceDropdownExpanded = false
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        OutlinedTextField(
+                            value = savingAmountInput,
+                            onValueChange = { savingAmountInput = it.filter(Char::isDigit).take(12) },
+                            label = { Text("Số tiền gửi khởi tạo (Tối thiểu 100.000 đ)") },
+                            trailingIcon = {
+                                Text(
+                                    text = "VNĐ",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = accentColor,
+                                    modifier = Modifier.padding(end = 12.dp),
+                                )
+                            },
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
+                            ),
+                            colors = fieldColors,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            listOf(
+                                100_000L to "+100K",
+                                1_000_000L to "+1 triệu",
+                                5_000_000L to "+5 triệu",
+                            ).forEach { (delta, label) ->
+                                Surface(
+                                    onClick = {
+                                        val cur = savingAmountInput.toLongOrNull() ?: 0L
+                                        savingAmountInput = (cur + delta).toString()
+                                    },
+                                    shape = RoundedCornerShape(50),
+                                    color = cardBg,
+                                    border = BorderStroke(0.8.dp, borderSubtle),
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Text(
+                                        text = label,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = accentColor,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.padding(vertical = 7.dp),
+                                    )
+                                }
+                            }
+                        }
+
+                        Text("Kỳ hạn gửi:", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = secondaryInk)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            listOf(1, 3, 6, 12).forEach { months ->
+                                val picked = selectedSavingTermMonths == months
+                                Surface(
+                                    onClick = { selectedSavingTermMonths = months },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (picked) accentColor.copy(alpha = 0.16f) else cardBg,
+                                    border = BorderStroke(1.dp, if (picked) accentColor else borderSubtle),
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Text(
+                                        text = "$months tháng",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = if (picked) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (picked) accentColor else primaryInk,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.padding(vertical = 8.dp),
+                                    )
+                                }
+                            }
+                        }
+
+                        Text("Hình thức nhận lãi:", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = secondaryInk)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            listOf("Cuối kỳ", "Đầu kỳ", "Hằng tháng").forEach { method ->
+                                val picked = selectedPayoutMethod == method
+                                Surface(
+                                    onClick = { selectedPayoutMethod = method },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (picked) accentColor.copy(alpha = 0.16f) else cardBg,
+                                    border = BorderStroke(1.dp, if (picked) accentColor else borderSubtle),
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Text(
+                                        text = method,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = if (picked) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (picked) accentColor else primaryInk,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.padding(vertical = 8.dp),
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            text = "Lưu ý: Rút trước hạn được tính lãi suất không kỳ hạn (0,2%/năm). Số dư được chuyển từ tài khoản thanh toán khi Officer duyệt.",
+                            fontSize = 11.sp,
+                            color = secondaryInk,
+                        )
+                    }
+                }
+
+                com.urbank.app.domain.model.AccountType.MORTGAGE -> {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = "Tài khoản ghi nhận dư nợ gốc (hạn mức tối đa 70%–85% giá trị tài sản bảo đảm).",
+                            fontSize = 12.sp,
+                            color = secondaryInk,
+                        )
+                        OutlinedTextField(
+                            value = collateralValueInput,
+                            onValueChange = { raw ->
+                                val digits = raw.filter(Char::isDigit).take(13)
+                                collateralValueInput = digits
+                                val v = digits.toLongOrNull() ?: 0L
+                                mortgageAmountInput = ((v * selectedLtvPercent) / 100L).toString()
+                            },
+                            label = { Text("Giá trị tài sản bảo đảm (VND)") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
+                            ),
+                            colors = fieldColors,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Text("Tỷ lệ vay trên tài sản bảo đảm (70% – 85%):", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = secondaryInk)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            listOf(70, 75, 80, 85).forEach { pct ->
+                                val picked = selectedLtvPercent == pct
+                                Surface(
+                                    onClick = {
+                                        selectedLtvPercent = pct
+                                        mortgageAmountInput = ((collateralValue * pct) / 100L).toString()
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (picked) accentColor.copy(alpha = 0.16f) else cardBg,
+                                    border = BorderStroke(1.dp, if (picked) accentColor else borderSubtle),
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Text(
+                                        text = "$pct%",
+                                        fontSize = 12.sp,
+                                        fontWeight = if (picked) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (picked) accentColor else primaryInk,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.padding(vertical = 8.dp),
+                                    )
+                                }
+                            }
+                        }
+                        OutlinedTextField(
+                            value = mortgageAmountInput,
+                            onValueChange = { mortgageAmountInput = it.filter(Char::isDigit).take(13) },
+                            label = { Text("Hạn mức vay đề xuất (tối đa ${CurrencyFormatter.formatVnd(maxAllowedLoan)})") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
+                            ),
+                            colors = fieldColors,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Text("Kỳ hạn trả nợ dự kiến:", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = secondaryInk)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            listOf(36, 60, 120, 240).forEach { months ->
+                                val picked = selectedMortgageTermMonths == months
+                                Surface(
+                                    onClick = { selectedMortgageTermMonths = months },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (picked) accentColor.copy(alpha = 0.16f) else cardBg,
+                                    border = BorderStroke(1.dp, if (picked) accentColor else borderSubtle),
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Text(
+                                        text = "$months th",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = if (picked) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (picked) accentColor else primaryInk,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.padding(vertical = 8.dp),
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
 
-            // 3. eKYC Face Liveness 3D Card
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = if (faceVerified) {
@@ -1871,9 +2247,9 @@ private fun OpenAccountEkycDialog(
                             )
                             Text(
                                 text = if (faceVerified) {
-                                    "Dữ liệu gương mặt hợp lệ, sẵn sàng gửi phê duyệt."
+                                    "Dữ liệu gương mặt hợp lệ, sẵn sàng gửi Officer phê duyệt."
                                 } else {
-                                    "Bắt buộc quét gương mặt trước khi mở tài khoản mới."
+                                    "Bắt buộc quét gương mặt trước khi gửi hồ sơ mở tài khoản."
                                 },
                                 fontSize = 11.5.sp,
                                 color = secondaryInk,
@@ -1929,7 +2305,6 @@ private fun OpenAccountEkycDialog(
                 }
             }
 
-            // 4. Footer Action Buttons
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1946,8 +2321,28 @@ private fun OpenAccountEkycDialog(
                 }
 
                 Button(
-                    onClick = { onSubmit(selectedType, parsedAmount, faceVerified) },
-                    enabled = faceVerified && parsedAmount > 0L,
+                    onClick = {
+                        val submitAmount = when (selectedType) {
+                            com.urbank.app.domain.model.AccountType.CHECKING -> 0L
+                            com.urbank.app.domain.model.AccountType.SAVING -> parsedSavingAmount
+                            com.urbank.app.domain.model.AccountType.MORTGAGE -> parsedMortgageAmount
+                        }
+                        val submitTerm = when (selectedType) {
+                            com.urbank.app.domain.model.AccountType.SAVING -> selectedSavingTermMonths
+                            com.urbank.app.domain.model.AccountType.MORTGAGE -> selectedMortgageTermMonths
+                            else -> 0
+                        }
+                        onSubmit(
+                            selectedType,
+                            submitAmount,
+                            faceVerified,
+                            chosenAccountNumber,
+                            selectedSourceCheckingId,
+                            submitTerm,
+                            selectedPayoutMethod,
+                        )
+                    },
+                    enabled = canSubmit,
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (isDark) NebulaSapphire else Color(0xFF1E3A8A),
@@ -1959,7 +2354,7 @@ private fun OpenAccountEkycDialog(
                         .weight(1.6f)
                         .height(48.dp),
                 ) {
-                    Text("Gửi hồ sơ phê duyệt", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                    Text("Gửi Officer phê duyệt", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
                 }
             }
         }

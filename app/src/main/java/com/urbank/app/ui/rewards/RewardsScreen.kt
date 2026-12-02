@@ -320,6 +320,7 @@ fun RewardsScreen(
                         MyVouchersTabContent(
                             redeemedVouchers = uiState.redeemedVouchers,
                             onViewDetails = viewModel::openVoucherDetails,
+                            onConfirmUseAndDelete = { voucher -> viewModel.markVoucherUsed(voucher.id) },
                             onGoToRedeem = { viewModel.selectTab(RewardsTab.VOUCHERS) },
                             isDark = isDark,
                         )
@@ -891,6 +892,7 @@ private fun VoucherItemCard(
 private fun MyVouchersTabContent(
     redeemedVouchers: List<RedeemedVoucher>,
     onViewDetails: (RedeemedVoucher) -> Unit,
+    onConfirmUseAndDelete: (RedeemedVoucher) -> Unit = {},
     onGoToRedeem: () -> Unit,
     isDark: Boolean,
 ) {
@@ -1044,11 +1046,28 @@ private fun MyVouchersTabContent(
                         }
 
                         Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = "Hạn dùng: ${dateFormat.format(Date(voucher.expiresAt))}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (isDark) TextSecondaryDark else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Hạn dùng: ${dateFormat.format(Date(voucher.expiresAt))}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (isDark) TextSecondaryDark else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            TextButton(
+                                onClick = { onConfirmUseAndDelete(voucher) },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                            ) {
+                                Text(
+                                    text = "Xác nhận đã dùng & Xóa",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isDark) ChampagneRose else Color(0xFFDC2626),
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -1522,41 +1541,10 @@ private fun RedeemConfirmationDialog(
                 if (voucher.category == RewardCategory.CASHBACK) {
                     HorizontalDivider(color = if (isDark) CosmicBorderSubtle else MaterialTheme.colorScheme.outlineVariant)
                     Text(
-                        text = "Tài khoản nhận tiền hoàn:",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = if (isDark) TextPrimaryDark else MaterialTheme.colorScheme.onSurface,
+                        text = "Ưu đãi hoàn tiền đối tác bên ngoài: Mã ưu đãi sẽ được lưu vào Quà Của Tôi (không cộng trực tiếp vào số dư ngân hàng). Sau khi dùng xong bạn xác nhận để xóa khỏi danh sách.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (isDark) TextSecondaryDark else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-
-                    ExposedDropdownMenuBox(
-                        expanded = dropdownExpanded,
-                        onExpandedChange = { dropdownExpanded = it },
-                    ) {
-                        OutlinedTextField(
-                            value = selectedAccount?.let { "${it.accountNumber} (${com.urbank.app.domain.util.CurrencyFormatter.formatVnd(it.balance)})" } ?: "Chọn tài khoản",
-                            onValueChange = {},
-                            readOnly = true,
-                            colors = if (isDark) cosmicOutlinedTextFieldColors() else androidx.compose.material3.OutlinedTextFieldDefaults.colors(),
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = dropdownExpanded) },
-                            modifier = Modifier
-                                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                                .fillMaxWidth(),
-                        )
-                        ExposedDropdownMenu(
-                            expanded = dropdownExpanded,
-                            onDismissRequest = { dropdownExpanded = false },
-                        ) {
-                            accounts.forEach { acc ->
-                                DropdownMenuItem(
-                                    text = { Text("${acc.accountNumber} (${com.urbank.app.domain.util.CurrencyFormatter.formatVnd(acc.balance)})") },
-                                    onClick = {
-                                        onAccountSelect(acc.id)
-                                        dropdownExpanded = false
-                                    },
-                                )
-                            }
-                        }
-                    }
                 }
             }
         },
@@ -1734,7 +1722,7 @@ private fun VoucherDetailsDialog(
                     onClick = onMarkUsed,
                     colors = if (isDark) ButtonDefaults.buttonColors(containerColor = ChampagneRose, contentColor = TextOnChampagne) else ButtonDefaults.buttonColors(),
                 ) {
-                    Text("Đánh dấu đã dùng tại quầy", fontWeight = FontWeight.Bold)
+                    Text("Xác nhận đã dùng & Xóa", fontWeight = FontWeight.Bold)
                 }
             } else {
                 Button(

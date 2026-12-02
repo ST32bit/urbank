@@ -36,8 +36,10 @@ import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Storefront
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -233,6 +235,10 @@ fun TransferScreen(
         onToggleSaveBeneficiary = viewModel::onToggleSaveBeneficiary,
         onSelectBeneficiary = viewModel::onSelectBeneficiary,
         onSubmit = viewModel::initiateTransfer,
+        onToggleVnPaySandbox = viewModel::onToggleVnPaySandbox,
+        onDismissVnPaySheet = viewModel::dismissVnPaySheet,
+        onVnPayConfirmed = viewModel::onVnPayConfirmed,
+        onVnPayFailed = viewModel::onVnPayFailed,
         onVerifyOtp = viewModel::onVerifyOtp,
         onResendOtp = viewModel::onResendOtp,
         onDismissOtpDialog = viewModel::onDismissOtpDialog,
@@ -284,6 +290,10 @@ fun TransferContent(
     onOpenQrScanner: () -> Unit = {},
     onDismissQrScanner: () -> Unit = {},
     onApplyQrCode: (String, Long?, String?, String?, String?, String?, Boolean) -> Unit = { _, _, _, _, _, _, _ -> },
+    onToggleVnPaySandbox: (Boolean) -> Unit = {},
+    onDismissVnPaySheet: () -> Unit = {},
+    onVnPayConfirmed: (String) -> Unit = {},
+    onVnPayFailed: (String) -> Unit = {},
 ) {
     val isDark = rememberIsDarkTheme()
     val view = LocalView.current
@@ -1070,6 +1080,71 @@ fun TransferContent(
                         }
                     }
 
+                    // 10.5 Payment Channel Selector (Napas 24/7 vs VNPAY Sandbox)
+                    item {
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = cardBg,
+                            border = BorderStroke(1.dp, borderSubtle),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Text(
+                                    text = "Kênh thực hiện giao dịch",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = primaryInk,
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    listOf(
+                                        false to "Napas 24/7 / Nội bộ",
+                                        true to "Cổng VNPAY",
+                                    ).forEach { (isVnPay, label) ->
+                                        val selected = uiState.useVnPaySandbox == isVnPay
+                                        Surface(
+                                            onClick = { onToggleVnPaySandbox(isVnPay) },
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = if (selected) cardBgActive else innerBg,
+                                            border = BorderStroke(
+                                                width = if (selected) 1.5.dp else 1.dp,
+                                                color = if (selected) accentPrimary else borderSubtle,
+                                            ),
+                                            modifier = Modifier.weight(1f),
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.Center,
+                                            ) {
+                                                Icon(
+                                                    imageVector = if (isVnPay) Icons.Rounded.QrCode2 else Icons.Rounded.SwapHoriz,
+                                                    contentDescription = null,
+                                                    tint = if (selected) accentHighlight else secondaryInk,
+                                                    modifier = Modifier.size(16.dp),
+                                                )
+                                                Spacer(Modifier.width(6.dp))
+                                                Text(
+                                                    text = label,
+                                                    fontSize = 12.sp,
+                                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                                    color = if (selected) primaryInk else secondaryInk,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     // 11. Confirm CTA (always clickable when accounts exist so <= 2000 error triggers clearly!)
                     item {
                         Spacer(Modifier.height(4.dp))
@@ -1125,10 +1200,10 @@ fun TransferContent(
                                             modifier = Modifier.size(18.dp),
                                         )
                                         Text(
-                                            text = if (uiState.isMerchantQrPayment) {
-                                                "Xác nhận thanh toán QR"
-                                            } else {
-                                                "Xác nhận chuyển khoản"
+                                            text = when {
+                                                uiState.useVnPaySandbox -> "Tiếp tục qua VNPAY"
+                                                uiState.isMerchantQrPayment -> "Xác nhận thanh toán QR"
+                                                else -> "Xác nhận chuyển khoản"
                                             },
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 16.sp,
@@ -1142,6 +1217,19 @@ fun TransferContent(
                 }
             }
         }
+    }
+
+    if (uiState.showVnPaySheet) {
+        val amount = uiState.parsedAmount ?: 0L
+        val targetLabel = uiState.beneficiaryName ?: uiState.toAccountNumber
+        val bankLabel = uiState.selectedBank?.shortName ?: "UrBank"
+        com.urbank.app.ui.common.VnPayDirectWebViewDialog(
+            amount = amount,
+            orderDescription = "Chuyen tien $targetLabel ($bankLabel)",
+            onDismiss = onDismissVnPaySheet,
+            onPaymentSucceeded = onVnPayConfirmed,
+            onPaymentFailed = onVnPayFailed,
+        )
     }
 
     if (uiState.showOtpDialog || uiState.showFaceDialog) {

@@ -79,7 +79,7 @@ class LoanCalculatorViewModel : ViewModel() {
     }
 
     fun onAmountSliderChanged(millions: Float) {
-        val amount = (millions.toLong().coerceIn(10L, 10_000L)) * 1_000_000L
+        val amount = (millions.toLong().coerceIn(10L, 5_000L)) * 1_000_000L
         updateAndRecalculate {
             it.copy(amountInput = amount.toString(), selectedPresetId = null)
         }
@@ -93,7 +93,7 @@ class LoanCalculatorViewModel : ViewModel() {
     }
 
     fun onAnnualRateChanged(rate: Double) {
-        val rounded = (Math.round(rate * 10.0) / 10.0).coerceIn(1.0, 25.0)
+        val rounded = (Math.round(rate * 10.0) / 10.0).coerceIn(2.0, 20.0)
         updateAndRecalculate {
             it.copy(annualRatePercent = rounded, selectedPresetId = null)
         }

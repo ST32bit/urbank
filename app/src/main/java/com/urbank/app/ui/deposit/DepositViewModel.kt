@@ -8,8 +8,10 @@ import com.urbank.app.data.repository.SecurityRepository
 import com.urbank.app.domain.model.Account
 import com.urbank.app.domain.model.UserSession
 import com.urbank.app.domain.model.toDomainError
+import com.urbank.app.domain.service.OtpService
 import com.urbank.app.domain.service.SessionManager
 import com.urbank.app.domain.service.TransactionService
+import com.urbank.app.ui.common.CoreBankingAuthSupport
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -35,6 +37,7 @@ data class DepositUiState(
     val errorMessage: String? = null,
     val successMessage: String? = null,
     val otpErrorMessage: String? = null,
+    val simulatedOtpCode: String = "",
 ) {
     val selectedAccount: Account?
         get() = accounts.firstOrNull { it.id == selectedAccountId }
@@ -49,7 +52,6 @@ data class DepositUiState(
 
     companion object {
         const val MIN_DEPOSIT_AMOUNT = 10_000L
-        const val DEPOSIT_FIXED_OTP = "123456"
     }
 }
 
@@ -59,6 +61,7 @@ class DepositViewModel(
     private val sessionManager: SessionManager,
     private val securityRepository: SecurityRepository? = null,
     private val cardRepository: CardRepository? = null,
+    private val otpService: OtpService? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DepositUiState())
@@ -141,13 +144,40 @@ class DepositViewModel(
         _uiState.update { it.copy(otpErrorMessage = null) }
     }
 
+    fun prepareDepositOtp() {
+        val session = sessionManager.currentSession ?: return
+        viewModelScope.launch {
+            val code = otpService?.generateOtp(session.userId)?.getOrNull()?.code
+                ?: (100_000 + java.security.SecureRandom().nextInt(900_000)).toString()
+            _uiState.update { it.copy(simulatedOtpCode = code, otpErrorMessage = null) }
+        }
+    }
+
     fun verifyDepositOtp(enteredCode: String, onSuccess: () -> Unit) {
-        if (enteredCode.trim() == DepositUiState.DEPOSIT_FIXED_OTP) {
-            _uiState.update { it.copy(otpErrorMessage = null) }
-            onSuccess()
-        } else {
-            _uiState.update {
-                it.copy(otpErrorMessage = "Mã Smart OTP không chính xác (Mã nạp tiền cố định là 123456)")
+        val session = sessionManager.currentSession ?: return
+        viewModelScope.launch {
+            val lockoutMsg = securityRepository?.getPinLockoutMessage(session.userId)
+            if (lockoutMsg != null) {
+                _uiState.update { it.copy(otpErrorMessage = lockoutMsg) }
+                return@launch
+            }
+            val valid = CoreBankingAuthSupport.verifySmartOtpOrPin(
+                userId = session.userId,
+                code = enteredCode,
+                otpService = otpService,
+                securityRepository = securityRepository,
+            )
+            if (valid) {
+                _uiState.update { it.copy(otpErrorMessage = null) }
+                onSuccess()
+            } else {
+                val updatedLock = securityRepository?.getPinLockoutMessage(session.userId)
+                _uiState.update {
+                    it.copy(
+                        otpErrorMessage = updatedLock
+                            ?: "Mã Smart OTP hoặc PIN không chính xác / đã hết hạn",
+                    )
+                }
             }
         }
     }

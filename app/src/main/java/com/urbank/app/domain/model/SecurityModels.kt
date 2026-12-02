@@ -65,6 +65,19 @@ data class CounterWithdrawalTicket(
     val dispensedAt: Long? = null,
 )
 
+data class OfficerSupportRequest(
+    val id: String,
+    val userId: Long,
+    val username: String,
+    val fullName: String,
+    val requestType: String, // UNLOCK_ACCOUNT, FORGOT_PASSWORD, GENERAL_SUPPORT
+    val message: String,
+    val status: String = "PENDING", // PENDING, APPROVED, REJECTED
+    val officerReply: String? = null,
+    val createdAt: Long = System.currentTimeMillis(),
+    val reviewedAt: Long? = null,
+)
+
 data class TrustedDevice(
     val id: String,
     val deviceName: String,

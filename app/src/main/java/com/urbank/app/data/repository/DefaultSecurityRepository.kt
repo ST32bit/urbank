@@ -7,6 +7,7 @@ import com.urbank.app.domain.model.LimitChangeRequest
 import com.urbank.app.domain.model.LimitRequestStatus
 import com.urbank.app.domain.model.LoginAuditLog
 import com.urbank.app.domain.model.NotificationType
+import com.urbank.app.domain.model.OfficerSupportRequest
 import com.urbank.app.domain.model.SecuritySettings
 import com.urbank.app.domain.model.TransactionLimits
 import com.urbank.app.domain.model.TrustedDevice
@@ -208,14 +209,53 @@ class DefaultSecurityRepository(
         return Result.success(Unit)
     }
 
+    private val pinFailedAttemptsMap = java.util.concurrent.ConcurrentHashMap<Long, Int>()
+    private val pinLockedUntilMap = java.util.concurrent.ConcurrentHashMap<Long, Long>()
+
     override suspend fun verifySmartOtpPin(userId: Long, pin: String): Boolean {
+        val nowTs = System.currentTimeMillis()
+        val lockedUntil = pinLockedUntilMap[userId] ?: 0L
+        if (nowTs < lockedUntil) {
+            return false
+        }
         val entity = if (securityDao != null) securityDao.getProfile(userId) else null
         val customHash = entity?.smartOtpPinHash ?: pinHashMap.value[userId]
-        return if (customHash != null) {
+        val matched = if (customHash != null) {
             sha256(pin) == customHash
         } else {
             pin == "123456" || pin == "000000"
         }
+        if (matched) {
+            pinFailedAttemptsMap.remove(userId)
+            pinLockedUntilMap.remove(userId)
+            return true
+        }
+        val nextAttempts = (pinFailedAttemptsMap[userId] ?: 0) + 1
+        if (nextAttempts >= 5) {
+            pinLockedUntilMap[userId] = nowTs + 5 * 60 * 1000L
+            pinFailedAttemptsMap.remove(userId)
+            notificationRepository.addNotification(
+                BankNotification(
+                    userId = userId,
+                    title = "Cảnh báo khóa mã PIN Smart OTP",
+                    message = "Nhập sai mã PIN Smart OTP 5 lần liên tiếp. Xác thực PIN tạm khóa 5 phút để bảo vệ tài khoản.",
+                    type = NotificationType.SECURITY,
+                ),
+            )
+        } else {
+            pinFailedAttemptsMap[userId] = nextAttempts
+        }
+        return false
+    }
+
+    override suspend fun getPinLockoutMessage(userId: Long): String? {
+        val nowTs = System.currentTimeMillis()
+        val lockedUntil = pinLockedUntilMap[userId] ?: 0L
+        if (nowTs < lockedUntil) {
+            val remMin = (((lockedUntil - nowTs) / 60_000L) + 1L).coerceAtLeast(1L)
+            return "Nhập sai mã PIN 5 lần! Xác thực PIN tạm khóa $remMin phút."
+        }
+        return null
     }
 
     override suspend fun updateLimits(
@@ -265,29 +305,30 @@ class DefaultSecurityRepository(
     }
 
     override suspend fun toggleBiometricLogin(userId: Long, enabled: Boolean): Result<Boolean> {
-        if (!enabled) {
-            return disableAllBiometricsAndDeleteData(userId).map { false }
-        }
         if (securityDao != null) {
             val current = getOrBuildProfileEntity(userId)
-            val saved = current.copy(biometricLoginEnabled = true)
+            val saved = current.copy(biometricLoginEnabled = enabled)
             securityDao.upsertProfile(saved)
             cloudSyncService?.pushSecurityProfileAsync(saved)
         } else {
             val current = settingsMap.value[userId] ?: SecuritySettings(userId = userId)
-            settingsMap.update { it + (userId to current.copy(biometricLoginEnabled = true)) }
+            settingsMap.update { it + (userId to current.copy(biometricLoginEnabled = enabled)) }
         }
 
         notificationRepository.addNotification(
             BankNotification(
                 userId = userId,
-                title = "Đã kích hoạt Sinh trắc học",
-                message = "Cài đặt đăng nhập sinh trắc học Vân tay / Khuôn mặt đã được bật.",
+                title = if (enabled) "Đã bật sinh trắc học thiết bị" else "Đã tắt sinh trắc học thiết bị",
+                message = if (enabled) {
+                    "Đã bật đăng nhập bằng vân tay / Face ID trên thiết bị."
+                } else {
+                    "Đã tắt đăng nhập bằng vân tay / Face ID thiết bị. Quét gương mặt giao dịch trên 10.000.000 đ vẫn bắt buộc."
+                },
                 type = NotificationType.SECURITY,
             )
         )
 
-        return Result.success(true)
+        return Result.success(enabled)
     }
 
     override suspend fun toggleBiometricTransaction(userId: Long, enabled: Boolean): Result<Boolean> {
@@ -758,6 +799,101 @@ class DefaultSecurityRepository(
         return Result.success(updated)
     }
 
+    private val supportRequestsMap = MutableStateFlow<List<OfficerSupportRequest>>(emptyList())
+
+    override fun observeAllSupportRequests(): Flow<List<OfficerSupportRequest>> {
+        if (securityDao != null) {
+            return securityDao.observeAllSupportRequests().map { list -> list.map { it.toDomainModel() } }
+        }
+        return supportRequestsMap
+    }
+
+    override fun observeSupportRequests(userId: Long): Flow<List<OfficerSupportRequest>> {
+        if (securityDao != null) {
+            return securityDao.observeSupportRequestsByUser(userId).map { list -> list.map { it.toDomainModel() } }
+        }
+        return supportRequestsMap.map { list -> list.filter { it.userId == userId } }
+    }
+
+    override suspend fun submitSupportRequest(
+        userId: Long,
+        username: String,
+        fullName: String,
+        requestType: String,
+        message: String,
+    ): Result<OfficerSupportRequest> {
+        val cleaned = message.trim()
+        if (cleaned.isBlank()) {
+            return Result.failure(DomainError.InvalidData("Vui lòng nhập nội dung gửi lên Officer"))
+        }
+        val now = System.currentTimeMillis()
+        val reqId = "SUP-${(100000..999999).random()}"
+        val entity = com.urbank.app.data.local.entity.OfficerSupportRequestEntity(
+            id = reqId,
+            userId = userId,
+            username = username.trim(),
+            fullName = fullName.trim().ifBlank { username.trim() },
+            requestType = requestType,
+            message = cleaned,
+            status = "PENDING",
+            createdAt = now,
+        )
+        if (securityDao != null) {
+            securityDao.upsertSupportRequest(entity)
+        } else {
+            supportRequestsMap.update { listOf(entity.toDomainModel()) + it }
+        }
+        return Result.success(entity.toDomainModel())
+    }
+
+    override suspend fun reviewSupportRequest(
+        requestId: String,
+        approve: Boolean,
+        replyNote: String?,
+    ): Result<OfficerSupportRequest> {
+        val existing = if (securityDao != null) {
+            securityDao.getSupportRequestById(requestId)
+        } else {
+            supportRequestsMap.value.firstOrNull { it.id == requestId }?.let {
+                com.urbank.app.data.local.entity.OfficerSupportRequestEntity(
+                    id = it.id,
+                    userId = it.userId,
+                    username = it.username,
+                    fullName = it.fullName,
+                    requestType = it.requestType,
+                    message = it.message,
+                    status = it.status,
+                    officerReply = it.officerReply,
+                    createdAt = it.createdAt,
+                    reviewedAt = it.reviewedAt,
+                )
+            }
+        } ?: return Result.failure(DomainError.NotFound("Không tìm thấy yêu cầu #$requestId"))
+
+        val updated = existing.copy(
+            status = if (approve) "APPROVED" else "REJECTED",
+            officerReply = replyNote?.trim()?.takeIf { it.isNotBlank() }
+                ?: if (approve) "Officer đã xử lý yêu cầu." else "Officer chưa thể phê duyệt yêu cầu.",
+            reviewedAt = System.currentTimeMillis(),
+        )
+        if (securityDao != null) {
+            securityDao.upsertSupportRequest(updated)
+        } else {
+            supportRequestsMap.update { list -> list.map { if (it.id == requestId) updated.toDomainModel() else it } }
+        }
+        if (existing.userId > 0L) {
+            notificationRepository.addNotification(
+                BankNotification(
+                    userId = existing.userId,
+                    title = if (approve) "Yêu cầu hỗ trợ #$requestId đã được xử lý" else "Yêu cầu #$requestId bị từ chối",
+                    message = updated.officerReply ?: "",
+                    type = NotificationType.SECURITY,
+                ),
+            )
+        }
+        return Result.success(updated.toDomainModel())
+    }
+
     override suspend fun triggerEmergencyLock(userId: Long): Result<Unit> {
         val nowTs = System.currentTimeMillis()
         if (securityDao != null) {
@@ -773,7 +909,6 @@ class DefaultSecurityRepository(
             if (err != null) return Result.failure(DomainError.InvalidData(err))
             settingsMap.update { it + (userId to current.copy(isEmergencyLocked = true, lastLockActionAtMillis = nowTs)) }
         }
-        cardRepository?.lockAllCardsForUser(userId)
 
         notificationRepository.addNotification(
             BankNotification(
@@ -802,7 +937,6 @@ class DefaultSecurityRepository(
             if (err != null) return Result.failure(DomainError.InvalidData(err))
             settingsMap.update { it + (userId to current.copy(isEmergencyLocked = false, lastLockActionAtMillis = nowTs)) }
         }
-        cardRepository?.unlockAllCardsForUser(userId)
 
         notificationRepository.addNotification(
             BankNotification(
@@ -850,13 +984,12 @@ class DefaultSecurityRepository(
             }
             settingsMap.update { it + (userId to currentSettings.copy(isEmergencyLocked = true, lastLockActionAtMillis = nowTs)) }
         }
-        cardRepository?.lockAllCardsForUser(userId)
 
         notificationRepository.addNotification(
             BankNotification(
                 userId = userId,
                 title = "Khóa tài khoản an toàn thành công",
-                message = "Đã tạm ngừng quyền giao dịch (nạp tiền, chuyển tiền, rút tiền, thanh toán, giải ngân) và đóng băng thẻ liên kết. Số dư và hạn mức được giữ nguyên. Vui lòng chờ 48 giờ để gửi yêu cầu lại; nếu đổi ý cần hỗ trợ gấp hãy liên hệ hotline $HOTLINE_SUPPORT.",
+                message = "Đã tạm ngừng quyền giao dịch (nạp tiền, chuyển tiền, rút tiền, thanh toán, giải ngân) và tạm dừng giao dịch thẻ liên kết. Số dư và hạn mức được giữ nguyên. Vui lòng chờ 48 giờ để gửi yêu cầu lại; nếu đổi ý cần hỗ trợ gấp hãy liên hệ hotline $HOTLINE_SUPPORT.",
                 type = NotificationType.SECURITY,
             )
         )
@@ -864,8 +997,13 @@ class DefaultSecurityRepository(
     }
 
     override suspend fun deactivatePanicFreeze(userId: Long, pin: String): Result<Boolean> {
+        val lockout = getPinLockoutMessage(userId)
+        if (lockout != null) {
+            return Result.failure(DomainError.InvalidData(lockout))
+        }
         if (!verifySmartOtpPin(userId, pin)) {
-            return Result.failure(DomainError.InvalidData("Mã PIN Smart OTP không chính xác"))
+            val updatedLock = getPinLockoutMessage(userId)
+            return Result.failure(DomainError.InvalidData(updatedLock ?: "Mã PIN Smart OTP không chính xác"))
         }
         val nowTs = System.currentTimeMillis()
         if (securityDao != null) {
@@ -890,7 +1028,6 @@ class DefaultSecurityRepository(
             limitsMap.update { it + (userId to restoredLimits) }
             settingsMap.update { it + (userId to currentSettings.copy(isEmergencyLocked = false, lastLockActionAtMillis = nowTs)) }
         }
-        cardRepository?.unlockAllCardsForUser(userId)
 
         notificationRepository.addNotification(
             BankNotification(

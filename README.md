@@ -1,96 +1,90 @@
-# UrBank — Banking Demo (Offline-First + Firebase Cloud Sync)
+# UrBank — Ứng Dụng Ngân Hàng Số Android
 
-A mobile banking demo app built with Kotlin and Jetpack Compose with local Room persistence and optional Firebase Auth/Firestore/Storage cloud sync.
+UrBank là ứng dụng ngân hàng số Android nguyên bản (native) phục vụ học tập và trình diễn nghiệp vụ tài chính số. Ứng dụng được phát triển bằng **Kotlin**, **Jetpack Compose** theo kiến trúc **MVVM Offline-First**: sử dụng **Room (SQLite)** lưu trữ cục bộ làm nguồn dữ liệu chính, hỗ trợ đồng bộ tùy chọn qua **Firebase (Auth, Firestore, Storage)**, điều hướng bản đồ trực tuyến **OpenStreetMap + OSRM**, nhận diện khuôn mặt eKYC với **CameraX / ML Kit** và tích hợp luồng thanh toán **VNPay Sandbox** qua WebView + máy chủ **IPN Node.js**.
 
-## Stack
+> Lưu ý: Đây là hệ thống mô phỏng phục vụ học tập/đồ án, không thực hiện giao dịch tiền thật hay kết nối hệ thống core banking thương mại.
 
-- Kotlin + Jetpack Compose (Material 3), single-activity Navigation Compose
-- Room 2.8 with KSP, seeded idempotently on first launch
-- Coroutines + `StateFlow` + MVVM, repositories behind domain interfaces
-- Manual DI (`AppContainer` / `ViewModelFactory`) — no reflection-based DI
-- CameraX 1.7 + bundled ML Kit barcode & face detection models
-- OSMDroid + A* road-graph navigation + OfflineMapView fallback
-- ZXing core 3.5.4 (EMVCo/VietQR QR generation)
-- Money is always `Long` VND; no floating-point currency math
+---
 
-## Feature overview
+## Tính năng nổi bật
 
-| Area | Highlights |
-|---|---|
-| Auth & security | PBKDF2-SHA256 password hashing, role-based access (customer/officer), AndroidKeystore + BiometricPrompt, `FLAG_SECURE`, VIP Security Center (0-100% Health Score & 1-Tap Panic Freeze enforcement) |
-| Accounts & transfers | Multi-account (Checking, Saving, Mortgage Bi-weekly/Monthly), atomic Room transactions, Napas 24/7, OTP + QĐ 2345 face-verification, VNPay/Stripe deposit gateways |
-| Wealth & Analytics | Ur-Wealth & Investment VIP (Net Worth, Equity/Bond funds, Digital Gold SJC 9999, live orders/redemption), PFM Spending Analytics & E-Statement Hub, FX & Gold Converter, Loan EMI Calculator |
-| VietQR | Standards-compliant EMVCo/NAPAS payload builder + parser (CRC-16/CCITT-FALSE), real scannable QR, camera scanner with manual-entry fallback |
-| Bills & Smart Hub | Utility bills + mobile topup, Smart OTT real-time notifications, Scheduled Transfers, Split Bill, Smart Beneficiary Directory, Ur-Rewards |
-| Lifestyle & AI | Flight, hotel, cinema, shop simulators & Luxury offline AI Chatbot assistant |
-| Officer & Branch | Customer lookup, account approval/management dashboard, offline road-graph & OSM Branch Locator |
+- **Xác thực & Bảo mật đa lớp**:
+  - Phân tách rõ quyền **Khách hàng** và **Nhân viên ngân hàng (Officer)**, cô lập phiên người dùng.
+  - Khóa đăng nhập leo thang sau 5 lần nhập sai mật khẩu (**1 phút → 5 phút → khóa vĩnh viễn** chờ Officer duyệt mở khóa).
+  - Quên mật khẩu / Đổi mật khẩu bắt buộc xác minh đồng thời **CCCD + Họ và tên + Ngày sinh**, hoặc gửi yêu cầu trực tiếp lên Officer.
+  - Tách biệt công tắc **Sinh trắc học thiết bị (Vân tay / Face ID của máy)** với quy định **Quét gương mặt eKYC bắt buộc** cho giao dịch trên `10.000.000 đ` hoặc tổng chi ngày vượt ngưỡng.
+  - Phân tách 3 cấp độ kiểm soát: tắt thanh toán online, khóa thẻ (POS/ATM/online), và khóa tài khoản ngân hàng (đóng băng giao dịch nhưng giữ nguyên số dư và hạn mức gốc).
+- **Quản lý 3 loại tài khoản**:
+  - **Tài khoản thanh toán**: số dư khởi tạo `0 đồng`, duy trì tối thiểu `0 đồng`, hỗ trợ chọn số tài khoản UrBank cuộn ngang hoặc nhập đúng định dạng `1001xxxxxxxx`.
+  - **Tài khoản tiết kiệm**: mở online cần tài khoản thanh toán nguồn, chọn kỳ hạn & hình thức nhận lãi, tối thiểu `100.000 đ` khi mở online (`10.000 đ` khi gửi thêm mục tiêu), thao tác **Gửi thêm / Tất toán-Rút / Lịch sử** dùng `ExposedDropdownMenu` và nút cộng dồn mệnh giá.
+  - **Tài khoản vay thế chấp**: ghi nhận dư nợ gốc trong khung `70%–85%` giá trị tài sản bảo đảm, lãi suất tối đa `20%/năm`, hỗ trợ **Trả nợ khoản vay / Lịch sử trả nợ / Lịch trả nợ dự kiến**.
+- **Giao dịch & VNPay Sandbox**:
+  - Chuyển tiền nội bộ & liên ngân hàng (NAPAS 24/7), quét/tạo mã **VietQR** (CameraX + ML Kit + ZXing).
+  - Thanh toán qua cổng **VNPay Sandbox WebView** (ở cả Nạp tiền và Chuyển tiền) ký HMAC-SHA512 và máy chủ IPN trung gian Node.js (`/health`, `/vnpay_ipn`, `/vnpay_return`).
+  - Rút tiền không dùng thẻ ATM, đặt lịch rút tại quầy và xuất biên lai giao dịch.
+- **Tiện ích, Ur-Rewards, Bản đồ & Chatbot**:
+  - Thanh toán hóa đơn, phân tích chi tiêu, tính khoản vay, tỷ giá ngoại tệ, chuyển khoản định kỳ, chia hóa đơn và dịch vụ mô phỏng (vé máy bay, khách sạn, rạp phim, mua sắm).
+  - **Ur-Rewards**: đổi điểm lấy mã ưu đãi/hoàn tiền đối tác bên ngoài (không cộng thẳng vào số dư ngân hàng), xác nhận đã dùng để xóa khỏi danh sách ưu đãi.
+  - **Bản đồ Chi nhánh / ATM / CDM**: dùng **OSMDroid (OpenStreetMap)** kết hợp định tuyến đường phố **OSRM**, hiển thị tuyến đường sạch tới điểm đích kèm chỉ dẫn thống nhất (`Đi thẳng`, `Hướng trái`, `Hướng phải`, `Đến nơi`).
+  - **Chatbot** tư vấn nghiệp vụ ngoại tuyến và **Cổng Officer** phê duyệt hồ sơ mở tài khoản, hạn mức, rút tiền tại quầy và yêu cầu hỗ trợ mở khóa / cấp lại mật khẩu.
 
-## Project layout
+---
 
+## Kiến trúc & Công nghệ
+
+- **Nền tảng**: Android SDK (`minSdk = 24`, `compileSdk = 37`, `targetSdk = 37`), **Kotlin `2.4.21`**, **Java `17`**, **AGP `9.3.3`**, **Gradle `9.6.0`**.
+- **UI**: **Jetpack Compose BOM `2026.09.00`**, Material 3, Navigation Compose `2.8.9`, hỗ trợ Light/Dark theme.
+- **CSDL & DI**: **Room `2.8.5`** (schema `version = 6`, migration tự động + KSP `2.3.14`), kiến trúc **MVVM** với `StateFlow` và Manual DI (`AppContainer` / `ViewModelFactory`).
+- **Camera, Sinh trắc học & Bản đồ**: `androidx.biometric:1.1.0`, CameraX `1.7.0`, ML Kit Barcode `17.3.0`, ML Kit Face Detection `16.1.7`, ZXing `3.5.4`, OSMDroid `6.1.20`.
+- **Cloud (tùy chọn)**: Firebase BOM `33.7.0` (`firebase-auth`, `firebase-firestore`, `firebase-storage`) khi có `app/google-services.json`.
+
+---
+
+## Cấu trúc thư mục chính
+
+```text
+UrBank/
+├── app/
+│   ├── src/main/java/com/urbank/app/
+│   │   ├── data/       # Room DB (v6), Entities, DAOs, Seeder, Firebase & Repositories
+│   │   ├── domain/     # Domain Models, Banking/Security Policies, Financial Utils
+│   │   ├── di/         # AppContainer & ViewModelFactory
+│   │   └── ui/         # Jetpack Compose Screens, ViewModels & Theme
+│   ├── src/test/       # Unit / Robolectric JVM tests
+│   └── schemas/        # Exported Room JSON schemas (v1..v6)
+├── vnpay-ipn-server/   # Máy chủ Node.js nhận IPN & Return URL VNPay Sandbox
+├── REPORT_OUTLINE.md   # Outline báo cáo đồ án (Chương 1, 2, 3)
+└── README.md
 ```
-app/src/main/java/com/mebanking/app/
-├── MainActivity.kt              # single activity, FLAG_SECURE, Compose entry
-├── di/                          # AppContainer + ViewModelFactory
-├── domain/                      # models, services, pure utilities (incl. VietQrPayload)
-├── data/local/                  # Room database, DAOs, entities, seeder, security
-├── data/repository/             # repository implementations
-├── data/navigation/             # offline road-graph loader
-└── ui/                          # Compose screens, ViewModels, shared components
-app/src/test/                    # JVM unit tests (Robolectric where needed)
-app/src/androidTest/             # instrumented Compose UI tests
-docs/agent/                      # phase reports (reconnaissance → delivery)
-```
 
-## Build & test
+---
 
-```bash
-./gradlew assembleDebug            # debug APK (applicationId suffix .debug)
-./gradlew assembleRelease          # release APK
-./gradlew testDebugUnitTest        # 493 JVM unit tests
-./gradlew lintDebug                # Android Lint
-./gradlew connectedDebugAndroidTest # Compose UI tests (requires device/emulator)
-```
+## Hướng dẫn chạy & Build APK
 
-On Windows use `gradlew.bat`.
+1. **Build ứng dụng Android** (yêu cầu JDK 17):
+   ```powershell
+   ./gradlew.bat :app:assembleDebug :app:assembleRelease
+   ```
+   File APK đầu ra nằm tại `app/build/outputs/apk/debug/` và `app/build/outputs/apk/release/`.
 
-Debug and release builds can coexist because debug uses the
-`com.mebanking.app.debug` application ID.
+2. **Chạy máy chủ VNPay IPN cục bộ** (nếu test VNPay Sandbox kèm callback IPN):
+   ```powershell
+   cd vnpay-ipn-server
+   node server.js
+   ```
+   - Health check: `http://localhost:3000/health`
+   - IPN endpoint: `http://localhost:3000/vnpay_ipn`
+   - Return page: `http://localhost:3000/vnpay_return`
 
-## Demo credentials
+3. **Tài khoản mẫu mặc định**:
+   | Vai trò | Tên đăng nhập | Mật khẩu | Email liên hệ | CCCD / Ngày sinh mẫu |
+   |---|---|---|---|---|
+   | Khách hàng | `customer1` | `Password@123` | `quan.pham@urbanking.vn` | `079200012345` / `15/05/1995` |
+   | Giao dịch viên (Officer) | `officer1` | `Password@123` | `canbo.tran@urbanking.vn` | `079090054321` / `10/10/1990` |
 
-| Role | Username | Password |
-|---|---|---|
-| Customer | `customer1` | `Password@123` |
-| Officer | `officer1` | `Password@123` |
+---
 
-The login screen also has one-tap demo cards that fill these credentials.
+## Tài liệu kèm theo
 
-## Trying VietQR
-
-1. Log in as `customer1` and open **QR của tôi** to display your EMVCo QR.
-2. Open **Chuyển tiền → 📷 Quét QR** on another device/emulator to scan it,
-   or choose **Nhập tay** on an emulator without a camera and enter an account
-   number such as `200123456789`.
-3. The destination account, amount (dynamic QR) and note are filled in
-   automatically after CRC / NAPAS-GUID / BIN validation.
-
-The demo bank BIN is `970999`; replace it with the BIN issued by NAPAS before
-any real deployment.
-
-## Documentation
-
-Phase reports and gate decisions live in `docs/agent/`:
-
-- `project_status.md` — phase gates and verification evidence
-- `phase_00/` — reconnaissance, offline/security dependency audit
-- `phase_03/` — domain services, UI integration
-- `phase_04/` — test, transaction-integrity, security and offline audits
-- `phase_05/` — release verification, traceability matrix, demo script
-
-## Known limitations
-
-- Face verification, OTP delivery and bank transfer settlement are **local
-  simulators**, not real integrations.
-- Interest/amortization formulas, fee policies and utility pricing are blocked
-  pending business sign-off (see `phase_03/open_questions.md`).
-- Demo seed users and the simulated BIN must not be shipped as production data.
+- [Outline chi tiết báo cáo đồ án](REPORT_OUTLINE.md)
+- [Bản sao outline trong docs](docs/report_outline.md)

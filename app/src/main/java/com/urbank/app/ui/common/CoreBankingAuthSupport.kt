@@ -34,14 +34,23 @@ object CoreBankingAuthSupport {
         defaultReasonAbove10M: String = "Giao dịch vượt ngưỡng 10.000.000 ₫ theo quy định của nhà nước. Vui lòng mở camera quét gương mặt và nhập Smart OTP.",
     ): CoreAuthChallenge {
         val isHighValue = amount > DefaultTransactionAuthenticationPolicy.HIGH_VALUE_THRESHOLD
-        val code = otpService?.generateOtp(userId)?.getOrNull()?.code ?: "123456"
+        val todayOutgoing = computeTodayOutgoingTotal(userId, accounts, transactionRepository)
+        val exceedsCumulative20M = (todayOutgoing + amount) > DefaultTransactionAuthenticationPolicy.DAILY_CUMULATIVE_THRESHOLD
+        val requiresFace = isHighValue || exceedsCumulative20M
+        val code = otpService?.generateOtp(userId)?.getOrNull()?.code
+            ?: ((100_000 + java.security.SecureRandom().nextInt(900_000)).toString())
+        val effectiveReason = when {
+            isHighValue -> defaultReasonAbove10M
+            exceedsCumulative20M -> "Tổng giao dịch tích lũy trong ngày vượt 20.000.000 ₫ (đã chuyển ${com.urbank.app.domain.util.CurrencyFormatter.formatVnd(todayOutgoing)}). Vui lòng mở camera quét gương mặt và nhập Smart OTP."
+            else -> null
+        }
 
         return when {
-            isHighValue -> CoreAuthChallenge(
+            requiresFace -> CoreAuthChallenge(
                 requiresAuth = true,
                 requiresBiometricFirst = true,
                 simulatedOtpCode = code,
-                reasonText = defaultReasonAbove10M,
+                reasonText = effectiveReason,
             )
             otpService != null || securityRepository != null -> CoreAuthChallenge(
                 requiresAuth = true,

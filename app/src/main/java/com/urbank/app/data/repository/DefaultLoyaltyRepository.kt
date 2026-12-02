@@ -40,43 +40,43 @@ class DefaultLoyaltyRepository(
         listOf(
             RewardVoucher(
                 id = "v-cash-20k",
-                title = "Hoàn tiền mặt 20.000đ",
-                brand = "UrBank Cashback",
+                title = "Phiếu hoàn tiền đối tác 20.000đ",
+                brand = "Ur-Reward Partner",
                 category = RewardCategory.CASHBACK,
                 pointsRequired = 200,
                 originalValueVnd = 20_000L,
                 brandIcon = "💸",
-                description = "Cộng trực tiếp 20.000đ vào tài khoản thanh toán của bạn tức thì.",
+                description = "Mã hoàn tiền đối tác bên ngoài trị giá 20.000đ (không cộng vào tài khoản ngân hàng). Dùng xong xác nhận để xóa khỏi ví ưu đãi.",
             ),
             RewardVoucher(
                 id = "v-cash-50k",
-                title = "Hoàn tiền mặt 50.000đ",
-                brand = "UrBank Cashback",
+                title = "Phiếu hoàn tiền đối tác 50.000đ",
+                brand = "Ur-Reward Partner",
                 category = RewardCategory.CASHBACK,
                 pointsRequired = 480,
                 originalValueVnd = 50_000L,
                 brandIcon = "💰",
-                description = "Cộng trực tiếp 50.000đ vào tài khoản thanh toán của bạn tức thì.",
+                description = "Mã hoàn tiền đối tác bên ngoài trị giá 50.000đ (không cộng vào tài khoản ngân hàng). Dùng xong xác nhận để xóa khỏi ví ưu đãi.",
             ),
             RewardVoucher(
                 id = "v-cash-200k",
-                title = "Hoàn tiền mặt 200.000đ",
-                brand = "UrBank VIP Cashback",
+                title = "Phiếu hoàn tiền VIP 200.000đ",
+                brand = "Ur-Reward VIP Partner",
                 category = RewardCategory.CASHBACK,
                 pointsRequired = 1_800,
                 originalValueVnd = 200_000L,
                 brandIcon = "💎",
-                description = "Cộng trực tiếp 200.000đ vào tài khoản thanh toán của bạn tức thì.",
+                description = "Mã hoàn tiền đối tác bên ngoài trị giá 200.000đ (không cộng vào tài khoản ngân hàng). Dùng xong xác nhận để xóa khỏi ví ưu đãi.",
             ),
             RewardVoucher(
                 id = "v-bill-cashback-30k",
-                title = "Hoàn tiền hóa đơn Điện/Nước 30.000đ",
-                brand = "Hoàn tiền hóa đơn UrBank",
+                title = "Phiếu giảm giá hóa đơn đối tác 30.000đ",
+                brand = "Ur-Reward Bill Partner",
                 category = RewardCategory.CASHBACK,
                 pointsRequired = 260,
                 originalValueVnd = 30_000L,
                 brandIcon = "⚡",
-                description = "Hoàn tiền ngay 30.000đ khi thanh toán hóa đơn Điện, Nước, Internet hoặc Chung cư.",
+                description = "Mã ưu đãi đối tác bên ngoài giảm/hoàn 30.000đ cho hóa đơn dịch vụ liên kết.",
             ),
             RewardVoucher(
                 id = "v-hl-30k",
@@ -329,53 +329,11 @@ class DefaultLoyaltyRepository(
             redeemedVouchers.update { listOf(redeemed) + it }
         }
 
-        // Nếu là hoàn tiền CASHBACK, cộng trực tiếp vào tài khoản + ghi sổ cái
-        if (voucher.category == RewardCategory.CASHBACK) {
-            val account = if (targetAccountId != null) {
-                accountRepository.getAccountById(targetAccountId)
-            } else {
-                accountRepository.getAccountsByUserIdSync(userId).firstOrNull()
-            }
-
-            if (account != null) {
-                if (database != null && transactionDao != null) {
-                    database.runInTransactionSuspend {
-                        database.accountDao().credit(account.id, voucher.originalValueVnd)
-                        transactionDao.insert(
-                            com.urbank.app.data.local.entity.TransactionEntity(
-                                fromAccountId = null,
-                                toAccountId = account.id,
-                                amount = voucher.originalValueVnd,
-                                type = com.urbank.app.domain.model.TransactionType.DEPOSIT,
-                                status = com.urbank.app.domain.model.TransactionStatus.SUCCESS,
-                                note = "Hoàn tiền Ur-Rewards: ${voucher.title}",
-                                idempotencyKey = "reward_cashback_${redeemed.id}",
-                            ),
-                        )
-                    }
-                } else {
-                    accountRepository.updateAccount(
-                        account.copy(balance = account.balance + voucher.originalValueVnd)
-                    )
-                }
-
-                notificationRepository.addNotification(
-                    BankNotification(
-                        userId = userId,
-                        title = "Hoàn tiền Ur-Rewards: +${com.urbank.app.domain.util.CurrencyFormatter.formatVnd(voucher.originalValueVnd)}",
-                        message = "Bạn nhận được hoàn tiền ${com.urbank.app.domain.util.CurrencyFormatter.formatVnd(voucher.originalValueVnd)} từ voucher ${voucher.title} vào tài khoản ${account.accountNumber}.",
-                        type = NotificationType.BALANCE_FLUCTUATION,
-                        amountChange = voucher.originalValueVnd,
-                    )
-                )
-            }
-        }
-
         notificationRepository.addNotification(
             BankNotification(
                 userId = userId,
-                title = "Đổi voucher thành công",
-                message = "Bạn đã đổi thành công ${voucher.title}. Mã ưu đãi: $voucherCode.",
+                title = "Đổi ưu đãi Ur-Rewards thành công",
+                message = "Đã đổi ${voucher.title} (mã $voucherCode). Xuất trình mã khi sử dụng ngoài đối tác và xác nhận xóa sau khi dùng.",
                 type = NotificationType.PROMOTION,
             )
         )
@@ -409,15 +367,13 @@ class DefaultLoyaltyRepository(
 
     override suspend fun markVoucherUsed(redeemedVoucherId: String): Result<Unit> {
         if (loyaltyDao != null) {
-            val existing = loyaltyDao.getRedeemedVoucherById(redeemedVoucherId)
+            loyaltyDao.getRedeemedVoucherById(redeemedVoucherId)
                 ?: return Result.failure(DomainError.NotFound("Không tìm thấy voucher đã đổi"))
-            loyaltyDao.upsertRedeemedVoucher(existing.copy(status = VoucherStatus.USED.name))
+            loyaltyDao.deleteRedeemedVoucherById(redeemedVoucherId)
             return Result.success(Unit)
         }
         redeemedVouchers.update { list ->
-            list.map {
-                if (it.id == redeemedVoucherId) it.copy(status = VoucherStatus.USED) else it
-            }
+            list.filterNot { it.id == redeemedVoucherId }
         }
         return Result.success(Unit)
     }

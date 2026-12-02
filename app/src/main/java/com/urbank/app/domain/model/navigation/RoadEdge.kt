@@ -10,6 +10,7 @@ data class RoadEdge(
     val distanceMeters: Double,
     val streetName: String,
     val isBidirectional: Boolean = true,
+    val maneuverDirection: TurnDirection? = null,
 ) {
     constructor(
         id: String,

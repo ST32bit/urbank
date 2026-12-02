@@ -299,3 +299,54 @@ data class CounterWithdrawalEntity(
             dispensedAt = dispensedAt,
         )
 }
+
+@Entity(
+    tableName = "officer_support_requests",
+    indices = [Index(value = ["user_id"])],
+)
+data class OfficerSupportRequestEntity(
+    @PrimaryKey
+    @ColumnInfo(name = "id")
+    val id: String,
+
+    @ColumnInfo(name = "user_id")
+    val userId: Long,
+
+    @ColumnInfo(name = "username")
+    val username: String,
+
+    @ColumnInfo(name = "full_name")
+    val fullName: String,
+
+    @ColumnInfo(name = "request_type")
+    val requestType: String,
+
+    @ColumnInfo(name = "message")
+    val message: String,
+
+    @ColumnInfo(name = "status")
+    val status: String,
+
+    @ColumnInfo(name = "officer_reply")
+    val officerReply: String? = null,
+
+    @ColumnInfo(name = "created_at")
+    val createdAt: Long,
+
+    @ColumnInfo(name = "reviewed_at")
+    val reviewedAt: Long? = null,
+) {
+    fun toDomainModel(): com.urbank.app.domain.model.OfficerSupportRequest =
+        com.urbank.app.domain.model.OfficerSupportRequest(
+            id = id,
+            userId = userId,
+            username = username,
+            fullName = fullName,
+            requestType = requestType,
+            message = message,
+            status = status,
+            officerReply = officerReply,
+            createdAt = createdAt,
+            reviewedAt = reviewedAt,
+        )
+}

@@ -63,6 +63,7 @@ import com.urbank.app.ui.theme.IceMist
 import com.urbank.app.ui.theme.SapphireGlow
 import com.urbank.app.ui.theme.StellarCyan
 import com.urbank.app.ui.theme.rememberIsDarkTheme
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -277,24 +278,27 @@ fun PaymentGatewaySheet(
                             androidx.compose.ui.viewinterop.AndroidView(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(220.dp)
+                                    .height(420.dp)
                                     .clip(RoundedCornerShape(12.dp)),
                                 factory = { ctx ->
                                     android.webkit.WebView(ctx).apply {
                                         settings.javaScriptEnabled = true
+                                        settings.domStorageEnabled = true
                                         webViewClient = object : android.webkit.WebViewClient() {
                                             override fun shouldOverrideUrlLoading(
                                                 view: android.webkit.WebView?,
                                                 request: android.webkit.WebResourceRequest?,
                                             ): Boolean {
                                                 val urlStr = request?.url?.toString() ?: return false
-                                                if (urlStr.startsWith("urbank://vnpay-return")) {
+                                                if (urlStr.startsWith(VnPaySandboxSigner.RETURN_URL) ||
+                                                    urlStr.startsWith(VnPaySandboxSigner.LEGACY_RETURN_URL)
+                                                ) {
                                                     val uri = android.net.Uri.parse(urlStr)
                                                     val respCode = uri.getQueryParameter("vnp_ResponseCode")
                                                     if (respCode == "00" && VnPaySandboxSigner.verifyReturnUri(uri)) {
                                                         onGatewayConfirmed(selectedMode, "VNPay Sandbox ($txnRef)")
                                                     } else {
-                                                        errorText = "VNPay trả về mã $respCode (không thành công)"
+                                                        errorText = "VNPay trả về mã ${respCode ?: "lỗi chữ ký"} (không thành công)"
                                                     }
                                                     showWebViewSandbox = false
                                                     return true
@@ -340,7 +344,7 @@ fun PaymentGatewaySheet(
                             color = mutedInk,
                         )
                         Text(
-                            text = "Mã QR ký số HMAC-SHA512 chuẩn VNPay 2.1.0 (${qrSecondsLeft}s). Hỗ trợ xác nhận sandbox nội bộ hoặc mở WebView sandbox.vnpayment.vn.",
+                            text = "Mã QR ký số HMAC-SHA512 chuẩn VNPay 2.1.0 (${qrSecondsLeft}s). Hỗ trợ xác nhận sandbox nội bộ hoặc mở WebView sandbox.vnpaytest.vn.",
                             fontSize = 11.sp,
                             color = mutedInk,
                             textAlign = TextAlign.Center,
@@ -349,7 +353,7 @@ fun PaymentGatewaySheet(
                             onClick = { showWebViewSandbox = !showWebViewSandbox },
                         ) {
                             Text(
-                                text = if (showWebViewSandbox) "Quay lại mã QR Sandbox" else "Mở cổng WebView sandbox.vnpayment.vn",
+                                text = if (showWebViewSandbox) "Quay lại mã QR Sandbox" else "Mở cổng WebView VNPAY Sandbox",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                             )
@@ -414,6 +418,13 @@ fun PaymentGatewaySheet(
                     onClick = {
                         scope.launch {
                             val uid = appContainer?.sessionManager?.currentSession?.userId
+                            if (uid != null) {
+                                val isAccountLocked = appContainer.securityRepository.observeSettings(uid).firstOrNull()?.isEmergencyLocked == true
+                                if (isAccountLocked) {
+                                    errorText = "Tài khoản liên kết đang bị khóa. Vui lòng mở khóa tài khoản trước khi thanh toán."
+                                    return@launch
+                                }
+                            }
                             if (uid != null && selectedMode == SandboxGatewayMode.STRIPE_CARD) {
                                 val onlineCheck = appContainer.cardRepository.checkOnlinePaymentAllowed(uid)
                                 if (onlineCheck.isFailure) {
@@ -470,9 +481,11 @@ data class VnPaySignedRequest(
 )
 
 object VnPaySandboxSigner {
-    private const val SANDBOX_BASE_URL = "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html"
-    private const val DEMO_TMN_CODE = "URBANK21"
-    private const val DEMO_HASH_SECRET = "URBANKVNPAYSANDBOXSECRET2026TEST"
+    const val SANDBOX_BASE_URL = "https://sandbox.vnpaytest.vn/paymentv2/vpcpay.html"
+    const val RETURN_URL = "https://gating-paternal-porthole.ngrok-free.dev/vnpay_return"
+    const val LEGACY_RETURN_URL = "urbank://vnpay-return"
+    private const val SANDBOX_TMN_CODE = "QTZ7MGN7"
+    private const val SANDBOX_HASH_SECRET = "CPIFOVGATWOLHYTXBHDZCYFCPZUPLXPF"
 
     fun buildSignedPaymentRequest(
         amountVnd: Long,
@@ -482,30 +495,46 @@ object VnPaySandboxSigner {
         val formatter = java.text.SimpleDateFormat("yyyyMMddHHmmss", java.util.Locale.US).apply {
             timeZone = java.util.TimeZone.getTimeZone("Asia/Ho_Chi_Minh")
         }
-        val createDate = formatter.format(java.util.Date())
+        val nowMs = System.currentTimeMillis()
+        val createDate = formatter.format(java.util.Date(nowMs))
+        val expireDate = formatter.format(java.util.Date(nowMs + 15 * 60 * 1000L))
+        val cleanOrderInfo = sanitizeOrderInfo(orderInfo).ifBlank { "Nap tien UrBank $txnRef" }
         val params = java.util.TreeMap<String, String>().apply {
             put("vnp_Version", "2.1.0")
             put("vnp_Command", "pay")
-            put("vnp_TmnCode", DEMO_TMN_CODE)
+            put("vnp_TmnCode", SANDBOX_TMN_CODE.trim())
             put("vnp_Amount", (amountVnd.coerceAtLeast(1000L) * 100L).toString())
             put("vnp_CurrCode", "VND")
             put("vnp_TxnRef", txnRef)
-            put("vnp_OrderInfo", orderInfo.ifBlank { "Nap tien UrBank $txnRef" })
-            put("vnp_OrderType", "topup")
+            put("vnp_OrderInfo", cleanOrderInfo)
+            put("vnp_OrderType", "other")
             put("vnp_Locale", "vn")
-            put("vnp_ReturnUrl", "urbank://vnpay-return")
+            put("vnp_ReturnUrl", RETURN_URL)
             put("vnp_IpAddr", "127.0.0.1")
             put("vnp_CreateDate", createDate)
+            put("vnp_ExpireDate", expireDate)
         }
+        val charsetName = java.nio.charset.StandardCharsets.UTF_8.name()
         val queryString = params.entries.joinToString("&") { (k, v) ->
-            "${java.net.URLEncoder.encode(k, "UTF-8")}=${java.net.URLEncoder.encode(v, "UTF-8")}"
+            "${java.net.URLEncoder.encode(k, charsetName)}=${java.net.URLEncoder.encode(v, charsetName)}"
         }
-        val secureHash = hmacSha512(DEMO_HASH_SECRET, queryString)
+        val secureHash = hmacSha512(SANDBOX_HASH_SECRET.trim(), queryString)
         return VnPaySignedRequest(
             txnRef = txnRef,
             paymentUrl = "$SANDBOX_BASE_URL?$queryString&vnp_SecureHash=$secureHash",
             secureHash = secureHash,
         )
+    }
+
+    private fun sanitizeOrderInfo(raw: String): String {
+        val noD = raw.replace('đ', 'd').replace('Đ', 'D')
+        val normalized = java.text.Normalizer.normalize(noD, java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+        return normalized
+            .replace(Regex("[^A-Za-z0-9 ]"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+            .take(120)
     }
 
     fun verifyReturnUri(uri: android.net.Uri): Boolean {
@@ -516,10 +545,11 @@ object VnPaySandboxSigner {
                 uri.getQueryParameter(name)?.let { sorted[name] = it }
             }
         }
+        val charsetName = java.nio.charset.StandardCharsets.UTF_8.name()
         val hashData = sorted.entries.joinToString("&") { (k, v) ->
-            "${java.net.URLEncoder.encode(k, "UTF-8")}=${java.net.URLEncoder.encode(v, "UTF-8")}"
+            "${java.net.URLEncoder.encode(k, charsetName)}=${java.net.URLEncoder.encode(v, charsetName)}"
         }
-        val computed = hmacSha512(DEMO_HASH_SECRET, hashData)
+        val computed = hmacSha512(SANDBOX_HASH_SECRET.trim(), hashData)
         return computed.equals(providedHash, ignoreCase = true)
     }
 
@@ -527,6 +557,115 @@ object VnPaySandboxSigner {
         val mac = javax.crypto.Mac.getInstance("HmacSHA512")
         mac.init(javax.crypto.spec.SecretKeySpec(secret.toByteArray(Charsets.UTF_8), "HmacSHA512"))
         return mac.doFinal(data.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+    }
+}
+
+/**
+ * Full-screen in-app WebView dialog dedicated to Transfer via VNPAY
+ * (opens straight into VNPAY checkout without Deposit QR/Stripe tabs).
+ */
+@Composable
+fun VnPayDirectWebViewDialog(
+    amount: Long,
+    orderDescription: String,
+    onDismiss: () -> Unit,
+    onPaymentSucceeded: (String) -> Unit,
+    onPaymentFailed: (String) -> Unit,
+) {
+    val isDark = rememberIsDarkTheme()
+    val txnRef = remember(amount, orderDescription) {
+        "UB${System.currentTimeMillis().toString().takeLast(8)}"
+    }
+    val signedRequest = remember(amount, orderDescription, txnRef) {
+        VnPaySandboxSigner.buildSignedPaymentRequest(
+            amountVnd = amount,
+            orderInfo = orderDescription,
+            txnRef = txnRef,
+        )
+    }
+    var isPageLoading by remember { mutableStateOf(true) }
+
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 10.dp, vertical = 24.dp),
+            shape = RoundedCornerShape(20.dp),
+            color = if (isDark) CosmicCardSolid else Color.White,
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Thanh toán qua VNPAY",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isDark) Color.White else Color(0xFF0F172A),
+                        )
+                        Text(
+                            text = CurrencyFormatter.formatVnd(amount),
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isDark) StellarCyan else Color(0xFF1D4ED8),
+                        )
+                    }
+                    TextButton(onClick = onDismiss) {
+                        Text("Đóng", fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                if (isPageLoading) {
+                    androidx.compose.material3.LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                androidx.compose.ui.viewinterop.AndroidView(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    factory = { ctx ->
+                        android.webkit.WebView(ctx).apply {
+                            settings.javaScriptEnabled = true
+                            settings.domStorageEnabled = true
+                            webViewClient = object : android.webkit.WebViewClient() {
+                                override fun onPageFinished(view: android.webkit.WebView?, url: String?) {
+                                    isPageLoading = false
+                                }
+
+                                override fun shouldOverrideUrlLoading(
+                                    view: android.webkit.WebView?,
+                                    request: android.webkit.WebResourceRequest?,
+                                ): Boolean {
+                                    val urlStr = request?.url?.toString() ?: return false
+                                    if (urlStr.startsWith(VnPaySandboxSigner.RETURN_URL) ||
+                                        urlStr.startsWith(VnPaySandboxSigner.LEGACY_RETURN_URL)
+                                    ) {
+                                        val uri = android.net.Uri.parse(urlStr)
+                                        val respCode = uri.getQueryParameter("vnp_ResponseCode")
+                                        if (respCode == "00" && VnPaySandboxSigner.verifyReturnUri(uri)) {
+                                            onPaymentSucceeded("VNPAY ($txnRef)")
+                                        } else {
+                                            onPaymentFailed("Giao dịch VNPAY chưa hoàn tất (mã ${respCode ?: "lỗi xác thực"})")
+                                        }
+                                        return true
+                                    }
+                                    return false
+                                }
+                            }
+                            loadUrl(signedRequest.paymentUrl)
+                        }
+                    },
+                )
+            }
+        }
     }
 }
 

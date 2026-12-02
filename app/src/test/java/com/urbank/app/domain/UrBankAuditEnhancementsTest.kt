@@ -28,7 +28,7 @@ class UrBankAuditEnhancementsTest {
             orderInfo = "Nap tien UrBank",
             txnRef = "UB12345678",
         )
-        assertTrue(req.paymentUrl.startsWith("https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?"))
+        assertTrue(req.paymentUrl.startsWith("https://sandbox.vnpaytest.vn/paymentv2/vpcpay.html?"))
         assertTrue(req.paymentUrl.contains("vnp_Amount=50000000"))
         assertTrue(req.secureHash.length == 128)
 

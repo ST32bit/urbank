@@ -296,7 +296,6 @@ class BranchLocatorViewModel(
             it.copy(
                 activePresetId = "gps",
                 hasRealGpsFix = true,
-                selectedBranch = null,
                 isNavigating = false,
                 hasArrived = false,
             )

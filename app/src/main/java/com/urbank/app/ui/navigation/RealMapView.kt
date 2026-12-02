@@ -271,19 +271,8 @@ fun RealMapView(
                 }
                 view.overlays.add(outerLine)
                 view.overlays.add(innerLine)
-                val routeNodes = currentRoute?.nodes.orEmpty()
-                for (i in 1 until routeNodes.lastIndex) {
-                    val stepMarker = Marker(view).apply {
-                        position = OsmGeoPoint(routeNodes[i].latitude, routeNodes[i].longitude)
-                        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
-                        icon = RealMapBridge.drawableCache.getOrPut("waypoint") { createWaypointDrawable(context) }
-                        setInfoWindow(null)
-                    }
-                    view.overlays.add(stepMarker)
-                }
             }
 
-            // 2. User GPS Marker
             val gpsMarker = Marker(view).apply {
                 position = OsmGeoPoint(userLocation.latitude, userLocation.longitude)
                 setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
@@ -292,11 +281,14 @@ fun RealMapView(
             }
             view.overlays.add(gpsMarker)
 
-            // 3. Branch, CDM & ATM Markers
-            val unselected = branches.filter { it.branch.id != selectedBranch?.branch?.id }
-            val ordered = unselected + listOfNotNull(selectedBranch)
+            val visibleBranches = if (currentRoute != null && selectedBranch != null) {
+                listOf(selectedBranch)
+            } else {
+                val unselected = branches.filter { it.branch.id != selectedBranch?.branch?.id }
+                unselected + listOfNotNull(selectedBranch)
+            }
 
-            for (bDist in ordered) {
+            for (bDist in visibleBranches) {
                 val b = bDist.branch
                 val isSelected = selectedBranch?.branch?.id == b.id
                 val pinCategory = when {
@@ -336,19 +328,6 @@ internal object RealMapBridge {
     @Volatile
     var onMapLongPress: ((GeoPoint) -> Unit)? = null
     val drawableCache = java.util.concurrent.ConcurrentHashMap<String, Drawable>()
-}
-
-private fun createWaypointDrawable(context: Context): Drawable {
-    val density = context.resources.displayMetrics.density
-    val sizePx = (14 * density).toInt()
-    val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
-    val canvas = Canvas(bitmap)
-    val c = sizePx / 2f
-    val border = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(37, 99, 235) }
-    val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE }
-    canvas.drawCircle(c, c, 5f * density, border)
-    canvas.drawCircle(c, c, 3f * density, fill)
-    return BitmapDrawable(context.resources, bitmap)
 }
 
 private fun createUserGpsDrawable(context: Context): Drawable {

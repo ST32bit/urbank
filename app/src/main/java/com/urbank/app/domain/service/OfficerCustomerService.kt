@@ -18,6 +18,8 @@ interface OfficerCustomerService {
         email: String,
         phone: String,
         kycVerified: Boolean = false,
+        cccd: String = "",
+        dateOfBirth: String = "",
     ): Result<Long>
 
     suspend fun updateCustomerProfile(
@@ -26,6 +28,8 @@ interface OfficerCustomerService {
         email: String,
         phone: String,
         kycVerified: Boolean? = null,
+        cccd: String? = null,
+        dateOfBirth: String? = null,
     ): Result<Unit>
 
     suspend fun openCustomerAccount(
@@ -33,6 +37,7 @@ interface OfficerCustomerService {
         accountType: AccountType,
         initialBalance: Long,
         interestRate: Double,
+        preferredAccountNumber: String = "",
     ): Result<com.urbank.app.domain.model.Account> =
         Result.failure(DomainError.InvalidData("Chưa hỗ trợ mở tài khoản từ dịch vụ này"))
 
@@ -78,6 +83,8 @@ class DefaultOfficerCustomerService(
         email: String,
         phone: String,
         kycVerified: Boolean,
+        cccd: String,
+        dateOfBirth: String,
     ): Result<Long> {
         val session = sessionManager.currentSession
             ?: return Result.failure(
@@ -126,6 +133,8 @@ class DefaultOfficerCustomerService(
             phone = trimmedPhone,
             role = Role.CUSTOMER,
             kycVerified = kycVerified,
+            cccd = cccd.trim(),
+            dateOfBirth = dateOfBirth.trim(),
             createdAt = System.currentTimeMillis(),
         )
         val newUserId = userDao.insert(userEntity)
@@ -167,11 +176,13 @@ class DefaultOfficerCustomerService(
         accountType: AccountType,
         initialBalance: Long,
         interestRate: Double,
+        preferredAccountNumber: String,
     ): Result<com.urbank.app.domain.model.Account> {
         requireOfficerSession().onFailure { return Result.failure(it) }
         val customer = userDao.getById(targetUserId)
             ?: return Result.failure(DomainError.NotFound("Không tìm thấy khách hàng #$targetUserId"))
-        if (initialBalance < 0L) {
+        val effectiveInitial = if (accountType == AccountType.CHECKING) 0L else initialBalance
+        if (effectiveInitial < 0L) {
             return Result.failure(DomainError.InvalidData("Số tiền khởi tạo không được âm"))
         }
         if (interestRate < 0.0 || interestRate > 20.0) {
@@ -182,29 +193,39 @@ class DefaultOfficerCustomerService(
             AccountType.SAVING -> "2001"
             AccountType.MORTGAGE -> "3001"
         }
-        val suffix = ((System.nanoTime() % 90_000_000L) + 10_000_000L).toString()
-        val accountNumber = "$prefix$suffix"
+        val trimmedPref = preferredAccountNumber.trim()
+        val accountNumber = if (trimmedPref.isNotEmpty()) {
+            if (trimmedPref.length != 12 || !trimmedPref.all { it.isDigit() } || !trimmedPref.startsWith(prefix)) {
+                return Result.failure(DomainError.InvalidData("Số tài khoản UrBank không hợp lệ (12 chữ số bắt đầu bằng $prefix)"))
+            }
+            if (accountDao.getByAccountNumber(trimmedPref) != null) {
+                return Result.failure(DomainError.InvalidData("Số tài khoản $trimmedPref đã tồn tại"))
+            }
+            trimmedPref
+        } else {
+            "$prefix${((System.nanoTime() % 90_000_000L) + 10_000_000L)}"
+        }
         val entity = AccountEntity(
             userId = customer.id,
             accountNumber = accountNumber,
             accountType = accountType,
-            balance = initialBalance,
+            balance = effectiveInitial,
             currency = "VND",
-            interestRate = interestRate,
+            interestRate = if (accountType == AccountType.CHECKING) 0.0 else interestRate,
             status = "ACTIVE",
-            loanAmount = if (accountType == AccountType.MORTGAGE) initialBalance else null,
-            monthlyPayment = if (accountType == AccountType.MORTGAGE) (initialBalance / 120L).coerceAtLeast(1L) else null,
+            loanAmount = if (accountType == AccountType.MORTGAGE) effectiveInitial else null,
+            monthlyPayment = if (accountType == AccountType.MORTGAGE) (effectiveInitial / 120L).coerceAtLeast(1L) else null,
             payCycle = if (accountType == AccountType.MORTGAGE) "MONTHLY" else null,
         )
         val newAccId = accountDao.insert(entity)
         val created = entity.copy(id = newAccId).toDomainModel()
         val now = System.currentTimeMillis()
-        if (initialBalance > 0L && transactionDao != null) {
+        if (effectiveInitial > 0L && transactionDao != null) {
             val txId = transactionDao.insert(
                 com.urbank.app.data.local.entity.TransactionEntity(
                     fromAccountId = null,
                     toAccountId = newAccId,
-                    amount = initialBalance,
+                    amount = effectiveInitial,
                     type = com.urbank.app.domain.model.TransactionType.DEPOSIT,
                     status = com.urbank.app.domain.model.TransactionStatus.SUCCESS,
                     note = "Nhân viên quầy mở TK ${accountType.name} ($accountNumber)",
@@ -215,7 +236,7 @@ class DefaultOfficerCustomerService(
                 com.urbank.app.domain.model.Transaction(
                     id = txId,
                     toAccountId = newAccId,
-                    amount = initialBalance,
+                    amount = effectiveInitial,
                     type = com.urbank.app.domain.model.TransactionType.DEPOSIT,
                     status = com.urbank.app.domain.model.TransactionStatus.SUCCESS,
                     note = "Nhân viên quầy mở TK ${accountType.name} ($accountNumber)",
@@ -333,6 +354,8 @@ class DefaultOfficerCustomerService(
         email: String,
         phone: String,
         kycVerified: Boolean?,
+        cccd: String?,
+        dateOfBirth: String?,
     ): Result<Unit> {
         val session = sessionManager.currentSession
             ?: return Result.failure(
@@ -372,6 +395,8 @@ class DefaultOfficerCustomerService(
             email = trimmedEmail,
             phone = trimmedPhone,
             kycVerified = kycVerified ?: existing.kycVerified,
+            cccd = cccd?.trim() ?: existing.cccd,
+            dateOfBirth = dateOfBirth?.trim() ?: existing.dateOfBirth,
         )
         userDao.update(updated)
         return Result.success(Unit)

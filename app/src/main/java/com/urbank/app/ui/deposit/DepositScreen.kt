@@ -128,6 +128,7 @@ fun DepositScreen(
         onQuickAmountSelected = viewModel::onQuickAmountSelected,
         onNoteChanged = viewModel::onNoteChanged,
         onValidateStartDeposit = viewModel::validateAndStartDeposit,
+        onPrepareDepositOtp = viewModel::prepareDepositOtp,
         onVerifyDepositOtp = viewModel::verifyDepositOtp,
         onClearOtpError = viewModel::clearOtpError,
         onSubmit = viewModel::submit,
@@ -148,6 +149,7 @@ fun DepositContent(
     onSubmit: () -> Unit,
     modifier: Modifier = Modifier,
     onValidateStartDeposit: ((() -> Unit) -> Unit)? = null,
+    onPrepareDepositOtp: () -> Unit = {},
     onVerifyDepositOtp: ((String, () -> Unit) -> Unit)? = null,
     onClearOtpError: () -> Unit = {},
 ) {
@@ -586,6 +588,7 @@ fun DepositContent(
             onGatewayConfirmed = { _, _ ->
                 showConfirmDialog = false
                 onClearOtpError()
+                onPrepareDepositOtp()
                 showOtpSheet = true
             },
         )
@@ -599,18 +602,16 @@ fun DepositContent(
                     showOtpSheet = false
                     onSubmit()
                 }
-            } else if (code.trim() == "123456") {
-                showOtpSheet = false
-                onSubmit()
             }
         }
         com.urbank.app.ui.common.TransactionAuthSheet(
             transactionTitle = "Nạp tiền (${uiState.selectedGateway.displayName})",
             amount = amount,
             requiresBiometricFirst = amount > 10_000_000L,
-            simulatedOtpCode = DepositUiState.DEPOSIT_FIXED_OTP,
+            simulatedOtpCode = uiState.simulatedOtpCode,
             isVerifying = uiState.isSubmitting,
             errorMessage = uiState.otpErrorMessage,
+            onResendOtp = onPrepareDepositOtp,
             onVerifyPinOrOtp = verifyHandler,
             onVerifyBiometricAndPin = verifyHandler,
             onDismiss = {

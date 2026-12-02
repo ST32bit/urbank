@@ -277,6 +277,10 @@ class HomeViewModel(
         accountType: AccountType,
         initialDeposit: Long,
         faceVerified: Boolean,
+        chosenAccountNumber: String = "",
+        sourceCheckingAccountId: Long? = null,
+        termMonths: Int = 6,
+        payoutMethod: String = "Cuối kỳ",
     ) {
         val session = sessionManager?.currentSession ?: return
         if (!faceVerified) {
@@ -290,22 +294,95 @@ class HomeViewModel(
                     AccountType.SAVING -> "2001"
                     AccountType.MORTGAGE -> "3001"
                 }
-                val suffix = (10000000..99999999).random().toString()
+                val cleanCustom = chosenAccountNumber.trim()
+                if (cleanCustom.isNotEmpty()) {
+                    if (cleanCustom.length != 12 || !cleanCustom.all { it.isDigit() } || !cleanCustom.startsWith(prefix)) {
+                        _uiState.update {
+                            it.copy(errorMessage = "Số tài khoản UrBank không hợp lệ (bắt buộc đúng 12 chữ số bắt đầu bằng $prefix)")
+                        }
+                        return@launch
+                    }
+                    if (repository.getAccountByNumber(cleanCustom) != null) {
+                        _uiState.update {
+                            it.copy(errorMessage = "Số tài khoản $cleanCustom đã tồn tại, vui lòng chọn số khác")
+                        }
+                        return@launch
+                    }
+                }
+                val finalAccountNumber = cleanCustom.ifEmpty {
+                    "$prefix" + (10000000..99999999).random().toString()
+                }
+
+                var finalBalance = 0L
+                var finalRate = 0.0
+                var finalLoanAmount = 0L
+                var finalMonthly = 0L
+                var finalPayCycle = "NONE"
+
+                when (accountType) {
+                    AccountType.CHECKING -> {
+                        finalBalance = 0L
+                        finalRate = 0.0
+                        finalPayCycle = "NONE"
+                    }
+                    AccountType.SAVING -> {
+                        val sourceAcc = sourceCheckingAccountId?.let { repository.getAccountById(it) }
+                        if (sourceAcc == null || sourceAcc.accountType != AccountType.CHECKING || sourceAcc.status != "ACTIVE") {
+                            _uiState.update {
+                                it.copy(errorMessage = "Cần có tài khoản thanh toán đang hoạt động để mở tiết kiệm online")
+                            }
+                            return@launch
+                        }
+                        if (initialDeposit < 100_000L) {
+                            _uiState.update {
+                                it.copy(errorMessage = "Số tiền gửi tiết kiệm online tối thiểu là 100.000 đồng")
+                            }
+                            return@launch
+                        }
+                        if (sourceAcc.balance < initialDeposit) {
+                            _uiState.update {
+                                it.copy(errorMessage = "Số dư tài khoản thanh toán nguồn không đủ")
+                            }
+                            return@launch
+                        }
+                        finalBalance = initialDeposit
+                        finalRate = when (termMonths) {
+                            1 -> 4.0
+                            3 -> 4.6
+                            6 -> 5.6
+                            12 -> 6.5
+                            else -> 5.8
+                        }
+                        finalPayCycle = "SRC_${sourceAcc.id}|${termMonths}M|$payoutMethod"
+                    }
+                    AccountType.MORTGAGE -> {
+                        val requestedLoan = initialDeposit.coerceAtLeast(0L)
+                        if (requestedLoan < 10_000_000L) {
+                            _uiState.update {
+                                it.copy(errorMessage = "Hạn mức vay thế chấp đề xuất tối thiểu 10.000.000 đồng")
+                            }
+                            return@launch
+                        }
+                        finalBalance = requestedLoan
+                        finalRate = 8.5
+                        finalLoanAmount = requestedLoan
+                        val safeTerm = termMonths.coerceAtLeast(12)
+                        finalMonthly = (requestedLoan / safeTerm).coerceAtLeast(1L)
+                        finalPayCycle = "MORTGAGE_${safeTerm}M"
+                    }
+                }
+
                 val newAccount = Account(
                     userId = session.userId,
-                    accountNumber = "$prefix$suffix",
+                    accountNumber = finalAccountNumber,
                     accountType = accountType,
-                    balance = initialDeposit.coerceAtLeast(0L),
+                    balance = finalBalance,
                     currency = "VND",
-                    interestRate = when (accountType) {
-                        AccountType.SAVING -> 5.8
-                        AccountType.MORTGAGE -> 8.5
-                        AccountType.CHECKING -> 0.0
-                    },
+                    interestRate = finalRate,
                     status = "PENDING_APPROVAL",
-                    loanAmount = if (accountType == AccountType.MORTGAGE) initialDeposit.coerceAtLeast(100_000_000L) else 0L,
-                    monthlyPayment = if (accountType == AccountType.MORTGAGE) (initialDeposit.coerceAtLeast(100_000_000L) / 120L) else 0L,
-                    payCycle = if (accountType == AccountType.MORTGAGE) "MONTHLY" else "NONE",
+                    loanAmount = finalLoanAmount,
+                    monthlyPayment = finalMonthly,
+                    payCycle = finalPayCycle,
                     createdAt = System.currentTimeMillis(),
                 )
                 repository.createAccount(newAccount)

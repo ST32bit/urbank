@@ -72,6 +72,10 @@ data class WithdrawUiState(
     val hasActiveVoucher: Boolean
         get() = (isAtmMode && isAtmCodeActive && atmCode != null) ||
             (!isAtmMode && isCounterTicketActive && counterCode != null)
+
+    companion object {
+        const val MIN_WITHDRAW_AMOUNT = 10_000L
+    }
 }
 
 class WithdrawViewModel(
@@ -175,7 +179,9 @@ class WithdrawViewModel(
     }
 
     fun onQuickAmountSelected(amount: Long) {
-        onAmountChanged(amount.toString())
+        val current = _uiState.value.parsedAmount ?: 0L
+        val next = (current + amount).coerceAtMost(999_999_999_999L)
+        onAmountChanged(next.toString())
     }
 
     fun onNoteChanged(value: String) {
@@ -190,8 +196,8 @@ class WithdrawViewModel(
     fun generateAtmCode() {
         val state = _uiState.value
         val amount = state.parsedAmount
-        if (amount == null || amount <= 0L) {
-            _uiState.update { it.copy(errorMessage = "Vui lòng nhập số tiền rút hợp lệ") }
+        if (amount == null || amount < WithdrawUiState.MIN_WITHDRAW_AMOUNT) {
+            _uiState.update { it.copy(errorMessage = "Số tiền rút tối thiểu là 10.000 đồng") }
             return
         }
         val account = state.selectedAccount
@@ -242,8 +248,8 @@ class WithdrawViewModel(
             return
         }
         val amount = state.parsedAmount
-        if (amount == null || amount <= 0L) {
-            _uiState.update { it.copy(errorMessage = "Vui lòng nhập số tiền rút hợp lệ") }
+        if (amount == null || amount < WithdrawUiState.MIN_WITHDRAW_AMOUNT) {
+            _uiState.update { it.copy(errorMessage = "Số tiền rút tối thiểu là 10.000 đồng") }
             return
         }
         val account = state.selectedAccount
@@ -325,8 +331,8 @@ class WithdrawViewModel(
             return
         }
         val amount = state.parsedAmount
-        if (amount == null || amount <= 0L) {
-            _uiState.update { it.copy(errorMessage = "Số tiền rút phải lớn hơn 0") }
+        if (amount == null || amount < WithdrawUiState.MIN_WITHDRAW_AMOUNT) {
+            _uiState.update { it.copy(errorMessage = "Số tiền rút tối thiểu là 10.000 đồng") }
             return
         }
         val account = state.selectedAccount
@@ -434,8 +440,8 @@ class WithdrawViewModel(
             return
         }
         val amount = state.parsedAmount
-        if (amount == null || amount <= 0L) {
-            _uiState.update { it.copy(errorMessage = "Số tiền rút phải lớn hơn 0") }
+        if (amount == null || amount < WithdrawUiState.MIN_WITHDRAW_AMOUNT) {
+            _uiState.update { it.copy(errorMessage = "Số tiền rút tối thiểu là 10.000 đồng") }
             return
         }
         val account = state.selectedAccount

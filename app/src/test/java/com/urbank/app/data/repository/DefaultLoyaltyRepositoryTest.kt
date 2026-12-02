@@ -116,22 +116,22 @@ class DefaultLoyaltyRepositoryTest {
     }
 
     @Test
-    fun redeemVoucher_cashback_creditsAccountAndSendsNotification() = runTest {
-        // v-cash-50k cần 480 điểm, hoàn 50.000đ
+    fun redeemVoucher_cashback_createsExternalCouponWithoutCreditingAccount() = runTest {
         val result = repository.redeemVoucher(1L, "v-cash-50k", targetAccountId = 1L)
         assertTrue(result.isSuccess)
+        val redeemed = result.getOrNull()!!
+        assertEquals(VoucherStatus.ACTIVE, redeemed.status)
 
         val updatedAccount = fakeAccountRepo.getAccountById(1L)
         assertNotNull(updatedAccount)
-        // 5.000.000 + 50.000 = 5.050.000
-        assertEquals(5_050_000L, updatedAccount!!.balance)
+        assertEquals(5_000_000L, updatedAccount!!.balance)
 
         val notifs = fakeNotificationRepo.observeNotifications(1L).first()
-        assertTrue(notifs.any { it.type == NotificationType.BALANCE_FLUCTUATION })
+        assertTrue(notifs.any { it.type == NotificationType.PROMOTION })
     }
 
     @Test
-    fun markVoucherUsed_updatesStatusToUsed() = runTest {
+    fun markVoucherUsed_removesVoucherFromList() = runTest {
         val result = repository.redeemVoucher(1L, "v-hl-30k")
         val voucher = result.getOrNull()!!
 
@@ -139,8 +139,7 @@ class DefaultLoyaltyRepositoryTest {
         assertTrue(markResult.isSuccess)
 
         val redeemed = repository.observeRedeemedVouchers(1L).first()
-        val updated = redeemed.first { it.id == voucher.id }
-        assertEquals(VoucherStatus.USED, updated.status)
+        assertTrue(redeemed.none { it.id == voucher.id })
     }
 
     // --- Fake doubles ---

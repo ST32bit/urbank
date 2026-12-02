@@ -161,6 +161,8 @@ class OfficerViewModelTest {
             email: String,
             phone: String,
             kycVerified: Boolean,
+            cccd: String,
+            dateOfBirth: String,
         ): Result<Long> {
             createdUser = username
             return Result.success(99L)
@@ -172,6 +174,8 @@ class OfficerViewModelTest {
             email: String,
             phone: String,
             kycVerified: Boolean?,
+            cccd: String?,
+            dateOfBirth: String?,
         ): Result<Unit> {
             updatedProfile = targetUserId to fullName
             return Result.success(Unit)

@@ -84,13 +84,10 @@ class FirebaseCloudSyncService(
         null
     }
 
-    /**
-     * Authenticates the user with Firebase Auth (creating the cloud auth account if first login).
-     */
     suspend fun ensureSignedIn(email: String, password: String): Boolean {
         val firebaseAuth = auth() ?: return false
         return runCatching {
-            val cleanEmail = email.ifBlank { "user@urbank.vn" }
+            val cleanEmail = email.ifBlank { "user@urbanking.vn" }
             if (firebaseAuth.currentUser?.email == cleanEmail) {
                 _status.value = _status.value.copy(
                     isFirebaseConfigured = true,
@@ -363,7 +360,7 @@ class FirebaseCloudSyncService(
                 username = doc.getString("username") ?: username,
                 passwordHash = doc.getString("passwordHash") ?: "",
                 fullName = doc.getString("fullName") ?: username,
-                email = doc.getString("email") ?: "$username@urbank.vn",
+                email = doc.getString("email") ?: "$username@urbanking.vn",
                 phone = doc.getString("phone") ?: "0900000000",
                 role = Role.entries.firstOrNull { it.name == roleStr } ?: Role.CUSTOMER,
                 kycVerified = doc.getBoolean("kycVerified") ?: false,

@@ -36,6 +36,9 @@ interface LoyaltyDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertRedeemedVouchersIfAbsent(vouchers: List<RedeemedVoucherEntity>)
 
+    @Query("DELETE FROM redeemed_vouchers WHERE id = :id")
+    suspend fun deleteRedeemedVoucherById(id: String)
+
     @Query("SELECT * FROM point_transactions WHERE user_id = :userId ORDER BY timestamp DESC")
     fun observePointTransactions(userId: Long): Flow<List<PointTransactionEntity>>
 
