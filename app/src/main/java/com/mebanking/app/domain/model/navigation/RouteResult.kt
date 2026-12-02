@@ -32,12 +32,16 @@ data class RouteResult(
     val edges: List<RoadEdge>,
     val totalDistanceMeters: Double,
     val estimatedMinutes: Int,
+    val explicitSteps: List<RouteStep> = emptyList(),
 ) {
     /**
      * Converts raw graph edges into concise Vietnamese turn-by-turn walking directions,
      * merging consecutive segments that share the same street name.
      */
     fun toTurnByTurnSteps(): List<RouteStep> {
+        if (explicitSteps.isNotEmpty()) {
+            return explicitSteps
+        }
         if (edges.isEmpty() || nodes.size < 2) {
             val single = nodes.firstOrNull() ?: return emptyList()
             return listOf(
@@ -53,14 +57,14 @@ data class RouteResult(
             )
         }
 
-        // Merge consecutive edges along the same street
+        // Merge consecutive edges along the same street while preserving exact entry/exit bearing nodes at intersections
         data class Segment(
             val streetName: String,
             val distanceMeters: Double,
             val startNode: RoadNode,
             val endNode: RoadNode,
-            val prevBearingNode: RoadNode,
-            val nextBearingNode: RoadNode,
+            val firstExitNode: RoadNode,
+            val lastApproachNode: RoadNode,
         )
 
         val merged = mutableListOf<Segment>()
@@ -73,7 +77,7 @@ data class RouteResult(
                 merged[merged.lastIndex] = last.copy(
                     distanceMeters = last.distanceMeters + edge.distanceMeters,
                     endNode = toNode,
-                    nextBearingNode = toNode,
+                    lastApproachNode = fromNode,
                 )
             } else {
                 merged += Segment(
@@ -81,8 +85,8 @@ data class RouteResult(
                     distanceMeters = edge.distanceMeters,
                     startNode = fromNode,
                     endNode = toNode,
-                    prevBearingNode = fromNode,
-                    nextBearingNode = toNode,
+                    firstExitNode = toNode,
+                    lastApproachNode = fromNode,
                 )
             }
         }
@@ -93,9 +97,9 @@ data class RouteResult(
             } else {
                 val prev = merged[idx - 1]
                 computeTurnDirection(
-                    a = prev.startNode,
+                    a = prev.lastApproachNode,
                     b = seg.startNode,
-                    c = seg.endNode,
+                    c = seg.firstExitNode,
                 )
             }
             val meters = seg.distanceMeters.toInt().coerceAtLeast(1)

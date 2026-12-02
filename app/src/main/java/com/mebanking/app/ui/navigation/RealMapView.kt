@@ -173,7 +173,7 @@ fun RealMapView(
 
     var lastRouteKey by remember { mutableStateOf<String?>(null) }
     val currentRouteKey = currentRoute?.let {
-        "${selectedBranch?.branch?.id}:${it.nodes.firstOrNull()?.id}->${it.nodes.lastOrNull()?.id}"
+        "${selectedBranch?.branch?.id}:${userLocation.latitude},${userLocation.longitude}:${it.nodes.size}:${it.totalDistanceMeters.toInt()}"
     }
     LaunchedEffect(currentRouteKey) {
         if (currentRouteKey != null && currentRouteKey != lastRouteKey) {
@@ -206,25 +206,41 @@ fun RealMapView(
         }
     }
 
-    // Smoothly pan to selected branch when selection changes
-    LaunchedEffect(selectedBranch?.branch?.id) {
-        selectedBranch?.branch?.let { b ->
-            val midLat = (userLocation.latitude + b.latitude) / 2.0
-            val midLon = (userLocation.longitude + b.longitude) / 2.0
-            mapView.controller.animateTo(OsmGeoPoint(midLat, midLon))
-        }
-    }
-
     AndroidView(
         factory = { mapView },
         modifier = modifier,
         update = { view ->
             view.overlays.clear()
 
-            // 1. Walking route Polyline
+            // 1. Walking route Polyline anchored seamlessly from user's GPS to selected branch pin
             val routeGeoPoints: List<OsmGeoPoint> = when {
                 currentRoute != null && currentRoute.nodes.size >= 2 -> {
-                    currentRoute.nodes.map { OsmGeoPoint(it.latitude, it.longitude) }
+                    val nodes = currentRoute.nodes
+                    buildList {
+                        val firstNode = nodes.first()
+                        if (com.mebanking.app.domain.navigation.GeoDistanceCalculator.haversineDistanceMeters(
+                                userLocation.latitude,
+                                userLocation.longitude,
+                                firstNode.latitude,
+                                firstNode.longitude,
+                            ) > 5.0
+                        ) {
+                            add(OsmGeoPoint(userLocation.latitude, userLocation.longitude))
+                        }
+                        nodes.forEach { add(OsmGeoPoint(it.latitude, it.longitude)) }
+                        selectedBranch?.let { sel ->
+                            val lastNode = nodes.last()
+                            if (com.mebanking.app.domain.navigation.GeoDistanceCalculator.haversineDistanceMeters(
+                                    sel.branch.latitude,
+                                    sel.branch.longitude,
+                                    lastNode.latitude,
+                                    lastNode.longitude,
+                                ) > 5.0
+                            ) {
+                                add(OsmGeoPoint(sel.branch.latitude, sel.branch.longitude))
+                            }
+                        }
+                    }
                 }
                 selectedBranch != null -> {
                     listOf(
@@ -272,7 +288,8 @@ fun RealMapView(
                 view.overlays.add(outerLine)
                 view.overlays.add(innerLine)
                 val routeNodes = currentRoute?.nodes.orEmpty()
-                for (i in 1 until routeNodes.lastIndex) {
+                val stepStride = ((routeNodes.size - 2) / 16).coerceAtLeast(1)
+                for (i in 1 until routeNodes.lastIndex step stepStride) {
                     val stepMarker = Marker(view).apply {
                         position = OsmGeoPoint(routeNodes[i].latitude, routeNodes[i].longitude)
                         setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)

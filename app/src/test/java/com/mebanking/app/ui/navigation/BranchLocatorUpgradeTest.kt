@@ -143,4 +143,92 @@ class BranchLocatorUpgradeTest {
         assertEquals(sel.branch.latitude, finalState.userLocation.latitude, 1e-6)
         assertEquals(sel.branch.longitude, finalState.userLocation.longitude, 1e-6)
     }
+
+    @Test
+    fun parseOsrmRouteJson_extractsGeometryAndTurnDirections() {
+        val sampleOsrm = """
+            {
+              "code": "Ok",
+              "routes": [{
+                "distance": 620.0,
+                "duration": 450.0,
+                "geometry": {
+                  "type": "LineString",
+                  "coordinates": [
+                    [106.6990, 10.7750],
+                    [106.7010, 10.7750],
+                    [106.7010, 10.7720]
+                  ]
+                },
+                "legs": [{
+                  "steps": [
+                    {
+                      "distance": 220.0,
+                      "name": "Đường Lê Lợi",
+                      "maneuver": { "type": "depart", "modifier": "straight", "location": [106.6990, 10.7750] }
+                    },
+                    {
+                      "distance": 400.0,
+                      "name": "Đường Pasteur",
+                      "maneuver": { "type": "turn", "modifier": "right", "location": [106.7010, 10.7750] }
+                    },
+                    {
+                      "distance": 0.0,
+                      "name": "Đường Pasteur",
+                      "maneuver": { "type": "arrive", "location": [106.7010, 10.7720] }
+                    }
+                  ]
+                }]
+              }]
+            }
+        """.trimIndent()
+
+        val route = com.mebanking.app.data.navigation.OsmRoadGraphRemoteSource.parseOsrmRouteJson(sampleOsrm)
+        assertNotNull(route)
+        requireNotNull(route)
+        assertEquals(3, route.nodes.size)
+        assertEquals(620.0, route.totalDistanceMeters, 0.1)
+        val steps = route.toTurnByTurnSteps()
+        assertEquals(3, steps.size)
+        assertEquals(TurnDirection.START, steps[0].direction)
+        assertEquals("Đường Lê Lợi", steps[0].streetName)
+        assertEquals(TurnDirection.RIGHT, steps[1].direction)
+        assertEquals("Đường Pasteur", steps[1].streetName)
+        assertEquals(TurnDirection.ARRIVE, steps[2].direction)
+    }
+
+    @Test
+    fun toTurnByTurnSteps_usesIntersectionSegmentsNotWholeCurvedStreetEndpoints() {
+        // Street A curves: goes North then bends East before meeting Street B going North (left turn at intersection!)
+        val a0 = RoadNode("a0", "A", 10.7700, 106.7000)
+        val a1 = RoadNode("a1", "A", 10.7730, 106.7000) // went North
+        val a2 = RoadNode("a2", "A", 10.7730, 106.7030) // bent East approaching intersection a2
+        val b1 = RoadNode("b1", "B", 10.7760, 106.7030) // turns North onto Street B (LEFT from East!)
+
+        val edges = listOf(
+            RoadEdge("e1", "a0", "a1", 330.0, "Đường A"),
+            RoadEdge("e2", "a1", "a2", 320.0, "Đường A"),
+            RoadEdge("e3", "a2", "b1", 330.0, "Đường B"),
+        )
+        val route = RouteResult(listOf(a0, a1, a2, b1), edges, 980.0, 13)
+        val steps = route.toTurnByTurnSteps()
+        assertEquals(2, steps.size)
+        assertEquals(TurnDirection.LEFT, steps[1].direction)
+    }
+
+    @Test
+    fun calculateRouteToPoint_farOutsideOfflineGraph_doesNotSnapToDistrict1() = runTest(testDispatcher) {
+        // User & target in Thu Duc (~12km outside bundled D1 road graph)
+        val origin = GeoPoint(10.8500, 106.7700)
+        val target = GeoPoint(10.8550, 106.7750)
+
+        val route = repository.calculateRouteToPoint(origin, target)
+        assertNotNull(route)
+        requireNotNull(route)
+        assertEquals(origin.latitude, route.nodes.first().latitude, 1e-5)
+        assertEquals(origin.longitude, route.nodes.first().longitude, 1e-5)
+        assertEquals(target.latitude, route.nodes.last().latitude, 1e-5)
+        assertEquals(target.longitude, route.nodes.last().longitude, 1e-5)
+        assertTrue(route.totalDistanceMeters < 2000.0)
+    }
 }

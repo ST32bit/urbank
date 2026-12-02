@@ -230,13 +230,49 @@ class BranchNavigationRepository(
         overrideGraph: RoadGraph? = null,
     ): RouteResult? = withContext(ioDispatcher) {
         if (overrideGraph != null && overrideGraph.nodes.isNotEmpty()) {
-            val remoteRoute = calculateOnGraph(overrideGraph, userLocation, targetLocation, 3000.0)
+            val remoteRoute = calculateOnGraph(overrideGraph, userLocation, targetLocation, 1_500.0)
             if (remoteRoute != null && remoteRoute.nodes.size >= 2) {
                 return@withContext remoteRoute
             }
         }
-        val localGraph = runCatching { getRoadGraph() }.getOrNull() ?: return@withContext null
-        calculateOnGraph(localGraph, userLocation, targetLocation, 50_000.0)
+        val localGraph = runCatching { getRoadGraph() }.getOrNull()
+        val localRoute = localGraph?.let {
+            calculateOnGraph(it, userLocation, targetLocation, 2_500.0)
+        }
+        if (localRoute != null && localRoute.nodes.isNotEmpty()) {
+            return@withContext localRoute
+        }
+
+        // Outside offline D1 graph coverage & network unreachable: build accurate direct line between the two exact points
+        // instead of snapping 50km onto District 1 nodes.
+        val directMeters = GeoDistanceCalculator.haversineDistanceMeters(userLocation, targetLocation)
+        val estimatedRoadMeters = (directMeters * 1.25).coerceAtLeast(1.0)
+        val startNode = com.mebanking.app.domain.model.navigation.RoadNode(
+            id = "direct_start",
+            name = "Vị trí hiện tại",
+            latitude = userLocation.latitude,
+            longitude = userLocation.longitude,
+        )
+        val endNode = com.mebanking.app.domain.model.navigation.RoadNode(
+            id = "direct_end",
+            name = "Điểm giao dịch YourBank",
+            latitude = targetLocation.latitude,
+            longitude = targetLocation.longitude,
+        )
+        val edge = com.mebanking.app.domain.model.navigation.RoadEdge(
+            id = "direct_edge",
+            fromNodeId = startNode.id,
+            toNodeId = endNode.id,
+            distanceMeters = estimatedRoadMeters,
+            streetName = "Lộ trình ước tính (Chế độ Offline)",
+            isBidirectional = true,
+        )
+        RouteResult(
+            nodes = listOf(startNode, endNode),
+            edges = listOf(edge),
+            totalDistanceMeters = estimatedRoadMeters,
+            estimatedMinutes = PathFinder.calculateEstimatedMinutes(estimatedRoadMeters),
+        )
     }
 
     /**

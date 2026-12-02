@@ -40,9 +40,43 @@ class BranchLocatorViewModel(
     val uiState: StateFlow<BranchLocatorUiState> = _uiState.asStateFlow()
 
     private var walkSimulationJob: Job? = null
+    private var routeResolutionJob: Job? = null
 
     init {
         loadData()
+    }
+
+    private suspend fun resolveBestRoute(
+        origin: GeoPoint,
+        branch: com.mebanking.app.data.local.entity.BranchEntity,
+    ): RouteResult? {
+        val dest = GeoPoint(branch.latitude, branch.longitude)
+        if (roadGraphRemoteSource != null) {
+            val osrmRoute = runSuspendCatching {
+                roadGraphRemoteSource.fetchRouteBetween(origin, dest)
+            }.getOrNull()
+            if (osrmRoute != null && osrmRoute.nodes.size >= 2) {
+                return osrmRoute
+            }
+            val osmGraph = runSuspendCatching {
+                roadGraphRemoteSource.fetchRoadGraphBetween(origin, dest)
+            }.getOrNull()
+            if (osmGraph != null) {
+                val overpassRoute = runSuspendCatching {
+                    repository.calculateRouteToPoint(
+                        userLocation = origin,
+                        targetLocation = dest,
+                        overrideGraph = osmGraph,
+                    )
+                }.getOrNull()
+                if (overpassRoute != null && overpassRoute.nodes.size >= 2) {
+                    return overpassRoute
+                }
+            }
+        }
+        return runSuspendCatching {
+            repository.calculateRouteToBranch(origin, branch.id)
+        }.getOrNull()
     }
 
     fun loadData(): Job = viewModelScope.launch {
@@ -73,9 +107,7 @@ class BranchLocatorViewModel(
             } ?: rawDistances.firstOrNull()
 
             val initialRoute = targetSelected?.let { sel ->
-                runSuspendCatching {
-                    repository.calculateRouteToBranch(userLoc, sel.branch.id)
-                }.getOrNull()
+                resolveBestRoute(userLoc, sel.branch)
             }
 
             val updatedSelected = targetSelected?.let { sel ->
@@ -127,6 +159,7 @@ class BranchLocatorViewModel(
 
     fun onBranchSelected(branch: BranchDistance) {
         walkSimulationJob?.cancel()
+        routeResolutionJob?.cancel()
         _uiState.update {
             it.copy(
                 selectedBranch = branch,
@@ -138,12 +171,12 @@ class BranchLocatorViewModel(
                 hasArrived = false,
             )
         }
-        if (branch.routeResult == null) {
+        val shouldResolveLive = branch.routeResult == null ||
+            (roadGraphRemoteSource != null && (branch.routeResult.nodes.size <= 2))
+        if (shouldResolveLive) {
             val userLoc = _uiState.value.userLocation
-            viewModelScope.launch {
-                val route = runSuspendCatching {
-                    repository.calculateRouteToBranch(userLoc, branch.branch.id)
-                }.getOrNull() ?: return@launch
+            routeResolutionJob = viewModelScope.launch {
+                val route = resolveBestRoute(userLoc, branch.branch) ?: return@launch
                 _uiState.update { state ->
                     if (state.selectedBranch?.branch?.id != branch.branch.id) return@update state
                     val steps = route.toTurnByTurnSteps()
@@ -171,28 +204,15 @@ class BranchLocatorViewModel(
             val targetBranch = _uiState.value.branches.firstOrNull { it.branch.id == branchId }
                 ?: _uiState.value.selectedBranch?.takeIf { it.branch.id == branchId }
             val userLoc = _uiState.value.userLocation
-            val osmGraph = if (targetBranch != null) {
-                runSuspendCatching {
-                    roadGraphRemoteSource?.fetchRoadGraphBetween(
-                        userLoc,
-                        GeoPoint(targetBranch.branch.latitude, targetBranch.branch.longitude),
-                    )
-                }.getOrNull()
-            } else {
-                null
-            }
             val route = if (targetBranch != null) {
-                repository.calculateRouteToPoint(
-                    userLocation = userLoc,
-                    targetLocation = GeoPoint(targetBranch.branch.latitude, targetBranch.branch.longitude),
-                    overrideGraph = osmGraph,
-                )
+                resolveBestRoute(userLoc, targetBranch.branch)
             } else {
-                repository.calculateRouteToBranch(
-                    userLocation = userLoc,
-                    branchId = branchId,
-                    overrideGraph = osmGraph,
-                )
+                val branchEntity = repository.getAllBranches().firstOrNull { it.id == branchId }
+                if (branchEntity != null) {
+                    resolveBestRoute(userLoc, branchEntity)
+                } else {
+                    repository.calculateRouteToBranch(userLocation = userLoc, branchId = branchId)
+                }
             }
             if (route == null) {
                 _uiState.update {
@@ -253,6 +273,9 @@ class BranchLocatorViewModel(
                     currentStepIndex = 0,
                     hasArrived = steps.size == 1 && steps.firstOrNull()?.distanceMeters == 0.0,
                 )
+            }
+            if (roadGraphRemoteSource != null && existingRoute.nodes.size <= 2) {
+                onNavigateToBranch(selected.branch.id)
             }
         } else {
             onNavigateToBranch(selected.branch.id).invokeOnCompletion { cause ->
@@ -453,9 +476,7 @@ class BranchLocatorViewModel(
                 ?: branchDistances.firstOrNull()
 
             val newRoute = if (recalculateRoute && updatedSelectedRaw != null) {
-                runSuspendCatching {
-                    repository.calculateRouteToBranch(currentState.userLocation, updatedSelectedRaw.branch.id)
-                }.getOrNull()
+                resolveBestRoute(currentState.userLocation, updatedSelectedRaw.branch)
             } else if (updatedSelectedRaw?.branch?.id == currentSelectedId) {
                 currentState.currentRoute
             } else {
