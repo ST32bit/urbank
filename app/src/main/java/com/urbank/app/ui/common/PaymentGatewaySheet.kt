@@ -72,10 +72,6 @@ enum class SandboxGatewayMode(val label: String) {
     STRIPE_CARD("Thẻ Quốc tế Stripe"),
 }
 
-/**
- * Interactive VNPay QR & Stripe International Card Sandbox BottomSheet.
- * Verifies payment method details before routing to 2FA Smart OTP / saving the transaction.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PaymentGatewaySheet(
@@ -168,7 +164,6 @@ fun PaymentGatewaySheet(
                 }
             }
 
-            // Amount summary banner
             Surface(
                 shape = RoundedCornerShape(14.dp),
                 color = if (isDark) CosmicControlBg else Color(0xFFEFF6FF),
@@ -193,7 +188,6 @@ fun PaymentGatewaySheet(
                 }
             }
 
-            // Gateway Switcher
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -256,7 +250,6 @@ fun PaymentGatewaySheet(
                 }
                 var showWebViewSandbox by remember { mutableStateOf(false) }
 
-                // VNPay 2.1.0 Sandbox QR + HMAC-SHA512 WebView card
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = if (isDark) Color(0xFF0C1631) else Color(0xFFF8FAFC),
@@ -361,7 +354,6 @@ fun PaymentGatewaySheet(
                     }
                 }
             } else {
-                // Stripe Card Sandbox Form
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
                         value = cardNumber,
@@ -560,10 +552,6 @@ object VnPaySandboxSigner {
     }
 }
 
-/**
- * Full-screen in-app WebView dialog dedicated to Transfer via VNPAY
- * (opens straight into VNPAY checkout without Deposit QR/Stripe tabs).
- */
 @Composable
 fun VnPayDirectWebViewDialog(
     amount: Long,

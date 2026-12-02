@@ -1,8 +1,5 @@
 package com.urbank.app.domain.model.navigation
 
-/**
- * Represents a street segment connecting two vertices in the offline road network.
- */
 data class RoadEdge(
     val id: String,
     val fromNodeId: String,

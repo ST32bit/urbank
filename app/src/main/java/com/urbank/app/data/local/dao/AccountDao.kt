@@ -45,23 +45,12 @@ interface AccountDao {
     @Update
     suspend fun update(account: AccountEntity): Int
 
-    /**
-     * Conditional check-and-update query preventing negative balances and race overdrafts.
-     * Returns the number of rows modified (1 if successful, 0 if insufficient balance or account not found).
-     */
     @Query("UPDATE accounts SET balance = balance - :amount WHERE id = :accountId AND balance >= :amount")
     suspend fun conditionalDebit(accountId: Long, amount: Long): Int
 
-    /**
-     * Credits the account with the specified amount.
-     */
     @Query("UPDATE accounts SET balance = balance + :amount WHERE id = :accountId")
     suspend fun credit(accountId: Long, amount: Long): Int
 
-    /**
-     * Multi-table atomic transfer method executing inside an atomic database transaction.
-     * Ensures debit, credit, and transaction ledger entry succeed together or rollback completely.
-     */
     @Transaction
     suspend fun transfer(
         fromAccountId: Long,

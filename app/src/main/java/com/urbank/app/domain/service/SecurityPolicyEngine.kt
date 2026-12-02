@@ -37,13 +37,6 @@ sealed interface OtpVerificationOutcome {
     data object LockedAfterMaxAttempts : OtpVerificationOutcome
 }
 
-/**
- * Centralized Core Banking Security Policy Engine:
- * - Manages identity verification lifecycle (kycVerified, kycLevel, faceImageUri, kycUpdatedAt)
- * - Blocks > 10,000,000 VND transactions when user has not completed face enrollment
- * - Evaluates Layer 1 (Camera Face Verification / BiometricPrompt) & Layer 2 (Smart OTP PIN hash)
- * - Locks Smart OTP after 5 consecutive failed attempts until Face verification unlock
- */
 class SecurityPolicyEngine(
     private val userDao: UserDao? = null,
     private val securityDao: SecurityDao? = null,
@@ -119,9 +112,6 @@ class SecurityPolicyEngine(
         return updated
     }
 
-    /**
-     * Layer 1 evaluation per state banking regulation (> 10,000,000 VND).
-     */
     suspend fun evaluateTransactionPolicy(
         userId: Long,
         amount: Long,
@@ -153,10 +143,6 @@ class SecurityPolicyEngine(
         SensitiveActionType.CHANGE_SMART_OTP_PIN -> true
     }
 
-    /**
-     * Layer 2: Verifies 6-digit Smart OTP PIN against stored [UserSecurityPolicyState.smartOtpPinHash].
-     * Locks Smart OTP after 5 consecutive failures.
-     */
     suspend fun verifySmartOtpPin(userId: Long, enteredPin: String): OtpVerificationOutcome {
         val state = getOrLoadState(userId)
         if (state.isOtpLocked) {

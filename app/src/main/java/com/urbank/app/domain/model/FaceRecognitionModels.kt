@@ -1,18 +1,11 @@
 package com.urbank.app.domain.model
 
-/**
- * Result of 1:1 biometric face identity verification.
- * Note: Represents feature vector similarity comparison only; no claims of anti-spoofing or liveness detection.
- */
 sealed interface FaceRecognitionResult {
     data class Match(val confidence: Float, val similarity: Float) : FaceRecognitionResult
     data class Mismatch(val similarity: Float, val threshold: Float) : FaceRecognitionResult
     data class Error(val error: FaceRecognitionError) : FaceRecognitionResult
 }
 
-/**
- * Standard failure conditions encountered during biometric pipeline processing.
- */
 sealed interface FaceRecognitionError {
     data object NoFaceDetected : FaceRecognitionError
     data object MultipleFacesDetected : FaceRecognitionError
@@ -23,9 +16,6 @@ sealed interface FaceRecognitionError {
     data object TemplateNotFound : FaceRecognitionError
 }
 
-/**
- * Face detection exceptions thrown or returned as [Result.failure] during frame validation.
- */
 sealed class FaceDetectionError(message: String, cause: Throwable? = null) : DomainError(message, cause) {
     class NoFaceDetected(message: String = "Không tìm thấy khuôn mặt trong khung hình") :
         FaceDetectionError(message)

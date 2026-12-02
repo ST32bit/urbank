@@ -222,7 +222,7 @@ data class LimitChangeRequestEntity(
     val requestedDailyBillLimit: Long,
 
     @ColumnInfo(name = "status")
-    val status: String, // PENDING, APPROVED, REJECTED
+    val status: String,
 
     @ColumnInfo(name = "reviewer_note")
     val reviewerNote: String? = null,
@@ -277,7 +277,7 @@ data class CounterWithdrawalEntity(
     val amount: Long,
 
     @ColumnInfo(name = "status")
-    val status: String, // PENDING, DISPENSED, REJECTED
+    val status: String,
 
     @ColumnInfo(name = "created_at")
     val createdAt: Long,

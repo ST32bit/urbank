@@ -122,7 +122,6 @@ import com.urbank.app.ui.theme.TextSecondaryDark
 import com.urbank.app.ui.theme.cosmicOutlinedTextFieldColors
 import com.urbank.app.ui.theme.rememberIsDarkTheme
 
-// Light & Modern Royal Blue Design System (#1E3A8A)
 private val RoyalBlue = Color(0xFF1E3A8A)
 private val IceBlueTint = Color(0xFFEFF6FF)
 private val EmeraldSoftBg = Color(0xFFE6F7F0)
@@ -377,7 +376,6 @@ fun WithdrawContent(
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    // Sliding Segmented Tab: ATM vs Quầy (supports tap + horizontal swipe)
                     item {
                         WithdrawModeSlider(
                             isAtmMode = uiState.isAtmMode,
@@ -386,7 +384,6 @@ fun WithdrawContent(
                         )
                     }
 
-                    // Error Message
                     if (uiState.errorMessage != null) {
                         item {
                             Card(
@@ -417,7 +414,6 @@ fun WithdrawContent(
                         }
                     }
 
-                    // Success Message
                     if (uiState.successMessage != null && !uiState.hasActiveVoucher) {
                         item {
                             Card(
@@ -449,7 +445,6 @@ fun WithdrawContent(
                         }
                     }
 
-                    // Active ATM Withdrawal Code Card
                     if (uiState.isAtmMode && uiState.isAtmCodeActive && uiState.atmCode != null) {
                         item {
                             ActiveAtmCodeCard(
@@ -465,7 +460,6 @@ fun WithdrawContent(
                         }
                     }
 
-                    // Active Counter Withdrawal Reservation Ticket Card (does NOT debit until teller dispenses cash)
                     if (!uiState.isAtmMode && uiState.isCounterTicketActive && uiState.counterCode != null) {
                         item {
                             ActiveCounterTicketCard(
@@ -482,7 +476,6 @@ fun WithdrawContent(
                         }
                     }
 
-                    // Account selection and amount input
                     if (!uiState.hasActiveVoucher) {
                         item {
                             Text(
@@ -1062,7 +1055,6 @@ private fun ActiveAtmCodeCard(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Keep optical ATM QR scan tile crisp white
             Box(
                 modifier = Modifier
                     .size(160.dp)

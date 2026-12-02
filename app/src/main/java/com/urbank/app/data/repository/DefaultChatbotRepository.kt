@@ -10,9 +10,6 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
-/**
- * Default Room-backed implementation of [ChatbotRepository].
- */
 class DefaultChatbotRepository(
     private val chatIntentDao: ChatIntentDao,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,

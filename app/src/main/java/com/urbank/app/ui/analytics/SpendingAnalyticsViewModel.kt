@@ -28,7 +28,7 @@ data class SpendingCategory(
     val name: String,
     val emoji: String,
     val totalAmount: Long,
-    val percentage: Float, // 0.0 to 1.0
+    val percentage: Float,
     val colorHex: Long,
     val transactionCount: Int,
 )
@@ -87,11 +87,9 @@ data class SpendingAnalyticsUiState(
     val successMessage: String? = null,
     val activeDepositGoal: SavingsGoal? = null,
 
-    // Budget Management
     val monthlyBudget: Long = 20_000_000L,
     val isUpdatingBudget: Boolean = false,
 
-    // E-Statement Export
     val statementPreview: EStatementData? = null,
     val isExportingStatement: Boolean = false,
     val periodTransactions: List<TransactionEntity> = emptyList(),
@@ -172,7 +170,7 @@ class SpendingAnalyticsViewModel(
 
                 viewModelScope.launch {
                     accountRepository.observeAccountsByUserId(session.userId)
-                        .catch { /* preserve snapshot */ }
+                        .catch { }
                         .collect { liveAccounts ->
                             _uiState.update { it.copy(accounts = liveAccounts) }
                         }
@@ -182,7 +180,7 @@ class SpendingAnalyticsViewModel(
                     val dateFmt = SimpleDateFormat("MM/yyyy", Locale.getDefault())
                     viewModelScope.launch {
                         savingsRepository.observeSavingsGoals(session.userId)
-                            .catch { /* keep fallback goals */ }
+                            .catch { }
                             .collect { repoGoals ->
                                 if (repoGoals.isNotEmpty()) {
                                     val mapped = repoGoals.map { g ->
@@ -204,7 +202,7 @@ class SpendingAnalyticsViewModel(
                 if (securityRepository != null) {
                     viewModelScope.launch {
                         securityRepository.observeMonthlyBudget(session.userId)
-                            .catch { /* keep default budget */ }
+                            .catch { }
                             .collect { savedBudget ->
                                 _uiState.update { it.copy(monthlyBudget = savedBudget) }
                             }
@@ -361,14 +359,12 @@ class SpendingAnalyticsViewModel(
         val state = _uiState.value
         val userAccountIds = state.accounts.map { it.id }.toSet()
 
-        // Filter transactions by period
         val periodTransactions = when (state.period) {
             AnalyticsPeriod.THIS_MONTH -> rawTransactions
             AnalyticsPeriod.LAST_MONTH -> rawTransactions.take(rawTransactions.size / 2)
             AnalyticsPeriod.ALL_TIME -> rawTransactions
         }
 
-        // Calculate total income
         val totalIncome = periodTransactions
             .filter { tx ->
                 tx.type == TransactionType.DEPOSIT ||
@@ -376,7 +372,6 @@ class SpendingAnalyticsViewModel(
             }
             .sumOf { it.amount }
 
-        // Categorize expenses
         var billAmount = 0L
         var billCount = 0
         var foodAmount = 0L
@@ -425,7 +420,6 @@ class SpendingAnalyticsViewModel(
         val totalExpense = billAmount + foodAmount + shopAmount + cashAmount + transferAmount
         val netSavings = totalIncome - totalExpense
 
-        // Build categories cleanly (empty list when totalExpense == 0L; zero division guarded)
         val categories = mutableListOf<SpendingCategory>()
         if (totalExpense > 0L) {
             if (foodAmount > 0L) {

@@ -7,12 +7,6 @@ import androidx.room.PrimaryKey
 import com.urbank.app.domain.model.Role
 import com.urbank.app.domain.model.User
 
-/**
- * Room entity representing an application user (Customer or Officer).
- *
- * Security Invariant: Plaintext passwords, Android device PINs, and raw biometric
- * data are strictly FORBIDDEN from being stored in Room.
- */
 @Entity(
     tableName = "users",
     indices = [

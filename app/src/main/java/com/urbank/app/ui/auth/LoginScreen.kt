@@ -109,7 +109,6 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-// ── Royal Sapphire & White (Light Mode) / Universe Sapphire & Ice (Dark Mode) ──
 private val CosmicBgTop = Color(0xFF060B19)
 private val CosmicBgBottom = Color(0xFF0C1631)
 private val CosmicNebulaMist = Color(0xFF1D4ED8)
@@ -283,12 +282,10 @@ fun LoginContent(
             ) {
                 Spacer(Modifier.height(10.dp))
 
-                // 1. Cụm Logo Thương Hiệu
                 BrandCrestHeader(isDark = isDark, primaryText = primaryText)
 
                 Spacer(Modifier.height(20.dp))
 
-                // 2. Thẻ Form Đăng Nhập Chính (SoftNebulaCard)
                 SoftNebulaCard(isDark = isDark, padding = 20.dp) {
                     Text(
                         text = "Đăng nhập",
@@ -372,7 +369,6 @@ fun LoginContent(
 
                     Spacer(Modifier.height(18.dp))
 
-                    // Hàng nút hành động: "Đăng nhập" gradient xanh chủ đạo + Nút Vân tay
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -512,7 +508,6 @@ fun LoginContent(
 
                     Spacer(Modifier.height(12.dp))
 
-                    // Hàng 2 nút: Đổi mật khẩu (Quên MK / xác minh CCCD) và Liên hệ Officer
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -647,7 +642,6 @@ fun LoginContent(
 
                 Spacer(Modifier.height(20.dp))
 
-                // 3. Chân trang bảo mật chuẩn ngân hàng số
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -670,7 +664,6 @@ fun LoginContent(
                 Spacer(Modifier.height(12.dp))
             }
 
-            // Nút chuyển giao diện góc trên phải
             Surface(
                 onClick = { ThemeManager.toggleTheme(isDark) },
                 shape = CircleShape,
@@ -720,7 +713,6 @@ private fun CosmicNebulaScaffold(
             val w = size.width
             val h = size.height
 
-            // Quầng sương tinh vân mờ màu Hồng đồng (#C26D53, alpha = 0.13f)
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
@@ -746,7 +738,6 @@ private fun CosmicNebulaScaffold(
                 radius = w * 0.58f,
             )
 
-            // Đường quỹ đạo cong siêu mảnh (alpha = 0.08f)
             val orbitStroke = Stroke(width = 0.8.dp.toPx(), cap = StrokeCap.Round)
             for (i in 0 until 5) {
                 val baseY = h * (0.12f + i * 0.18f)
@@ -771,7 +762,6 @@ private fun CosmicNebulaScaffold(
                 )
             }
 
-            // Hạt bụi sao li ti (alpha = 0.15f..0.40f)
             if (isDark) {
                 val stars = listOf(
                     Triple(0.12f, 0.09f, 0.32f),
@@ -866,7 +856,6 @@ private fun BrandCrestHeader(
                 val h = size.height
                 val radius = CornerRadius(18.dp.toPx(), 18.dp.toPx())
 
-                // Nền gradient chéo xanh hoàng gia chủ đạo
                 drawRoundRect(
                     brush = Brush.linearGradient(
                         colors = listOf(LogoGradStart, LogoGradMid, LogoGradEnd),
@@ -876,14 +865,12 @@ private fun BrandCrestHeader(
                     cornerRadius = radius,
                 )
 
-                // Viền ánh xanh băng (#93C5FD, 1.2.dp)
                 drawRoundRect(
                     color = Color(0xFF93C5FD).copy(alpha = 0.70f),
                     cornerRadius = radius,
                     style = Stroke(width = 1.2.dp.toPx()),
                 )
 
-                // Chữ Y hình học màu trắng phối điểm nhấn xanh băng #38BDF8
                 fun sx(v: Float) = w * (v / 64f)
                 fun sy(v: Float) = h * (v / 64f)
 
@@ -914,7 +901,6 @@ private fun BrandCrestHeader(
                 }
                 drawPath(path = stem, color = Color.White)
 
-                // Điểm nhấn kim cương xanh băng ở tâm chữ Y
                 val skyKeystone = Path().apply {
                     moveTo(sx(32f), sy(25f))
                     lineTo(sx(36f), sy(31f))

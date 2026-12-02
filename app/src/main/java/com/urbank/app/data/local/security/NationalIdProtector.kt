@@ -18,10 +18,6 @@ interface NationalIdProtector {
     fun decrypt(cipherText: String): String?
 }
 
-/**
- * Encrypts CCCD / National ID at rest using Android Keystore AES-GCM
- * and computes a keyed HMAC-SHA256 digest for exact-match search/uniqueness.
- */
 class AndroidKeystoreNationalIdProtector : NationalIdProtector {
     private val encryptionKey: SecretKey? by lazy { loadOrCreateAesKey() }
     private val lookupKey: SecretKey? by lazy { loadOrCreateHmacKey() }

@@ -186,7 +186,6 @@ fun SavingsScreen(
         ) {
             Spacer(Modifier.height(10.dp))
 
-            // Savings Overview Hero Banner
             SavingsSummaryBanner(
                 totalAmount = uiState.totalSavingsAmount,
                 totalGoalSavings = totalGoalSavings,
@@ -199,7 +198,6 @@ fun SavingsScreen(
 
             Spacer(Modifier.height(14.dp))
 
-            // Segmented Control Tab Selector
             SavingsSegmentedControl(
                 selectedTab = uiState.selectedTab,
                 onTabSelected = { viewModel.selectTab(it) },
@@ -341,7 +339,6 @@ fun SavingsScreen(
         )
     }
 
-    // Dialog 1: Create New Savings Goal
     if (uiState.showCreateGoalDialog) {
         CreateGoalDialog(
             isDark = isDark,
@@ -353,7 +350,6 @@ fun SavingsScreen(
         )
     }
 
-    // Dialog 2: Deposit to Goal (Top-up)
     if (uiState.showDepositGoalDialog && uiState.selectedGoalForDeposit != null) {
         DepositGoalDialog(
             isDark = isDark,
@@ -367,7 +363,6 @@ fun SavingsScreen(
         )
     }
 
-    // Dialog 3: Withdraw from Goal
     if (uiState.showWithdrawGoalDialog && uiState.selectedGoalForWithdraw != null) {
         WithdrawGoalDialog(
             isDark = isDark,
@@ -381,7 +376,6 @@ fun SavingsScreen(
         )
     }
 
-    // Dialog 4: Open Term Deposit (with Interest Calculator)
     if (uiState.showOpenDepositDialog) {
         OpenTermDepositDialog(
             isDark = isDark,
@@ -394,7 +388,6 @@ fun SavingsScreen(
         )
     }
 
-    // Dialog 5: Settle Term Deposit
     if (uiState.showSettleDepositDialog && uiState.selectedDepositForSettle != null) {
         SettleTermDepositDialog(
             isDark = isDark,
@@ -408,7 +401,6 @@ fun SavingsScreen(
         )
     }
 
-    // Unified Smart OTP / QĐ 2345 Auth Sheet
     if (uiState.showOtpDialog || uiState.showFaceDialog) {
         com.urbank.app.ui.common.TransactionAuthSheet(
             transactionTitle = uiState.pendingAuthTitle,
@@ -428,7 +420,6 @@ fun SavingsScreen(
         )
     }
 
-    // Unified E-Slip Receipt Dialog
     uiState.completedReceipt?.let { receipt ->
         com.urbank.app.ui.common.ReceiptDialog(
             receipt = receipt,
@@ -479,7 +470,6 @@ private fun SavingsSummaryBanner(
                 .fillMaxWidth()
                 .background(bannerBrush),
         ) {
-            // Subtle sunken wave pattern matching Home/Withdraw cards
             Canvas(modifier = Modifier.matchParentSize()) {
                 val w = size.width
                 val h = size.height
@@ -800,7 +790,6 @@ private fun SavingsGoalCard(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            // Header Row: Icon + Title + Percent Pill + Overflow Menu (•••)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -930,7 +919,6 @@ private fun SavingsGoalCard(
 
             Spacer(Modifier.height(14.dp))
 
-            // 8dp Progress Bar
             if (isDark) {
                 Box(
                     modifier = Modifier
@@ -967,7 +955,6 @@ private fun SavingsGoalCard(
 
             Spacer(Modifier.height(12.dp))
 
-            // Amount Stats
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1001,7 +988,6 @@ private fun SavingsGoalCard(
             HorizontalDivider(color = if (isDark) Color.White.copy(alpha = 0.06f) else Color(0xFFF1F5F9))
             Spacer(Modifier.height(12.dp))
 
-            // 50% - 50% Balanced Action Buttons
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1275,7 +1261,6 @@ private fun TermDepositCard(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            // Header Row: Deposit Number + Interest Rate Badge
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1339,7 +1324,6 @@ private fun TermDepositCard(
 
             Spacer(Modifier.height(14.dp))
 
-            // Main Info: Principal & Projected Interest
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1420,7 +1404,6 @@ private fun TermDepositCard(
     }
 }
 
-// Dialog: Create Goal
 @Composable
 private fun CreateGoalDialog(
     isDark: Boolean,
@@ -1569,7 +1552,6 @@ private fun CreateGoalDialog(
     )
 }
 
-// Dialog: Deposit to Goal
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SavingsAccountExposedDropdown(
@@ -1731,7 +1713,6 @@ private fun DepositGoalDialog(
     )
 }
 
-// Dialog: Withdraw from Goal
 @Composable
 private fun WithdrawGoalDialog(
     isDark: Boolean,
@@ -1837,7 +1818,6 @@ private fun WithdrawGoalDialog(
     )
 }
 
-// Dialog: Open Term Deposit (with Interactive Interest Calculator)
 @Composable
 private fun OpenTermDepositDialog(
     isDark: Boolean,
@@ -2055,7 +2035,6 @@ private fun OpenTermDepositDialog(
     )
 }
 
-// Dialog: Settle Term Deposit
 @Composable
 private fun SettleTermDepositDialog(
     isDark: Boolean,
@@ -2152,7 +2131,6 @@ private fun SettleTermDepositDialog(
         },
     )
 }
-
 
 private fun goalCategoryIcon(iconKey: String): ImageVector = when (iconKey) {
     "🎯", "goal" -> UrBankIcons.Target

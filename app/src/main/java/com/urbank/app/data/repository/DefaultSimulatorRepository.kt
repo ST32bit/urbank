@@ -26,10 +26,6 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
-/**
- * Default Room-backed implementation of [SimulatorRepository].
- * Enforces atomic database transactions and strict invariant checks.
- */
 class DefaultSimulatorRepository(
     private val externalBankDao: ExternalBankDao,
     private val billDao: BillDao,
@@ -179,7 +175,6 @@ class DefaultSimulatorRepository(
                     throw DomainError.BillAlreadyPaid("Hóa đơn này đã được thanh toán trước đó")
                 }
 
-                // The bill amount is authoritative; never trust a caller-supplied amount.
                 if (amount != billEntity.amount) {
                     throw DomainError.InvalidData("Số tiền thanh toán không khớp với hóa đơn")
                 }

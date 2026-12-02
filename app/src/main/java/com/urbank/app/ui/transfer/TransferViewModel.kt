@@ -46,7 +46,6 @@ data class TransferUiState(
     val errorMessage: String? = null,
     val successMessage: String? = null,
 
-    // Interbank Napas 24/7 & Unified UrBank Selector
     val isInterbankMode: Boolean = false,
     val supportedBanks: List<ExternalBank> = emptyList(),
     val selectedBankCode: String? = "URBANK",
@@ -60,7 +59,6 @@ data class TransferUiState(
     val showVnPaySheet: Boolean = false,
     val vnPayReference: String? = null,
 
-    // 2FA Security states
     val showOtpDialog: Boolean = false,
     val simulatedOtpCode: String = "",
     val isVerifyingOtp: Boolean = false,
@@ -71,7 +69,6 @@ data class TransferUiState(
     val faceErrorMessage: String? = null,
     val faceReasonMessage: String? = null,
 
-    // Receipt and QR states
     val completedReceipt: TransactionReceipt? = null,
     val showQrScanner: Boolean = false,
 ) {
@@ -113,9 +110,6 @@ data class TransferUiState(
     }
 }
 
-/**
- * ViewModel for the unified Napas 24/7 & UrBank transfer flow.
- */
 class TransferViewModel(
     private val transactionService: TransactionService,
     private val accountRepository: AccountRepository,
@@ -994,7 +988,6 @@ class TransferViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            // Balance refresh is best-effort; the transaction already succeeded.
         }
     }
 

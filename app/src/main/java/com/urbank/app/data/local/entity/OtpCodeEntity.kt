@@ -7,15 +7,6 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.urbank.app.domain.model.OtpCode
 
-/**
- * Room entity representing an auxiliary OTP code.
- *
- * Scrutinized auxiliary entity:
- * Normal transactions authenticate via Android Device Authentication;
- * high-value transactions authenticate via in-app Face Recognition.
- * OTP is strictly an auxiliary/fallback mechanism, never the default.
- * Plaintext OTP codes are never stored; only cryptographic hashes are persisted.
- */
 @Entity(
     tableName = "otp_codes",
     foreignKeys = [

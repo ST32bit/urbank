@@ -139,7 +139,6 @@ class DefaultOfficerCustomerService(
         )
         val newUserId = userDao.insert(userEntity)
 
-        // Automatically create initial checking account
         val accountNumber = "100" + String.format("%07d", newUserId)
         val initialAccEntity = AccountEntity(
             userId = newUserId,

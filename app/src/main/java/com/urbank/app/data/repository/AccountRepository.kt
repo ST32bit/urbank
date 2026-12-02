@@ -6,10 +6,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 
-/**
- * Single source of truth (SSOT) repository mediating between ViewModels/Domain and Room AccountDao.
- * Exposes Flow for continuous observation and suspend functions for one-shot operations.
- */
 interface AccountRepository {
     fun observeAccountsByUserId(userId: Long): Flow<List<Account>>
     fun observeAccounts(userId: Long): Flow<List<Account>> = observeAccountsByUserId(userId)
@@ -25,14 +21,10 @@ interface AccountRepository {
     suspend fun updateAccount(account: Account): Int
     suspend fun count(): Int
 
-    // Backward compatibility for legacy UI models
     suspend fun getAccounts(): List<com.urbank.app.data.model.Account>
     suspend fun getAccount(id: String): com.urbank.app.data.model.Account
 }
 
-/**
- * Factory function allowing instantiation via AccountRepository(accountDao).
- */
 fun AccountRepository(
     accountDao: AccountDao,
     ioDispatcher: CoroutineDispatcher = Dispatchers.IO,

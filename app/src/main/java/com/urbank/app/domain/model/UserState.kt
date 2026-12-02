@@ -2,10 +2,6 @@ package com.urbank.app.domain.model
 
 import com.urbank.app.domain.service.SessionManager
 
-/**
- * Shared immutable snapshot of the authenticated customer's profile & limit metadata,
- * used to keep Home, Profile, Security Center, QR, and Account Details consistent.
- */
 data class UserState(
     val userId: Long = 0L,
     val username: String = "",

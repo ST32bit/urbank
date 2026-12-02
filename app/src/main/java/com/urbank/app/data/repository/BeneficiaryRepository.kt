@@ -126,7 +126,7 @@ class DefaultBeneficiaryRepository(
             return listOf(
                 Beneficiary(
                     id = "ben-1",
-                    userId = 1L, // Customer 1
+                    userId = 1L,
                     accountNumber = "200123456789",
                     recipientName = "TRẦN VĂN B",
                     nickname = "Bạn thân Đại học",

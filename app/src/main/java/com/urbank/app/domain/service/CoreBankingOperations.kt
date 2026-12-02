@@ -47,13 +47,6 @@ data class MortgagePaymentResult(
     val nextDueDate: String,
 )
 
-/**
- * Core Banking Business Logic Engine enforcing:
- * - Role-based access control (Role.OFFICER vs Role.CUSTOMER)
- * - Standardized account number generation (1001... CHECKING, 2001... SAVING, 3001... MORTGAGE)
- * - Real-time SAVING profit calculation & Officer global saving rate management
- * - MORTGAGE monthly & bi-weekly calculation + ACID installment payment
- */
 class CoreBankingOperations(
     private val database: AppDatabase,
     private val accountDao: AccountDao,
@@ -169,12 +162,6 @@ class CoreBankingOperations(
         return Result.success(engine.registerEkycVerification(customerUserId, faceImageUri))
     }
 
-    /**
-     * Pays a mortgage installment atomically:
-     * 1. Debits Checking account
-     * 2. Reduces Mortgage principal balance (balance & loanAmount)
-     * 3. Inserts TransactionEntity + NotificationEntity in the same ACID transaction
-     */
     suspend fun payMortgageInstallment(
         customerSession: UserSession,
         checkingAccountId: Long,

@@ -120,7 +120,6 @@ import com.urbank.app.ui.theme.TextSecondaryDark
 import com.urbank.app.ui.theme.cosmicOutlinedTextFieldColors
 import com.urbank.app.ui.theme.rememberIsDarkTheme
 
-// Light-First Luxury Layering Palette
 private val IceSlateBg = Color(0xFFF1F5F9)
 private val IceBlueTint = Color(0xFFEFF6FF)
 private val MidnightNavy = Color(0xFF0F172A)
@@ -442,7 +441,6 @@ private fun SplitBillSummaryBanner(
                     )
                 ),
         ) {
-            // Subtle metallic security wave pattern
             Canvas(modifier = Modifier.matchParentSize()) {
                 val w = size.width
                 val h = size.height
@@ -657,7 +655,6 @@ private fun SplitBillGroupCard(
                 }
             }
 
-            // Sleek 6dp Gradient Progress Bar with end-cap dot
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1006,7 +1003,6 @@ private fun CreateSplitBillDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
 
-                // Split Mode Toggle: Chia đều vs Chia theo từng người
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),

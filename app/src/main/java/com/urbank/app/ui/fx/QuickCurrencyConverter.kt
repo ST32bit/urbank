@@ -80,7 +80,6 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-// Modern Luxury Fintech Light Palette
 private val LuxMidnightNavy = Color(0xFF0F172A)
 private val LuxRoyalBlue = Color(0xFF1E3A8A)
 private val LuxChampagneGold = Color(0xFFD4AF37)
@@ -149,9 +148,6 @@ data class QuickConverterState(
         }
 }
 
-/**
- * Self-contained stateful Quick Currency Converter component with full interactive state.
- */
 @Composable
 fun StatefulQuickCurrencyConverter(
     modifier: Modifier = Modifier,
@@ -198,11 +194,6 @@ fun StatefulQuickCurrencyConverter(
     )
 }
 
-/**
- * Modern & Luxury Fintech Quick Currency Converter card.
- * Features pearl-champagne gradient surface, sunken security guilloche arcs,
- * SAPPHIRE/CHAMPAGNE focused CurrencyInput, From/To CurrencySelectors, and Midnight->Royal Blue Result Card.
- */
 @Composable
 fun QuickCurrencyConverter(
     amountInput: String,
@@ -265,15 +256,14 @@ fun QuickCurrencyConverter(
                     } else {
                         Brush.linearGradient(
                             colors = listOf(
-                                Color(0xFFFFFFFF), // Pearl white top-left
-                                Color(0xFFF8FAFC), // Soft cool pearl mist
-                                Color(0xFFFEFBF2), // Subtle warm champagne gold glow
+                                Color(0xFFFFFFFF),
+                                Color(0xFFF8FAFC),
+                                Color(0xFFFEFBF2),
                             ),
                         )
                     },
                 ),
         ) {
-            // Subtle sunken guilloche security arcs
             Canvas(modifier = Modifier.matchParentSize()) {
                 val w = size.width
                 val h = size.height
@@ -312,7 +302,6 @@ fun QuickCurrencyConverter(
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                // 1. Header
                 Text(
                     text = "Quy đổi ngoại tệ nhanh",
                     fontWeight = FontWeight.Bold,
@@ -320,7 +309,6 @@ fun QuickCurrencyConverter(
                     color = if (isDark) TextPrimaryDark else LuxMidnightNavy,
                 )
 
-                // 2. Amount Input Field
                 CurrencyInput(
                     amountInput = amountInput,
                     currencyCode = fromCurrencyCode,
@@ -328,7 +316,6 @@ fun QuickCurrencyConverter(
                     isDark = isDark,
                 )
 
-                // 3. "Từ:" Selector
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = "Từ:",
@@ -345,7 +332,6 @@ fun QuickCurrencyConverter(
                     )
                 }
 
-                // 4. "Sang:" Row + "Đảo chiều" Pill + Selector
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -359,7 +345,6 @@ fun QuickCurrencyConverter(
                             color = if (isDark) TextSecondaryDark else LuxSlateSub,
                         )
 
-                        // Frosted Swap Pill
                         Surface(
                             onClick = onSwap,
                             shape = RoundedCornerShape(999.dp),
@@ -399,7 +384,6 @@ fun QuickCurrencyConverter(
                     )
                 }
 
-                // 5. Conversion Result Card
                 ConversionResultCard(
                     convertedAmount = convertedAmount,
                     toCurrencyCode = toCurrencyCode,
@@ -494,7 +478,6 @@ fun CurrencySelector(
     modifier: Modifier = Modifier,
     isDark: Boolean = rememberIsDarkTheme(),
 ) {
-    // Reorder so popular currencies (VND, USD, EUR, JPY, GBP, SGD) appear cleanly first
     val orderedCodes = remember(currencyCodes) {
         val priority = listOf("VND", "USD", "EUR", "JPY", "GBP", "SGD")
         priority.filter { it in currencyCodes } + currencyCodes.filterNot { it in priority }
@@ -636,7 +619,6 @@ private fun ConversionResultCard(
                     ),
                 ),
         ) {
-            // Subtle inner wave sheen
             Canvas(modifier = Modifier.matchParentSize()) {
                 val w = size.width
                 val h = size.height
@@ -702,7 +684,6 @@ private fun CurrencyFlagBadge(
 
         when (currencyCode.uppercase(Locale.ROOT)) {
             "EUR" -> {
-                // European Union flag: Cobalt blue + 12 gold stars circle
                 drawRect(color = Color(0xFF003399))
                 val ringRadius = w * 0.30f
                 val starRadius = w * 0.045f
@@ -718,7 +699,6 @@ private fun CurrencyFlagBadge(
                 }
             }
             "VND" -> {
-                // Vietnam flag: Red + crisp central 5-point gold star
                 drawRect(color = Color(0xFFDA251D))
                 val outerR = w * 0.28f
                 val innerR = outerR * 0.40f
@@ -734,7 +714,6 @@ private fun CurrencyFlagBadge(
                 drawPath(path = starPath, color = Color(0xFFFFCD00))
             }
             "USD" -> {
-                // US simplified stripes + blue canton
                 drawRect(color = Color.White)
                 val stripeH = h / 7f
                 for (i in 0..6 step 2) {

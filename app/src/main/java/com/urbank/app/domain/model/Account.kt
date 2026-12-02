@@ -18,9 +18,6 @@ data class Account(
         require(balance >= 0) { "Account balance cannot be negative: $balance" }
     }
 
-    /**
-     * Compatibility adapter for legacy UI models.
-     */
     fun toLegacyAccount(): com.urbank.app.data.model.Account {
         return com.urbank.app.data.model.Account(
             id = id.toString(),

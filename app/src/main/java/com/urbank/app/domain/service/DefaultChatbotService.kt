@@ -7,12 +7,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/**
- * Default offline implementation of [ChatbotService].
- * Uses keyword pattern matching against seeded [ChatIntent] data from Room,
- * complemented with smart offline digital banking intents (Savings, Analytics, Security, Rewards, Cardless ATM).
- * Falls back to unknown_intent when no pattern matches.
- */
 class DefaultChatbotService(
     private val chatbotRepository: ChatbotRepository,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
@@ -82,7 +76,6 @@ class DefaultChatbotService(
         val q = query.lowercase().trim()
         val intents = chatbotRepository.getAllIntentsSync()
 
-        // 1. Check primary intents in database
         for (intent in intents.sortedByDescending { it.priority }) {
             val patterns = intent.patterns.map { it.trim().lowercase() }
             if (patterns.any { pattern -> pattern.isNotBlank() && q.contains(pattern) }) {
@@ -99,7 +92,6 @@ class DefaultChatbotService(
             }
         }
 
-        // 2. Check extended digital banking intents
         for (extended in extendedIntents) {
             if (extended.patterns.any { pattern -> pattern.isNotBlank() && q.contains(pattern) }) {
                 return@withContext ChatResponse(
@@ -113,7 +105,6 @@ class DefaultChatbotService(
             }
         }
 
-        // 3. Fallback for unrecognized queries
         ChatResponse(
             query = query,
             intentCode = "unknown_intent",

@@ -24,11 +24,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 
-/**
- * Production implementation of [TransactionRepository].
- * Enforces atomic database transactions, conditional balance updates,
- * and SafeMoneyMath overflow protections.
- */
 class DefaultTransactionRepository(
     private val transactionDao: TransactionDao,
     private val accountDao: AccountDao,

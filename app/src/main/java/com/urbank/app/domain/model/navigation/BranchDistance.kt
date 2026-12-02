@@ -3,10 +3,6 @@ package com.urbank.app.domain.model.navigation
 import com.urbank.app.data.local.entity.BranchEntity
 import com.urbank.app.domain.navigation.PathFinder
 
-/**
- * Encapsulates a bank branch or ATM entity with direct distance, route calculation result,
- * estimated travel time, and nearest snapped road network node.
- */
 data class BranchDistance(
     val branch: BranchEntity,
     val directDistanceMeters: Double,

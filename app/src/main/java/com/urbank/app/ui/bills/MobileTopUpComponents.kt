@@ -108,9 +108,6 @@ private val TopUpBannerSub = Color(0xFFCBD5E1)
 private val TopUpAmberBg = Color(0xFFFEF3C7)
 private val TopUpAmberInk = Color(0xFFB45309)
 
-/**
- * Subtle guilloche wave lines behind the top banner zone in Light Mode (#E2E8F0 at alpha 0.5f).
- */
 @Composable
 fun TopUpGuillocheBackdrop(
     isDark: Boolean = rememberIsDarkTheme(),
@@ -176,7 +173,6 @@ fun TopUpVipBanner(
                 .clip(RoundedCornerShape(20.dp))
                 .background(bannerBrush),
         ) {
-            // Frosted glass diagonal shimmer & delicate wave arcs
             Canvas(modifier = Modifier.matchParentSize()) {
                 val w = size.width
                 val h = size.height

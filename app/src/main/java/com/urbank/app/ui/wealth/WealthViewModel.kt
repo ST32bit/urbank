@@ -312,7 +312,6 @@ class WealthViewModel(
                     }
                 }
                 .onFailure { err ->
-                    // Refund debited funds if holding creation fails so customer balance stays consistent
                     transactionService.executeDeposit(
                         accountId = checking.id,
                         amount = amount,

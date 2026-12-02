@@ -4,12 +4,6 @@ import java.io.IOException
 import java.sql.SQLException
 import kotlinx.coroutines.CancellationException
 
-/**
- * Domain-level error hierarchy mapping technical, database, network, and invariant exceptions
- * into safe, sanitized domain errors suitable for user presentation.
- *
- * Extends [Exception] to interoperate seamlessly with Kotlin's standard library [Result].
- */
 sealed class DomainError(
     message: String,
     cause: Throwable? = null,
@@ -89,13 +83,6 @@ sealed class DomainError(
 typealias UnapprovedFormulaException = DomainError.UnapprovedFormula
 typealias MonetaryOverflowException = DomainError.ArithmeticOverflow
 
-/**
- * Extension function converting raw [Throwable] instances into sanitized [DomainError].
- * Guarantees that internal database constraints, SQL exceptions, or stack traces
- * are never exposed to the UI layer.
- *
- * NOTE: [CancellationException] is NEVER mapped and is always rethrown.
- */
 fun Throwable.toDomainError(): DomainError {
     if (this is CancellationException) throw this
     if (this is DomainError) return this

@@ -1,8 +1,5 @@
 package com.urbank.app.domain.model
 
-/**
- * Authentication decisions resulting from evaluating step-up, biometric, or risk policies.
- */
 sealed interface AuthenticationDecision {
     data object Approved : AuthenticationDecision
     data class Rejected(val reason: String) : AuthenticationDecision

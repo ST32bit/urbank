@@ -9,10 +9,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
-/**
- * Global ambient backdrop wrapper for UrBank.
- * Renders Soft Cosmic Rose-Nebula in Dark Mode and soft Cool Slate / Sapphire Pearl in Light Mode.
- */
 @Composable
 fun AppAmbientBackground(
     isHero: Boolean = false,

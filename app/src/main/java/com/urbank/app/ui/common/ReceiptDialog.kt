@@ -142,7 +142,6 @@ fun ReceiptDialog(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                // Header Gradient Banner
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -174,7 +173,6 @@ fun ReceiptDialog(
 
                         Spacer(Modifier.height(14.dp))
 
-                        // Success checkmark badge with spring bounce
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
@@ -223,7 +221,6 @@ fun ReceiptDialog(
                     }
                 }
 
-                // Body Receipt details
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -234,7 +231,6 @@ fun ReceiptDialog(
                     ReceiptRow("Mã giao dịch", "#${receipt.transactionId}", isDark)
                     HorizontalDivider(color = dividerColor)
 
-                    // Reference code with copy button
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -307,7 +303,6 @@ fun ReceiptDialog(
 
                     Spacer(Modifier.height(14.dp))
 
-                    // Verification watermark / security badge
                     Surface(
                         shape = RoundedCornerShape(10.dp),
                         color = if (isDark) CosmicControlBg else Color(0xFFF8FAFC),
@@ -337,7 +332,6 @@ fun ReceiptDialog(
 
                     Spacer(Modifier.height(20.dp))
 
-                    // Action buttons (Share E-Slip PNG, Save Template, New TX, Done)
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(10.dp),

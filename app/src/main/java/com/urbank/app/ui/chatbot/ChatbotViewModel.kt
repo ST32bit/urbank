@@ -25,13 +25,6 @@ data class ChatbotUiState(
     val errorMessage: String? = null,
 )
 
-/**
- * State holder for the offline rule-based assistant.
- *
- * The chatbot never executes a transaction: it only answers and offers
- * navigation chips. Every chip leads to a screen whose own confirmation and
- * authentication flow still applies.
- */
 class ChatbotViewModel(
     private val chatbotService: ChatbotService,
 ) : ViewModel() {

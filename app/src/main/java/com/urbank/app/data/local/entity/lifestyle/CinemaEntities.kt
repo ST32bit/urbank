@@ -19,7 +19,7 @@ data class MovieEntity(
     val posterEmoji: String = "🎬",
     val rating: Double = 8.5,
     @ColumnInfo(name = "release_status")
-    val releaseStatus: String = "NOW_SHOWING", // NOW_SHOWING, COMING_SOON
+    val releaseStatus: String = "NOW_SHOWING",
     val description: String = "",
 )
 
@@ -78,7 +78,7 @@ data class CinemaBookingEntity(
     @ColumnInfo(name = "cinema_name")
     val cinemaName: String,
     val showtime: String,
-    val seats: String, // Comma-separated: "A3, A4"
+    val seats: String,
     @ColumnInfo(name = "total_amount")
     val totalAmount: Long,
     @ColumnInfo(name = "booking_code")

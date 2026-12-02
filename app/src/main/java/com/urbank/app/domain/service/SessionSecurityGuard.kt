@@ -6,11 +6,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/**
- * Process-level security observer implementing:
- * 1. Privacy Shield overlay on ON_PAUSE / ON_STOP when the user has enabled Privacy Shield.
- * 2. Automatic session timeout logout if backgrounded for more than [timeoutMs] (default 3 minutes).
- */
 class SessionSecurityGuard(
     private val timeoutMs: Long = DEFAULT_TIMEOUT_MS,
     private val clockMs: () -> Long = { System.currentTimeMillis() },
@@ -20,7 +15,7 @@ class SessionSecurityGuard(
 ) : DefaultLifecycleObserver {
 
     companion object {
-        const val DEFAULT_TIMEOUT_MS: Long = 180_000L // 3 minutes
+        const val DEFAULT_TIMEOUT_MS: Long = 180_000L
         const val TIMEOUT_MESSAGE: String =
             "Phiên đăng nhập đã hết hạn để bảo vệ tài khoản của bạn"
     }

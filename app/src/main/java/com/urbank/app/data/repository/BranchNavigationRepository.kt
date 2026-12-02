@@ -19,10 +19,6 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
 
-/**
- * Repository orchestrating offline branch & ATM data access, spatial distance queries,
- * and road network route calculations.
- */
 class BranchNavigationRepository(
     private val branchDao: BranchDao,
     private val roadGraphLoader: RoadGraphLoader,
@@ -33,9 +29,6 @@ class BranchNavigationRepository(
     @Volatile
     private var cachedGraph: RoadGraph? = null
 
-    /**
-     * Loads the offline road graph or returns the cached instance.
-     */
     suspend fun getRoadGraph(): RoadGraph {
         cachedGraph?.let { return it }
         return graphMutex.withLock {
@@ -56,17 +49,10 @@ class BranchNavigationRepository(
         }
     }
 
-    /**
-     * Returns all branch and ATM entities from the database.
-     */
     suspend fun getAllBranches(): List<BranchEntity> = withContext(ioDispatcher) {
         branchDao.getAllBranches()
     }
 
-    /**
-     * Inserts rich extended HCMC branches, 24/7 ATMs, and CDM cash deposit kiosks
-     * idempotently for live app demos without affecting isolated DatabaseSeeder fixtures.
-     */
     suspend fun seedExtendedDemoLocations() = withContext(ioDispatcher) {
         val extended = listOf(
             BranchEntity(
@@ -133,10 +119,6 @@ class BranchNavigationRepository(
         branchDao.insertAll(extended)
     }
 
-    /**
-     * Searches branches by keyword query (case-insensitive name or address) and filter criteria.
-     * Blank query returns all branches matching the specified filter.
-     */
     suspend fun searchBranches(
         query: String,
         filter: BranchFilter = BranchFilter.ALL,
@@ -162,11 +144,6 @@ class BranchNavigationRepository(
         }
     }
 
-    /**
-     * Finds the nearest branch or ATM to the given user location matching the filter.
-     * Calculates the direct Haversine distance, snaps to the road network, and optionally
-     * computes the shortest route if available.
-     */
     suspend fun findNearestBranch(
         userLocation: GeoPoint,
         filter: BranchFilter = BranchFilter.ALL,
@@ -220,9 +197,6 @@ class BranchNavigationRepository(
         )
     }
 
-    /**
-     * Calculates the shortest walking route between user location and target branch ID on the road graph.
-     */
     suspend fun calculateRouteToBranch(
         userLocation: GeoPoint,
         branchId: Long,
@@ -230,7 +204,6 @@ class BranchNavigationRepository(
         val branch = branchDao.getById(branchId) ?: return@withContext null
         val branchPoint = GeoPoint(branch.latitude, branch.longitude)
 
-        // Online real-street routing via OSRM (follows actual roads & avoids buildings/rivers)
         fetchOnlineOsrmRoute(userLocation, branchPoint, branch.name)?.let { return@withContext it }
 
         val graph = runCatching { getRoadGraph() }.getOrNull()
@@ -282,7 +255,6 @@ class BranchNavigationRepository(
             }
         }
 
-        // Direct fallback route when offline road graph is unreachable from user's GPS coordinates
         buildDirectFallbackRoute(userLocation, branchPoint, branch.name)
     }
 

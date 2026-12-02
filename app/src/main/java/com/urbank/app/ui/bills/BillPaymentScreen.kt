@@ -125,7 +125,6 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-// Light-First Private Banking Palette
 private val IceGrayBg = Color(0xFFF1F5F9)
 private val SegmentedBg = Color(0xFFE2E8F0)
 private val CardBorder = Color(0xFFE2E8F0)
@@ -246,7 +245,6 @@ fun BillPaymentContent(
     var showAccountSheet by remember { mutableStateOf(false) }
     val isDark = rememberIsDarkTheme()
 
-    // Only checking accounts are eligible for utility & topup payments
     val checkingAccounts = remember(uiState.accounts) {
         val checking = uiState.accounts.filter { it.accountType == AccountType.CHECKING }
         checking.ifEmpty { uiState.accounts }
@@ -304,7 +302,6 @@ fun BillPaymentContent(
                         )
                     }
 
-                    // Segmented Control Tab Bar
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -497,7 +494,6 @@ fun BillPaymentContent(
         }
     }
 
-    // Compact Source Account Picker Bottom Sheet
     if (showAccountSheet) {
         ModalBottomSheet(
             onDismissRequest = { showAccountSheet = false },
@@ -634,7 +630,6 @@ fun BillPaymentContent(
         )
     }
 
-    // Unified Digital Luxury Receipt (E-Slip)
     val activeUnifiedReceipt = uiState.completedReceipt ?: uiState.receipt?.let { legacy ->
         com.urbank.app.ui.common.TransactionReceipt(
             transactionId = legacy.transactionId,
@@ -663,8 +658,6 @@ fun BillPaymentContent(
     }
 }
 
-    // Legacy StickyPaymentBottomBar moved to StickyPaymentFooter in MobileTopUpComponents.kt
-
 @Composable
 private fun UtilitiesTabContent(
     uiState: BillPaymentUiState,
@@ -686,7 +679,6 @@ private fun UtilitiesTabContent(
         verticalArrangement = Arrangement.spacedBy(14.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
-        // 1. PRIORITY FIRST: Unpaid Bills (1-tap payment without scrolling)
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -764,7 +756,6 @@ private fun UtilitiesTabContent(
             }
         }
 
-        // 2. Unified "Thanh toán hóa đơn mới" Block
         item {
             Card(
                 shape = RoundedCornerShape(18.dp),

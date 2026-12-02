@@ -4,15 +4,6 @@ import com.urbank.app.domain.model.DomainError
 import com.urbank.app.domain.model.Role
 import com.urbank.app.domain.model.UserSession
 
-/**
- * Shared session and ownership guards for money-moving domain services.
- *
- * Passing a [UserSession] value is not sufficient proof of authorization: the
- * session must match the currently authenticated session held by
- * [SessionManager], and customer operations must only touch accounts owned by
- * that customer. These checks live in the domain layer so that a UI bug or a
- * direct service call cannot bypass them.
- */
 internal object SessionAuthorization {
 
     fun validateSession(

@@ -7,9 +7,6 @@ import com.urbank.app.domain.model.TransactionResult
 import com.urbank.app.domain.model.UserSession
 import kotlinx.coroutines.flow.Flow
 
-/**
- * Domain service interface for offline interbank transfer (Napas 24/7) and utility bill payment simulations.
- */
 interface SimulatorService {
     suspend fun simulateInterbankTransfer(
         fromAccountId: Long,

@@ -110,7 +110,6 @@ import com.urbank.app.ui.theme.TextPrimaryDark
 import com.urbank.app.ui.theme.TextSecondaryDark
 import com.urbank.app.ui.theme.rememberIsDarkTheme
 
-// Light-First Modern & Luxury Fintech Palette
 private val MidnightNavy = Color(0xFF0F172A)
 private val RoyalBlue = Color(0xFF1E3A8A)
 private val IceSlateBg = Color(0xFFF1F5F9)
@@ -163,7 +162,6 @@ fun MyQrContent(
         }
     }
 
-    // Only allow active checking (payment) accounts to receive QR transfers
     val receivingAccounts = remember(uiState.accounts) {
         uiState.accounts.filter { it.accountType == AccountType.CHECKING }
     }
@@ -193,7 +191,6 @@ fun MyQrContent(
                 if (isDark) {
                     CosmicNebulaBackground(modifier = Modifier.fillMaxSize())
                 } else {
-                    // Top Gradient Backdrop (#0F172A -> #1E3A8A, 220.dp, bottom radius 28.dp)
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -246,7 +243,6 @@ fun MyQrContent(
 
                     Spacer(Modifier.height(6.dp))
 
-                    // VietQR Card (SoftNebulaCard in Dark Mode, White Floating Card in Light Mode)
                     Card(
                         shape = RoundedCornerShape(24.dp),
                         colors = CardDefaults.cardColors(
@@ -274,7 +270,6 @@ fun MyQrContent(
                             ),
                     ) {
                         Box(modifier = Modifier.fillMaxWidth()) {
-                            // Subtle Guilloche Security Waves inside Card
                             Canvas(modifier = Modifier.matchParentSize()) {
                                 val w = size.width
                                 val h = size.height
@@ -308,7 +303,6 @@ fun MyQrContent(
                                     .padding(horizontal = 20.dp, vertical = 18.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
-                                // Top Row inside Card: UrBank + NAPAS 247 • VIETQR
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -353,7 +347,6 @@ fun MyQrContent(
 
                                 Spacer(Modifier.height(16.dp))
 
-                                // Center QR Frame with Corner Brackets & Center Emblem (QR box always white for scannability)
                                 val bracketColor = if (isDark) ChampagneRose else RoyalBlue
                                 Box(
                                     modifier = Modifier.size(216.dp),
@@ -370,7 +363,6 @@ fun MyQrContent(
                                             join = StrokeJoin.Round,
                                         )
 
-                                        // Top-Left
                                         drawPath(
                                             path = Path().apply {
                                                 moveTo(strokeW / 2f, cornerLen)
@@ -380,7 +372,6 @@ fun MyQrContent(
                                             color = bracketColor,
                                             style = bracketStyle,
                                         )
-                                        // Top-Right
                                         drawPath(
                                             path = Path().apply {
                                                 moveTo(w - cornerLen, strokeW / 2f)
@@ -390,7 +381,6 @@ fun MyQrContent(
                                             color = bracketColor,
                                             style = bracketStyle,
                                         )
-                                        // Bottom-Left
                                         drawPath(
                                             path = Path().apply {
                                                 moveTo(strokeW / 2f, h - cornerLen)
@@ -400,7 +390,6 @@ fun MyQrContent(
                                             color = bracketColor,
                                             style = bracketStyle,
                                         )
-                                        // Bottom-Right
                                         drawPath(
                                             path = Path().apply {
                                                 moveTo(w - cornerLen, h - strokeW / 2f)
@@ -534,7 +523,6 @@ fun MyQrContent(
 
                     Spacer(Modifier.height(20.dp))
 
-                    // Receiving Account Selection (50%-50% balanced on 1 row)
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -660,7 +648,6 @@ fun MyQrContent(
                             }
                         }
 
-                        // Optional Dynamic Amount Field
                         Surface(
                             shape = RoundedCornerShape(16.dp),
                             color = if (isDark) CosmicCardSurface else Color.White,
@@ -720,7 +707,6 @@ fun MyQrContent(
 
                         Spacer(Modifier.height(6.dp))
 
-                        // Action Buttons Row: Save QR & Share QR
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -816,10 +802,6 @@ fun MyQrContent(
 
 private const val QR_BITMAP_SIZE = 1024
 
-/**
- * Renders a real, standards-compliant QR bitmap from an EMVCo/VietQR payload.
- * Encoding is local (ZXing core) and does not require any network access.
- */
 @Composable
 fun VietQrImage(
     payload: String,

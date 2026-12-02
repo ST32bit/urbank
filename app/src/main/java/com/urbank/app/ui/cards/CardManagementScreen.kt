@@ -187,7 +187,6 @@ fun CardManagementScreen(
     val sheetBg = if (isDark) SoftGlassSolid else Color.White
     val btnContentColor = if (isDark) CosmicBgTop else Color.White
 
-    // Auto-hide full card number & CVV after 30 seconds
     LaunchedEffect(uiState.isCardNumberVisible, uiState.isCvvVisible) {
         if (uiState.isCardNumberVisible || uiState.isCvvVisible) {
             delay(30_000L)
@@ -315,7 +314,6 @@ fun CardManagementScreen(
                     contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    // 1. Hero Card Carousel + Pagination Dots
                     item {
                         Column(modifier = Modifier.fillMaxWidth()) {
                             HorizontalPager(
@@ -399,7 +397,6 @@ fun CardManagementScreen(
                         }
                     }
 
-                    // 2. Card "Diện mạo thẻ"
                     item {
                         SoftNebulaCard(
                             isDark = isDark,
@@ -413,7 +410,6 @@ fun CardManagementScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    // Mini Card Thumbnail (44.dp x 28.dp, rounded 6.dp)
                                     Box(
                                         modifier = Modifier
                                             .size(width = 44.dp, height = 28.dp)
@@ -460,7 +456,6 @@ fun CardManagementScreen(
                         }
                     }
 
-                    // 3. Nhóm "Bảo mật & Cài đặt thẻ"
                     item {
                         Text(
                             text = "Bảo mật & Cài đặt thẻ",
@@ -471,7 +466,6 @@ fun CardManagementScreen(
                         )
                     }
 
-                    // Card 1: 3 công tắc gạt
                     item {
                         SoftNebulaCard(
                             isDark = isDark,
@@ -562,7 +556,6 @@ fun CardManagementScreen(
         }
     }
 
-    // Dialog: App PIN fallback when Biometrics is OFF or unavailable on phone
     if (pendingPinPromptAction != null) {
         var enteredPin by remember { mutableStateOf("") }
         var pinError by remember { mutableStateOf<String?>(null) }
@@ -624,7 +617,6 @@ fun CardManagementScreen(
         )
     }
 
-    // Dialog: Issue Virtual Card
     if (uiState.showIssueDialog) {
         val linkedAccount = uiState.accounts.firstOrNull()
 
@@ -688,7 +680,6 @@ fun CardManagementScreen(
         )
     }
 
-    // ModalBottomSheet: Card Skin Customizer
     if (uiState.showSkinDialog && uiState.selectedCard != null) {
         val currentCard = uiState.selectedCard!!
         var chosenSkin by remember { mutableStateOf(currentCard.currentSkin) }
@@ -721,7 +712,6 @@ fun CardManagementScreen(
                     color = secondaryInk,
                 )
 
-                // Live preview
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -990,7 +980,6 @@ private fun VisualBankCard(
                 .fillMaxSize()
                 .background(cardBrush),
         ) {
-            // Ultra-thin orbital curves (alpha = 0.12f)
             Canvas(modifier = Modifier.matchParentSize()) {
                 val w = size.width
                 val h = size.height
@@ -1014,7 +1003,6 @@ private fun VisualBankCard(
                     .padding(horizontal = 20.dp, vertical = 18.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
-                // Top row: UrBank logo + Contactless + NAPAS
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1042,7 +1030,6 @@ private fun VisualBankCard(
                     }
                 }
 
-                // Middle: Brushed Gold EMV Chip + Card Number + Eye icon
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     EmvChipGraphic()
 
@@ -1077,7 +1064,6 @@ private fun VisualBankCard(
                     }
                 }
 
-                // Bottom row: Cardholder + Expiry + CVV
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,

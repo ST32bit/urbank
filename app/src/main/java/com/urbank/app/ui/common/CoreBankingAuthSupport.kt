@@ -18,10 +18,6 @@ data class CoreAuthChallenge(
     val reasonText: String?,
 )
 
-/**
- * Shared Core Banking authentication helper (Fingerprint/PIN + Smart OTP <= 10M, Face Scan + Smart OTP > 10M)
- * reused across lifestyle, withdrawal, and wealth transaction flows.
- */
 object CoreBankingAuthSupport {
 
     suspend fun evaluateAuthChallenge(

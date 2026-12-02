@@ -13,7 +13,6 @@ import com.urbank.app.data.local.entity.lifestyle.ProductEntity
 import kotlinx.coroutines.flow.Flow
 
 interface LifestyleRepository {
-    // Flights
     fun getAllFlights(): Flow<List<FlightEntity>>
     fun searchFlights(origin: String, destination: String): Flow<List<FlightEntity>>
     suspend fun getFlightById(id: Long): FlightEntity?
@@ -26,7 +25,6 @@ interface LifestyleRepository {
     ): Result<FlightBookingEntity>
     fun getFlightBookings(userId: Long): Flow<List<FlightBookingEntity>>
 
-    // Hotels
     fun getAllHotels(): Flow<List<HotelEntity>>
     fun searchHotelsByCity(city: String): Flow<List<HotelEntity>>
     suspend fun getHotelById(id: Long): HotelEntity?
@@ -42,7 +40,6 @@ interface LifestyleRepository {
     ): Result<HotelBookingEntity>
     fun getHotelBookings(userId: Long): Flow<List<HotelBookingEntity>>
 
-    // Cinema
     fun getMovies(status: String? = null): Flow<List<MovieEntity>>
     fun getCinemas(): Flow<List<CinemaEntity>>
     suspend fun getBookedSeats(movieId: Long, cinemaId: Long, showtime: String): List<String>
@@ -56,7 +53,6 @@ interface LifestyleRepository {
     ): Result<CinemaBookingEntity>
     fun getCinemaBookings(userId: Long): Flow<List<CinemaBookingEntity>>
 
-    // Shop
     fun getProducts(category: String? = null): Flow<List<ProductEntity>>
     suspend fun getProductById(id: Long): ProductEntity?
     suspend fun checkoutOrder(

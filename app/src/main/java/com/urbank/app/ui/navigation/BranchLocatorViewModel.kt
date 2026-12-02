@@ -26,10 +26,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-/**
- * ViewModel managing offline branch/ATM search, interactive filtering,
- * nearest branch calculations, and walking route resolution.
- */
 class BranchLocatorViewModel(
     private val repository: BranchNavigationRepository,
 ) : ViewModel() {

@@ -3,9 +3,6 @@ package com.urbank.app.domain.model.navigation
 import java.util.Locale
 import kotlin.math.roundToInt
 
-/**
- * Location model aligned with `/api/locations` contract for branches, ATMs, and CDMs.
- */
 data class BankLocation(
     val id: Long,
     val code: String,

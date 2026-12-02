@@ -23,13 +23,6 @@ data class LoginUiState(
         get() = !isSubmitting && username.isNotBlank() && password.isNotBlank()
 }
 
-/**
- * ViewModel for the offline login screen.
- *
- * Success is signalled by [AuthService.sessionState] transitioning to
- * [SessionState.Authenticated]; the root navigation observes that state and
- * swaps the login screen for the role-appropriate app shell.
- */
 class LoginViewModel(
     private val authService: AuthService,
     private val awaitDatabaseReady: suspend () -> Unit = {},
@@ -88,8 +81,6 @@ class LoginViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
             try {
-                // First launch creates and seeds the local database; make sure that
-                // has finished before looking up the demo accounts.
                 awaitDatabaseReady()
                 val result = authService.login(state.username.trim(), state.password)
                 result.onFailure { throwable ->
@@ -110,7 +101,6 @@ class LoginViewModel(
                             runCatching { onCloudSync(loggedInUser.userId, enteredUser, enteredPass) }
                         }
                     }
-                    // Clear the password from memory as soon as the session exists.
                     _uiState.update { it.copy(isSubmitting = false, password = "") }
                 }
             } catch (e: CancellationException) {

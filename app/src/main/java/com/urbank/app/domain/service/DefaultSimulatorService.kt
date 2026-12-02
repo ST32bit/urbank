@@ -17,13 +17,6 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/**
- * Default implementation of [SimulatorService].
- *
- * Enforces the same session, RBAC, ownership and idempotency guarantees as the
- * internal transfer core before delegating to [SimulatorRepository] for atomic
- * Room-backed interbank transfers and utility bill payments.
- */
 class DefaultSimulatorService(
     private val simulatorRepository: SimulatorRepository,
     private val accountRepository: AccountRepository,
@@ -109,7 +102,6 @@ class DefaultSimulatorService(
                 }
             }
 
-            // Authentication policy gate
             val transferRequest = TransferRequest(
                 fromAccountId = fromAccountId,
                 toAccountId = 0L,
@@ -119,7 +111,7 @@ class DefaultSimulatorService(
             )
             val decision = authenticationPolicy.evaluate(transferRequest, session)
             when (decision) {
-                is AuthenticationDecision.Approved -> { /* proceed */ }
+                is AuthenticationDecision.Approved -> { }
                 is AuthenticationDecision.Rejected ->
                     return Result.failure(DomainError.PolicyRejected("Giao dịch bị từ chối: ${decision.reason}"))
                 is AuthenticationDecision.Cancelled ->
@@ -223,7 +215,6 @@ class DefaultSimulatorService(
                 return Result.failure(DomainError.InsufficientFunds("Số dư không đủ thanh toán hóa đơn"))
             }
 
-            // Authentication policy gate for bill payment amount
             val transferRequest = TransferRequest(
                 fromAccountId = fromAccountId,
                 toAccountId = 0L,
@@ -233,7 +224,7 @@ class DefaultSimulatorService(
             )
             val decision = authenticationPolicy.evaluate(transferRequest, session)
             when (decision) {
-                is AuthenticationDecision.Approved -> { /* proceed */ }
+                is AuthenticationDecision.Approved -> { }
                 is AuthenticationDecision.Rejected ->
                     return Result.failure(DomainError.PolicyRejected("Thanh toán bị từ chối: ${decision.reason}"))
                 is AuthenticationDecision.Cancelled ->

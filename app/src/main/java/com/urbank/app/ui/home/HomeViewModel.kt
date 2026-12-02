@@ -90,7 +90,7 @@ class HomeViewModel(
                     val (expense, income) = computeMonthlyTotals(txs, ownedIds)
                     Triple(mappedAccounts to pendingAccounts, txs, expense to income)
                 }
-                    .catch { /* keep existing state */ }
+                    .catch { }
                     .collect { (accountPair, txs, totals) ->
                         val (mappedAccounts, pendingAccounts) = accountPair
                         val (expense, income) = totals
@@ -150,7 +150,7 @@ class HomeViewModel(
                     }
                     newDepositsTotal + newGoalsDelta
                 }
-                    .catch { /* keep existing */ }
+                    .catch { }
                     .collect { extra ->
                         _uiState.update { it.copy(savingsExtraVnd = extra) }
                     }

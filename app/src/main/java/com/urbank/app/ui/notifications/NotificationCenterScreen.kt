@@ -122,7 +122,6 @@ import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.launch
 
-// UrBank Luxury Light-Mode Design Tokens
 private val MidnightNavy = Color(0xFF0F172A)
 private val RoyalBlue = Color(0xFF1E3A8A)
 private val VibrantBlue = Color(0xFF2563EB)
@@ -202,7 +201,6 @@ fun NotificationCenterScreen(
         }
     }
 
-    // ModalBottomSheet chi tiết thông báo
     uiState.selectedNotification?.let { notification ->
         NotificationDetailBottomSheet(
             notification = notification,
@@ -237,7 +235,6 @@ private fun NotificationCenterContent(
             .background(if (isDark) Color.Transparent else IceSlateBg),
     ) {
         if (!isDark) {
-            // Subtle Guilloche Security Waves in background (Light Mode)
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val w = size.width
                 val h = size.height
@@ -856,7 +853,6 @@ private fun NotificationItemCardBody(
         }
 
         Column(modifier = Modifier.weight(1f)) {
-            // Row 1: Title + Unread Dot + Timestamp
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -895,7 +891,6 @@ private fun NotificationItemCardBody(
                 }
             }
 
-            // Row 2: Amount (if balance fluctuation)
             notification.amountChange?.let { amt ->
                 Spacer(Modifier.height(4.dp))
                 val isPositive = amt > 0L
@@ -917,7 +912,6 @@ private fun NotificationItemCardBody(
 
             Spacer(Modifier.height(4.dp))
 
-            // Row 3: 2-line body text
             Text(
                 text = notification.message,
                 fontSize = 13.sp,

@@ -85,14 +85,6 @@ import com.urbank.app.ui.transfer.TransferScreen
 import com.urbank.app.ui.wealth.WealthScreen
 import com.urbank.app.ui.withdraw.WithdrawScreen
 
-/**
- * Root composable hosting authentication gating and top-level Compose
- * navigation for the UrBank application.
- *
- * Financial screens are only reachable after [SessionState.Authenticated], and
- * every route relies on the real domain service for authorization, so a deep
- * link can never bypass role or ownership checks.
- */
 @Composable
 fun UrBankApp() {
     val container = (LocalContext.current.applicationContext as UrBankApplication).container

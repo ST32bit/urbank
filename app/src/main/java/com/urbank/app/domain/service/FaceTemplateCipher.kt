@@ -11,14 +11,6 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/**
- * At-rest protection for local face templates.
- *
- * When the Android Keystore is available, templates are encrypted with
- * AES-256/GCM using a non-exportable key. If the Keystore is unavailable
- * (for example on an unsupported test runtime), callers keep the template in
- * memory only rather than writing plaintext or obfuscated bytes to disk.
- */
 internal class FaceTemplateCipher(
     private val context: Context?,
 ) {
@@ -96,7 +88,6 @@ internal class FaceTemplateCipher(
                 file.delete()
             }
         } catch (_: Throwable) {
-            // Best-effort zeroization; the row/file is still removed when possible.
         }
     }
 

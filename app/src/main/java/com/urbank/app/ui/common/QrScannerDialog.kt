@@ -119,14 +119,6 @@ private val ScannerSapphireGlow = SapphireGlow
 private val ScannerIceAccent = IceMist
 private val ScannerCrimson = CosmicCrimsonAlert
 
-/**
- * Full-screen Luxury Fintech QR scanner backed by CameraX and the bundled
- * offline ML Kit barcode model, plus gallery image decoding, torch toggle,
- * manual entry (with quick VietQR sample presets), and optional switch to My QR.
- *
- * [onScanned] receives the raw QR text and returns an error message to show
- * inline while keeping the scanner open, or `null` when accepted.
- */
 @Composable
 fun QrScannerDialog(
     onDismiss: () -> Unit,
@@ -207,7 +199,6 @@ fun QrScannerDialog(
             color = ScannerMidnightBg,
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
-                // Full-screen Camera / Fallback / Manual workspace
                 when {
                     manualMode -> {
                         ManualQrEntryPane(
@@ -267,7 +258,6 @@ fun QrScannerDialog(
                     }
                 }
 
-                // Seamless Top Gradient Scrim + Frosted Header
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
@@ -292,7 +282,6 @@ fun QrScannerDialog(
                     )
                 }
 
-                // Seamless Bottom Gradient Control Dock
                 ScannerBottomDock(
                     scanError = scanError,
                     manualMode = manualMode,
@@ -447,7 +436,6 @@ private fun LuxuryScannerOverlay(
                 .fillMaxSize()
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen },
         ) {
-            // Clean obsidian dark vignette outside scan cutout
             drawRect(color = Color(0xA6030712))
 
             val boxSize = boxSizeDp.toPx()
@@ -455,7 +443,6 @@ private fun LuxuryScannerOverlay(
             val top = topOffsetDp.toPx()
             val cornerRadius = 22.dp.toPx()
 
-            // Crystal clear unobstructed camera window
             drawRoundRect(
                 color = Color.Transparent,
                 topLeft = Offset(left, top),
@@ -464,7 +451,6 @@ private fun LuxuryScannerOverlay(
                 blendMode = BlendMode.Clear,
             )
 
-            // Precision hairline inner glass frame
             drawRoundRect(
                 color = Color.White.copy(alpha = 0.24f),
                 topLeft = Offset(left, top),
@@ -473,7 +459,6 @@ private fun LuxuryScannerOverlay(
                 style = Stroke(width = 0.8.dp.toPx()),
             )
 
-            // Crisp optical laser sweep (ice-white core + subtle crystal sky halo)
             val beamY = top + boxSize * beamProgress
             val beamInset = 18.dp.toPx()
             drawRect(
@@ -507,7 +492,6 @@ private fun LuxuryScannerOverlay(
                 cap = StrokeCap.Round,
             )
 
-            // Authentic Pure White L-shaped corner brackets
             val arm = 26.dp.toPx()
             val stroke = Stroke(width = 3.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
             val bracketColor = Color.White
@@ -544,7 +528,6 @@ private fun LuxuryScannerOverlay(
             drawPath(bl, bracketColor, style = stroke)
         }
 
-        // Prompt caption, compact 1x/2x zoom toggle, and supported rails neatly anchored below scan window
         Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)

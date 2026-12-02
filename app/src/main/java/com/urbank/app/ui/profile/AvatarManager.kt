@@ -10,9 +10,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/**
- * Manages the user's local profile avatar persisted in app-private storage.
- */
 object AvatarManager {
     private const val AVATAR_FILE_NAME = "profile_avatar.jpg"
     private const val MAX_AVATAR_PX = 512

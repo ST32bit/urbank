@@ -163,10 +163,8 @@ object HomeSampleData {
         ),
     )
 
-    // Unified single primary Royal Blue (#1E3A8A) across all 8 compact utility tiles; zero loud badges
     private val UtilityRoyalBlue = Color(0xFF1E3A8A)
 
-    // 2 rows x 4 columns: 7 high-frequency features + 8th "Xem thêm" tile
     val defaultServices = listOf(
         ServiceTileConfig("savings", "Tiết kiệm", UrBankIcons.Savings, accentColor = UtilityRoyalBlue),
         ServiceTileConfig("cards", "Quản lý thẻ", UrBankIcons.CreditCard, accentColor = UtilityRoyalBlue),
@@ -178,7 +176,6 @@ object HomeSampleData {
         ServiceTileConfig("more", "Xem thêm", UrBankIcons.LayoutGrid, accentColor = UtilityRoyalBlue),
     )
 
-    // Extra utilities grouped neatly inside the "Xem thêm" bottom sheet
     val moreServices = listOf(
         ServiceTileConfig("beneficiaries", "Danh bạ thụ hưởng", UrBankIcons.Users, accentColor = UtilityRoyalBlue),
         ServiceTileConfig("loan", "Tính lãi vay", UrBankIcons.Calculator, accentColor = UtilityRoyalBlue),

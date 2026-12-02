@@ -18,15 +18,6 @@ import com.urbank.app.domain.model.BillStatus
 import com.urbank.app.domain.model.BillType
 import com.urbank.app.domain.model.Role
 
-/**
- * Idempotent database seeder for populating initial offline demo data and test fixtures.
- *
- * Security Notice:
- * All pre-populated users, accounts and bills are demo fixtures for the offline
- * course build. They are intentionally seeded with public demo credentials and
- * MUST NOT be shipped as production customer data. Passwords are stored as
- * PBKDF2WithHmacSHA256 hashes (never plaintext); see [PasswordHasher].
- */
 object DatabaseSeeder {
 
     object TestFixtures {
@@ -79,7 +70,7 @@ object DatabaseSeeder {
                 userId = CUSTOMER_ID,
                 accountNumber = "100123456789",
                 accountType = AccountType.CHECKING,
-                balance = 50_000_000L, // 50,000,000 VND
+                balance = 50_000_000L,
                 currency = "VND",
                 interestRate = 0.0,
                 status = "ACTIVE",
@@ -90,7 +81,7 @@ object DatabaseSeeder {
                 userId = CUSTOMER_ID,
                 accountNumber = "200123456789",
                 accountType = AccountType.SAVING,
-                balance = 100_000_000L, // 100,000,000 VND
+                balance = 100_000_000L,
                 currency = "VND",
                 interestRate = 5.8,
                 status = "ACTIVE",
@@ -349,7 +340,6 @@ object DatabaseSeeder {
                 totalSeats = 60,
                 availableSeats = 19,
             ),
-            // International test route: booking this flight requires international payment enabled.
             FlightEntity(
                 id = 6L,
                 flightNumber = "SQ183",
@@ -561,18 +551,11 @@ object DatabaseSeeder {
         )
     }
 
-    /**
-     * Seeds initial fixtures into the database idempotently.
-     * Uses fixed IDs and INSERT OR IGNORE so running multiple times causes no duplicates,
-     * no constraint violations, and no overwriting of modified user balances.
-     */
     suspend fun seed(db: AppDatabase) {
         db.userDao().insertAll(TestFixtures.initialUsers())
         db.userDao().getByUsername(TestFixtures.CUSTOMER_USERNAME)?.let { existing ->
             val needsNameFix = existing.fullName.equals("Nguyễn Văn Khách", ignoreCase = true)
-            val needsEmailFix = existing.email.equals("khach.nguyen@example.com", ignoreCase = true) ||
-                existing.email.contains("mebank", ignoreCase = true) ||
-                existing.email.equals("quan.pham@urbank.vn", ignoreCase = true)
+            val needsEmailFix = !existing.email.endsWith("@urbanking.vn", ignoreCase = true)
             val needsCccdFix = existing.cccd.isBlank()
             val needsDobFix = existing.dateOfBirth.isBlank()
             if (needsNameFix || needsEmailFix || needsCccdFix || needsDobFix) {
@@ -587,8 +570,7 @@ object DatabaseSeeder {
             }
         }
         db.userDao().getByUsername(TestFixtures.OFFICER_USERNAME)?.let { officer ->
-            val needsOfficerEmail = officer.email.contains("mebank", ignoreCase = true) ||
-                officer.email.equals("canbo.tran@urbank.vn", ignoreCase = true)
+            val needsOfficerEmail = !officer.email.endsWith("@urbanking.vn", ignoreCase = true)
             val needsOfficerCccd = officer.cccd.isBlank()
             val needsOfficerDob = officer.dateOfBirth.isBlank()
             if (needsOfficerEmail || needsOfficerCccd || needsOfficerDob) {
@@ -607,7 +589,6 @@ object DatabaseSeeder {
         db.billDao().insertAll(TestFixtures.initialBills())
         db.chatIntentDao().insertAll(TestFixtures.initialChatIntents())
 
-        // Lifestyle ecosystem fixtures
         db.flightDao().insertFlights(TestFixtures.initialFlights())
         db.hotelDao().insertHotels(TestFixtures.initialHotels())
         db.cinemaDao().insertMovies(TestFixtures.initialMovies())

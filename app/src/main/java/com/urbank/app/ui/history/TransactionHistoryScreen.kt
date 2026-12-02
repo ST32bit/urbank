@@ -232,7 +232,6 @@ fun TransactionHistoryContent(
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
-            // Realtime Search Bar
             OutlinedTextField(
                 value = uiState.searchQuery,
                 onValueChange = onSearchQueryChanged,
@@ -283,7 +282,6 @@ fun TransactionHistoryContent(
                     .padding(horizontal = 16.dp, vertical = 8.dp),
             )
 
-            // Account filter row
             if (uiState.accounts.isNotEmpty()) {
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
@@ -312,7 +310,6 @@ fun TransactionHistoryContent(
                 }
             }
 
-            // Transaction type filter row
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -555,7 +552,6 @@ private fun StatementExportBottomSheet(
             }
             val closingBalance = remember(uiState.accounts) { uiState.accounts.sumOf { it.balance } }
 
-            // Certified Digital E-Statement Preview Card
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = if (isDark) CosmicInputBg else Color(0xFFF8FAFC),
@@ -1141,7 +1137,6 @@ private fun IncomeExpenseSummaryCard(
                 }
             }
 
-            // Cashflow ratio bar
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

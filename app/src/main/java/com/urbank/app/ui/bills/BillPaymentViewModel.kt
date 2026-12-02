@@ -74,7 +74,6 @@ data class BillPaymentUiState(
     val errorMessage: String? = null,
     val successMessage: String? = null,
 
-    // Mobile Topup fields
     val telcoProviders: List<TelcoProvider> = listOf(
         TelcoProvider("viettel", "Viettel Telecom", "VIETTEL", 0.03, "Hoàn 3%"),
         TelcoProvider("mobifone", "MobiFone", "MOBIFONE", 0.035, "Hoàn 3.5%"),
@@ -93,7 +92,6 @@ data class BillPaymentUiState(
     ),
     val selectedDenomination: Long = 100_000L,
 
-    // Bill Quick Search & Auto-Debit
     val searchCustomerCode: String = "",
     val searchCategory: BillType = BillType.ELECTRICITY,
     val isSearchingBill: Boolean = false,
@@ -103,7 +101,6 @@ data class BillPaymentUiState(
         SavedBillCode("VHM-P1208", BillType.APARTMENT, "Chung cư Vinhomes", autoDebitEnabled = false),
     ),
 
-    // 2FA Smart OTP & QĐ 2345 Face Auth
     val showOtpDialog: Boolean = false,
     val simulatedOtpCode: String = "123456",
     val isVerifyingOtp: Boolean = false,
@@ -114,7 +111,6 @@ data class BillPaymentUiState(
     val faceReasonMessage: String? = null,
     val facePendingAmount: Long = 0L,
 
-    // Digital Receipt
     val receipt: BillReceiptData? = null,
     val completedReceipt: com.urbank.app.ui.common.TransactionReceipt? = null,
 ) {
@@ -143,9 +139,6 @@ data class BillPaymentUiState(
             (selectedAccount?.balance ?: 0L) >= topupFinalAmount
 }
 
-/**
- * ViewModel for offline utility bill payment and instant mobile topup hub.
- */
 class BillPaymentViewModel(
     private val simulatorService: SimulatorService,
     private val accountRepository: AccountRepository,
@@ -223,7 +216,6 @@ class BillPaymentViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                // History is secondary; do not replace the main error state.
             }
         }
     }
@@ -266,9 +258,9 @@ class BillPaymentViewModel(
         if (phone.length < 3) return null
         val prefix = phone.take(3)
         return when (prefix) {
-            "098", "097", "096", "086", "032", "033", "034", "035", "036", "037", "038", "039" -> 0 // VIETTEL
-            "090", "093", "089", "070", "076", "077", "078", "079" -> 1 // MOBIFONE
-            "091", "094", "088", "081", "082", "083", "084", "085" -> 2 // VINAPHONE
+            "098", "097", "096", "086", "032", "033", "034", "035", "036", "037", "038", "039" -> 0
+            "090", "093", "089", "070", "076", "077", "078", "079" -> 1
+            "091", "094", "088", "081", "082", "083", "084", "085" -> 2
             else -> null
         }
     }
@@ -656,7 +648,6 @@ class BillPaymentViewModel(
                 val originalAmount = state.selectedDenomination
                 val discount = state.topupDiscountAmount
 
-                // Create a phone bill entity
                 val targetBillId = if (billDao != null) {
                     billDao.insert(
                         BillEntity(
@@ -730,9 +721,6 @@ class BillPaymentViewModel(
         }
     }
 
-    /**
-     * Preserves exact contract for existing tests and utility bill payments.
-     */
     fun paySelectedBill() {
         val state = _uiState.value
         if (state.isSubmitting) return
@@ -841,7 +829,6 @@ class BillPaymentViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            // Best-effort refresh after a successful payment.
         }
     }
 }

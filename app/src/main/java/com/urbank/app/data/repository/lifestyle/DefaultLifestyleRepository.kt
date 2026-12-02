@@ -50,7 +50,6 @@ class DefaultLifestyleRepository(
         return null
     }
 
-    /** Domestic airport codes used by the seeded flight catalogue. */
     private val domesticAirportCodes = setOf(
         "SGN", "HAN", "DAD", "CXR", "PQC", "VII", "HPH", "DLI", "UIH", "VCA", "PXU", "BMV", "TBB", "VDH", "VDO", "VKG",
     )
@@ -69,7 +68,6 @@ class DefaultLifestyleRepository(
         return "$prefix-$num"
     }
 
-    // Flights
     override fun getAllFlights(): Flow<List<FlightEntity>> = flightDao.getAllFlights()
 
     override fun searchFlights(origin: String, destination: String): Flow<List<FlightEntity>> =
@@ -90,7 +88,6 @@ class DefaultLifestyleRepository(
         val flight = flightDao.getFlightById(flightId)
             ?: return@withContext Result.failure(DomainError.NotFound("Không tìm thấy chuyến bay"))
 
-        // Foreign flights are temporarily gated by the card's international-payment setting.
         if (isInternationalFlight(flight)) {
             val intlCheck = cardRepository?.checkInternationalPaymentAllowed(userId)
             if (intlCheck?.isFailure == true) {
@@ -146,7 +143,6 @@ class DefaultLifestyleRepository(
     override fun getFlightBookings(userId: Long): Flow<List<FlightBookingEntity>> =
         flightDao.getBookingsForUser(userId)
 
-    // Hotels
     override fun getAllHotels(): Flow<List<HotelEntity>> = hotelDao.getAllHotels()
 
     override fun searchHotelsByCity(city: String): Flow<List<HotelEntity>> =
@@ -221,7 +217,6 @@ class DefaultLifestyleRepository(
     override fun getHotelBookings(userId: Long): Flow<List<HotelBookingEntity>> =
         hotelDao.getBookingsForUser(userId)
 
-    // Cinema
     override fun getMovies(status: String?): Flow<List<MovieEntity>> =
         if (status != null) cinemaDao.getMoviesByStatus(status) else cinemaDao.getAllMovies()
 
@@ -254,7 +249,6 @@ class DefaultLifestyleRepository(
         val cinema = cinemaDao.getCinemaById(cinemaId)
             ?: return@withContext Result.failure(DomainError.NotFound("Không tìm thấy rạp"))
 
-        // Collision check for seats
         val alreadyBooked = getBookedSeats(movieId, cinemaId, showtime)
         val collision = seats.firstOrNull { it in alreadyBooked }
         if (collision != null) {
@@ -307,7 +301,6 @@ class DefaultLifestyleRepository(
     override fun getCinemaBookings(userId: Long): Flow<List<CinemaBookingEntity>> =
         cinemaDao.getBookingsForUser(userId)
 
-    // Shop
     override fun getProducts(category: String?): Flow<List<ProductEntity>> =
         if (category != null) shopDao.getProductsByCategory(category) else shopDao.getAllProducts()
 

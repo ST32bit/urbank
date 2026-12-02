@@ -62,12 +62,6 @@ private data class UniverseStarSeed(
     val isAmberTint: Boolean,
 )
 
-/**
- * Full-screen Universe Sapphire ambient backdrop:
- * vertical #060B19 -> #0C1631 gradient, soft Sapphire (#1D4ED8, alpha 0.15f) &
- * Aurora Cyan (#0EA5E9, alpha 0.09f) mists, and ~52 deterministic stardust particles
- * (#FFFFFF & IceMist #BAE6FD, 0.8.dp..1.6.dp, alpha 0.14f..0.40f).
- */
 @Composable
 fun UniverseBackground(
     modifier: Modifier = Modifier,
@@ -97,7 +91,6 @@ fun UniverseBackground(
         val w = size.width
         val h = size.height
 
-        // Top-left Royal Sapphire mist (#1D4ED8, alpha = 0.15f)
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(NebulaSapphire.copy(alpha = 0.15f), Color.Transparent),
@@ -108,7 +101,6 @@ fun UniverseBackground(
             radius = w * 0.88f,
         )
 
-        // Mid-right Aurora Cyan mist (#0EA5E9, alpha = 0.09f)
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(NebulaCyan.copy(alpha = 0.09f), Color.Transparent),
@@ -119,7 +111,6 @@ fun UniverseBackground(
             radius = w * 0.82f,
         )
 
-        // Fixed-seed stardust particles (#FFFFFF and IceMist #BAE6FD)
         stardust.forEach { star ->
             val baseColor = if (star.isAmberTint) IceMist else Color.White
             drawCircle(
@@ -136,10 +127,6 @@ fun CosmicNebulaBackground(modifier: Modifier = Modifier) {
     UniverseBackground(modifier = modifier)
 }
 
-/**
- * Unified Universe Deep Blue scaffold for Dark Mode screens, supporting
- * edge-to-edge system bars and transparent top/bottom bars over the nebula backdrop.
- */
 @Composable
 fun UniverseScaffold(
     modifier: Modifier = Modifier,
@@ -200,9 +187,6 @@ fun CosmicNebulaScaffold(
     content = content,
 )
 
-/**
- * Translucent Sapphire Glass content card (#111C38 alpha 0.82f) with Violet/Amber hairline border.
- */
 @Composable
 fun UniverseGlassCard(
     modifier: Modifier = Modifier,
@@ -283,10 +267,6 @@ fun SoftNebulaCard(
     content = content,
 )
 
-/**
- * Standard Universe Top App Bar: 40.dp circular #172547 back button, 20.sp Bold white title,
- * optional 12.sp StellarAmber subtitle, optional trailing action pills.
- */
 @Composable
 fun CosmicTopBar(
     title: String,

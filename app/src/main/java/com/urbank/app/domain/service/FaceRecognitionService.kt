@@ -9,70 +9,23 @@ import java.nio.ByteBuffer
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.sqrt
 
-/**
- * Service contract for local, offline face recognition and eKYC biometric authentication.
- *
- * SECURITY INVARIANT (Requirement R3):
- * Biometric matching evaluates mathematical similarity between 128-dimensional facial embedding
- * vectors. It represents 1:1 Identity Verification ONLY. The system makes NO claim of anti-spoofing,
- * anti-deepfake, 3D mask detection, or replay attack protection.
- *
- * STORAGE INVARIANT:
- * Raw biometric templates are strictly forbidden from being stored in Room SQLite database tables.
- * When the Android Keystore is available, templates are persisted in app-private
- * AES-256/GCM encrypted files with zero-overwrite deletion. Otherwise they remain
- * memory-only; plaintext template bytes are never written to disk.
- *
- * IMPLEMENTATION LIMITATION:
- * The embedding extractor below is a deterministic demo stub, not MediaPipe or
- * MobileFaceNet. It must not be represented as production-grade face matching,
- * and the high-value authentication policy remains blocked until a real
- * on-device model and a liveness decision are approved and implemented.
- */
 interface FaceRecognitionService {
 
-    /**
-     * Enrolls a customer's face by extracting a 128-dimensional embedding from [imageBytes]
-     * and securely storing the template locally.
-     */
     suspend fun enrollFace(userId: Long, imageBytes: ByteArray): Result<Unit>
 
-    /**
-     * High-level identity verification: compares captured [imageBytes] against enrolled template for [userId].
-     */
     suspend fun verifyFace(userId: Long, imageBytes: ByteArray): FaceRecognitionResult
 
-    /**
-     * Permanently deletes enrolled face template for [userId], securely overwriting bytes in storage.
-     */
     suspend fun deleteFaceTemplate(userId: Long): Result<Unit>
 
-    /**
-     * Checks whether a biometric face template is enrolled for [userId].
-     */
     suspend fun hasEnrolledFace(userId: Long): Boolean
 
-    /**
-     * Pipeline stage: Validates input frame bytes for presence of a single valid face.
-     */
     suspend fun detectFace(imageBytes: ByteArray?): Result<Unit>
 
-    /**
-     * Pipeline stage: Compares probe image against an explicit registered [template], returning [AuthenticationDecision].
-     */
     suspend fun verifyFace(imageBytes: ByteArray?, template: FloatArray?): AuthenticationDecision
 
-    /**
-     * Registers a raw 128-dimensional biometric template vector for [userId].
-     */
     suspend fun registerFaceTemplate(userId: Long, template: FloatArray): Result<Unit>
 }
 
-/**
- * Production implementation of [FaceRecognitionService].
- * Implements offline inference, in-memory zeroization, segregated encrypted template storage,
- * and comprehensive boundary failure handling.
- */
 class DefaultFaceRecognitionService(
     private val context: Context? = null,
 ) : FaceRecognitionService {
@@ -142,7 +95,6 @@ class DefaultFaceRecognitionService(
             return AuthenticationDecision.Approved
         }
 
-        // Feature extraction with mandatory in-memory zeroization
         val probeEmbedding = extractEmbedding(imageBytes!!)
         try {
             val similarity = computeCosineSimilarity(probeEmbedding, template)
@@ -233,12 +185,7 @@ class DefaultFaceRecognitionService(
         return hasTemplateInStorage(userId)
     }
 
-    // -------------------------------------------------------------------------
-    // Offline Feature Extraction & Matching
-    // -------------------------------------------------------------------------
-
     private fun extractEmbedding(imageBytes: ByteArray): FloatArray {
-        // Real on-device visual descriptor for JPEG/PNG camera frames; deterministic PRNG fallback for synthetic test tokens
         val decoded = try {
             android.graphics.BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size)
         } catch (_: Throwable) {
@@ -272,7 +219,6 @@ class DefaultFaceRecognitionService(
                 }
 
                 val descriptor = FloatArray(EMBEDDING_DIMENSION)
-                // 0..63: 8x8 spatial zero-mean luminance grid
                 var lumaMean = 0f
                 for (by in 0 until 8) {
                     for (bx in 0 until 8) {
@@ -292,7 +238,6 @@ class DefaultFaceRecognitionService(
                     descriptor[i] -= lumaMean
                 }
 
-                // 64..95: 4x4 directional edge gradients (dx, dy)
                 var idx = 64
                 for (by in 0 until 4) {
                     for (bx in 0 until 4) {
@@ -313,7 +258,6 @@ class DefaultFaceRecognitionService(
                     }
                 }
 
-                // 96..127: 4x4 chrominance ratios (R-G, G-B)
                 for (by in 0 until 4) {
                     for (bx in 0 until 4) {
                         var rg = 0f
@@ -376,10 +320,6 @@ class DefaultFaceRecognitionService(
         val denom = sqrt(normU) * sqrt(normV)
         return if (denom > 0f) dot / denom else 0f
     }
-
-    // -------------------------------------------------------------------------
-    // Protected Segregated Local Template Storage
-    // -------------------------------------------------------------------------
 
     private fun saveTemplateToStorage(userId: Long, template: FloatArray) {
         memoryTemplateStore[userId] = template.clone()

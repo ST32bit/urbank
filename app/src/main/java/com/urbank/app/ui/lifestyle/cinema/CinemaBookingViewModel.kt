@@ -136,7 +136,6 @@ class CinemaBookingViewModel(
 
         viewModelScope.launch {
             val booked = lifestyleRepository.getBookedSeats(movie.id, cinema.id, showtime).toSet()
-            // Sample fixed booked seats for realism if empty
             val defaultBooked = if (booked.isEmpty()) setOf("B3", "B4", "C5", "C6") else booked
             _uiState.update { it.copy(bookedSeats = defaultBooked) }
         }
@@ -144,14 +143,14 @@ class CinemaBookingViewModel(
 
     fun toggleSeat(seatId: String) {
         val state = _uiState.value
-        if (seatId in state.bookedSeats) return // Cannot select already booked seat
+        if (seatId in state.bookedSeats) return
 
         _uiState.update { s ->
             val current = s.selectedSeats.toMutableSet()
             if (seatId in current) {
                 current.remove(seatId)
             } else {
-                if (current.size < 6) { // Max 6 seats per transaction
+                if (current.size < 6) {
                     current.add(seatId)
                 }
             }

@@ -89,7 +89,6 @@ import com.urbank.app.ui.theme.TextSecondaryDark
 import com.urbank.app.ui.theme.rememberIsDarkTheme
 import java.util.Locale
 
-// Light-First Private Banking Palette
 private val IceGrayBg = Color(0xFFF1F5F9)
 private val CardBorder = Color(0xFFE2E8F0)
 private val MidnightNavy = Color(0xFF0F172A)
@@ -165,7 +164,6 @@ fun LoanCalculatorScreen(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                // 1. Presets Row (Smooth Pill Chips)
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
@@ -237,7 +235,6 @@ fun LoanCalculatorScreen(
                     }
                 }
 
-                // 2. Hero Summary Card with Deep Waves & Gradient Gauge
                 item {
                     LoanSummaryHeroCard(
                         uiState = uiState,
@@ -246,7 +243,6 @@ fun LoanCalculatorScreen(
                     )
                 }
 
-                // 3. Input Parameters Card
                 item {
                     Card(
                         shape = RoundedCornerShape(22.dp),
@@ -269,7 +265,6 @@ fun LoanCalculatorScreen(
                                 color = if (isDark) TextPrimaryDark else MidnightNavy,
                             )
 
-                            // Principal Amount Input + Slider
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -353,7 +348,6 @@ fun LoanCalculatorScreen(
 
                             HorizontalDivider(color = if (isDark) CosmicBorderSubtle else CardBorder)
 
-                            // Loan Term Slider
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -406,7 +400,6 @@ fun LoanCalculatorScreen(
 
                             HorizontalDivider(color = if (isDark) CosmicBorderSubtle else CardBorder)
 
-                            // Interest Rate Slider
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -449,7 +442,6 @@ fun LoanCalculatorScreen(
 
                             HorizontalDivider(color = if (isDark) CosmicBorderSubtle else CardBorder)
 
-                            // Method Selector
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(
                                     text = "Phương thức tính lãi",
@@ -526,7 +518,6 @@ fun LoanCalculatorScreen(
                     }
                 }
 
-                // 4. Preview First 6 Months Schedule
                 if (uiState.result.schedule.isNotEmpty()) {
                     item {
                         Card(
@@ -623,7 +614,6 @@ private fun LoanSummaryHeroCard(
                 )
             ),
     ) {
-        // Subtle submerged wave pattern
         Canvas(modifier = Modifier.matchParentSize()) {
             val w = size.width
             val h = size.height
@@ -680,7 +670,6 @@ private fun LoanSummaryHeroCard(
                     )
                 }
 
-                // Sleek Thin Gradient Gauge
                 Box(
                     modifier = Modifier.size(92.dp),
                     contentAlignment = Alignment.Center,
@@ -727,7 +716,6 @@ private fun LoanSummaryHeroCard(
                 }
             }
 
-            // Frosted Glass Metric Tiles
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),

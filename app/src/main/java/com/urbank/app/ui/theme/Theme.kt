@@ -72,9 +72,6 @@ fun rememberIsDarkTheme(): Boolean {
     }
 }
 
-/**
- * Brand theme for UrBank — Light Private Wealth Slate & Dark Universe Sapphire / Platinum Ice.
- */
 @Composable
 fun UrBankTheme(
     darkTheme: Boolean = rememberIsDarkTheme(),

@@ -6,9 +6,6 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.urbank.app.domain.model.ExternalBank
 
-/**
- * Room entity representing an external bank for local offline interbank simulation.
- */
 @Entity(
     tableName = "external_banks",
     indices = [

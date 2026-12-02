@@ -205,7 +205,6 @@ fun FxRateScreen(
                         )
                     }
 
-                    // Segmented Control Tab Selector
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = if (isDark) CosmicCardSurface else FxSegmentedTrack,
@@ -323,7 +322,6 @@ private fun CurrencyConverterAndTable(
             )
         }
 
-        // Search box for FX table
         item {
             OutlinedTextField(
                 value = uiState.searchQuery,
@@ -371,7 +369,6 @@ private fun CurrencyConverterAndTable(
             )
         }
 
-        // FX Rate Table Card
         item {
             Card(
                 shape = RoundedCornerShape(20.dp),

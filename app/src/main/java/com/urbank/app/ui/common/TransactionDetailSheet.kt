@@ -62,11 +62,6 @@ import com.urbank.app.ui.theme.rememberIsDarkTheme
 import java.text.SimpleDateFormat
 import java.util.Date
 
-/**
- * Shared Transaction Detail ModalBottomSheet with full untruncated metadata,
- * Re-transfer ("Chuyển lại giao dịch này"), Copy Ref, and Share E-Slip Image.
- * Used by both Dashboard Recent Transactions and Transaction History screen.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TransactionDetailBottomSheet(

@@ -8,11 +8,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
 
-/**
- * Unified Lucide-inspired linear icon set for UrBank HomeScreen.
- * Every icon shares an exact 1.75px stroke weight, round caps/joins, and 24dp viewport
- * so the grid, quick actions, transactions, and lifestyle cards stay visually cohesive.
- */
 object UrBankIcons {
 
     private const val STROKE_WIDTH = 1.75f
@@ -41,7 +36,6 @@ object UrBankIcons {
         return builder.build()
     }
 
-    // ── Quick Actions (4) ────────────────────────────────────────────────────
     val Transfer: ImageVector by lazy {
         buildLucideIcon(
             "LucideTransfer",
@@ -84,7 +78,6 @@ object UrBankIcons {
         )
     }
 
-    // ── Service Grid (12) ────────────────────────────────────────────────────
     val Banknote: ImageVector by lazy {
         buildLucideIcon(
             "LucideBanknote",
@@ -206,7 +199,6 @@ object UrBankIcons {
         )
     }
 
-    // ── Transactions & Lifestyle (Unified 1.75px) ────────────────────────────
     val Coffee: ImageVector by lazy {
         buildLucideIcon(
             "LucideCoffee",
@@ -315,7 +307,6 @@ object UrBankIcons {
         )
     }
 
-    // ── Header Actions (Search & Bell) ───────────────────────────────────────
     val Search: ImageVector by lazy {
         buildLucideIcon(
             "LucideSearch",

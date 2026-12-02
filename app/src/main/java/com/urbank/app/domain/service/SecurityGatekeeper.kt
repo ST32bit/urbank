@@ -12,14 +12,6 @@ data class SecurityGateRequirement(
     val reasonText: String?,
 )
 
-/**
- * Central Security Gatekeeper coordinating transaction verification compliance across all app flows:
- * 1. Financial transactions > 10.000.000 VND -> Face scan + Smart OTP
- * 2. Quick biometric login
- * 3. Daily limit / Smart OTP PIN / Account lock changes
- * 4. Card number & CVV reveal
- * 5. VIP Security Center face scan verification timestamp tracking
- */
 object SecurityGatekeeper {
     const val SINGLE_TX_THRESHOLD: Long = DefaultTransactionAuthenticationPolicy.HIGH_VALUE_THRESHOLD
     const val DAILY_CUMULATIVE_THRESHOLD: Long = DefaultTransactionAuthenticationPolicy.DAILY_CUMULATIVE_THRESHOLD

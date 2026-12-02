@@ -43,15 +43,6 @@ data class CloudSyncStatus(
     val lastError: String? = null,
 )
 
-/**
- * Cloud Database & Backend Sync Engine using Google Firebase (Auth + Cloud Firestore + Storage).
- *
- * - Offline-First architecture: Room SQLite remains the local source of truth so all transactions
- *   work instantaneously offline and pass automated tests without network dependency.
- * - Whenever `google-services.json` is configured in `app/`, this service automatically mirrors
- *   users, accounts, transactions, savings/term deposits, cards, and eKYC snapshots to Cloud Firestore
- *   & Firebase Storage, and pulls remote updates (e.g., Officer rate edits / KYC updates) into Room.
- */
 class FirebaseCloudSyncService(
     private val context: Context,
 ) {
@@ -116,9 +107,6 @@ class FirebaseCloudSyncService(
         }
     }
 
-    /**
-     * Pushes a user profile (including eKYC verification state) to Cloud Firestore.
-     */
     fun pushUserAsync(user: User) {
         val db = firestore() ?: return
         scope.launch {
@@ -143,9 +131,6 @@ class FirebaseCloudSyncService(
         }
     }
 
-    /**
-     * Pushes updated account balance/interest rate to Cloud Firestore.
-     */
     fun pushAccountAsync(
         account: Account,
         officerAdjustedAt: Long? = null,
@@ -195,9 +180,6 @@ class FirebaseCloudSyncService(
         }
     }
 
-    /**
-     * Pushes a newly executed financial transaction and refreshes affected account balances on Firestore.
-     */
     fun pushTransactionAsync(transaction: Transaction, affectedAccounts: List<Account> = emptyList()) {
         val db = firestore() ?: return
         scope.launch {
@@ -242,10 +224,6 @@ class FirebaseCloudSyncService(
         }
     }
 
-    /**
-     * Uploads an eKYC facial snapshot to Firebase Storage (`ekyc/{userId}/face_latest.jpg`)
-     * and records verification metadata in Cloud Firestore.
-     */
     fun uploadEkycSnapshotAsync(userId: Long, jpegBytes: ByteArray) {
         val storageRef = storage()?.reference
         val db = firestore()
@@ -273,9 +251,6 @@ class FirebaseCloudSyncService(
         }
     }
 
-    /**
-     * Pulls latest account interest rates, officer balance/status adjustments & KYC status from Cloud Firestore into local Room DB.
-     */
     suspend fun syncFromCloudToRoom(database: AppDatabase, userId: Long) {
         val db = firestore() ?: return
         runCatching {
@@ -392,7 +367,6 @@ class FirebaseCloudSyncService(
         val cardDao = database.bankCardDao()
         val notifDao = database.notificationDao()
 
-        // 1. Restore full user profile fields (email, phone, fullName, kycVerified, faceUrl)
         runCatching {
             val uDoc = db.collection("users").document(userId.toString()).get().await()
             if (uDoc.exists()) {
@@ -412,7 +386,6 @@ class FirebaseCloudSyncService(
             }
         }
 
-        // 2. Restore any accounts belonging to this user that were created in cloud
         val userAccountIds = mutableSetOf<Long>()
         runCatching {
             val accSnap = db.collection("accounts").whereEqualTo("userId", userId).get().await()
@@ -443,7 +416,6 @@ class FirebaseCloudSyncService(
         }
         accountDao.getAccountsByUserIdSync(userId).forEach { userAccountIds.add(it.id) }
 
-        // 3. Restore transactions tied to user accounts
         if (userAccountIds.isNotEmpty()) {
             runCatching {
                 val txSnap = db.collection("transactions").get().await()
@@ -480,7 +452,6 @@ class FirebaseCloudSyncService(
             }
         }
 
-        // 4. Restore SecurityProfile (limits, biometrics, lock + 48h timestamp, budget)
         runCatching {
             val secDoc = db.collection("security_profiles").document(userId.toString()).get().await()
             if (secDoc.exists()) {
@@ -526,7 +497,6 @@ class FirebaseCloudSyncService(
             }
         }
 
-        // 5. Restore bank cards
         runCatching {
             val cardsSnap = db.collection("bank_cards").whereEqualTo("userId", userId).get().await()
             for (doc in cardsSnap.documents) {
@@ -552,7 +522,6 @@ class FirebaseCloudSyncService(
             }
         }
 
-        // 6. Restore real trusted devices & login audit logs from cloud (avoid static reset on reinstall)
         runCatching {
             val devSnap = db.collection("trusted_devices").whereEqualTo("userId", userId).get().await()
             if (!devSnap.isEmpty) {
@@ -597,7 +566,6 @@ class FirebaseCloudSyncService(
             }
         }
 
-        // 7. Restore limit change requests & counter withdrawal tickets
         runCatching {
             val localUser = userDao.getById(userId)
             val isOfficer = localUser?.role == Role.OFFICER
@@ -651,7 +619,6 @@ class FirebaseCloudSyncService(
             }
         }
 
-        // 8. Pull notifications
         runCatching {
             val nSnap = db.collection("notifications").whereEqualTo("userId", userId).get().await()
             val list = nSnap.documents.mapNotNull { doc ->

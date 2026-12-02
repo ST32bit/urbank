@@ -35,7 +35,6 @@ data class MyQrUiState(
             selectedAccount?.accountNumber.orEmpty()
         }
 
-    /** Standard NAPAS/VietQR EMVCo payload for the selected account. */
     val qrPayload: String
         get() {
             val acc = selectedAccount?.accountNumber ?: return ""
@@ -82,7 +81,7 @@ class MyQrViewModel(
                 if (securityRepository != null) {
                     launch {
                         securityRepository.observeSettings(session.userId)
-                            .catch { /* optional alias feed */ }
+                            .catch { }
                             .collect { settings ->
                                 _uiState.update { cur ->
                                     cur.copy(accountAlias = settings.accountAlias?.takeIf { it.isNotBlank() })

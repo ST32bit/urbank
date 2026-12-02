@@ -105,7 +105,6 @@ import com.urbank.app.ui.theme.rememberIsDarkTheme
 import java.text.NumberFormat
 import java.util.Locale
 
-// UrBank Luxury Light-Mode Design Tokens
 private val MidnightNavy = Color(0xFF0F172A)
 private val RoyalBlue = Color(0xFF1E3A8A)
 private val ChampagneGold = Color(0xFFD97706)
@@ -230,7 +229,6 @@ fun HotelBookingScreen(
                     .background(if (isDark) Color.Transparent else IceSlateBg),
             ) {
                 if (!isDark) {
-                    // Subtle Guilloche Security Waves in background (Light Mode)
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val w = size.width
                         val h = size.height
@@ -346,7 +344,6 @@ fun HotelBookingScreen(
                 }
             }
 
-            // Booking ModalBottomSheet
             uiState.selectedHotel?.let { hotel ->
                 HotelBookingBottomSheet(
                     hotel = hotel,
@@ -362,7 +359,6 @@ fun HotelBookingScreen(
                 )
             }
 
-            // Error dialog
             uiState.errorMessage?.let { error ->
                 AlertDialog(
                     onDismissRequest = viewModel::clearError,
@@ -392,7 +388,6 @@ fun HotelBookingScreen(
                 )
             }
 
-            // Unified Core Banking Transaction Auth Sheet (Smart OTP <=10M, QĐ 2345 Face + Smart OTP >10M)
             if (uiState.showOtpDialog || uiState.showFaceDialog) {
                 com.urbank.app.ui.common.TransactionAuthSheet(
                     transactionTitle = "Đặt phòng khách sạn",
@@ -412,7 +407,6 @@ fun HotelBookingScreen(
                 )
             }
 
-            // Unified Luxury E-Slip Receipt Dialog
             val activeReceipt = uiState.completedReceipt ?: uiState.successBooking?.let { booking ->
                 com.urbank.app.ui.common.TransactionReceipt(
                     transactionId = booking.id.takeIf { it > 0L } ?: (System.currentTimeMillis() % 1_000_000L),
@@ -502,7 +496,6 @@ private fun VipResortBanner(isDark: Boolean) {
                 shape = RoundedCornerShape(20.dp),
             ),
     ) {
-        // Subtle frosted glass light sheen
         Canvas(modifier = Modifier.matchParentSize()) {
             drawCircle(
                 brush = Brush.radialGradient(
@@ -638,7 +631,6 @@ private fun HotelPartnerCard(
             .clickable(onClick = onBookClick),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            // Row 1: Architectural Thumbnail + Name/Address + Star Badge
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.Top,
@@ -719,7 +711,6 @@ private fun HotelPartnerCard(
 
             Spacer(Modifier.height(10.dp))
 
-            // Row 2: Short 2-line description
             Text(
                 text = hotel.description,
                 fontSize = 13.sp,
@@ -729,7 +720,6 @@ private fun HotelPartnerCard(
                 overflow = TextOverflow.Ellipsis,
             )
 
-            // Row 3: FlowRow Amenities
             if (amenityList.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
                 FlowRow(
@@ -756,7 +746,6 @@ private fun HotelPartnerCard(
 
             Spacer(Modifier.height(14.dp))
 
-            // Row 4: Price + Book Button
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -822,10 +811,6 @@ private fun HotelPartnerCard(
     }
 }
 
-/**
- * Offline-ready architectural thumbnail depicting a luxury 5-star hotel silhouette
- * tailored by destination palette (riverside tower, heritage opera, pine villa, coastal resort).
- */
 @Composable
 private fun HotelArchitectureThumbnail(
     city: String,
@@ -845,20 +830,17 @@ private fun HotelArchitectureThumbnail(
         val w = size.width
         val h = size.height
 
-        // Sky backdrop
         drawRect(
             brush = Brush.verticalGradient(skyColors),
             size = size,
         )
 
-        // Warm champagne moon / ambient glow
         drawCircle(
             color = ChampagneLight.copy(alpha = 0.85f),
             radius = w * 0.10f,
             center = Offset(w * 0.78f, h * 0.24f),
         )
 
-        // Left wing building
         drawRoundRect(
             color = Color(0xFF1E293B),
             topLeft = Offset(w * 0.14f, h * 0.42f),
@@ -866,7 +848,6 @@ private fun HotelArchitectureThumbnail(
             cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx()),
         )
 
-        // Center grand luxury tower
         drawRoundRect(
             color = Color(0xFF0F172A),
             topLeft = Offset(w * 0.34f, h * 0.24f),
@@ -874,7 +855,6 @@ private fun HotelArchitectureThumbnail(
             cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
         )
 
-        // Right wing building
         drawRoundRect(
             color = Color(0xFF334155),
             topLeft = Offset(w * 0.62f, h * 0.48f),
@@ -882,7 +862,6 @@ private fun HotelArchitectureThumbnail(
             cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx()),
         )
 
-        // Illuminated golden suite windows on main tower
         for (row in 0..3) {
             for (col in 0..1) {
                 drawRoundRect(
@@ -894,7 +873,6 @@ private fun HotelArchitectureThumbnail(
             }
         }
 
-        // Reflective pool / infinity edge at bottom
         drawRect(
             brush = Brush.horizontalGradient(
                 listOf(Color(0xFF38BDF8).copy(alpha = 0.45f), ChampagneLight.copy(alpha = 0.35f))
@@ -962,7 +940,6 @@ private fun HotelBookingBottomSheet(
                 color = if (isDark) TextSecondaryDark else CoolGray,
             )
 
-            // VIP Perk Highlight
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = if (isDark) CosmicAmberGold.copy(alpha = 0.14f) else Color(0xFFFEF3C7),
@@ -1011,7 +988,6 @@ private fun HotelBookingBottomSheet(
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            // Check-in Date Pills
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -1072,7 +1048,6 @@ private fun HotelBookingBottomSheet(
                 }
             }
 
-            // Nights Stepper
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1132,7 +1107,6 @@ private fun HotelBookingBottomSheet(
                 }
             }
 
-            // Room Type Selector
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = "Hạng phòng",
@@ -1179,7 +1153,6 @@ private fun HotelBookingBottomSheet(
                 }
             }
 
-            // Payment Source Selector
             if (eligibleAccounts.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(

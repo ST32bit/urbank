@@ -19,7 +19,7 @@ data class TransactionLimits(
 data class SecuritySettings(
     val userId: Long,
     val biometricLoginEnabled: Boolean = true,
-    val biometricTransactionEnabled: Boolean = true, // >10tr theo quy định nhà nước
+    val biometricTransactionEnabled: Boolean = true,
     val smartOtpEnabled: Boolean = true,
     val smartOtpPinLength: Int = 6,
     val accountAlias: String? = "hoangnam.pro",
@@ -70,9 +70,9 @@ data class OfficerSupportRequest(
     val userId: Long,
     val username: String,
     val fullName: String,
-    val requestType: String, // UNLOCK_ACCOUNT, FORGOT_PASSWORD, GENERAL_SUPPORT
+    val requestType: String,
     val message: String,
-    val status: String = "PENDING", // PENDING, APPROVED, REJECTED
+    val status: String = "PENDING",
     val officerReply: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val reviewedAt: Long? = null,

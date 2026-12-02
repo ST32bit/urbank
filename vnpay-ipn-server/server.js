@@ -5,7 +5,6 @@ const PORT = Number(process.env.PORT || 3000);
 const VNP_TMN_CODE = (process.env.VNP_TMN_CODE || "QTZ7MGN7").trim();
 const VNP_HASH_SECRET = (process.env.VNP_HASH_SECRET || "CPIFOVGATWOLHYTXBHDZCYFCPZUPLXPF").trim();
 
-// In-memory transaction log for idempotent IPN confirmation (RspCode 02 on replay)
 const confirmedOrders = new Map();
 
 function encodeVnpValue(value) {

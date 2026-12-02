@@ -1,9 +1,5 @@
 package com.urbank.app.domain.model
 
-/**
- * Explicit lifecycle states for simulated transactions and bill payments.
- * Enforces state machine progression: Created -> PendingPayment -> Paid -> Completed / Failed.
- */
 sealed interface SimulatorState {
     data object Created : SimulatorState
     data object PendingPayment : SimulatorState
@@ -12,9 +8,6 @@ sealed interface SimulatorState {
     data class Failed(val reason: String) : SimulatorState
 }
 
-/**
- * Result of a simulated utility bill payment with explicit lifecycle history.
- */
 data class BillPaymentResult(
     val billId: Long,
     val transactionId: Long,

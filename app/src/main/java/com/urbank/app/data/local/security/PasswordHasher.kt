@@ -5,12 +5,6 @@ import java.security.SecureRandom
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 
-/**
- * Cryptographic hashing utility for user credentials using PBKDF2WithHmacSHA256.
- * Plaintext passwords and device PINs are never stored in the database.
- * Supports legacy 3-part format "<iterations>:<saltHex>:<hashHex>" and
- * versioned format "v1:<iterations>:<saltHex>:<hashHex>".
- */
 object PasswordHasher {
 
     private const val ALGORITHM = "PBKDF2WithHmacSHA256"
@@ -22,14 +16,6 @@ object PasswordHasher {
 
     private val secureRandom = SecureRandom()
 
-    /**
-     * Generates a salted PBKDF2WithHmacSHA256 hash formatted as "<iterations>:<saltHex>:<hashHex>".
-     * Retains legacy 3-part format to preserve 100% compatibility with existing test suites.
-     *
-     * @param password Plaintext password to hash
-     * @param salt Optional custom salt bytes (if null, 16 cryptographically random bytes are generated)
-     * @param iterations Number of PBKDF2 iterations (defaults to 100,000)
-     */
     fun hashPassword(
         password: String,
         salt: ByteArray? = null,
@@ -50,9 +36,6 @@ object PasswordHasher {
         return "$iterations:${saltBytes.toHex()}:${hashBytes.toHex()}"
     }
 
-    /**
-     * Generates a versioned PBKDF2WithHmacSHA256 hash formatted as "v1:<iterations>:<saltHex>:<hashHex>".
-     */
     fun hashPasswordV1(
         password: String,
         salt: ByteArray? = null,
@@ -73,9 +56,6 @@ object PasswordHasher {
         return "$CURRENT_VERSION:$iterations:${saltBytes.toHex()}:${hashBytes.toHex()}"
     }
 
-    /**
-     * Generates a versioned hash using the specified version (defaulting to [CURRENT_VERSION]).
-     */
     fun hashPasswordVersioned(
         password: String,
         version: String = CURRENT_VERSION,
@@ -86,15 +66,6 @@ object PasswordHasher {
         return hashPasswordV1(password, salt, iterations)
     }
 
-    /**
-     * Verifies whether [candidatePassword] matches the given [storedHash].
-     * Supports both:
-     * - Legacy 3-part: "<iterations>:<saltHex>:<hashHex>"
-     * - Versioned 4-part: "v1:<iterations>:<saltHex>:<hashHex>"
-     *
-     * Verification is performed in constant time using [MessageDigest.isEqual].
-     * Returns false safely if the stored hash is malformed, uses an unsupported version, or is invalid.
-     */
     fun verifyPassword(candidatePassword: String, storedHash: String): Boolean {
         return try {
             val parts = storedHash.split(":")
@@ -128,14 +99,6 @@ object PasswordHasher {
         }
     }
 
-    /**
-     * Checks if [storedHash] needs to be upgraded to the latest version format or higher iterations.
-     * Returns true if:
-     * - The hash is legacy 3-part format
-     * - The hash version does not match [targetVersion]
-     * - The iterations are below [minIterations]
-     * - The hash is malformed
-     */
     fun needsUpgrade(
         storedHash: String,
         targetVersion: String = CURRENT_VERSION,
@@ -154,9 +117,6 @@ object PasswordHasher {
         }
     }
 
-    /**
-     * Alias for [needsUpgrade].
-     */
     fun needsRehash(
         storedHash: String,
         targetVersion: String = CURRENT_VERSION,

@@ -368,7 +368,6 @@ class DefaultSecurityRepository(
             val current = getOrBuildProfileEntity(userId)
             val saved = current.copy(
                 biometricLoginEnabled = false,
-                // Transaction face authentication is mandatory by regulation and cannot be disabled.
                 biometricTransactionEnabled = true,
             )
             securityDao.upsertProfile(saved)
@@ -958,7 +957,6 @@ class DefaultSecurityRepository(
             if (err != null) return Result.failure(DomainError.InvalidData(err))
             val saved = if (!current.isEmergencyLocked) {
                 current.copy(
-                    // Preserve the customer's limits; the lock only suspends transaction rights.
                     prevPerTransactionLimit = current.perTransactionLimit,
                     prevDailyTransferLimit = current.dailyTransferLimit,
                     prevDailyBillLimit = current.dailyBillLimit,
@@ -979,7 +977,6 @@ class DefaultSecurityRepository(
             if (err != null) return Result.failure(DomainError.InvalidData(err))
             val currentLimits = limitsMap.value[userId] ?: TransactionLimits(userId = userId)
             if (!currentSettings.isEmergencyLocked) {
-                // Remember the limits only so unfreeze can restore them; keep the live limits intact.
                 previousLimitsMap.update { it + (userId to currentLimits) }
             }
             settingsMap.update { it + (userId to currentSettings.copy(isEmergencyLocked = true, lastLockActionAtMillis = nowTs)) }
@@ -1055,7 +1052,6 @@ class DefaultSecurityRepository(
             if (securityDao.getProfile(userId) == null) {
                 securityDao.insertProfileIfAbsent(buildDefaultProfileEntity(userId))
             }
-            // Purge any legacy hardcoded demo devices/logs if present from old schema builds
             listOf("dev-pixel", "dev-iphone", "dev-ipad").forEach { legacyId ->
                 securityDao.deleteTrustedDevice(userId, legacyId)
             }

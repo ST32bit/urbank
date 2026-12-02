@@ -3,9 +3,6 @@ package com.urbank.app.data.repository
 import com.urbank.app.domain.model.ChatIntent
 import kotlinx.coroutines.flow.Flow
 
-/**
- * Repository interface for rule-based chatbot intent configuration and querying.
- */
 interface ChatbotRepository {
     fun getAllIntentsOrderedByPriority(): Flow<List<ChatIntent>>
     suspend fun getAllIntentsSync(): List<ChatIntent>

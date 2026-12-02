@@ -43,7 +43,6 @@ import com.urbank.app.domain.service.TransactionService
 
 interface AppContainer {
     val database: AppDatabase
-    /** Completes once offline demo fixtures have been seeded idempotently. */
     val databaseReady: Deferred<Unit>
     val accountDao: AccountDao
     val userDao: UserDao

@@ -163,7 +163,6 @@ fun CinemaBookingScreen(
                 item { Spacer(Modifier.height(32.dp)) }
             }
 
-            // Seat Map & Booking Dialog
             uiState.selectedMovie?.let { movie ->
                 SeatSelectionDialog(
                     movie = movie,
@@ -178,7 +177,6 @@ fun CinemaBookingScreen(
                 )
             }
 
-            // Error Dialog
             uiState.errorMessage?.let { error ->
                 val isDarkDialog = com.urbank.app.ui.theme.rememberIsDarkTheme()
                 AlertDialog(
@@ -195,7 +193,6 @@ fun CinemaBookingScreen(
                 )
             }
 
-            // Unified Core Banking Transaction Auth Sheet
             if (uiState.showOtpDialog || uiState.showFaceDialog) {
                 com.urbank.app.ui.common.TransactionAuthSheet(
                     transactionTitle = "Đặt vé xem phim",
@@ -215,7 +212,6 @@ fun CinemaBookingScreen(
                 )
             }
 
-            // Unified Luxury E-Slip Receipt Dialog
             val activeReceipt = uiState.completedReceipt ?: uiState.successBooking?.let { booking ->
                 com.urbank.app.ui.common.TransactionReceipt(
                     transactionId = booking.id.takeIf { it > 0L } ?: (System.currentTimeMillis() % 1_000_000L),
@@ -418,7 +414,6 @@ private fun SeatSelectionDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                // Cinema picker
                 if (uiState.cinemas.isNotEmpty()) {
                     var cinemaExpanded by remember { mutableStateOf(false) }
                     ExposedDropdownMenuBox(
@@ -451,7 +446,6 @@ private fun SeatSelectionDialog(
                     }
                 }
 
-                // Showtimes
                 cinema?.showtimes?.split(",")?.let { times ->
                     LazyRow(
                         modifier = Modifier.fillMaxWidth(),
@@ -467,7 +461,6 @@ private fun SeatSelectionDialog(
                     }
                 }
 
-                // Screen curvature banner
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(0.9f)
@@ -481,7 +474,6 @@ private fun SeatSelectionDialog(
 
                 Spacer(Modifier.height(4.dp))
 
-                // Interactive 5x8 Seat Grid
                 Column(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -534,7 +526,6 @@ private fun SeatSelectionDialog(
                     }
                 }
 
-                // Legend
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceEvenly,
@@ -544,7 +535,6 @@ private fun SeatSelectionDialog(
                     LegendItem(color = Color.Gray.copy(alpha = 0.4f), label = "Đã bán")
                 }
 
-                // Account picker
                 if (uiState.accounts.isNotEmpty()) {
                     var accExpanded by remember { mutableStateOf(false) }
                     ExposedDropdownMenuBox(

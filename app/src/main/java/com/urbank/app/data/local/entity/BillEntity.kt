@@ -9,11 +9,6 @@ import com.urbank.app.domain.model.Bill
 import com.urbank.app.domain.model.BillStatus
 import com.urbank.app.domain.model.BillType
 
-/**
- * Room entity representing a utility bill.
- *
- * Invariant: Bill amount must be strictly positive (amount > 0) in 64-bit Long VND units.
- */
 @Entity(
     tableName = "bills",
     foreignKeys = [

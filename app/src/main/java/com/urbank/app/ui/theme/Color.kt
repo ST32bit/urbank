@@ -3,16 +3,9 @@ package com.urbank.app.ui.theme
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
-// ============================================================
-//  Universe Sapphire & Platinum Ice (Dark Mode)
-//  & Royal Sapphire / Cool Slate (Light Mode)
-// ============================================================
-
-// ── Universe Sapphire & Platinum Ice Tokens (Dark Mode) ─────
 val SpaceNavyTop = Color(0xFF060B19)
 val SpaceBlueBottom = Color(0xFF0C1631)
 
-// Soft Royal Sapphire & Aurora Cyan ambient mists (analogous cool universe)
 val NebulaSapphire = Color(0xFF1D4ED8)
 val NebulaCyan = Color(0xFF0EA5E9)
 val NebulaViolet = NebulaSapphire
@@ -25,13 +18,11 @@ val CosmicCardElevated = CosmicControlBg.copy(alpha = 0.85f)
 val CosmicInputBg = Color(0xFF0C1631).copy(alpha = 0.78f)
 val CosmicNavBarSurface = Color(0xFF070D1F).copy(alpha = 0.94f)
 
-// Quiet Luxury Platinum Ice (calm standard icons) + Electric Sky/Sapphire highlights
 val PlatinumIce = Color(0xFFE2E8F0)
 val IceMist = Color(0xFFBAE6FD)
 val SapphireGlow = Color(0xFF60A5FA)
 val StellarCyan = Color(0xFF38BDF8)
 
-// Semantic dark accent aliases (eliminates harsh yellow/purple glare)
 val StellarAmber = StellarCyan
 val SunsetGlow = SapphireGlow
 val CosmicViolet = SapphireGlow
@@ -65,7 +56,6 @@ val HairlineBorderSelected = Brush.linearGradient(
     ),
 )
 
-// ── Compatibility & Semantic Aliases Across Sub-screens ──────
 val CosmicTwilightTop = SpaceNavyTop
 val CosmicTwilightBottom = SpaceBlueBottom
 
@@ -99,7 +89,6 @@ val CosmicBorderActive = StellarCyan.copy(alpha = 0.72f)
 val CosmicSwitchOffTrack = CosmicControlBg
 val CosmicSwitchOnTrack = Color(0xFF2563EB)
 
-// PRIMARY — Royal Sapphire Light Foundations
 val ForestPrimary = Color(0xFF1E3A8A)
 val ForestDark = SpaceNavyTop
 val ForestMedium = Color(0xFF2642FF)
@@ -108,7 +97,6 @@ val MintNeon = StellarAmber
 val MintLight = Color(0xFFDBEAFE)
 val MintSurface = Color(0xFFF2F4F8)
 
-// LIGHT THEME FOUNDATIONS — Cool Slate 100 (#F1F5F9) vs Pure White Cards (#FFFFFF)
 val ForestBgLight = Color(0xFFF1F5F9)
 val ForestCardLight = Color(0xFFFFFFFF)
 val ForestTextPrimary = Color(0xFF0F172A)
@@ -117,27 +105,22 @@ val ForestTextMuted = Color(0xFF94A3B8)
 val ForestBorder = Color(0xFFE2E8F0)
 val ForestBorderActive = StellarAmber
 
-// DARK THEME FOUNDATIONS — Universe Deep Blue
 val ForestDarkBg = SpaceNavyTop
 val ForestDarkSurface = CosmicCardSolid
 val ForestDarkSurfaceVariant = CosmicControlBg
 val ForestDarkText = TextPrimary
 
-// ACCENT — Champagne Gold & Sunset
 val GoldLuxury = Color(0xFFD97706)
 val GoldLight = Color(0xFFFEF3C7)
 val RoseGlow = SunsetGlow
 
-// FEEDBACK
 val ErrorRed = CosmicCrimsonAlert
 val ErrorContainer = Color(0xFFFEE2E2)
 
-// ── Extra banking surface tokens ──────────────────────────────
 val DeepForest = Color(0xFF0A1228)
 val DarkBg = Color(0xFF070D1F)
 val GlassCardBg = CosmicCardSurface
 
-// ── Legacy compatibility aliases ──
 val Teal10 = ForestDark
 val Teal20 = CosmicCardSolid
 val Teal30 = Color(0xFF1E3A8A)
@@ -157,7 +140,6 @@ val Error40 = Color(0xFFBA1A1A)
 val Error80 = Color(0xFFFFB4AB)
 val Error90 = Color(0xFFFFDAD6)
 
-// ── Fintech gradient / semantic aliases ──────────────────────
 val NavyPrimary = ForestDark
 val NavySecondary = ForestPrimary
 val NavyAccent = ForestMedium

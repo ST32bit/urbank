@@ -8,13 +8,6 @@ import com.urbank.app.domain.model.Role
 import com.urbank.app.domain.model.TransactionStatus
 import com.urbank.app.domain.model.TransactionType
 
-/**
- * Room TypeConverters for banking enums and serialized complex types.
- *
- * String lists use a small, dependency-free JSON array encoder/decoder so the
- * local persistence layer needs no third-party JSON library and behaves
- * identically in JVM unit tests and on device.
- */
 class Converters {
 
     @TypeConverter

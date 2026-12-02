@@ -151,7 +151,6 @@ fun UniverseGreetingHeader(
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Avatar 48.dp + Sapphire-Cyan 1.8.dp border + emerald dot
         Box(
             modifier = Modifier
                 .size(48.dp)
@@ -454,7 +453,6 @@ internal fun PfmSpendingHubContent(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // 1. Service Header: Icon badge, PFM title + budget status pill, Analytics CTA
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -556,7 +554,6 @@ internal fun PfmSpendingHubContent(
             }
         }
 
-        // 2. Primary Spent Deck + Framed 7-Day Trend Sparkline Panel
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -663,7 +660,6 @@ internal fun PfmSpendingHubContent(
                         val stepX = usableW / (points.size - 1)
                         val axisY = size.height - 2.dp.toPx()
 
-                        // Subtle horizontal reference gridlines + baseline
                         listOf(0.33f, 0.66f).forEach { level ->
                             val y = padTop + usableH * level
                             drawLine(
@@ -748,7 +744,6 @@ internal fun PfmSpendingHubContent(
             }
         }
 
-        // 3. Cashflow Summary Tiles: Monthly Income (+) & Remaining Budget
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -782,7 +777,6 @@ internal fun PfmSpendingHubContent(
 
         HorizontalDivider(thickness = 0.6.dp, color = palette.dividerColor)
 
-        // 4. Bottom PFM Banking Service Action Strip (1-tap financial tools)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1168,7 +1162,6 @@ fun CosmicBottomNav(
             .fillMaxWidth()
             .background(CosmicNavBarSurface),
     ) {
-        // 1.dp top HairlineBorder
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1193,7 +1186,6 @@ fun CosmicBottomNav(
                 onCards()
             }
 
-            // Center 54.dp QR button: #111C38 fill, 1.5.dp Sapphire->Cyan border, IceMist icon, Sapphire glow
             Surface(
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)

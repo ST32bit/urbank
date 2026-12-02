@@ -320,7 +320,6 @@ fun OfficerDashboardContent(
                 }
             }
 
-            // Firebase Cloud Sync + Direct Officer Account Management Controls
             val officerContext = LocalContext.current
             val officerContainer = (officerContext.applicationContext as? UrBankApplication)?.container
             val officerScope = androidx.compose.runtime.rememberCoroutineScope()
@@ -889,7 +888,6 @@ private fun CustomerListTab(
             .fillMaxSize()
             .padding(16.dp),
     ) {
-        // Officer Overview Hero Card
         Card(
             shape = RoundedCornerShape(20.dp),
             elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
@@ -921,7 +919,6 @@ private fun CustomerListTab(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Profitable Rates Policy Card (syncs across all customer Saving accounts)
         Card(
             shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth(),

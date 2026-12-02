@@ -162,7 +162,6 @@ fun OtpVerificationDialog(
                     }
                 }
 
-                // Simulated In-App OTP Notification Banner (Offline constraint)
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = if (isDark) CosmicInputBg else Color(0xFFEFF6FF),
@@ -202,7 +201,6 @@ fun OtpVerificationDialog(
                     }
                 }
 
-                // 6-digit visual PIN boxes
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -244,7 +242,6 @@ fun OtpVerificationDialog(
                     }
                 }
 
-                // Countdown timer
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -291,7 +288,6 @@ fun OtpVerificationDialog(
                     }
                 }
 
-                // Custom In-App Secure Numeric Keypad
                 val keypadRows = listOf(
                     listOf("1", "2", "3"),
                     listOf("4", "5", "6"),
@@ -353,7 +349,6 @@ fun OtpVerificationDialog(
                     }
                 }
 
-                // Confirm / Cancel actions
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()

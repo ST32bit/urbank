@@ -9,11 +9,6 @@ import com.urbank.app.domain.model.Transaction
 import com.urbank.app.domain.model.TransactionStatus
 import com.urbank.app.domain.model.TransactionType
 
-/**
- * Room entity representing a transaction in the financial ledger.
- *
- * Invariant: Transaction amount must be strictly positive (amount > 0) in 64-bit Long VND units.
- */
 @Entity(
     tableName = "transactions",
     foreignKeys = [

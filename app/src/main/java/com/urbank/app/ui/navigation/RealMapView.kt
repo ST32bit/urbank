@@ -51,13 +51,6 @@ private val OsmMapnikTileSource = XYTileSource(
     "© OpenStreetMap contributors",
 )
 
-/**
- * Hue-preserving Dark Navy inversion filter for standard OpenStreetMap tiles:
- * 1) Desaturates noisy POI colors (0.55f)
- * 2) Inverts luminance so bright white/cream streets & land turn deep midnight slate while dark text turns crisp light
- * 3) Rotates hue 180 deg around Rec.709 luminance axes so rivers remain blue and parks remain teal-green
- * 4) Applies deep midnight-navy tint to match UrBank Universe Dark Mode
- */
 private fun createDarkMapColorFilter(): ColorMatrixColorFilter {
     val sat = ColorMatrix().apply { setSaturation(0.55f) }
     val invert = ColorMatrix(
@@ -206,7 +199,6 @@ fun RealMapView(
         }
     }
 
-    // Smoothly pan to selected branch when selection changes
     LaunchedEffect(selectedBranch?.branch?.id) {
         selectedBranch?.branch?.let { b ->
             val midLat = (userLocation.latitude + b.latitude) / 2.0
@@ -221,7 +213,6 @@ fun RealMapView(
         update = { view ->
             view.overlays.clear()
 
-            // 1. Walking route Polyline
             val routeGeoPoints: List<OsmGeoPoint> = when {
                 currentRoute != null && currentRoute.nodes.size >= 2 -> {
                     currentRoute.nodes.map { OsmGeoPoint(it.latitude, it.longitude) }
@@ -234,7 +225,6 @@ fun RealMapView(
                 }
                 else -> emptyList()
             }
-            // Long-press anywhere on OSM map to set custom start origin
             view.overlays.add(
                 org.osmdroid.views.overlay.MapEventsOverlay(
                     object : org.osmdroid.events.MapEventsReceiver {

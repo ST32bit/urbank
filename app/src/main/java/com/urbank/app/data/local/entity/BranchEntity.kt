@@ -5,9 +5,6 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.urbank.app.domain.model.Branch
 
-/**
- * Room entity representing an offline bank branch or ATM location.
- */
 @Entity(tableName = "branches")
 data class BranchEntity(
     @PrimaryKey(autoGenerate = true)

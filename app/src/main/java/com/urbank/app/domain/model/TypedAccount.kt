@@ -1,9 +1,5 @@
 package com.urbank.app.domain.model
 
-/**
- * Domain-level typed account representation distinguishing Checking, Saving, and Mortgage accounts.
- * Isolates presentation and business calculation rules per account discipline.
- */
 sealed interface TypedAccount {
     val id: Long
     val userId: Long
@@ -59,9 +55,6 @@ sealed interface TypedAccount {
     }
 }
 
-/**
- * Detailed projection of a Mortgage account containing loan schedule and periodic obligations.
- */
 data class MortgageAccountDetails(
     val accountId: Long,
     val accountNumber: String,
@@ -72,9 +65,6 @@ data class MortgageAccountDetails(
     val currency: String = "VND",
 )
 
-/**
- * Maps raw generic [Account] entity into a type-safe [TypedAccount] domain model.
- */
 fun Account.toTypedAccount(): TypedAccount = when (accountType) {
     AccountType.CHECKING -> TypedAccount.Checking(
         id = id,

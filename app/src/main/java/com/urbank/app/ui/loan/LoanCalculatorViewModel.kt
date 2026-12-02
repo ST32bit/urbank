@@ -72,7 +72,7 @@ class LoanCalculatorViewModel : ViewModel() {
     val uiState: StateFlow<LoanCalculatorUiState> = _uiState.asStateFlow()
 
     fun onAmountChanged(input: String) {
-        val digits = input.filter(Char::isDigit).take(11) // Up to 99 billion VND
+        val digits = input.filter(Char::isDigit).take(11)
         updateAndRecalculate {
             it.copy(amountInput = digits, selectedPresetId = null)
         }

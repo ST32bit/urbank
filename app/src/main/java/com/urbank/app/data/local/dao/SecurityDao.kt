@@ -75,7 +75,6 @@ interface SecurityDao {
     @Query("DELETE FROM login_audit_logs WHERE user_id = :userId")
     suspend fun deleteAllLoginAuditLogsForUser(userId: Long): Int
 
-    // Transfer Limit Change Requests (24h Cooldown + Officer Approval)
     @Query("SELECT * FROM limit_change_requests WHERE user_id = :userId ORDER BY created_at DESC")
     fun observeLimitRequestsByUser(userId: Long): Flow<List<LimitChangeRequestEntity>>
 
@@ -94,7 +93,6 @@ interface SecurityDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertLimitRequest(request: LimitChangeRequestEntity)
 
-    // Counter Withdrawals (Officer Confirmation Queue)
     @Query("SELECT * FROM counter_withdrawals WHERE user_id = :userId ORDER BY created_at DESC")
     fun observeCounterWithdrawalsByUser(userId: Long): Flow<List<CounterWithdrawalEntity>>
 
@@ -107,7 +105,6 @@ interface SecurityDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertCounterWithdrawal(ticket: CounterWithdrawalEntity)
 
-    // Officer Support / Unlock / Password Reset Requests
     @Query("SELECT * FROM officer_support_requests ORDER BY created_at DESC")
     fun observeAllSupportRequests(): Flow<List<OfficerSupportRequestEntity>>
 

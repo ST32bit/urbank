@@ -9,71 +9,34 @@ import com.urbank.app.domain.model.Role
 import com.urbank.app.domain.model.UserSession
 import kotlinx.coroutines.flow.Flow
 
-/**
- * Domain service contract governing account lifecycle, isolation, observation,
- * interest rate modifications, and monetary calculations.
- */
 interface AccountService {
-    /**
-     * Observes real-time account balances and states for the authenticated user session.
-     */
     fun observeAccounts(session: UserSession): Flow<List<Account>>
 
-    /**
-     * Observes accounts associated with a specific user ID.
-     */
     fun getAccountsForUser(userId: Long): Flow<List<Account>>
 
-    /**
-     * Retrieves account details by ID while strictly enforcing customer access boundaries.
-     */
     suspend fun getAccountById(accountId: Long, session: UserSession): Result<Account>
 
-    /**
-     * Evaluates monthly saving profit for an account. Under Requirement R4, unapproved formulas
-     * are strictly BLOCKED and return [DomainError.UnapprovedFormula].
-     */
     suspend fun calculateMonthlySavingProfit(accountId: Long, session: UserSession): Result<Long>
 
-    /**
-     * Overload for evaluating monthly saving profit when session is implicit.
-     */
     suspend fun calculateMonthlySavingProfit(accountId: Long): Result<Long>
 
-    /**
-     * Modifies the annual interest rate of a saving account.
-     * Restricted to banking officers ([Role.OFFICER]).
-     */
     suspend fun modifySavingInterestRate(
         accountId: Long,
         newRate: Double,
         officerSession: UserSession,
     ): Result<Account>
 
-    /**
-     * Updates saving interest rate returning [Unit] on success.
-     */
     suspend fun updateSavingInterestRate(
         accountId: Long,
         newRate: Double,
         session: UserSession,
     ): Result<Unit>
 
-    /**
-     * Retrieves mortgage schedule and debt details for a mortgage account.
-     */
     suspend fun getMortgageDetails(accountId: Long, session: UserSession): Result<MortgageAccountDetails>
 
-    /**
-     * Overload for retrieving mortgage details when session is implicit.
-     */
     suspend fun getMortgageDetails(accountId: Long): Result<MortgageAccountDetails>
 }
 
-/**
- * Default production implementation of [AccountService].
- * Enforces customer data isolation, RBAC on interest adjustments, and R4 financial formula invariants.
- */
 class DefaultAccountService(
     private val accountRepository: AccountRepository,
     private val sessionManager: SessionManager? = null,
@@ -91,7 +54,6 @@ class DefaultAccountService(
         val account = accountRepository.getAccountById(accountId)
             ?: return Result.failure(DomainError.NotFound("Không tìm thấy tài khoản với ID: $accountId"))
 
-        // Customer can only view their own account; Officer can view any account
         if (session.role == Role.CUSTOMER && account.userId != session.userId) {
             return Result.failure(DomainError.Forbidden("Khách hàng chỉ có thể truy cập tài khoản của chính mình"))
         }
@@ -103,12 +65,10 @@ class DefaultAccountService(
         val account = accountRepository.getAccountById(accountId)
             ?: return Result.failure(DomainError.NotFound("Không tìm thấy tài khoản với ID: $accountId"))
 
-        // Customer can only calculate for their own account; Officer can calculate for any
         if (session.role == Role.CUSTOMER && account.userId != session.userId) {
             return Result.failure(DomainError.Forbidden("Khách hàng chỉ có thể truy cập tài khoản của chính mình"))
         }
 
-        // Requirement R4: Unapproved compounding saving interest and mortgage amortizations are strictly BLOCKED
         return Result.failure(
             DomainError.UnapprovedFormula("Công thức tính lãi suất định kỳ chưa được phê duyệt (OPEN/BLOCKED)")
         )
@@ -118,7 +78,6 @@ class DefaultAccountService(
         val account = accountRepository.getAccountById(accountId)
             ?: return Result.failure(DomainError.NotFound("Không tìm thấy tài khoản với ID: $accountId"))
 
-        // Requirement R4 invariant
         return Result.failure(
             DomainError.UnapprovedFormula("Công thức tính lãi suất định kỳ chưa được phê duyệt (OPEN/BLOCKED)")
         )

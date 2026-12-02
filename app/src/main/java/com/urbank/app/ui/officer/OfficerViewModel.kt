@@ -47,7 +47,6 @@ data class OfficerUiState(
     val errorMessage: String? = null,
     val successMessage: String? = null,
 
-    // New customer form
     val newUsername: String = "",
     val newPassword: String = "",
     val newFullName: String = "",
@@ -57,7 +56,6 @@ data class OfficerUiState(
     val newDateOfBirth: String = "",
     val isNewCustomerKycVerified: Boolean = false,
 
-    // Edit customer dialog
     val showEditCustomerDialog: Boolean = false,
     val editFullName: String = "",
     val editEmail: String = "",
@@ -66,7 +64,6 @@ data class OfficerUiState(
     val editDateOfBirth: String = "",
     val editKycVerified: Boolean = false,
 
-    // Modify interest rate dialog
     val showInterestDialog: Boolean = false,
     val selectedSavingAccount: Account? = null,
     val interestRateInput: String = "",
@@ -337,7 +334,6 @@ class OfficerViewModel(
                     }
                 }
             } catch (_: Exception) {
-                // Keep existing list
             }
         }
     }
@@ -467,7 +463,6 @@ class OfficerViewModel(
         }
     }
 
-    // New Customer form handlers
     fun onNewUsernameChanged(v: String) = _uiState.update { it.copy(newUsername = v) }
     fun onNewPasswordChanged(v: String) = _uiState.update { it.copy(newPassword = v) }
     fun onNewFullNameChanged(v: String) = _uiState.update { it.copy(newFullName = v) }
@@ -521,7 +516,6 @@ class OfficerViewModel(
         }
     }
 
-    // Edit Customer
     fun openEditCustomerDialog() = _uiState.update { it.copy(showEditCustomerDialog = true) }
     fun closeEditCustomerDialog() = _uiState.update { it.copy(showEditCustomerDialog = false) }
     fun onEditFullNameChanged(v: String) = _uiState.update { it.copy(editFullName = v) }
@@ -575,7 +569,6 @@ class OfficerViewModel(
         }
     }
 
-    // Modify Saving Interest Rate
     fun openModifyInterestDialog(account: Account) {
         _uiState.update {
             it.copy(
@@ -614,7 +607,6 @@ class OfficerViewModel(
                         }
                     }
                 }
-                // Broadcast: every user is informed once the rate synchronisation completes.
                 val notificationRepo = notificationRepository
                 if (notificationRepo != null) {
                     val allUserIds = runCatching {

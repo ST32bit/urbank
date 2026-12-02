@@ -120,7 +120,7 @@ class DefaultNotificationRepository(
                     message = "Tài khoản 100123456789 +5.000.000 VND từ CÔNG TY TNHH CÔNG NGHỆ. Số dư hiện tại: 50.000.000 VND",
                     type = NotificationType.BALANCE_FLUCTUATION,
                     amountChange = 5_000_000L,
-                    timestamp = now - 15 * 60 * 1000L, // 15 mins ago
+                    timestamp = now - 15 * 60 * 1000L,
                     isRead = false,
                 ),
                 BankNotification(
@@ -129,7 +129,7 @@ class DefaultNotificationRepository(
                     title = "Ưu đãi Đặt vé máy bay",
                     message = "Nhận ngay voucher giảm 100.000đ cho chuyến bay nội địa khi thanh toán trực tiếp qua Ur Lifestyle!",
                     type = NotificationType.PROMOTION,
-                    timestamp = now - 2 * 3600 * 1000L, // 2 hours ago
+                    timestamp = now - 2 * 3600 * 1000L,
                     isRead = false,
                 ),
                 BankNotification(
@@ -138,7 +138,7 @@ class DefaultNotificationRepository(
                     title = "Cảnh báo bảo mật",
                     message = "Đăng nhập thành công từ thiết bị mới. Nếu không phải bạn, vui lòng liên hệ hotline 1900 8888 ngay.",
                     type = NotificationType.SECURITY,
-                    timestamp = now - 5 * 3600 * 1000L, // 5 hours ago
+                    timestamp = now - 5 * 3600 * 1000L,
                     isRead = true,
                 ),
                 BankNotification(
@@ -148,7 +148,7 @@ class DefaultNotificationRepository(
                     message = "Hóa đơn điện lực EVN tháng 11 -250.000 VND đã được thanh toán thành công.",
                     type = NotificationType.BALANCE_FLUCTUATION,
                     amountChange = -250_000L,
-                    timestamp = now - 24 * 3600 * 1000L, // 1 day ago
+                    timestamp = now - 24 * 3600 * 1000L,
                     isRead = true,
                 ),
             )

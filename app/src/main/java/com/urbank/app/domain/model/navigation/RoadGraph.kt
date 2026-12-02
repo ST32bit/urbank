@@ -1,8 +1,5 @@
 package com.urbank.app.domain.model.navigation
 
-/**
- * Offline road network graph containing indexed vertices and adjacency map of edges.
- */
 data class RoadGraph(
     val nodes: Map<String, RoadNode>,
     val adjacencyMap: Map<String, List<RoadEdge>>,

@@ -7,10 +7,6 @@ import androidx.fragment.app.FragmentActivity
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
-/**
- * Real AndroidX BiometricPrompt helper (BIOMETRIC_STRONG or DEVICE_CREDENTIAL).
- * Used for quick login, card/CVV reveal, PIN/limit changes, and Smart OTP quick-fill.
- */
 class DeviceBiometricHelper(private val activity: FragmentActivity) {
 
     fun canAuthenticate(): Boolean {

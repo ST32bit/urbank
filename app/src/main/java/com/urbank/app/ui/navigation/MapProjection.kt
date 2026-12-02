@@ -6,9 +6,6 @@ import com.urbank.app.domain.model.navigation.RoadGraph
 import kotlin.math.cos
 import kotlin.math.min
 
-/**
- * Geographic bounding box defined by WGS-84 coordinates.
- */
 data class BoundingBox(
     val minLat: Double,
     val maxLat: Double,
@@ -62,17 +59,13 @@ data class BoundingBox(
         fun fromRoadGraph(graph: RoadGraph?, paddingFraction: Double = 0.05): BoundingBox {
             if (graph == null || graph.nodes.isEmpty()) return DEFAULT_HCMC
             val points = graph.nodes.values
-                .filter { it.id != "node_disconnected" } // Exclude distant outlier for viewport centering
+                .filter { it.id != "node_disconnected" }
                 .map { GeoPoint(it.latitude, it.longitude) }
             return fromPoints(points, paddingFraction)
         }
     }
 }
 
-/**
- * Projects WGS-84 geographic coordinates onto a 2D canvas viewport preserving aspect ratio,
- * supporting clamped pinch-to-zoom and pan offset transformations.
- */
 class MapProjection(
     val bounds: BoundingBox = BoundingBox.DEFAULT_HCMC,
     val canvasWidth: Float = 0f,
@@ -100,9 +93,6 @@ class MapProjection(
         min(scaleX, scaleY)
     }
 
-    /**
-     * Converts WGS-84 (latitude, longitude) coordinates to 2D canvas pixel [Offset].
-     */
     fun toScreen(latitude: Double, longitude: Double): Offset {
         val centerX = canvasWidth / 2f
         val centerY = canvasHeight / 2f
@@ -118,9 +108,6 @@ class MapProjection(
 
     fun toScreen(point: GeoPoint): Offset = toScreen(point.latitude, point.longitude)
 
-    /**
-     * Inverse projection: converts 2D canvas pixel coordinates back to a [GeoPoint].
-     */
     fun toGeoPoint(screenX: Float, screenY: Float): GeoPoint {
         val centerX = canvasWidth / 2f
         val centerY = canvasHeight / 2f

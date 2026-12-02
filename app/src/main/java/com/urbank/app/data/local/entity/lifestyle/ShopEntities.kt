@@ -12,7 +12,7 @@ data class ProductEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
     val name: String,
-    val category: String, // "Smartphone", "Laptop", "Audio", "Tablet"
+    val category: String,
     val price: Long,
     val emoji: String = "📱",
     val description: String = "",

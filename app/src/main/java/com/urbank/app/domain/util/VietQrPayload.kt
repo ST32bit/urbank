@@ -3,12 +3,6 @@ package com.urbank.app.domain.util
 import java.text.Normalizer
 import java.util.Locale
 
-/**
- * Data encoded in a NAPAS/VietQR (EMVCo Merchant Presented QR) payload.
- *
- * Only the "transfer to account" service ([VietQrPayload.SERVICE_CODE]) is
- * supported, which is the flow used by UrBank.
- */
 data class VietQrData(
     val bankBin: String,
     val accountNumber: String,
@@ -19,9 +13,6 @@ data class VietQrData(
     val isMerchantPayment: Boolean = false,
 )
 
-/**
- * Normalized QR payload result shared across Home QR scanner and Transfer QR scanner.
- */
 data class ScannedQrResult(
     val accountNumber: String,
     val amount: Long? = null,
@@ -31,22 +22,8 @@ data class ScannedQrResult(
     val isMerchantPayment: Boolean = false,
 )
 
-/**
- * Pure-Kotlin builder/parser for the VietQR (EMVCo) payload format.
- *
- * This lives in the domain layer so it can be unit-tested on the JVM and reused
- * by the QR screen, the transfer scanner and future receipt/export features.
- * Encoding is fully offline; no network or external service is involved.
- *
- * Format reference: EMVCo Merchant-Presented QR Code Specification, with the
- * NAPAS merchant account template (GUID `A000000727`) used by VietQR.
- */
 object VietQrPayload {
 
-    /**
-     * Simulated NAPAS bank identification number for UrBank.
-     * A real deployment must replace this with the BIN issued by NAPAS.
-     */
     const val URBANK_BIN: String = "970999"
 
     const val URBANK_NAME: String = "URBANK"
@@ -65,13 +42,6 @@ object VietQrPayload {
     private val ACCOUNT_NUMBER_REGEX = Regex("^\\d{6,19}$")
     private val HEX = Regex("^[0-9A-Fa-f]{4}$")
 
-    /**
-     * Builds a standard VietQR payload for [accountNumber].
-     *
-     * @param amount when greater than zero the payload is dynamic (`12`) and
-     * carries the requested amount; otherwise a static (`11`) QR is produced.
-     * @param purpose optional free-text purpose (tag 62-08), sanitised to ASCII.
-     */
     fun build(
         accountNumber: String,
         amount: Long? = null,
@@ -111,17 +81,10 @@ object VietQrPayload {
             append(additionalData)
         }
 
-        // CRC is calculated over the payload including the "6304" tag header.
         val withCrcTag = body + "6304"
         return withCrcTag + crc16(withCrcTag)
     }
 
-    /**
-     * Parses a VietQR payload. Returns `null` when the payload is malformed,
-     * the CRC does not match, or the merchant template is not a NAPAS/VietQR
-     * template. Callers should additionally check [VietQrData.bankBin] against
-     * [URBANK_BIN] before accepting a transfer.
-     */
     fun parse(payload: String?): VietQrData? {
         val raw = payload?.trim().orEmpty()
         if (raw.length < 12) return null
@@ -131,8 +94,6 @@ object VietQrPayload {
         if (!withCrcTag.endsWith("6304")) return null
         if (!crc16(withCrcTag).equals(raw.takeLast(4), ignoreCase = true)) return null
 
-        // Parse the whole payload so the trailing tag 63 (which holds the CRC
-        // value) is consumed as a valid TLV field.
         val top = parseTlv(raw) ?: return null
         if (top["00"] != PAYLOAD_FORMAT) return null
 
@@ -169,10 +130,6 @@ object VietQrPayload {
         )
     }
 
-    /**
-     * Parses either an EMVCo/NAPAS VietQR payload or a raw 6-19 digit account number.
-     * Returns `null` when the input cannot be recognized as a valid transfer target.
-     */
     fun parseTransferQr(rawInput: String?): ScannedQrResult? {
         val trimmed = rawInput?.trim().orEmpty()
         if (trimmed.isEmpty()) return null
@@ -194,7 +151,6 @@ object VietQrPayload {
         }
     }
 
-    /** CRC-16/CCITT-FALSE (poly 0x1021, init 0xFFFF), as required by EMVCo. */
     fun crc16(value: String): String {
         var crc = 0xFFFF
         for (byte in value.toByteArray(Charsets.US_ASCII)) {
@@ -216,10 +172,6 @@ object VietQrPayload {
         return id + value.length.toString().padStart(2, '0') + value
     }
 
-    /**
-     * Parses a flat EMVCo TLV string (2-digit id, 2-digit length, value).
-     * Returns `null` on malformed input rather than throwing.
-     */
     private fun parseTlv(value: String): Map<String, String>? {
         val result = LinkedHashMap<String, String>()
         var index = 0
@@ -235,7 +187,6 @@ object VietQrPayload {
         return result
     }
 
-    /** Normalises Vietnamese text to the ASCII subset allowed in an EMVCo field. */
     private fun sanitize(value: String?, maxLength: Int): String? {
         val input = value?.trim().orEmpty()
         if (input.isEmpty()) return null

@@ -116,7 +116,7 @@ class SplitBillViewModel(
         if (transactionRepository != null) {
             viewModelScope.launch {
                 transactionRepository.getTransactionsForUser(userId)
-                    .catch { /* optional feed */ }
+                    .catch { }
                     .collect { txs ->
                         val outgoing = txs.filter {
                             it.type != TransactionType.DEPOSIT && it.amount > 0L

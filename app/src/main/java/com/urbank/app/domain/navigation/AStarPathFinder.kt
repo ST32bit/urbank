@@ -7,9 +7,6 @@ import com.urbank.app.domain.model.navigation.RoadNode
 import com.urbank.app.domain.model.navigation.RouteResult
 import java.util.PriorityQueue
 
-/**
- * Shortest path router implementing the A* search algorithm with an admissible Haversine heuristic.
- */
 class AStarPathFinder : PathFinder {
 
     private data class AStarNode(
@@ -115,7 +112,6 @@ class AStarPathFinder : PathFinder {
             return null
         }
 
-        // Reconstruct path
         val pathNodes = mutableListOf<RoadNode>()
         val pathEdges = mutableListOf<RoadEdge>()
         var curr = destinationNodeId

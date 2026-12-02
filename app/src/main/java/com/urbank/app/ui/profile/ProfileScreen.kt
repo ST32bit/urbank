@@ -272,7 +272,6 @@ fun ProfileScreen(
                     contentPadding = PaddingValues(top = 10.dp, bottom = 28.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    // 1. Thẻ Khách Hàng Đặc Quyền (VIP Profile Card)
                     item {
                         VipProfileCard(
                             uiState = uiState,
@@ -286,7 +285,6 @@ fun ProfileScreen(
                         )
                     }
 
-                    // 2. Thẻ "Thông tin tài khoản" (Account Info Card)
                     item {
                         AccountInfoCard(
                             uiState = uiState,
@@ -295,7 +293,6 @@ fun ProfileScreen(
                         )
                     }
 
-                    // 3. Thẻ "Trung tâm Bảo mật & Xác thực" (Security & Auth Card)
                     item {
                         SecurityAuthCard(
                             uiState = uiState,
@@ -354,7 +351,6 @@ fun ProfileScreen(
                         )
                     }
 
-                    // 4. Thẻ "Cài đặt Diện mạo & Giao diện" (Sáng / Tối / Hệ thống)
                     item {
                         ThemeSettingsCard(
                             selectedMode = uiState.themeMode,
@@ -363,7 +359,6 @@ fun ProfileScreen(
                         )
                     }
 
-                    // 5. Thiết bị đăng nhập (chỉ hiện vị trí hoặc "Thiết bị hiện tại")
                     item {
                         val displayDevices = if (uiState.trustedDevices.isEmpty()) {
                             listOf(
@@ -394,7 +389,6 @@ fun ProfileScreen(
                         }
                     }
 
-                    // 6. Hỗ trợ & Thông tin
                     item {
                         LuxuryWhiteSectionCard(
                             title = "Hỗ trợ & Thông tin",
@@ -406,7 +400,6 @@ fun ProfileScreen(
                         }
                     }
 
-                    // 7. Nút Đăng xuất an toàn
                     item {
                         Button(
                             onClick = viewModel::openLogoutDialog,

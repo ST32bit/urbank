@@ -15,10 +15,6 @@ sealed interface DeviceAuthenticationResult {
     data class Failed(val reason: String) : DeviceAuthenticationResult
 }
 
-/**
- * Uses device biometrics and, on Android 11+, the system screen credential fallback
- * via AndroidX BiometricPrompt.
- */
 class DeviceAuthenticator(private val activity: FragmentActivity) {
     suspend fun authenticate(): DeviceAuthenticationResult = suspendCancellableCoroutine { continuation ->
         val modern = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R

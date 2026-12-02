@@ -101,7 +101,6 @@ class SavingsViewModel(
         val userId = session?.userId ?: 1L
 
         viewModelScope.launch {
-            // Load checking accounts for funding / receiving funds
             accountRepository.observeAccountsByUserId(userId).collect { accList ->
                 _uiState.update { it.copy(accounts = accList) }
             }

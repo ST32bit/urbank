@@ -336,7 +336,6 @@ fun HomeScreen(
         ThemeMode.LIGHT -> false
     }
 
-    // Privacy mask when app enters background or user toggles Privacy Mode
     var isAppInBackground by remember { mutableStateOf(false) }
     var previewPrivacyHidden by remember { mutableStateOf(false) }
     val effectivePrivacyHidden = if (onTogglePrivacyMode != null) {
@@ -360,7 +359,6 @@ fun HomeScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // Keep status bar icons light against the deep navy brand header
     val view = LocalView.current
     if (!view.isInEditMode) {
         DisposableEffect(isDark) {
@@ -797,10 +795,6 @@ fun HomeScreen(
     }
 }
 
-// ═════════════════════════════════════════════════════════════════════════════
-// 1. DASHBOARD GREETING HEADER (Luxury Private Wealth)
-// ═════════════════════════════════════════════════════════════════════════════
-
 @Composable
 fun DashboardGreetingHeader(
     avatarBitmap: android.graphics.Bitmap?,
@@ -840,12 +834,10 @@ fun DashboardGreetingHeader(
                 ),
             ),
     ) {
-        // Guilloche security waves (Champagne Gold + light Sapphire accent on the right)
         Canvas(modifier = Modifier.matchParentSize()) {
             val w = size.width
             val h = size.height
 
-            // Soft Sapphire glow at top-right
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
@@ -859,7 +851,6 @@ fun DashboardGreetingHeader(
                 radius = w * 0.45f,
             )
 
-            // Champagne Gold ultra-fine guilloche lines
             for (i in 0..7) {
                 val path = Path()
                 val baseY = h * (0.48f + i * 0.065f)
@@ -879,7 +870,6 @@ fun DashboardGreetingHeader(
                 )
             }
 
-            // Light Sapphire fine accent waves on the right side
             for (i in 0..4) {
                 val path = Path()
                 val baseY = h * (0.25f + i * 0.08f)
@@ -907,7 +897,6 @@ fun DashboardGreetingHeader(
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Cụm Avatar bên trái (52.dp + viền gradient Champagne 1.8.dp + chấm xanh ngọc #10B981)
             Box(
                 modifier = Modifier
                     .size(52.dp)
@@ -952,7 +941,6 @@ fun DashboardGreetingHeader(
                     }
                 }
 
-                // Online / Verified Emerald dot
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
@@ -963,7 +951,6 @@ fun DashboardGreetingHeader(
                 )
             }
 
-            // Cụm Lời chào & Huy hiệu VIP ở giữa
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -1024,7 +1011,6 @@ fun DashboardGreetingHeader(
                 )
             }
 
-            // Cụm phím tắt nhanh bên phải: QR Scanner & Thông báo
             Row(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1092,10 +1078,6 @@ private fun HeaderActionPill(
         }
     }
 }
-
-// ═════════════════════════════════════════════════════════════════════════════
-// 2. LOADING SHIMMER & ERROR STATES
-// ═════════════════════════════════════════════════════════════════════════════
 
 @Composable
 private fun LoadingContent(modifier: Modifier = Modifier) {
@@ -1183,10 +1165,6 @@ private fun ErrorContent(
     }
 }
 
-// ═════════════════════════════════════════════════════════════════════════════
-// 3. MAIN SCROLLABLE BODY (WITH STAGGERED ENTRANCE)
-// ═════════════════════════════════════════════════════════════════════════════
-
 @Composable
 private fun AccountsContent(
     uiState: HomeUiState,
@@ -1247,7 +1225,6 @@ private fun AccountsContent(
     ) {
         item {
             Box(modifier = Modifier.fillMaxWidth()) {
-                // Brand Header Backdrop — only in Light Mode; in Dark Mode let CosmicNebulaBackdrop shine through
                 val isDarkCard = MaterialTheme.colorScheme.surface.luminance() < 0.5f
                 if (!isDarkCard) {
                     Box(
@@ -2374,10 +2351,6 @@ private fun OpenAccountEkycDialog(
     }
 }
 
-// ═════════════════════════════════════════════════════════════════════════════
-// 4. BALANCE CARD (MULTI-CARD PAGER + 3D FLIP + GOLD EMV CHIP + COUNT-UP)
-// ═════════════════════════════════════════════════════════════════════════════
-
 @Composable
 private fun BalanceCardPager(
     uiState: HomeUiState,
@@ -2487,7 +2460,6 @@ private fun BalanceCardPager(
             )
         }
 
-        // Pager Indicator Dots
         val isDarkDots = MaterialTheme.colorScheme.surface.luminance() < 0.5f
         Row(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -2559,7 +2531,6 @@ private fun HeroAccountCard(
             .bankingCardShadow(RoundedCornerShape(22.dp), isDark),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            // Top Showcase Zone: Sculpted Metallic Banking Card Deck (both Light & Dark Modes)
             val cardFaceBrush = when {
                 isDark && isPrimaryAccount -> Brush.linearGradient(
                     colors = listOf(Color(0xFF0E2356), Color(0xFF1D4ED8), Color(0xFF0284C7)),
@@ -2594,7 +2565,6 @@ private fun HeroAccountCard(
                         shape = RoundedCornerShape(18.dp),
                     ),
             ) {
-                // Luxury micro-guilloche waves + radial light sheen + metallic corner aura
                 Canvas(modifier = Modifier.matchParentSize()) {
                     val w = size.width
                     val h = size.height
@@ -2648,7 +2618,6 @@ private fun HeroAccountCard(
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 14.dp),
                 ) {
-                    // Row 1: Metallic EMV Chip + Tier Label + Detail Action Pill
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -2659,7 +2628,6 @@ private fun HeroAccountCard(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.weight(1f),
                         ) {
-                            // Sculpted Miniature Platinum-Gold EMV Chip
                             Canvas(
                                 modifier = Modifier
                                     .size(width = 24.dp, height = 18.dp)
@@ -2717,7 +2685,6 @@ private fun HeroAccountCard(
 
                     Spacer(Modifier.height(10.dp))
 
-                    // Row 2: Copyable Account Number Capsule + Contactless Wave
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -2779,7 +2746,6 @@ private fun HeroAccountCard(
 
                     Spacer(Modifier.height(12.dp))
 
-                    // Row 3: Luminous Large Balance + Frosted Eye Toggle
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -2840,7 +2806,6 @@ private fun HeroAccountCard(
                 }
             }
 
-            // Bottom Quick-Action Dock: actions are tailored per account type.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2935,10 +2900,6 @@ private fun HeroCoreActionItem(
         )
     }
 }
-
-// ═════════════════════════════════════════════════════════════════════════════
-// 5. PROMO CAROUSEL & MONTHLY SPENDING MINI CARD
-// ═════════════════════════════════════════════════════════════════════════════
 
 @Composable
 private fun PromoCarousel(
@@ -3136,10 +3097,6 @@ private fun MonthlySpendingMiniCard(
     }
 }
 
-// ═════════════════════════════════════════════════════════════════════════════
-// 6. QUICK ACTIONS (4-ACTION DOCK) & SERVICE GRID (WITH CUSTOMIZE)
-// ═════════════════════════════════════════════════════════════════════════════
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ServiceGrid(
@@ -3330,10 +3287,6 @@ private fun CompactGridAction(
         )
     }
 }
-
-// ═════════════════════════════════════════════════════════════════════════════
-// 7. RECENT TRANSACTIONS (5 ROWS, SIGNED +/- ACCESSIBLE)
-// ═════════════════════════════════════════════════════════════════════════════
 
 private fun List<com.urbank.app.data.local.entity.TransactionEntity>.toRecentSamples(
     ownedAccountIds: Set<Long>,
@@ -3573,10 +3526,6 @@ private fun MeAiSlimBanner(onClick: () -> Unit) {
         }
     }
 }
-
-// ═════════════════════════════════════════════════════════════════════════════
-// 8. LIFESTYLE CAROUSEL, OFFICER CARDS & ACCOUNT ROW
-// ═════════════════════════════════════════════════════════════════════════════
 
 @Composable
 private fun LifestyleCarouselSection(
@@ -3840,10 +3789,6 @@ private fun AccountRow(
     }
 }
 
-// ═════════════════════════════════════════════════════════════════════════════
-// 9. BOTTOM NAVIGATION BAR & BREATHING AI FAB
-// ═════════════════════════════════════════════════════════════════════════════
-
 @Composable
 private fun BottomNav(
     onHome: () -> Unit,
@@ -3879,7 +3824,6 @@ private fun BottomNav(
                 onCards()
             }
 
-            // Center QR Scan Button — Midnight Navy to Royal Blue luxury dock pill with 4dp ring
             val haptic = LocalHapticFeedback.current
             val qrButtonBrush = if (isDark) {
                 Brush.linearGradient(listOf(Color(0xFF3B82F6), Color(0xFF60A5FA)))

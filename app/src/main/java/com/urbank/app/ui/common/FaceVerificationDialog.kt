@@ -3,10 +3,6 @@ package com.urbank.app.ui.common
 import androidx.compose.runtime.Composable
 import com.urbank.app.domain.service.SecurityGatekeeper
 
-/**
- * Backward-compatible wrapper delegating to [FaceLivenessScannerSheet]
- * (CameraX Front Oval + ML Kit FaceDetection + Soft Cosmic Rose-Nebula theme + Emulator fallback).
- */
 @Composable
 fun FaceVerificationDialog(
     amountText: String,

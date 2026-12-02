@@ -10,7 +10,7 @@ import kotlinx.coroutines.withContext
 import java.security.SecureRandom
 
 data class OtpChallenge(
-    val code: String, // Plaintext code delivered to caller UI for display/simulation
+    val code: String,
     val expiresAt: Long,
     val validForSeconds: Int = 60,
 )
@@ -43,11 +43,10 @@ class DefaultOtpService(
                     DomainError.InvalidData("Smart OTP đang tạm khóa do nhập sai 5 lần. Vui lòng thử lại sau $remMin phút."),
                 )
             }
-            // Generate cryptographically secure 6-digit code: 100000 - 999999
             val numericCode = 100_000 + secureRandom.nextInt(900_000)
             val codeStr = numericCode.toString()
 
-            val expiresAt = now + 60_000L // 60 seconds validity
+            val expiresAt = now + 60_000L
             val hash = passwordHasher.hashPassword(codeStr)
 
             val entity = OtpCodeEntity(
@@ -105,7 +104,6 @@ class DefaultOtpService(
             )
         }
 
-        // Mark OTP as used to prevent replay attacks
         failedOtpAttempts.remove(userId)
         otpLockedUntil.remove(userId)
         otpCodeDao.markUsed(validOtp.id)

@@ -75,7 +75,6 @@ private val DISTRICT_1_BOUNDS = BoundingBox(
 )
 
 private val DISTRICT_1_STREETS = listOf(
-    // Continuous District 1 grid extending smoothly off-screen (eliminates disconnected street stubs)
     MapStreet("Đ. Nguyễn Thị Minh Khai", GeoPoint(10.7865, 106.6835), GeoPoint(10.7822, 106.7064), true),
     MapStreet("Đ. Lê Thánh Tôn", GeoPoint(10.7845, 106.6845), GeoPoint(10.7732, 106.7066), true),
     MapStreet("Đ. Lê Lợi", GeoPoint(10.7718, 106.6972), GeoPoint(10.7772, 106.7042), true),
@@ -94,7 +93,6 @@ private val DISTRICT_1_STREETS = listOf(
     MapStreet("Đ. Nguyễn Thái Học", GeoPoint(10.7718, 106.6972), GeoPoint(10.7618, 106.6938), false),
     MapStreet("Đ. Calmette", GeoPoint(10.7716, 106.6988), GeoPoint(10.7640, 106.7002), false),
     MapStreet("Đ. Phó Đức Chính", GeoPoint(10.7716, 106.6972), GeoPoint(10.7672, 106.7008), false),
-    // South Corridor: District 4 -> District 7
     MapStreet("Cầu Khánh Hội • Nguyễn Tất Thành", GeoPoint(10.7685, 106.7060), GeoPoint(10.7525, 106.7082), true),
     MapStreet("Đ. Bến Vân Đồn", GeoPoint(10.7648, 106.6830), GeoPoint(10.7662, 106.7060), false),
     MapStreet("Đ. Khánh Hội • Cầu Kênh Tẻ", GeoPoint(10.7660, 106.7015), GeoPoint(10.7460, 106.7008), true),
@@ -104,11 +102,6 @@ private val DISTRICT_1_STREETS = listOf(
     MapStreet("Đ. Tôn Dật Tiên (Phú Mỹ Hưng)", GeoPoint(10.7310, 106.7165), GeoPoint(10.7275, 106.7210), false),
 )
 
-/**
- * Custom Jetpack Compose Canvas rendering a clear Silver/Light or Apple-Maps-Dark inspired HCMC vector map,
- * named streets, rivers/canals/bridges, parks, custom teardrop pins (Branch/ATM/CDM) with collision-culled labels,
- * walking route polyline, and user GPS marker.
- */
 @Composable
 fun OfflineMapView(
     userLocation: GeoPoint,
@@ -128,7 +121,6 @@ fun OfflineMapView(
     val textMeasurer = rememberTextMeasurer()
     val isDark = rememberIsDarkTheme()
 
-    // High-contrast Apple Maps Dark inspired colors so roads, land blocks, and water separate clearly
     val mapSurfaceColor = if (isDark) Color(0xFF151E30) else SilverMapBg
     val blockColor = if (isDark) Color(0xFF1C2942) else CityBlockBg
     val blockBorderColor = if (isDark) Color(0xFF253554) else Color.Transparent
@@ -155,7 +147,6 @@ fun OfflineMapView(
     val effectiveZoom = if (onTransform != null) zoom else internalZoom
     val effectivePanOffset = if (onTransform != null) panOffset else internalPanOffset
 
-    // Focus viewport on District 1 unless user/selected branch/route expands to District 4 or District 7
     val bounds = remember(userLocation, selectedBranch, currentRoute, roadGraph) {
         val focusPoints = buildList {
             add(userLocation)
@@ -242,13 +233,11 @@ fun OfflineMapView(
             panOffset = effectivePanOffset,
         )
 
-        // Screen-space safe frame keeping text pills clear of Top Search Card & Bottom Card
         val safeTopY = 188.dp.toPx()
         val safeBottomY = size.height - (if (selectedBranch != null) 246.dp.toPx() else 44.dp.toPx())
-        val safeRightX = size.width - 68.dp.toPx() // avoid zoom buttons on the right
+        val safeRightX = size.width - 68.dp.toPx()
         val occupiedRects = mutableListOf<Rect>()
 
-        // 1. Map Surface + Subtle Terrain Architectural Lattice (so outer corners stay grounded)
         drawRect(color = mapSurfaceColor)
         val gridLineColor = if (isDark) Color(0xFF1A263D) else Color(0xFFE5EAF0)
         val gridStep = 44.dp.toPx()
@@ -263,7 +252,6 @@ fun OfflineMapView(
             gy += gridStep
         }
 
-        // 2. Saigon River (Q1 - Q4 - Q7 corridor), Ben Nghe Canal (Q1/Q4) & Kenh Te Canal (Q4/Q7)
         val riverTopLeft = projection.toScreen(10.7850, 106.7062)
         val riverMid1 = projection.toScreen(10.7700, 106.7068)
         val riverMid2 = projection.toScreen(10.7520, 106.7120)
@@ -290,7 +278,6 @@ fun OfflineMapView(
             style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round),
         )
 
-        // Ben Nghe Canal (separating District 1 & District 4)
         val canalStart = projection.toScreen(10.7684, 106.6880)
         val canalEnd = projection.toScreen(10.7680, 106.7072)
         val canalStroke = (11.dp.toPx() * effectiveZoom).coerceIn(7f, 24f)
@@ -307,7 +294,6 @@ fun OfflineMapView(
             strokeWidth = canalStroke,
         )
 
-        // Kenh Te Canal (separating District 4 & District 7)
         val kenhTeStart = projection.toScreen(10.7505, 106.6880)
         val kenhTeEnd = projection.toScreen(10.7495, 106.7150)
         val kenhTeStroke = (12.dp.toPx() * effectiveZoom).coerceIn(7f, 26f)
@@ -324,7 +310,6 @@ fun OfflineMapView(
             strokeWidth = kenhTeStroke,
         )
 
-        // Crescent Lake (Hồ Bán Nguyệt - Phú Mỹ Hưng, Quận 7)
         val crescentCenter = projection.toScreen(10.7292, 106.7200)
         if (crescentCenter.x in -100f..(size.width + 100f) && crescentCenter.y in -100f..(size.height + 100f)) {
             val lakeR = 18.dp.toPx() * effectiveZoom.coerceIn(0.6f, 1.8f)
@@ -340,7 +325,6 @@ fun OfflineMapView(
             )
         }
 
-        // 3. Parks (Công viên 23/9, Công viên Lam Sơn)
         drawParkArea(
             projection = projection,
             topLeft = GeoPoint(10.7718, 106.6932),
@@ -356,7 +340,6 @@ fun OfflineMapView(
             parkBorder = parkBorderColor,
         )
 
-        // 4. Urban City Building Blocks (gives authentic structured blocks across District 1 & 4)
         val blockCoords = listOf(
             GeoPoint(10.7850, 106.6880) to GeoPoint(10.7825, 106.6915),
             GeoPoint(10.7845, 106.6928) to GeoPoint(10.7815, 106.6962),
@@ -402,7 +385,6 @@ fun OfflineMapView(
             }
         }
 
-        // 5. Named District 1 Vector Streets (minor casing -> minor fill -> major casing -> major fill -> Ben Thanh roundabout)
         val zoomFactor = effectiveZoom.coerceIn(0.8f, 2.0f)
         val minorW = 4.6.dp.toPx() * zoomFactor
         val majorW = 7.4.dp.toPx() * zoomFactor
@@ -461,14 +443,12 @@ fun OfflineMapView(
             }
         }
 
-        // 6. Ben Thanh Roundabout (Vòng xoay Quách Thị Trang) tying central District 1 avenues cleanly
         val benThanhHub = projection.toScreen(10.7717, 106.6972)
         val hubOuterR = 11.dp.toPx() * zoomFactor
         drawCircle(color = majorStreetCasing, radius = hubOuterR + 1.5.dp.toPx(), center = benThanhHub)
         drawCircle(color = majorStreetFill, radius = hubOuterR, center = benThanhHub)
         drawCircle(color = parkColor, radius = hubOuterR * 0.48f, center = benThanhHub)
 
-        // 7. Highlighted Walking Route Polyline (auto-highlights nearest branch when none selected)
         val nearestBranch = branches.minByOrNull { it.routeResult?.totalDistanceMeters ?: it.directDistanceMeters }
         val activeTarget = selectedBranch ?: nearestBranch
         val routePoints: List<Offset> = when {
@@ -537,7 +517,6 @@ fun OfflineMapView(
             }
         }
 
-        // 8. User GPS Location Marker (register footprint so labels don't overlap user dot)
         val userPos = projection.toScreen(userLocation.latitude, userLocation.longitude)
         drawCircle(
             color = UserGpsBlue.copy(alpha = 0.22f),
@@ -574,7 +553,6 @@ fun OfflineMapView(
             )
         }
 
-        // 9. Reserve all visible pin footprints first (clipped above Bottom Card so no pin tips peek underneath)
         val pinBottomClipY = if (selectedBranch != null) size.height - 232.dp.toPx() else size.height - 28.dp.toPx()
         val visibleBranches = branches.filter { bDist ->
             val pos = projection.toScreen(bDist.branch.latitude, bDist.branch.longitude)
@@ -626,7 +604,6 @@ fun OfflineMapView(
             )
         }
 
-        // 10. Selected branch prominent callout pill (always placed cleanly if inside viewport)
         val displayedHighlight = selectedBranch ?: nearestBranch
         displayedHighlight?.let { sel ->
             val pinPos = projection.toScreen(sel.branch.latitude, sel.branch.longitude)
@@ -650,7 +627,6 @@ fun OfflineMapView(
             }
         }
 
-        // 11. Unselected branch compact short labels (collision-culled — clean multi-slot layout)
         for (bDist in unselected) {
             val b = bDist.branch
             val pinPos = projection.toScreen(b.latitude, b.longitude)
@@ -667,7 +643,6 @@ fun OfflineMapView(
             )
         }
 
-        // 12. Water, Park, District & Major Street Labels (tries multiple spots along roads to avoid pins)
         val riverLabelPos = projection.toScreen(10.7748, 106.7068)
         tryDrawMapLabel(
             text = "Sông Sài Gòn",
@@ -857,7 +832,6 @@ private fun DrawScope.placePinLabelWithCollision(
     val pinCenterY = pinTip.y - (if (isSelected) 24.dp.toPx() else 18.dp.toPx())
     val pinOffsetX = if (isSelected) 22.dp.toPx() else 16.dp.toPx()
 
-    // Try 8 non-overlapping clock anchors around the pin so nearby pins can each find a clean slot
     val candidates = listOf(
         Offset(pinTip.x - boxW / 2f, pinHeadTopY - boxH),
         Offset(pinTip.x + pinOffsetX, pinCenterY - boxH / 2f),
@@ -922,14 +896,12 @@ private fun DrawScope.drawTeardropPin(
 ) {
     val center = Offset(tip.x, tip.y - radius * 1.45f)
 
-    // Subtle ground shadow
     drawCircle(
         color = Color.Black.copy(alpha = 0.14f),
         radius = radius * 0.48f,
         center = Offset(tip.x, tip.y + 1.5.dp.toPx()),
     )
 
-    // Teardrop body path
     val teardrop = Path().apply {
         moveTo(tip.x, tip.y)
         lineTo(center.x - radius * 0.84f, center.y + radius * 0.42f)
@@ -945,11 +917,9 @@ private fun DrawScope.drawTeardropPin(
         style = Stroke(width = 2.dp.toPx()),
     )
 
-    // Inner glyph: Bank building or ATM card icon
     val innerColor = Color.White
     val iconR = radius * 0.44f
     if (isAtm) {
-        // Minimalist ATM card glyph
         drawRoundRect(
             color = innerColor,
             topLeft = Offset(center.x - iconR, center.y - iconR * 0.68f),
@@ -964,7 +934,6 @@ private fun DrawScope.drawTeardropPin(
             strokeWidth = 1.6.dp.toPx(),
         )
     } else {
-        // Minimalist Bank pediment + columns glyph
         val roof = Path().apply {
             moveTo(center.x, center.y - iconR * 0.95f)
             lineTo(center.x - iconR, center.y - iconR * 0.25f)

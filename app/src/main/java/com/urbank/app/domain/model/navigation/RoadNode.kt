@@ -1,8 +1,5 @@
 package com.urbank.app.domain.model.navigation
 
-/**
- * Represents a vertex or intersection in the offline road network graph.
- */
 data class RoadNode(
     val id: String,
     val name: String,

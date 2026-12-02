@@ -127,7 +127,6 @@ import com.urbank.app.ui.theme.TextPrimaryDark
 import com.urbank.app.ui.theme.TextSecondaryDark
 import com.urbank.app.ui.theme.rememberIsDarkTheme
 
-// UrBank Luxury Light-Mode Tokens
 private val MidnightNavy = Color(0xFF0F172A)
 private val RoyalBlue = Color(0xFF1E3A8A)
 private val EmeraldText = Color(0xFF059669)
@@ -275,7 +274,6 @@ fun BranchLocatorContent(
 
     Box(modifier = modifier.fillMaxSize()) {
         if (isListView) {
-            // List Mode: Nearest Branches & ATMs
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -543,7 +541,6 @@ fun BranchLocatorContent(
             )
         }
 
-        // 4. Loading indicator overlay
         if (uiState.isLoading) {
             CircularProgressIndicator(
                 color = if (isDark) ChampagneRose else RoyalBlue,
@@ -553,7 +550,6 @@ fun BranchLocatorContent(
             )
         }
 
-        // 5. Bottom Location Card (only in Map view)
         AnimatedVisibility(
             visible = !isListView && uiState.selectedBranch != null,
             enter = fadeIn(),
@@ -734,7 +730,6 @@ private fun TopFloatingSearchCard(
         border = BorderStroke(1.dp, if (isDark) CosmicBorderSubtle else CardBorder),
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
-            // Row 1: Back + Search Input + View Mode Toggle
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -838,7 +833,6 @@ private fun TopFloatingSearchCard(
 
             Spacer(Modifier.height(10.dp))
 
-            // Row 2: Horizontal Filter Chips
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -1261,7 +1255,6 @@ private fun BottomLocationCard(
                 }
                 Spacer(Modifier.height(8.dp))
             }
-            // Row 1: Name + Status Pill
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1305,7 +1298,6 @@ private fun BottomLocationCard(
 
             Spacer(Modifier.height(4.dp))
 
-            // Row 2: Address
             Text(
                 text = location.address,
                 fontSize = 13.sp,
@@ -1316,7 +1308,6 @@ private fun BottomLocationCard(
 
             Spacer(Modifier.height(12.dp))
 
-            // Row 3: Open Hours & Hotline
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1364,7 +1355,6 @@ private fun BottomLocationCard(
 
             Spacer(Modifier.height(8.dp))
 
-            // Row 4: Dynamic Distance & Walking Duration
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth(),
@@ -1397,7 +1387,6 @@ private fun BottomLocationCard(
 
             Spacer(Modifier.height(16.dp))
 
-            // Row 5: Action Buttons
             if (isNavigating) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),

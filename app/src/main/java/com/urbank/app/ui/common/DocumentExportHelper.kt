@@ -27,10 +27,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/**
- * Generates clean offline E-Slip PNG receipts, certified PDF statements with digital stamps,
- * and UTF-8 Excel-friendly CSV files, shared securely via [FileProvider].
- */
 object DocumentExportHelper {
 
     private fun exportDir(context: Context): File =
@@ -49,14 +45,12 @@ object DocumentExportHelper {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
 
-        // Clean ivory background (no status bar / navigation bar chrome)
         canvas.drawColor(Color.parseColor("#F4F7FC"))
 
         val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
         val cardRect = RectF(44f, 44f, width - 44f, height - 44f)
         canvas.drawRoundRect(cardRect, 38f, 38f, cardPaint)
 
-        // Header Royal Sapphire Banner
         val headerRect = RectF(44f, 44f, width - 44f, 430f)
         val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(
@@ -88,7 +82,6 @@ object DocumentExportHelper {
         centerText.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         canvas.drawText("URBANK  •  BIÊN LAI ĐIỆN TỬ", width / 2f, 118f, centerText)
 
-        // Emerald check circle
         val badgeOuter = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#2034D399") }
         val badgeInner = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#10B981") }
         canvas.drawCircle(width / 2f, 200f, 54f, badgeOuter)
@@ -120,7 +113,6 @@ object DocumentExportHelper {
         centerText.typeface = Typeface.DEFAULT
         canvas.drawText(receipt.transactionType, width / 2f, 402f, centerText)
 
-        // Detail rows
         val labelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#64748B")
             textSize = 26f
@@ -169,7 +161,6 @@ object DocumentExportHelper {
             y += 58f
         }
 
-        // Wrapped Note section
         canvas.drawText("Nội dung giao dịch", 96f, y, labelPaint)
         y += 22f
         val notePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -187,7 +178,6 @@ object DocumentExportHelper {
         noteLayout.draw(canvas)
         canvas.restore()
 
-        // Certified footer stamp
         val footerBox = RectF(96f, height - 210f, width - 96f, height - 92f)
         val footerBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#EFF6FF") }
         val footerStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -293,7 +283,6 @@ object DocumentExportHelper {
             val page = pdf.startPage(pageInfo)
             val c = page.canvas
 
-            // Header bar
             c.drawRect(0f, 0f, pageWidth.toFloat(), 76f, headerBg)
             c.drawText(title, 32f, 34f, h1Paint)
             c.drawText("UrBank Digital Statement  •  Xuất lúc $nowStr  •  Trang ${pageIndex + 1}/${pagesData.size}", 32f, 54f, subWhite)
@@ -319,7 +308,6 @@ object DocumentExportHelper {
                     c.drawText("Số dư: ${CurrencyFormatter.formatVnd(closingBalance)}", 44f, y + 86f, mutedPaint)
                 }
 
-                // Official UrBank certified digital stamp
                 val stampRect = RectF(pageWidth - 178f, y + 14f, pageWidth - 44f, y + 78f)
                 c.drawRoundRect(stampRect, 8f, 8f, stampPaint)
                 c.drawText("URBANK VERIFIED", stampRect.centerX(), stampRect.top + 22f, stampText)
@@ -329,7 +317,6 @@ object DocumentExportHelper {
                 y += 110f
             }
 
-            // Table Header
             c.drawRect(32f, y, pageWidth - 32f, y + 24f, accentPaint)
             val thPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.WHITE
@@ -402,7 +389,7 @@ object DocumentExportHelper {
     ): Result<Uri> = runCatching {
         val dateFmt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
         val sb = StringBuilder()
-        sb.append('\uFEFF') // UTF-8 BOM for Vietnamese Excel compatibility
+        sb.append('\uFEFF')
         sb.appendLine("# Chu tai khoan,${csvEscape(accountHolder)},Pham vi,${csvEscape(accountLabel)}")
         sb.appendLine("MaGD,ThoiGian,LoaiGiaoDich,ChieuDongTien,SoTienVND,TrangThai,TaiKhoanDich,NoiDung")
         transactions.forEach { tx ->

@@ -6,9 +6,6 @@ import com.urbank.app.domain.model.navigation.RoadNode
 import com.urbank.app.domain.model.navigation.RouteResult
 import java.util.PriorityQueue
 
-/**
- * Shortest path router implementing Dijkstra's algorithm.
- */
 class DijkstraRouter : PathFinder {
 
     private data class NodeDistance(val nodeId: String, val distance: Double) : Comparable<NodeDistance> {
@@ -90,7 +87,6 @@ class DijkstraRouter : PathFinder {
             return null
         }
 
-        // Reconstruct path
         val pathNodes = mutableListOf<RoadNode>()
         val pathEdges = mutableListOf<RoadEdge>()
         var curr = destinationNodeId

@@ -31,7 +31,7 @@ class DefaultSessionManager(
 ) : SessionManager {
 
     companion object {
-        const val DEFAULT_SESSION_TIMEOUT_MS: Long = 15 * 60 * 1000L // 15 minutes
+        const val DEFAULT_SESSION_TIMEOUT_MS: Long = 15 * 60 * 1000L
     }
 
     constructor(userDao: UserDao, passwordHasher: PasswordHasher = PasswordHasher) : this(
@@ -166,7 +166,6 @@ class DefaultSessionManager(
         loginLockedUntil.remove(lockKey)
         loginLockStage.remove(lockKey)
 
-        // Automatic upgrade-on-login for legacy hashes
         if (passwordHasher.needsUpgrade(storedHash)) {
             val upgradedHash = passwordHasher.hashPasswordV1(password.toString())
             if (authRepository != null) {

@@ -84,11 +84,6 @@ class DefaultAppContainer(
         AppDatabase.buildDatabase(context)
     }
 
-    /**
-     * Seeds the offline demo fixtures exactly like the E2E harness. The login
-     * screen awaits this before authenticating so a cold first launch cannot
-     * race the fixture insert on the IO dispatcher.
-     */
     override val databaseReady: Deferred<Unit> = initializationScope.async {
         DatabaseSeeder.seed(database)
         branchNavigationRepository.seedExtendedDemoLocations()

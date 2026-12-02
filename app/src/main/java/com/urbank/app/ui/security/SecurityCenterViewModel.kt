@@ -282,7 +282,6 @@ class SecurityCenterViewModel(
                     title = "Xác thực theo quy định nhà nước (> 10 triệu)",
                     description = "Bắt buộc đối chiếu khuôn mặt với mọi giao dịch giá trị lớn",
                     pointsGain = 25,
-                    // Mandatory by regulation: always treated as completed, with no disable switch.
                     isCompleted = true,
                 ),
                 SecurityRecommendation(

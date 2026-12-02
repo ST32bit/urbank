@@ -261,7 +261,6 @@ fun BeneficiaryScreen(
                     .fillMaxSize()
                     .padding(innerPadding),
             ) {
-                // Live Search Bar
                 OutlinedTextField(
                     value = uiState.searchQuery,
                     onValueChange = viewModel::onSearchQueryChanged,
@@ -395,7 +394,6 @@ fun BeneficiaryScreen(
             }
         }
 
-        // Dialog: Add Beneficiary
         if (uiState.showAddDialog) {
             var accNum by remember { mutableStateOf("") }
             var name by remember { mutableStateOf("") }
@@ -605,7 +603,6 @@ fun BeneficiaryScreen(
             )
         }
 
-        // Bottom Sheet: Edit Nickname
         uiState.editingBeneficiary?.let { beneficiary ->
             var newNick by remember(beneficiary.id) { mutableStateOf(beneficiary.nickname) }
             val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -885,7 +882,6 @@ private fun BeneficiaryCard(
                     }
                 }
 
-                // Edit & Delete icons
                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     IconButton(onClick = onEditNickname, modifier = Modifier.size(34.dp)) {
                         Icon(
@@ -908,7 +904,6 @@ private fun BeneficiaryCard(
 
             Spacer(Modifier.height(10.dp))
 
-            // Account number & Transfer Button Row
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

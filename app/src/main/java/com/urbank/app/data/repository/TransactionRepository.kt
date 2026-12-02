@@ -5,9 +5,6 @@ import com.urbank.app.domain.model.TransactionResult
 import com.urbank.app.domain.model.TransferRequest
 import kotlinx.coroutines.flow.Flow
 
-/**
- * Interface contract for transaction data operations (Task 3.5).
- */
 interface TransactionRepository {
     suspend fun executeTransfer(request: TransferRequest): Result<TransactionResult>
     suspend fun executeDeposit(accountId: Long, amount: Long, note: String? = null, idempotencyKey: String? = null): Result<TransactionResult>

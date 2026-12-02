@@ -25,15 +25,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.ConcurrentHashMap
 
-/**
- * Production implementation of [TransactionService].
- * Coordinates transaction execution, enforces the 4 mandatory transaction rules:
- * 1. Idempotency key deduplication
- * 2. Conditional balance updates
- * 3. Atomic database transactions
- * 4. Ledger balance reconciliation
- * Integrates RBAC validation and [TransactionAuthenticationPolicy] gating.
- */
 class DefaultTransactionService(
     private val transactionRepository: TransactionRepository,
     private val accountRepository: AccountRepository,
@@ -54,11 +45,9 @@ class DefaultTransactionService(
         request: TransferRequest,
         session: UserSession,
     ): Result<TransactionResult> {
-        // Session, RBAC and ownership validation
         SessionAuthorization.requireCustomer(session)?.let { return Result.failure(it) }
         SessionAuthorization.validateSession(session, sessionManager)?.let { return Result.failure(it) }
 
-        // Amount validation
         if (request.amount <= 0L) {
             return Result.failure(DomainError.InvalidData("Số tiền chuyển khoản phải lớn hơn 0"))
         }
@@ -66,12 +55,10 @@ class DefaultTransactionService(
             return Result.failure(DomainError.InvalidData("Idempotency key không được để trống"))
         }
 
-        // Self-transfer validation
         if (request.fromAccountId == request.toAccountId) {
             return Result.failure(DomainError.InvalidData("Không thể chuyển tiền đến cùng tài khoản nguồn"))
         }
 
-        // Validate accounts exist and status is ACTIVE
         val fromAccount = accountDao.getById(request.fromAccountId)
             ?: return Result.failure(DomainError.NotFound("Không tìm thấy tài khoản nguồn"))
         val toAccount = accountDao.getById(request.toAccountId)
@@ -90,7 +77,6 @@ class DefaultTransactionService(
             return Result.failure(DomainError.AccountInactive("Tài khoản đích đang bị khóa"))
         }
 
-        // Auth Policy evaluation
         val decision = authenticationPolicy.evaluate(request, session)
         when (decision) {
             is AuthenticationDecision.Approved -> {}
@@ -102,11 +88,9 @@ class DefaultTransactionService(
         }
 
         transferMutex.withLock {
-            // Track initial balances for ledger reconciliation
             initialBalances.putIfAbsent(fromAccount.id, fromAccount.balance)
             initialBalances.putIfAbsent(toAccount.id, toAccount.balance)
 
-            // SafeMoneyMath overflow guard on destination
             try {
                 SafeMoneyMath.safeAdd(toAccount.balance, request.amount)
             } catch (e: ArithmeticException) {
@@ -124,7 +108,6 @@ class DefaultTransactionService(
 
             val isNewExecution = transactionDao.getByIdempotencyKey(request.idempotencyKey) == null
 
-            // Perform transfer via repository
             val repoResult = transactionRepository.executeTransfer(request)
             if (repoResult.isFailure) {
                 return repoResult
@@ -165,11 +148,9 @@ class DefaultTransactionService(
         idempotencyKey: String,
         session: UserSession,
     ): Result<TransactionResult> {
-        // Session, RBAC and ownership validation
         SessionAuthorization.requireCustomer(session)?.let { return Result.failure(it) }
         SessionAuthorization.validateSession(session, sessionManager)?.let { return Result.failure(it) }
 
-        // Amount validation
         if (amount <= 0L) {
             return Result.failure(DomainError.InvalidData("Số tiền nạp phải lớn hơn 0"))
         }
@@ -225,11 +206,9 @@ class DefaultTransactionService(
         idempotencyKey: String,
         session: UserSession,
     ): Result<TransactionResult> {
-        // Session, RBAC and ownership validation
         SessionAuthorization.requireCustomer(session)?.let { return Result.failure(it) }
         SessionAuthorization.validateSession(session, sessionManager)?.let { return Result.failure(it) }
 
-        // Amount validation
         if (amount <= 0L) {
             return Result.failure(DomainError.InvalidData("Số tiền rút phải lớn hơn 0"))
         }
@@ -320,9 +299,9 @@ class DefaultTransactionService(
         }
 
         val initial = initialBalances[accountId] ?: when (accountId) {
-            1L -> 50_000_000L // CUSTOMER_CHECKING_ACCOUNT_ID
-            2L -> 100_000_000L // CUSTOMER_SAVING_ACCOUNT_ID
-            3L -> 0L // CUSTOMER_MORTGAGE_ACCOUNT_ID
+            1L -> 50_000_000L
+            2L -> 100_000_000L
+            3L -> 0L
             else -> account.balance - ledgerDelta
         }
 

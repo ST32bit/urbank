@@ -9,19 +9,9 @@ import java.io.InputStreamReader
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * Parser and loader for bundled offline road network graph JSON assets.
- *
- * Uses the platform [JSONObject]/[JSONArray] implementation so the offline
- * navigation layer carries no third-party JSON dependency.
- */
 class RoadGraphLoader(
     private val context: Context? = null,
 ) {
-    /**
-     * Parses road network JSON from an [InputStream] into a [RoadGraph].
-     * Pure JVM execution without requiring Android platform dependencies.
-     */
     fun loadFromStream(inputStream: InputStream): RoadGraph {
         val text = InputStreamReader(inputStream, Charsets.UTF_8).use { it.readText() }
         val rootObj = try {
@@ -60,7 +50,6 @@ class RoadGraphLoader(
         }
 
         val adjacencyMap = mutableMapOf<String, MutableList<RoadEdge>>()
-        // Ensure every known node has an adjacency list entry
         for (nodeId in nodesMap.keys) {
             adjacencyMap[nodeId] = mutableListOf()
         }
@@ -79,10 +68,8 @@ class RoadGraphLoader(
             }
         } else {
             for (edge in edgesList) {
-                // Forward edge
                 adjacencyMap.getOrPut(edge.fromNodeId) { mutableListOf() }.add(edge)
 
-                // Bidirectional reverse edge
                 if (edge.isBidirectional && edge.fromNodeId != edge.toNodeId) {
                     val alreadyPresent = adjacencyMap[edge.toNodeId]?.any {
                         it.toNodeId == edge.fromNodeId && it.id == edge.id
@@ -109,23 +96,14 @@ class RoadGraphLoader(
         )
     }
 
-    /**
-     * Loads the road network graph from the app assets using constructor-injected [Context].
-     */
     fun loadFromAssets(assetPath: String = "navigation/hcmc_road_network.json"): RoadGraph {
         val ctx = context
             ?: throw IllegalStateException("Context must be provided to load graph from assets")
         return loadFromAssets(ctx, assetPath)
     }
 
-    /**
-     * Alias for [loadFromAssets].
-     */
     fun loadGraph(assetPath: String = "navigation/hcmc_road_network.json"): RoadGraph = loadFromAssets(assetPath)
 
-    /**
-     * Loads the road network graph from the app assets using the provided [Context].
-     */
     fun loadFromAssets(
         context: Context,
         assetPath: String = "navigation/hcmc_road_network.json",

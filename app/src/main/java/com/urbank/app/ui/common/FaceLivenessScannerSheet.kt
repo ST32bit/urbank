@@ -113,13 +113,6 @@ private val OvalShape = GenericShape { size, _ ->
     addOval(Rect(0f, 0f, size.width, size.height))
 }
 
-/**
- * Face Verification Camera Scanner ModalBottomSheet.
- * - Real front CameraX preview (240.dp x 300.dp Oval) + ML Kit FaceDetection:
- *   checks 1 face, headEulerAngleY/Z within -12..12 deg, blink or 1.5s steady hold.
- * - Soft Cosmic Rose-Nebula Dark (#0B0F1E / #161E35 / #E08E6D) & Luxury Light (#FFFFFF / #1E3A8A / #D97706).
- * - Automatic Emulator / no-camera / permission-denied fallback with 2.5s radar simulation & manual confirm button.
- */
 @kotlin.OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FaceLivenessScannerSheet(
@@ -148,13 +141,11 @@ fun FaceLivenessScannerSheet(
     var isCompleting by remember { mutableStateOf(false) }
     var deviceAuthError by remember { mutableStateOf<String?>(null) }
 
-    // Live ML Kit FaceDetection metrics
     var liveProgress by remember { mutableFloatStateOf(0f) }
     var liveStageMessage by remember { mutableStateOf("Đưa khuôn mặt vào giữa khung hình") }
     var steadyStartMs by remember { mutableLongStateOf(0L) }
     var blinkDetected by remember { mutableStateOf(false) }
 
-    // Emulator radar simulation progress (2.5s)
     val simProgress = remember { Animatable(0f) }
     var isSimRunning by remember { mutableStateOf(false) }
 
@@ -178,7 +169,6 @@ fun FaceLivenessScannerSheet(
         }
     }
 
-    // Trigger real 128-d feature matching / enrollment once liveProgress reaches 1f
     LaunchedEffect(liveProgress) {
         if (liveProgress >= 1f && !isCompleting) {
             isCompleting = true
@@ -229,7 +219,6 @@ fun FaceLivenessScannerSheet(
         }
     }
 
-    // Emulator fallback auto-run (2.5 seconds)
     LaunchedEffect(useEmulatorFallback) {
         if (useEmulatorFallback && !isSimRunning) {
             isSimRunning = true
@@ -345,7 +334,6 @@ fun FaceLivenessScannerSheet(
                 )
             }
 
-            // 240.dp x 300.dp Oval CameraX Preview / Emulator Fallback Radar
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier.size(width = 256.dp, height = 316.dp),
@@ -413,7 +401,6 @@ fun FaceLivenessScannerSheet(
                     }
                 }
 
-                // Oval Progress Ring Canvas around 240.dp x 300.dp
                 Canvas(modifier = Modifier.size(width = 252.dp, height = 312.dp)) {
                     val strokeW = 4.dp.toPx()
                     val inset = strokeW / 2f
@@ -436,7 +423,6 @@ fun FaceLivenessScannerSheet(
                 }
             }
 
-            // Dynamic Status & Progress Indicator
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -690,7 +676,6 @@ private fun EmulatorFaceRadarPlaceholder(
         val cx = w / 2f
         val cy = h / 2f
 
-        // Subtle biometric tick ring
         for (i in 0 until 32) {
             val angle = (-90.0 + (360.0 / 32) * i) * PI / 180.0
             val rx = w * 0.44f
@@ -704,7 +689,6 @@ private fun EmulatorFaceRadarPlaceholder(
             )
         }
 
-        // Face silhouette + landmarks mesh
         val headPath = Path().apply {
             moveTo(cx, cy - h * 0.25f)
             cubicTo(cx + w * 0.22f, cy - h * 0.25f, cx + w * 0.22f, cy + h * 0.04f, cx + w * 0.16f, cy + h * 0.15f)

@@ -16,8 +16,6 @@ class MainActivity : FragmentActivity() {
             window.setHideOverlayWindows(true)
         }
         if (!BuildConfig.DEBUG) {
-            // Block screenshots and screen recording of real financial data in
-            // release builds. Debug builds stay recordable for the course demo.
             window.setFlags(
                 WindowManager.LayoutParams.FLAG_SECURE,
                 WindowManager.LayoutParams.FLAG_SECURE,

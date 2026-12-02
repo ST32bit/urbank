@@ -409,7 +409,6 @@ fun ShopScreen(
                 item { Spacer(Modifier.height(16.dp)) }
             }
 
-            // Cart Bottom Sheet
             if (uiState.isCartOpen) {
                 val sheetBg = if (isDark) CosmicCardSolid else ShopSheetLightBg
                 ModalBottomSheet(
@@ -442,7 +441,6 @@ fun ShopScreen(
                 }
             }
 
-            // Error Dialog
             uiState.errorMessage?.let { error ->
                 AlertDialog(
                     onDismissRequest = viewModel::clearError,
@@ -461,7 +459,6 @@ fun ShopScreen(
                 )
             }
 
-            // Unified Core Banking Transaction Auth Sheet
             if (uiState.showOtpDialog || uiState.showFaceDialog) {
                 com.urbank.app.ui.common.TransactionAuthSheet(
                     transactionTitle = "Thanh toán Ur-Shop",
@@ -481,7 +478,6 @@ fun ShopScreen(
                 )
             }
 
-            // Unified Luxury E-Slip Receipt Dialog
             val activeReceipt = uiState.completedReceipt ?: uiState.successOrder?.let { order ->
                 com.urbank.app.ui.common.TransactionReceipt(
                     transactionId = order.id.takeIf { it > 0L } ?: (System.currentTimeMillis() % 1_000_000L),
@@ -565,7 +561,6 @@ private fun ProductCard(
                 .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Studio Product Visual Container (88dp x 88dp, #F8FAFC studio box)
             Box(
                 modifier = Modifier
                     .size(88.dp)
@@ -741,7 +736,6 @@ private fun CartSheetContent(
     onClose: () -> Unit,
 ) {
     if (uiState.cartItems.isEmpty()) {
-        // Centered Empty Cart Layout with 3D Frosted Glass Shopping Bag & Full-Width Pill CTA
         Column(
             modifier = Modifier
                 .fillMaxWidth()

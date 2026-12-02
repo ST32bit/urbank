@@ -6,9 +6,6 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.urbank.app.domain.model.ChatIntent
 
-/**
- * Room entity representing an offline chatbot intent pattern and response.
- */
 @Entity(
     tableName = "chat_intents",
     indices = [

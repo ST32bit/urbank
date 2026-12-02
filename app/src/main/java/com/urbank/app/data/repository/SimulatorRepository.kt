@@ -6,9 +6,6 @@ import com.urbank.app.domain.model.ExternalBank
 import com.urbank.app.domain.model.TransactionResult
 import kotlinx.coroutines.flow.Flow
 
-/**
- * Repository interface for interbank and utility bill simulations.
- */
 interface SimulatorRepository {
     fun getSupportedBanks(): Flow<List<ExternalBank>>
     suspend fun getSupportedBanksSync(): List<ExternalBank>

@@ -133,7 +133,6 @@ import com.urbank.app.ui.theme.TextSecondaryDark
 import com.urbank.app.ui.theme.UniverseBackground
 import com.urbank.app.ui.theme.rememberIsDarkTheme
 
-// Universe Deep Blue – Amber & Violet Palette Tokens
 private val CosmicBgTop = SpaceNavyTop
 private val NebulaRoseGlow = NebulaAmber
 private val NebulaVioletGlow = NebulaViolet
@@ -379,7 +378,6 @@ fun TransferContent(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    // 1. Source Account (ExposedDropdownMenuBox)
                     item {
                         Text(
                             text = "Tài khoản nguồn",
@@ -470,7 +468,6 @@ fun TransferContent(
                         }
                     }
 
-                    // 2. Unified Napas 24/7 Bank Selector (includes UrBank + external banks)
                     item {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(
@@ -538,7 +535,6 @@ fun TransferContent(
                         }
                     }
 
-                    // 3. Recent & Saved Beneficiaries
                     item {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(
@@ -618,7 +614,6 @@ fun TransferContent(
                         }
                     }
 
-                    // 4. Target Account Number Input
                     item {
                         val selectedBankName = uiState.selectedBank?.shortName ?: "UrBank"
                         val expectedDigits = uiState.requiredDigitsForSelectedBank
@@ -714,7 +709,6 @@ fun TransferContent(
                         }
                     }
 
-                    // 5. Beneficiary Name Verification Badge
                     if (!uiState.beneficiaryName.isNullOrBlank()) {
                         item {
                             Surface(
@@ -760,7 +754,6 @@ fun TransferContent(
                         }
                     }
 
-                    // 6. Amount Input Card + Available Balance + Cumulative Preset Grid
                     item {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             SoftNebulaCard(
@@ -852,7 +845,6 @@ fun TransferContent(
                                 }
                             }
 
-                            // Cumulative Quick Add 2x3 Grid: 10k, 20k, 50k / 100k, 200k, 500k
                             val row1 = listOf(
                                 10_000L to "+10.000",
                                 20_000L to "+20.000",
@@ -901,7 +893,6 @@ fun TransferContent(
                         }
                     }
 
-                    // 7. Note Input
                     item {
                         Surface(
                             shape = RoundedCornerShape(16.dp),
@@ -928,7 +919,6 @@ fun TransferContent(
                         }
                     }
 
-                    // 8. Save to Beneficiary Directory Checkbox
                     item {
                         Surface(
                             shape = RoundedCornerShape(16.dp),
@@ -962,7 +952,6 @@ fun TransferContent(
                         }
                     }
 
-                    // 9. Error / Success Feedback
                     if (uiState.errorMessage != null) {
                         item {
                             Surface(
@@ -1010,7 +999,6 @@ fun TransferContent(
                         }
                     }
 
-                    // 10. Live Transfer Summary Card
                     val previewAmount = uiState.parsedAmount
                     if (previewAmount != null && previewAmount > 0 && uiState.toAccountNumber.isNotBlank()) {
                         item {
@@ -1080,7 +1068,6 @@ fun TransferContent(
                         }
                     }
 
-                    // 10.5 Payment Channel Selector (Napas 24/7 vs VNPAY Sandbox)
                     item {
                         Surface(
                             shape = RoundedCornerShape(18.dp),
@@ -1145,7 +1132,6 @@ fun TransferContent(
                         }
                     }
 
-                    // 11. Confirm CTA (always clickable when accounts exist so <= 2000 error triggers clearly!)
                     item {
                         Spacer(Modifier.height(4.dp))
                         val canTapConfirm = !uiState.isSubmitting && uiState.accounts.isNotEmpty()

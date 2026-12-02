@@ -99,11 +99,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
-/**
- * Unified 2-step Transaction Authentication Sheet:
- * - Amount > 10.000.000 đ: Step 1 = Camera Face Scan -> Step 2 = Smart OTP.
- * - Amount <= 10.000.000 đ: Step 1 = Fingerprint (if enabled & enrolled) OR App PIN -> Step 2 = Smart OTP.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TransactionAuthSheet(
@@ -152,9 +147,6 @@ fun TransactionAuthSheet(
     }
     val effectiveBusy = isVerifying || isSubmitting
 
-    // Always start at Step 1:
-    // >10M -> Camera Face Scan
-    // <=10M -> Fingerprint (if active & enrolled) else App PIN
     var currentStep by remember(transactionRequestId) { mutableIntStateOf(1) }
     var step1Completed by remember(transactionRequestId) { mutableStateOf(false) }
     var forcePinFallback by remember(transactionRequestId) { mutableStateOf(false) }
@@ -790,7 +782,6 @@ private fun PinKeypadStepBody(
             }
         }
 
-        // Always masked 6-digit boxes (no reveal toggle)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),

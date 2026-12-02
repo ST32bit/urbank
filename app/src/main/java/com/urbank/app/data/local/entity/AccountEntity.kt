@@ -8,11 +8,6 @@ import androidx.room.PrimaryKey
 import com.urbank.app.domain.model.Account
 import com.urbank.app.domain.model.AccountType
 
-/**
- * Room entity representing a bank account (Checking, Saving, or Mortgage).
- *
- * Invariant: Non-negative balance constraint (balance >= 0) in 64-bit Long VND minor units.
- */
 @Entity(
     tableName = "accounts",
     foreignKeys = [

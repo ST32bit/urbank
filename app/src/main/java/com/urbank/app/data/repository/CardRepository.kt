@@ -318,7 +318,7 @@ class DefaultCardRepository(
             return listOf(
                 BankCard(
                     id = 101L,
-                    userId = 1L, // Customer 1
+                    userId = 1L,
                     accountId = 1L,
                     cardNumber = "9704 2201 8888 1234",
                     cardHolderName = "PHAM MINH QUAN",
@@ -334,7 +334,7 @@ class DefaultCardRepository(
                 ),
                 BankCard(
                     id = 102L,
-                    userId = 1L, // Customer 1
+                    userId = 1L,
                     accountId = 1L,
                     cardNumber = "4532 0188 9922 4321",
                     cardHolderName = "PHAM MINH QUAN",

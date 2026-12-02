@@ -680,7 +680,6 @@ abstract class AppDatabase : RoomDatabase() {
         val DATABASE_CALLBACK = object : Callback() {
             override fun onCreate(db: SupportSQLiteDatabase) {
                 super.onCreate(db)
-                // Enforce SQLite-level invariant triggers for non-negative balances and positive amounts
                 db.execSQL(
                     """
                     CREATE TRIGGER IF NOT EXISTS trigger_account_balance_non_negative_insert

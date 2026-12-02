@@ -24,19 +24,12 @@ data class RouteStep(
     val endNode: RoadNode,
 )
 
-/**
- * Result of shortest path calculation between two nodes on the road graph.
- */
 data class RouteResult(
     val nodes: List<RoadNode>,
     val edges: List<RoadEdge>,
     val totalDistanceMeters: Double,
     val estimatedMinutes: Int,
 ) {
-    /**
-     * Converts raw graph edges into concise Vietnamese turn-by-turn walking directions,
-     * merging consecutive segments that share the same street name.
-     */
     fun toTurnByTurnSteps(): List<RouteStep> {
         if (edges.isEmpty() || nodes.size < 2) {
             val single = nodes.firstOrNull() ?: return emptyList()
@@ -53,7 +46,6 @@ data class RouteResult(
             )
         }
 
-        // Merge consecutive edges along the same street
         data class Segment(
             val streetName: String,
             val distanceMeters: Double,

@@ -304,7 +304,6 @@ fun RewardsScreen(
                     }
                 }
 
-                // Nội dung theo Tab
                 when (uiState.selectedTab) {
                     RewardsTab.VOUCHERS -> {
                         VouchersTabContent(
@@ -335,7 +334,6 @@ fun RewardsScreen(
             }
         }
 
-        // Dialog Xác nhận Đổi Voucher
         uiState.selectedVoucherForRedeem?.let { voucher ->
             RedeemConfirmationDialog(
                 voucher = voucher,
@@ -350,7 +348,6 @@ fun RewardsScreen(
             )
         }
 
-        // Dialog Xem chi tiết Voucher & Mã Barcode
         uiState.viewingVoucher?.let { voucher ->
             VoucherDetailsDialog(
                 voucher = voucher,
@@ -692,7 +689,6 @@ private fun VouchersTabContent(
             }
         }
 
-        // Danh sách quà
         if (vouchers.isEmpty()) {
             Box(
                 modifier = Modifier
@@ -1614,7 +1610,6 @@ private fun VoucherDetailsDialog(
                     fontWeight = FontWeight.Bold,
                 )
 
-                // Barcode always kept white for optical scanning contrast
                 Card(
                     shape = RoundedCornerShape(12.dp),
                     colors = CardDefaults.cardColors(containerColor = Color.White),

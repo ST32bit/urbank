@@ -39,14 +39,6 @@ data class AccountDetailUiState(
     val monthlyExpenseVnd: Long? = null,
 )
 
-/**
- * State holder for a single account detail screen.
- *
- * Mortgage schedule fields come straight from the persisted account. Saving
- * profit is requested from [AccountService] but remains blocked while the
- * formula is unapproved, so the UI only ever shows the blocked notice instead
- * of a locally invented calculation.
- */
 class AccountDetailViewModel(
     private val accountService: AccountService,
     private val sessionManager: SessionManager,
@@ -141,7 +133,7 @@ class AccountDetailViewModel(
             if (securityRepository != null) {
                 launch {
                     securityRepository.observeLimits(session.userId)
-                        .catch { /* keep default limit */ }
+                        .catch { }
                         .collect { limits ->
                             _uiState.update { it.copy(dailyTransferLimitVnd = limits.dailyTransferLimit) }
                         }
@@ -153,7 +145,7 @@ class AccountDetailViewModel(
                         accountService.observeAccounts(session).firstOrNull()
                     }.getOrNull()?.map { it.id }?.toSet().orEmpty()
                     transactionRepository.getTransactionsForUser(session.userId)
-                        .catch { /* keep null to fall back cleanly */ }
+                        .catch { }
                         .collect { txs ->
                             val totalIncome = txs
                                 .filter { tx ->

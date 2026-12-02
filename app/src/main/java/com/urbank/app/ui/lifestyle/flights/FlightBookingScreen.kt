@@ -169,7 +169,6 @@ fun FlightBookingScreen(
                                 color = primaryInk,
                             )
 
-                        // Origin picker
                         var originExpanded by remember { mutableStateOf(false) }
                         ExposedDropdownMenuBox(
                             expanded = originExpanded,
@@ -209,7 +208,6 @@ fun FlightBookingScreen(
                             }
                         }
 
-                        // Destination picker
                         var destExpanded by remember { mutableStateOf(false) }
                         ExposedDropdownMenuBox(
                             expanded = destExpanded,
@@ -289,7 +287,6 @@ fun FlightBookingScreen(
             }
         }
 
-        // Booking dialog
         uiState.selectedFlight?.let { flight ->
             FlightBookingDialog(
                 flight = flight,
@@ -303,7 +300,6 @@ fun FlightBookingScreen(
             )
         }
 
-        // Error dialog
         uiState.errorMessage?.let { error ->
             val isDarkDialog = com.urbank.app.ui.theme.rememberIsDarkTheme()
             AlertDialog(
@@ -320,7 +316,6 @@ fun FlightBookingScreen(
             )
         }
 
-        // Unified Core Banking Transaction Auth Sheet (Smart OTP <= 10M, QĐ 2345 Face + Smart OTP > 10M)
         if (uiState.showOtpDialog || uiState.showFaceDialog) {
             com.urbank.app.ui.common.TransactionAuthSheet(
                 transactionTitle = "Đặt vé máy bay",
@@ -340,7 +335,6 @@ fun FlightBookingScreen(
             )
         }
 
-        // Unified Luxury E-Slip Receipt Dialog
         val activeReceipt = uiState.completedReceipt ?: uiState.successBooking?.let { booking ->
             com.urbank.app.ui.common.TransactionReceipt(
                 transactionId = booking.id.takeIf { it > 0L } ?: (System.currentTimeMillis() % 1_000_000L),
@@ -559,7 +553,6 @@ private fun FlightBookingDialog(
                     }
                 }
 
-                // Account picker
                 if (uiState.accounts.isNotEmpty()) {
                     Text("Tài khoản thanh toán:", fontWeight = FontWeight.SemiBold)
                     var accExpanded by remember { mutableStateOf(false) }

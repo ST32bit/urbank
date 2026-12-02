@@ -1,8 +1,5 @@
 package com.urbank.app.domain.model.navigation
 
-/**
- * Filter criteria for branch, ATM, and CDM searches.
- */
 enum class BranchFilter {
     ALL,
     BRANCH_ONLY,

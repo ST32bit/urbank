@@ -107,7 +107,6 @@ import com.urbank.app.ui.theme.TextSecondaryDark
 import com.urbank.app.ui.theme.rememberIsDarkTheme
 import kotlin.math.roundToInt
 
-// Pearl, Soft Sapphire & Slate Private-Wealth Palette
 private val PearlTop = Color(0xFFFAFBFD)
 private val SoftSapphireMid = Color(0xFFEDF3FC)
 private val IceGrayBg = Color(0xFFF1F5F9)
@@ -266,7 +265,6 @@ fun SpendingAnalyticsScreen(
                         )
                     }
 
-                    // Segmented Control Time Filter
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -341,7 +339,6 @@ fun SpendingAnalyticsScreen(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    // 1. Net Cash Flow Card (Quiet Luxury / Private Wealth Light Mode)
                     item {
                         NetCashFlowCard(
                             uiState = uiState,
@@ -349,7 +346,6 @@ fun SpendingAnalyticsScreen(
                         )
                     }
 
-                    // 2. Spending Breakdown Card (Deep Sapphire & Champagne Gold Donut + Clean Divider List)
                     item {
                         SpendingBreakdownCard(
                             categories = uiState.categories,
@@ -358,7 +354,6 @@ fun SpendingAnalyticsScreen(
                         )
                     }
 
-                    // 3. Monthly Budget Tracker Card
                     item {
                         MonthlyBudgetCard(
                             uiState = uiState,
@@ -373,7 +368,6 @@ fun SpendingAnalyticsScreen(
                         )
                     }
 
-                    // 4. Compact Savings Goals Summary Card (Links to SavingsScreen)
                     item {
                         SavingsGoalsSummaryCard(
                             goals = uiState.savingsGoals,
@@ -391,7 +385,6 @@ fun SpendingAnalyticsScreen(
         }
     }
 
-    // Official E-Statement Preview Dialog
     uiState.statementPreview?.let { stmt ->
         OfficialEStatementDialog(
             isDark = isDark,
@@ -601,7 +594,6 @@ private fun ThinDiagonalArrowIcon(
         val headLen = size.minDimension * 0.30f
 
         if (isDownLeft) {
-            // Diagonal arrow pointing down-left (income)
             drawLine(
                 color = tint,
                 start = Offset(right, top),
@@ -624,7 +616,6 @@ private fun ThinDiagonalArrowIcon(
                 cap = StrokeCap.Round,
             )
         } else {
-            // Diagonal arrow pointing up-right (expense)
             drawLine(
                 color = tint,
                 start = Offset(left, bottom),
@@ -684,7 +675,6 @@ private fun ThinWalletCardIcon(
         val stroke = 1.5.dp.toPx()
         val w = size.width
         val h = size.height
-        // Outer card/wallet rectangle
         drawRoundRect(
             color = tint,
             topLeft = Offset(w * 0.14f, h * 0.24f),
@@ -692,14 +682,12 @@ private fun ThinWalletCardIcon(
             cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx(), 3.dp.toPx()),
             style = Stroke(width = stroke),
         )
-        // Top horizontal card stripe
         drawLine(
             color = tint,
             start = Offset(w * 0.14f, h * 0.40f),
             end = Offset(w * 0.86f, h * 0.40f),
             strokeWidth = stroke,
         )
-        // Small chip/clasp line
         drawLine(
             color = tint,
             start = Offset(w * 0.60f, h * 0.58f),
@@ -710,9 +698,6 @@ private fun ThinWalletCardIcon(
     }
 }
 
-/**
- * Unified Donut Chart + Detailed Category List inside one clean Quiet Luxury card.
- */
 @Composable
 fun SpendingBreakdownCard(
     categories: List<SpendingCategory>,
@@ -722,19 +707,19 @@ fun SpendingBreakdownCard(
     val quietLuxuryDonutColors = remember(isDark) {
         if (isDark) {
             listOf(
-                ChampagneRose,          // Champagne Rose Copper
-                CosmicAmberGold,        // Warm Cosmic Gold
-                CosmicEmeraldText,      // Muted Emerald
-                Color(0xFF60A5FA),      // Celestial Sky
-                TextSecondaryDark,      // Silver Mist
+                ChampagneRose,
+                CosmicAmberGold,
+                CosmicEmeraldText,
+                Color(0xFF60A5FA),
+                TextSecondaryDark,
             )
         } else {
             listOf(
-                Color(0xFF1E3A8A),      // Deep Sapphire
-                Color(0xFFC59B27),      // Brushed Champagne Gold
-                Color(0xFF475569),      // Slate Navy
-                Color(0xFF92400E),      // Bronze Gold
-                Color(0xFF94A3B8),      // Cool Slate
+                Color(0xFF1E3A8A),
+                Color(0xFFC59B27),
+                Color(0xFF475569),
+                Color(0xFF92400E),
+                Color(0xFF94A3B8),
             )
         }
     }
@@ -802,7 +787,6 @@ fun SpendingBreakdownCard(
 
             Spacer(Modifier.height(18.dp))
 
-            // Quiet Luxury Donut Chart (185.dp, strokeWidth = 16.dp, 6f white gap)
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier.size(185.dp),
@@ -1079,7 +1063,6 @@ private fun MonthlyBudgetCard(
 
             Spacer(Modifier.height(8.dp))
 
-            // Smooth Teal/Emerald gradient Progress Bar
             Box(
                 modifier = Modifier
                     .fillMaxWidth()

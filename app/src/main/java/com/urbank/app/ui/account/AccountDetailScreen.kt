@@ -242,7 +242,6 @@ fun AccountDetailContent(
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    // 1. VIP Metal Card
                     item {
                         AccountSummaryCard(
                             account = uiState.account,
@@ -260,7 +259,6 @@ fun AccountDetailContent(
                         )
                     }
 
-                    // 2. Quick Action Buttons (type-specific)
                     item {
                         QuickActionsRow(
                             isDark = isDark,
@@ -275,7 +273,6 @@ fun AccountDetailContent(
                         )
                     }
 
-                    // 3. Monthly Cashflow Overview
                     item {
                         MonthlyCashflowSummaryCard(
                             balance = uiState.account.balance,
@@ -285,7 +282,6 @@ fun AccountDetailContent(
                         )
                     }
 
-                    // 4. Saving Card
                     if (uiState.account.accountType == AccountType.SAVING) {
                         item {
                             SavingCard(
@@ -297,7 +293,6 @@ fun AccountDetailContent(
                         }
                     }
 
-                    // 5. Mortgage Card (Monthly vs Bi-weekly switcher + 2FA payment)
                     uiState.mortgageDetails?.let { details ->
                         item {
                             MortgageCard(
@@ -310,7 +305,6 @@ fun AccountDetailContent(
                         }
                     }
 
-                    // 6. Metadata Sheet
                     item {
                         AccountMetadataSheet(uiState = uiState, isDark = isDark)
                     }
@@ -408,7 +402,6 @@ private fun AccountSummaryCard(
 
                 Spacer(Modifier.height(14.dp))
 
-                // EMV Chip Simulation
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -906,7 +899,6 @@ private fun MortgageCard(
             )
             Spacer(Modifier.height(10.dp))
 
-            // Cycle switcher: Monthly vs Bi-weekly
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
