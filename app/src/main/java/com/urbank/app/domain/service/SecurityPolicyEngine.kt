@@ -2,6 +2,7 @@ package com.urbank.app.domain.service
 
 import com.urbank.app.data.local.dao.SecurityDao
 import com.urbank.app.data.local.dao.UserDao
+import com.urbank.app.data.local.security.PasswordHasher
 import com.urbank.app.domain.model.DomainError
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
@@ -117,16 +118,18 @@ class SecurityPolicyEngine(
         amount: Long,
     ): Result<TwoFactorDecision> {
         val state = getOrLoadState(userId)
-        if (amount > HIGH_VALUE_TX_LIMIT && !state.kycVerified) {
+        val isSingleHigh = amount > HIGH_VALUE_TX_LIMIT
+        val isDailyCumulativeHigh = (state.dailyTransferredAmount + amount) > DAILY_CUMULATIVE_LIMIT
+        val requiresFace = isSingleHigh || isDailyCumulativeHigh
+        if (requiresFace && !state.kycVerified) {
             return Result.failure(
-                DomainError.Forbidden("Khách hàng chưa hoàn tất đăng ký gương mặt. Vui lòng quét gương mặt trước khi giao dịch trên 10.000.000 ₫."),
+                DomainError.Forbidden("Tài khoản chưa hoàn tất xác thực khuôn mặt. Vui lòng cập nhật khuôn mặt trước khi thực hiện giao dịch này."),
             )
         }
-        val requiresFace = amount > HIGH_VALUE_TX_LIMIT
-        val reason = if (requiresFace) {
-            "Giao dịch > 10.000.000 ₫ bắt buộc mở camera quét gương mặt theo quy định của nhà nước."
-        } else {
-            null
+        val reason = when {
+            isSingleHigh -> "Giao dịch trên 10.000.000 ₫ cần xác thực khuôn mặt trước khi hoàn tất."
+            isDailyCumulativeHigh -> "Tổng chi tiêu trong ngày vượt 20.000.000 ₫ cần xác thực khuôn mặt trước khi hoàn tất."
+            else -> null
         }
         return Result.success(
             TwoFactorDecision(
@@ -150,7 +153,19 @@ class SecurityPolicyEngine(
         }
         val trimmed = enteredPin.trim()
         val isValidFormat = trimmed.length == 6 && trimmed.all { it.isDigit() }
-        if (isValidFormat && sha256(trimmed) == state.smartOtpPinHash) {
+        val matchesPin = if (!isValidFormat) {
+            false
+        } else if (state.smartOtpPinHash.startsWith("${PasswordHasher.CURRENT_VERSION}:") ||
+            state.smartOtpPinHash.count { it == ':' } >= 2
+        ) {
+            PasswordHasher.verifyPassword(trimmed, state.smartOtpPinHash)
+        } else {
+            MessageDigest.isEqual(
+                sha256(trimmed).toByteArray(Charsets.UTF_8),
+                state.smartOtpPinHash.toByteArray(Charsets.UTF_8),
+            )
+        }
+        if (matchesPin) {
             states[userId] = state.copy(otpFailedAttempts = 0, isOtpLocked = false)
             return OtpVerificationOutcome.Verified
         }

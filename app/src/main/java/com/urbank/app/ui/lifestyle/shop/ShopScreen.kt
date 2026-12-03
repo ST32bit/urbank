@@ -406,6 +406,54 @@ fun ShopScreen(
                     }
                 }
 
+                if (uiState.orderHistory.isNotEmpty()) {
+                    item {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "Lịch sử đơn hàng (${uiState.orderHistory.size})",
+                            fontSize = 15.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = primaryInk,
+                        )
+                    }
+                    items(uiState.orderHistory, key = { it.id }) { order ->
+                        Card(
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(containerColor = cardBg),
+                            border = BorderStroke(1.dp, cardBorder),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(
+                                        text = "Đơn ${order.orderCode} • ${order.itemCount} SP",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp,
+                                        color = primaryInk,
+                                    )
+                                    Text(
+                                        text = "${currencyFormat.format(order.totalAmount)} ₫",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp,
+                                        color = if (isDark) ChampagneRose else ShopRoyalBlue,
+                                    )
+                                }
+                                Text(
+                                    text = "${order.shippingAddress} • Trạng thái: ${order.status}",
+                                    fontSize = 11.5.sp,
+                                    color = secondaryInk,
+                                )
+                            }
+                        }
+                    }
+                }
+
                 item { Spacer(Modifier.height(16.dp)) }
             }
 

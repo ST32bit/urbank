@@ -395,9 +395,10 @@ private fun CurrencyConverterAndTable(
                             )
                             .padding(horizontal = 10.dp, vertical = 8.dp),
                     ) {
-                        Text("Ngoại tệ", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = if (isDark) TextSecondaryDark else FxMutedInk, modifier = Modifier.weight(1.3f))
-                        Text("Mua CK", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = if (isDark) TextSecondaryDark else FxMutedInk, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
-                        Text("Bán ra", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = if (isDark) TextSecondaryDark else FxMutedInk, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
+                        Text("Ngoại tệ", fontWeight = FontWeight.Bold, fontSize = 10.5.sp, color = if (isDark) TextSecondaryDark else FxMutedInk, modifier = Modifier.weight(1.25f))
+                        Text("Mua TM", fontWeight = FontWeight.Bold, fontSize = 10.5.sp, color = if (isDark) TextSecondaryDark else FxMutedInk, textAlign = TextAlign.End, modifier = Modifier.weight(0.9f))
+                        Text("Mua CK", fontWeight = FontWeight.Bold, fontSize = 10.5.sp, color = if (isDark) TextSecondaryDark else FxMutedInk, textAlign = TextAlign.End, modifier = Modifier.weight(0.9f))
+                        Text("Bán ra", fontWeight = FontWeight.Bold, fontSize = 10.5.sp, color = if (isDark) TextSecondaryDark else FxMutedInk, textAlign = TextAlign.End, modifier = Modifier.weight(0.95f))
                     }
                     Spacer(Modifier.height(4.dp))
                     uiState.filteredRates.forEachIndexed { idx, rate ->
@@ -430,7 +431,7 @@ private fun FxRateRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
-            modifier = Modifier.weight(1.3f),
+            modifier = Modifier.weight(1.25f),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -462,21 +463,29 @@ private fun FxRateRow(
             }
         }
         Text(
+            text = String.format(Locale.US, "%,.0f", rate.buyCashVnd),
+            fontSize = 12.sp,
+            color = if (isDark) TextSecondaryDark else FxMutedInk,
+            textAlign = TextAlign.End,
+            style = TextStyle(fontFeatureSettings = "tnum"),
+            modifier = Modifier.weight(0.9f),
+        )
+        Text(
             text = String.format(Locale.US, "%,.0f", rate.buyTransferVnd),
-            fontSize = 12.5.sp,
+            fontSize = 12.sp,
             color = if (isDark) TextPrimaryDark else FxMidnightNavy,
             textAlign = TextAlign.End,
             style = TextStyle(fontFeatureSettings = "tnum"),
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(0.9f),
         )
         Text(
             text = String.format(Locale.US, "%,.0f", rate.sellVnd),
-            fontSize = 12.5.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             color = if (isDark) IceMist else FxRoyalBlue,
             textAlign = TextAlign.End,
             style = TextStyle(fontFeatureSettings = "tnum"),
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(0.95f),
         )
     }
 }

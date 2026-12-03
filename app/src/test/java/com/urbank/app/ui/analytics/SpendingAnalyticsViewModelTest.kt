@@ -58,6 +58,8 @@ class SpendingAnalyticsViewModelTest {
         ),
     )
 
+    private val nowTs = System.currentTimeMillis()
+
     private val sampleTransactions = listOf(
         TransactionEntity(
             id = 101L,
@@ -67,7 +69,7 @@ class SpendingAnalyticsViewModelTest {
             type = TransactionType.DEPOSIT,
             status = TransactionStatus.SUCCESS,
             note = "Lương tháng",
-            timestamp = 1000L,
+            timestamp = nowTs - 60_000L,
         ),
         TransactionEntity(
             id = 102L,
@@ -77,7 +79,7 @@ class SpendingAnalyticsViewModelTest {
             type = TransactionType.WITHDRAWAL,
             status = TransactionStatus.SUCCESS,
             note = "Rút tiền ATM",
-            timestamp = 2000L,
+            timestamp = nowTs - 50_000L,
         ),
         TransactionEntity(
             id = 103L,
@@ -87,7 +89,7 @@ class SpendingAnalyticsViewModelTest {
             type = TransactionType.BILL_PAYMENT,
             status = TransactionStatus.SUCCESS,
             note = "Tiền điện EVN",
-            timestamp = 3000L,
+            timestamp = nowTs - 40_000L,
         ),
         TransactionEntity(
             id = 104L,
@@ -97,7 +99,7 @@ class SpendingAnalyticsViewModelTest {
             type = TransactionType.INTERNAL_TRANSFER,
             status = TransactionStatus.SUCCESS,
             note = "Ăn trưa & coffee Highland",
-            timestamp = 4000L,
+            timestamp = nowTs - 30_000L,
         ),
         TransactionEntity(
             id = 105L,
@@ -107,7 +109,7 @@ class SpendingAnalyticsViewModelTest {
             type = TransactionType.INTERNAL_TRANSFER,
             status = TransactionStatus.SUCCESS,
             note = "Mua sắm siêu thị WinMart",
-            timestamp = 5000L,
+            timestamp = nowTs - 20_000L,
         ),
         TransactionEntity(
             id = 106L,
@@ -117,7 +119,7 @@ class SpendingAnalyticsViewModelTest {
             type = TransactionType.INTERNAL_TRANSFER,
             status = TransactionStatus.SUCCESS,
             note = "Chuyển tiền bạn bè",
-            timestamp = 6000L,
+            timestamp = nowTs - 10_000L,
         ),
     )
 

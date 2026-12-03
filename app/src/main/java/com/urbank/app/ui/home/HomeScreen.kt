@@ -54,6 +54,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -325,8 +327,10 @@ fun HomeScreen(
 ) {
     val context = LocalContext.current
     val avatarBitmap by AvatarManager.avatarBitmap.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) {
-        AvatarManager.loadAvatar(context)
+    LaunchedEffect(uiState.userId) {
+        if (uiState.userId > 0L) {
+            AvatarManager.loadAvatar(context, uiState.userId)
+        }
     }
 
     val currentThemeMode by ThemeManager.themeMode.collectAsState()
@@ -1613,11 +1617,20 @@ private fun OpenAccountEkycDialog(
     var faceVerified by remember { mutableStateOf(false) }
     var showLivenessSheet by remember { mutableStateOf(false) }
 
+    val appContainer = (context.applicationContext as? com.urbank.app.UrBankApplication)?.container
+    val activeUserId = appContainer?.sessionManager?.currentSession?.userId ?: 0L
+    val dialogScope = rememberCoroutineScope()
     val cameraLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicturePreview(),
     ) { bitmap ->
-        if (bitmap != null) {
-            AvatarManager.saveEkycPhotoBitmap(context, 1L, bitmap)
+        if (bitmap != null && activeUserId > 0L) {
+            AvatarManager.saveEkycPhotoBitmap(context, activeUserId, bitmap)
+            AvatarManager.getEkycPhotoBytes(context, activeUserId)?.let { bytes ->
+                dialogScope.launch {
+                    appContainer?.faceRecognitionService?.enrollFace(activeUserId, bytes)
+                    appContainer?.cloudSyncService?.uploadEkycSnapshotAsync(activeUserId, bytes)
+                }
+            }
             faceVerified = true
         }
     }
@@ -1630,7 +1643,6 @@ private fun OpenAccountEkycDialog(
     val borderSubtle = if (isDark) CosmicBorderSubtle else Color(0xFFE2E8F0)
     val emerald = if (isDark) Color(0xFF34D399) else Color(0xFF059669)
 
-    val appContainer = (context.applicationContext as? com.urbank.app.UrBankApplication)?.container
     val dynamicSavingRate = remember(context, appContainer) {
         val prefRate = context.getSharedPreferences("urbank_bank_config", android.content.Context.MODE_PRIVATE)
             .getString("global_saving_rate", null)?.toDoubleOrNull()
@@ -2029,9 +2041,9 @@ private fun OpenAccountEkycDialog(
                         Text("Kỳ hạn gửi:", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = secondaryInk)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            listOf(1, 3, 6, 12).forEach { months ->
+                            listOf(1, 3, 6, 12, 18).forEach { months ->
                                 val picked = selectedSavingTermMonths == months
                                 Surface(
                                     onClick = { selectedSavingTermMonths = months },
@@ -2041,8 +2053,8 @@ private fun OpenAccountEkycDialog(
                                     modifier = Modifier.weight(1f),
                                 ) {
                                     Text(
-                                        text = "$months tháng",
-                                        fontSize = 11.5.sp,
+                                        text = "${months}T",
+                                        fontSize = 11.sp,
                                         fontWeight = if (picked) FontWeight.Bold else FontWeight.Medium,
                                         color = if (picked) accentColor else primaryInk,
                                         textAlign = TextAlign.Center,

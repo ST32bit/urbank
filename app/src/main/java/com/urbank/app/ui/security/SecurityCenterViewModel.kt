@@ -120,6 +120,7 @@ class SecurityCenterViewModel(
         viewModelScope.launch {
             val lockResult = securityRepository.activatePanicFreeze(userId)
             if (lockResult.isSuccess) {
+                cardRepository.lockAllCardsForUser(userId)
                 _uiState.update {
                     it.copy(
                         showPanicFreezeConfirmDialog = false,
@@ -153,6 +154,7 @@ class SecurityCenterViewModel(
             val result = securityRepository.deactivatePanicFreeze(userId, pin)
             result
                 .onSuccess {
+                    cardRepository.unlockAllCardsForUser(userId)
                     _uiState.update {
                         it.copy(
                             showUnfreezeDialog = false,
@@ -165,7 +167,7 @@ class SecurityCenterViewModel(
                 .onFailure { throwable ->
                     _uiState.update {
                         it.copy(
-                            showUnfreezeDialog = false,
+                            showUnfreezeDialog = true,
                             errorMessage = throwable.message ?: "Không thể mở khóa tài khoản",
                         )
                     }

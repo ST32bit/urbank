@@ -14,6 +14,8 @@ data class LoanCalculatorUiState(
     val amountInput: String = "1000000000",
     val termMonths: Int = 120,
     val annualRatePercent: Double = 7.5,
+    val rateInput: String = "7.5",
+    val rateErrorMessage: String? = null,
     val method: LoanInterestMethod = LoanInterestMethod.REDUCING_BALANCE,
     val selectedPresetId: String? = "home",
     val showFullScheduleDialog: Boolean = false,
@@ -95,7 +97,39 @@ class LoanCalculatorViewModel : ViewModel() {
     fun onAnnualRateChanged(rate: Double) {
         val rounded = (Math.round(rate * 10.0) / 10.0).coerceIn(2.0, 20.0)
         updateAndRecalculate {
-            it.copy(annualRatePercent = rounded, selectedPresetId = null)
+            it.copy(
+                annualRatePercent = rounded,
+                rateInput = rounded.toString(),
+                rateErrorMessage = null,
+                selectedPresetId = null,
+            )
+        }
+    }
+
+    fun onRateInputChanged(raw: String) {
+        val cleaned = raw.replace(',', '.').filter { it.isDigit() || it == '.' }.take(5)
+        val parsed = cleaned.toDoubleOrNull()
+        if (cleaned.isBlank()) {
+            _uiState.update { it.copy(rateInput = "", rateErrorMessage = "Vui lòng nhập lãi suất từ 2.0% đến 20.0%/năm") }
+            return
+        }
+        if (parsed == null || parsed < 2.0 || parsed > 20.0) {
+            _uiState.update {
+                it.copy(
+                    rateInput = cleaned,
+                    rateErrorMessage = "Lãi suất chỉ hỗ trợ từ 2.0% đến 20.0%/năm",
+                )
+            }
+            return
+        }
+        val rounded = Math.round(parsed * 10.0) / 10.0
+        updateAndRecalculate {
+            it.copy(
+                rateInput = cleaned,
+                annualRatePercent = rounded,
+                rateErrorMessage = null,
+                selectedPresetId = null,
+            )
         }
     }
 
@@ -111,6 +145,8 @@ class LoanCalculatorViewModel : ViewModel() {
                 amountInput = preset.amount.toString(),
                 termMonths = preset.termMonths,
                 annualRatePercent = preset.annualRatePercent,
+                rateInput = preset.annualRatePercent.toString(),
+                rateErrorMessage = null,
                 selectedPresetId = preset.id,
             )
         }

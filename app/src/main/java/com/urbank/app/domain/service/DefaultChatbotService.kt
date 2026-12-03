@@ -1,16 +1,35 @@
 package com.urbank.app.domain.service
 
+import com.urbank.app.data.repository.AccountRepository
 import com.urbank.app.data.repository.ChatbotRepository
+import com.urbank.app.data.repository.SavingsRepository
 import com.urbank.app.domain.model.ActionChip
+import com.urbank.app.domain.model.AccountType
 import com.urbank.app.domain.model.ChatResponse
+import com.urbank.app.domain.model.TermDepositStatus
+import com.urbank.app.domain.util.CurrencyFormatter
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.withContext
+import java.text.Normalizer
 
 class DefaultChatbotService(
     private val chatbotRepository: ChatbotRepository,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val accountRepository: AccountRepository? = null,
+    private val sessionManager: SessionManager? = null,
+    private val savingsRepository: SavingsRepository? = null,
+    private val bankConfigPrefs: android.content.SharedPreferences? = null,
 ) : ChatbotService {
+
+    private fun normalizeText(raw: String): String {
+        val noD = raw.replace('đ', 'd').replace('Đ', 'D')
+        return Normalizer.normalize(noD, Normalizer.Form.NFD)
+            .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+            .lowercase()
+            .trim()
+    }
 
     private data class ExtendedIntent(
         val intentCode: String,
@@ -73,36 +92,95 @@ class DefaultChatbotService(
     )
 
     override suspend fun processQuery(query: String): ChatResponse = withContext(ioDispatcher) {
-        val q = query.lowercase().trim()
-        val intents = chatbotRepository.getAllIntentsSync()
+        val qRaw = query.lowercase().trim()
+        val qNorm = normalizeText(query)
+        val session = sessionManager?.currentSession
 
-        for (intent in intents.sortedByDescending { it.priority }) {
-            val patterns = intent.patterns.map { it.trim().lowercase() }
-            if (patterns.any { pattern -> pattern.isNotBlank() && q.contains(pattern) }) {
+        if (session != null && accountRepository != null &&
+            (qNorm.contains("so du") || qNorm.contains("bao nhieu tien") || qNorm.contains("tai khoan cua toi") || qNorm.contains("kiem tra tai khoan") || qNorm.contains("balance"))
+        ) {
+            val activeAccs = accountRepository.getAccountsByUserIdSync(session.userId)
+                .filter { it.status == "ACTIVE" }
+            if (activeAccs.isNotEmpty()) {
+                val totalVnd = activeAccs.filter { it.accountType != AccountType.MORTGAGE }.sumOf { it.balance }
+                val lines = activeAccs.take(4).joinToString("\n") { acc ->
+                    "• ${acc.accountNumber} (${acc.accountType.name}): ${CurrencyFormatter.formatVnd(acc.balance)}"
+                }
                 return@withContext ChatResponse(
                     query = query,
-                    intentCode = intent.intentCode,
-                    responseText = intent.responseTemplate,
-                    targetScreen = intent.targetScreen,
+                    intentCode = "live_balance",
+                    responseText = "Tài khoản đang hoạt động của ${session.fullName}:\n$lines\nTổng tài sản khả dụng: ${CurrencyFormatter.formatVnd(totalVnd)}.",
+                    targetScreen = "home",
                     confidence = 1.0,
-                    actionChips = if (intent.targetScreen.isNotBlank()) {
-                        listOf(ActionChip(label = intent.intentCode, targetScreen = intent.targetScreen))
-                    } else emptyList(),
+                    actionChips = listOf(ActionChip(label = "Trang chủ", targetScreen = "home")),
                 )
             }
         }
 
-        for (extended in extendedIntents) {
-            if (extended.patterns.any { pattern -> pattern.isNotBlank() && q.contains(pattern) }) {
-                return@withContext ChatResponse(
-                    query = query,
-                    intentCode = extended.intentCode,
-                    responseText = extended.responseText,
-                    targetScreen = extended.targetScreen,
-                    confidence = 0.95,
-                    actionChips = listOf(ActionChip(label = extended.chipLabel, targetScreen = extended.targetScreen)),
-                )
+        if (qNorm.contains("tiet kiem") || qNorm.contains("lai suat") || qNorm.contains("heo dat")) {
+            val dynamicRate = bankConfigPrefs?.getString("global_saving_rate", null)?.toDoubleOrNull() ?: 6.8
+            val activeDepositCount = if (session != null && savingsRepository != null) {
+                savingsRepository.observeTermDeposits(session.userId).firstOrNull()
+                    ?.count { it.status == TermDepositStatus.ACTIVE } ?: 0
+            } else {
+                0
             }
+            val extraLine = if (activeDepositCount > 0) " Bạn hiện đang có $activeDepositCount sổ tiết kiệm hoạt động." else ""
+            return@withContext ChatResponse(
+                query = query,
+                intentCode = "savings_online",
+                responseText = "UrBank hiện áp dụng lãi suất tiết kiệm trực tuyến lên tới $dynamicRate%/năm cùng tính năng Heo Đất tích lũy linh hoạt.$extraLine",
+                targetScreen = "savings",
+                confidence = 0.98,
+                actionChips = listOf(ActionChip(label = "Tiết kiệm Online", targetScreen = "savings")),
+            )
+        }
+
+        val intents = chatbotRepository.getAllIntentsSync()
+
+        val scoredDbIntent = intents
+            .mapNotNull { intent ->
+                val hits = intent.patterns.count { p ->
+                    val pNorm = normalizeText(p)
+                    pNorm.isNotBlank() && (qRaw.contains(p.trim().lowercase()) || qNorm.contains(pNorm))
+                }
+                if (hits > 0) Triple(intent, hits, intent.priority) else null
+            }
+            .sortedWith(compareByDescending<Triple<com.urbank.app.domain.model.ChatIntent, Int, Int>> { it.third }.thenByDescending { it.second })
+            .firstOrNull()?.first
+
+        if (scoredDbIntent != null) {
+            return@withContext ChatResponse(
+                query = query,
+                intentCode = scoredDbIntent.intentCode,
+                responseText = scoredDbIntent.responseTemplate,
+                targetScreen = scoredDbIntent.targetScreen,
+                confidence = 1.0,
+                actionChips = if (scoredDbIntent.targetScreen.isNotBlank()) {
+                    listOf(ActionChip(label = scoredDbIntent.intentCode, targetScreen = scoredDbIntent.targetScreen))
+                } else emptyList(),
+            )
+        }
+
+        val matchedExtended = extendedIntents
+            .mapNotNull { ext ->
+                val hits = ext.patterns.count { p ->
+                    val pNorm = normalizeText(p)
+                    pNorm.isNotBlank() && (qRaw.contains(p.trim().lowercase()) || qNorm.contains(pNorm))
+                }
+                if (hits > 0) ext to hits else null
+            }
+            .maxByOrNull { it.second }?.first
+
+        if (matchedExtended != null) {
+            return@withContext ChatResponse(
+                query = query,
+                intentCode = matchedExtended.intentCode,
+                responseText = matchedExtended.responseText,
+                targetScreen = matchedExtended.targetScreen,
+                confidence = 0.95,
+                actionChips = listOf(ActionChip(label = matchedExtended.chipLabel, targetScreen = matchedExtended.targetScreen)),
+            )
         }
 
         ChatResponse(

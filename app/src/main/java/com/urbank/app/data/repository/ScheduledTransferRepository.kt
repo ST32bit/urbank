@@ -14,6 +14,7 @@ interface ScheduledTransferRepository {
     fun observeScheduledTransfers(userId: Long): Flow<List<ScheduledTransfer>>
     suspend fun getScheduledTransfers(userId: Long): List<ScheduledTransfer>
     suspend fun createSchedule(userId: Long, transfer: ScheduledTransfer): Result<ScheduledTransfer>
+    suspend fun updateSchedule(userId: Long, transfer: ScheduledTransfer): Result<ScheduledTransfer>
     suspend fun toggleActive(userId: Long, scheduleId: String): Result<Boolean>
     suspend fun recordExecution(userId: Long, scheduleId: String): Result<ScheduledTransfer>
     suspend fun deleteSchedule(userId: Long, scheduleId: String): Result<Unit>
@@ -54,6 +55,20 @@ class DefaultScheduledTransferRepository(
         return Result.success(transfer)
     }
 
+    override suspend fun updateSchedule(
+        userId: Long,
+        transfer: ScheduledTransfer,
+    ): Result<ScheduledTransfer> {
+        if (dao != null) {
+            dao.upsert(ScheduledTransferEntity.fromDomainModel(userId, transfer))
+        } else {
+            memoryList.update { list ->
+                list.map { if (it.id == transfer.id) transfer else it }
+            }
+        }
+        return Result.success(transfer)
+    }
+
     override suspend fun toggleActive(userId: Long, scheduleId: String): Result<Boolean> {
         if (dao != null) {
             val entity = dao.getById(scheduleId)
@@ -74,6 +89,24 @@ class DefaultScheduledTransferRepository(
         return Result.success(newState)
     }
 
+    private fun computeNextRunDate(currentLabel: String, frequency: RecurrenceFrequency): String {
+        val sdf = java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale.getDefault())
+        val cal = java.util.Calendar.getInstance()
+        runCatching {
+            val parsed = sdf.parse(currentLabel)
+            if (parsed != null) cal.time = parsed
+        }
+        when (frequency) {
+            RecurrenceFrequency.ONCE -> Unit
+            RecurrenceFrequency.DAILY -> cal.add(java.util.Calendar.DAY_OF_YEAR, 1)
+            RecurrenceFrequency.WEEKLY -> cal.add(java.util.Calendar.DAY_OF_YEAR, 7)
+            RecurrenceFrequency.MONTHLY -> cal.add(java.util.Calendar.MONTH, 1)
+            RecurrenceFrequency.QUARTERLY -> cal.add(java.util.Calendar.MONTH, 3)
+            RecurrenceFrequency.YEARLY -> cal.add(java.util.Calendar.YEAR, 1)
+        }
+        return sdf.format(cal.time)
+    }
+
     override suspend fun recordExecution(
         userId: Long,
         scheduleId: String,
@@ -81,7 +114,12 @@ class DefaultScheduledTransferRepository(
         if (dao != null) {
             val entity = dao.getById(scheduleId)
                 ?: return Result.failure(NoSuchElementException("Không tìm thấy lịch chuyển định kỳ"))
-            val updated = entity.copy(executionCount = entity.executionCount + 1)
+            val domain = entity.toDomainModel()
+            val updated = entity.copy(
+                executionCount = entity.executionCount + 1,
+                nextRunDateLabel = if (domain.frequency == RecurrenceFrequency.ONCE) "Đã hoàn tất" else computeNextRunDate(domain.nextRunDateLabel, domain.frequency),
+                isActive = if (domain.frequency == RecurrenceFrequency.ONCE) false else entity.isActive,
+            )
             dao.upsert(updated)
             return Result.success(updated.toDomainModel())
         }
@@ -89,7 +127,11 @@ class DefaultScheduledTransferRepository(
         memoryList.update { list ->
             list.map {
                 if (it.id == scheduleId) {
-                    val next = it.copy(executionCount = it.executionCount + 1)
+                    val next = it.copy(
+                        executionCount = it.executionCount + 1,
+                        nextRunDateLabel = if (it.frequency == RecurrenceFrequency.ONCE) "Đã hoàn tất" else computeNextRunDate(it.nextRunDateLabel, it.frequency),
+                        isActive = if (it.frequency == RecurrenceFrequency.ONCE) false else it.isActive,
+                    )
                     result = next
                     next
                 } else it

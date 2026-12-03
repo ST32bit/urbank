@@ -14,6 +14,7 @@ interface TransactionAuthenticationPolicy {
 class DefaultTransactionAuthenticationPolicy(
     private val faceRecognitionService: FaceRecognitionService? = null,
     val highValueThreshold: Long = HIGH_VALUE_THRESHOLD,
+    private val dailyCumulativeSpentProvider: (suspend (Long) -> Long)? = null,
 ) : TransactionAuthenticationPolicy {
 
     companion object {
@@ -37,12 +38,18 @@ class DefaultTransactionAuthenticationPolicy(
         return valid
     }
 
+    private suspend fun requiresFaceVerification(request: TransferRequest, userId: Long): Boolean {
+        if (request.amount > highValueThreshold) return true
+        val spentToday = dailyCumulativeSpentProvider?.invoke(userId) ?: 0L
+        return (spentToday + request.amount) > DAILY_CUMULATIVE_THRESHOLD
+    }
+
     override suspend fun evaluate(request: TransferRequest, session: UserSession): AuthenticationDecision {
         if (isAuthorized(request.idempotencyKey)) {
             return AuthenticationDecision.Approved
         }
 
-        if (request.amount <= highValueThreshold) {
+        if (!requiresFaceVerification(request, session.userId)) {
             return if (session.userId > 0L) {
                 AuthenticationDecision.Approved
             } else {
@@ -66,7 +73,7 @@ class DefaultTransactionAuthenticationPolicy(
         imageBytes: ByteArray?,
         template: FloatArray? = null,
     ): AuthenticationDecision {
-        if (request.amount <= highValueThreshold) {
+        if (!requiresFaceVerification(request, session.userId)) {
             return evaluate(request, session)
         }
         val faceService = faceRecognitionService ?: return AuthenticationDecision.Unavailable

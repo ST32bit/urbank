@@ -1029,7 +1029,7 @@ private fun CreateSplitBillDialog(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
-                                    text = if (mode == SplitMode.EQUAL) "Chia đều" else "Theo từng người",
+                                    text = mode.displayName,
                                     fontSize = 12.sp,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                     color = if (selected) Color.White else secondaryInk,
@@ -1139,8 +1139,9 @@ private fun CreateSplitBillDialog(
                     }
                 }
 
-                if (uiState.draftSplitMode == SplitMode.CUSTOM) {
+                if (uiState.draftSplitMode == SplitMode.CUSTOM || uiState.draftSplitMode == SplitMode.PERCENTAGE) {
                     HorizontalDivider(color = if (isDark) CosmicBorderSubtle else CardBorder)
+                    val isPercentage = uiState.draftSplitMode == SplitMode.PERCENTAGE
                     val totalTarget = uiState.draftAmountInput.toLongOrNull() ?: 0L
                     val customEntries = buildList {
                         if (uiState.includeSelf) add("self" to "Tôi (Chủ chi)")
@@ -1151,10 +1152,14 @@ private fun CreateSplitBillDialog(
                         uiState.draftCustomAmounts[id]?.toLongOrNull() ?: 0L
                     }
                     Text(
-                        text = "Phân bổ: ${CurrencyFormatter.formatVnd(allocatedSum)} / ${CurrencyFormatter.formatVnd(totalTarget)}",
+                        text = if (isPercentage) {
+                            "Phân bổ: $allocatedSum% / 100%"
+                        } else {
+                            "Phân bổ: ${CurrencyFormatter.formatVnd(allocatedSum)} / ${CurrencyFormatter.formatVnd(totalTarget)}"
+                        },
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (allocatedSum == totalTarget && totalTarget > 0L) {
+                        color = if ((isPercentage && allocatedSum == 100L) || (!isPercentage && allocatedSum == totalTarget && totalTarget > 0L)) {
                             if (isDark) CosmicEmeraldText else Color(0xFF059669)
                         } else {
                             if (isDark) ChampagneRose else RoyalNavy
@@ -1165,7 +1170,7 @@ private fun CreateSplitBillDialog(
                         OutlinedTextField(
                             value = uiState.draftCustomAmounts[id].orEmpty(),
                             onValueChange = { onCustomAmountChanged(id, it) },
-                            label = { Text("$labelName (₫)") },
+                            label = { Text(if (isPercentage) "$labelName (%)" else "$labelName (₫)") },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             shape = RoundedCornerShape(12.dp),

@@ -176,24 +176,25 @@ fun FaceLivenessScannerSheet(
             val capturedBytes = latestFaceJpeg
             val uid = targetUserId ?: appContainer?.sessionManager?.currentSession?.userId
             if (!useEmulatorFallback && capturedBytes != null && uid != null && appContainer != null) {
-                com.urbank.app.ui.profile.AvatarManager.saveEkycPhotoBytes(context, uid, capturedBytes)
                 val shouldEnroll = enrollMode || !appContainer.faceRecognitionService.hasEnrolledFace(uid)
                 if (shouldEnroll) {
+                    com.urbank.app.ui.profile.AvatarManager.saveEkycPhotoBytes(context, uid, capturedBytes)
                     appContainer.faceRecognitionService.enrollFace(uid, capturedBytes)
                     appContainer.cloudSyncService.uploadEkycSnapshotAsync(uid, capturedBytes)
-                    liveStageMessage = "Đã lưu mẫu khuôn mặt 128-d & Cloud"
+                    liveStageMessage = "Đã lưu mẫu khuôn mặt thành công"
                     delay(450L)
                     onAuthenticated()
                 } else {
                     when (val matchResult = appContainer.faceRecognitionService.verifyFace(uid, capturedBytes)) {
                         is com.urbank.app.domain.model.FaceRecognitionResult.Match -> {
+                            com.urbank.app.ui.profile.AvatarManager.saveEkycPhotoBytes(context, uid, capturedBytes)
                             appContainer.cloudSyncService.uploadEkycSnapshotAsync(uid, capturedBytes)
-                            liveStageMessage = "Khớp khuôn mặt (${(matchResult.similarity * 100).toInt()}%)"
+                            liveStageMessage = "Xác thực khuôn mặt thành công"
                             delay(450L)
                             onAuthenticated()
                         }
                         is com.urbank.app.domain.model.FaceRecognitionResult.Mismatch -> {
-                            verificationError = "Khuôn mặt không khớp hồ sơ đã đăng ký (${(matchResult.similarity * 100).toInt()}% < ${(matchResult.threshold * 100).toInt()}%). Vui lòng thử lại."
+                            verificationError = "Khuôn mặt chưa khớp với hồ sơ đã đăng ký. Vui lòng thử lại trong điều kiện đủ sáng."
                             liveStageMessage = "Chưa khớp khuôn mặt"
                             liveProgress = 0.08f
                             steadyStartMs = 0L
@@ -202,7 +203,7 @@ fun FaceLivenessScannerSheet(
                             isCompleting = false
                         }
                         is com.urbank.app.domain.model.FaceRecognitionResult.Error -> {
-                            verificationError = "Không thể đối chiếu khuôn mặt. Vui lòng giữ camera đủ sáng."
+                            verificationError = "Không thể nhận diện khuôn mặt. Vui lòng giữ camera ổn định và đủ ánh sáng."
                             liveStageMessage = "Đưa khuôn mặt vào giữa khung hình"
                             liveProgress = 0.08f
                             steadyStartMs = 0L
@@ -373,12 +374,16 @@ fun FaceLivenessScannerSheet(
                                         if (blinked) blinkDetected = true
                                         val heldMs = now - steadyStartMs
                                         val holdRatio = (heldMs / 1500f).coerceIn(0f, 1f)
-                                        if (blinkDetected || heldMs >= 1500L) {
+                                        if (blinkDetected && heldMs >= 800L) {
                                             liveProgress = 1f
-                                            liveStageMessage = "Đang đối chiếu sinh trắc học 128-d..."
+                                            liveStageMessage = "Đang kiểm tra nhận diện khuôn mặt..."
                                         } else {
-                                            liveProgress = 0.35f + holdRatio * 0.55f
-                                            liveStageMessage = "Giữ yên và chớp mắt nhẹ..."
+                                            liveProgress = 0.35f + (if (blinkDetected) 0.45f else holdRatio * 0.45f)
+                                            liveStageMessage = if (blinkDetected) {
+                                                "Đã nhận diện chớp mắt, vui lòng giữ yên..."
+                                            } else {
+                                                "Nhìn thẳng và chớp mắt nhẹ để xác nhận..."
+                                            }
                                         }
                                     }
                                 }
@@ -545,7 +550,7 @@ fun FaceLivenessScannerSheet(
                             .height(46.dp),
                     ) {
                         Text(
-                            text = "Hoàn tất mô phỏng (Emulator)",
+                            text = "Xác nhận nhanh (thiết bị thử nghiệm)",
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.Bold,
                         )

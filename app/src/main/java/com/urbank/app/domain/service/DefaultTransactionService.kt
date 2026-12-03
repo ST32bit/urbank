@@ -147,6 +147,14 @@ class DefaultTransactionService(
         amount: Long,
         idempotencyKey: String,
         session: UserSession,
+    ): Result<TransactionResult> = executeDeposit(accountId, amount, idempotencyKey, session, null)
+
+    override suspend fun executeDeposit(
+        accountId: Long,
+        amount: Long,
+        idempotencyKey: String,
+        session: UserSession,
+        customNote: String?,
     ): Result<TransactionResult> {
         SessionAuthorization.requireCustomer(session)?.let { return Result.failure(it) }
         SessionAuthorization.validateSession(session, sessionManager)?.let { return Result.failure(it) }
@@ -178,7 +186,8 @@ class DefaultTransactionService(
 
         transferMutex.withLock {
             val isNewExecution = transactionDao.getByIdempotencyKey(idempotencyKey) == null
-            val repoResult = transactionRepository.executeDeposit(accountId, amount, "Nạp tiền vào tài khoản", idempotencyKey)
+            val noteText = customNote?.trim()?.takeIf { it.isNotBlank() } ?: "Nạp tiền vào tài khoản"
+            val repoResult = transactionRepository.executeDeposit(accountId, amount, noteText, idempotencyKey)
             if (repoResult.isFailure) {
                 return repoResult
             }

@@ -54,7 +54,7 @@ class MyQrViewModelTest {
             id = 20L,
             userId = 1L,
             accountNumber = "100987654321",
-            accountType = AccountType.SAVING,
+            accountType = AccountType.CHECKING,
             balance = 50_000_000L,
             status = "ACTIVE",
         ),

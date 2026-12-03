@@ -395,7 +395,7 @@ fun BillPaymentContent(
                                                     },
                                                 ) {
                                                     Text(
-                                                        text = "-5%",
+                                                        text = "-3.5%",
                                                         color = when {
                                                             isDark && isSelected -> TextOnChampagne
                                                             isDark -> CosmicAmberGold

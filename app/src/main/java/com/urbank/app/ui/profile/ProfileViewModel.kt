@@ -7,6 +7,7 @@ import com.urbank.app.data.local.security.PasswordHasher
 import com.urbank.app.data.repository.SecurityRepository
 import com.urbank.app.domain.model.LimitChangeRequest
 import com.urbank.app.domain.model.LimitRequestStatus
+import com.urbank.app.domain.model.OfficerSupportRequest
 import com.urbank.app.domain.model.Role
 import com.urbank.app.domain.model.UserSession
 import com.urbank.app.domain.service.SessionManager
@@ -48,9 +49,11 @@ data class ProfileUiState(
     val smartOtpPin: String = "123456",
     val trustedDevices: List<TrustedDevice> = emptyList(),
     val limitRequests: List<LimitChangeRequest> = emptyList(),
+    val supportRequests: List<OfficerSupportRequest> = emptyList(),
     val showChangePinDialog: Boolean = false,
     val showChangePasswordDialog: Boolean = false,
     val showContactOfficerDialog: Boolean = false,
+    val showSupportRequestsDialog: Boolean = false,
     val showLimitDialog: Boolean = false,
     val showEditProfileDialog: Boolean = false,
     val showLogoutConfirmDialog: Boolean = false,
@@ -67,6 +70,7 @@ class ProfileViewModel(
     private val sessionManager: SessionManager,
     private val userDao: UserDao? = null,
     private val securityRepository: SecurityRepository? = null,
+    private val cloudSyncService: com.urbank.app.data.remote.FirebaseCloudSyncService? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ProfileUiState())
@@ -119,6 +123,11 @@ class ProfileViewModel(
                 _uiState.update { it.copy(limitRequests = requests) }
             }
         }
+        viewModelScope.launch {
+            repo.observeSupportRequests(userId).collect { requests ->
+                _uiState.update { it.copy(supportRequests = requests) }
+            }
+        }
     }
 
     private fun observeTheme() {
@@ -147,14 +156,25 @@ class ProfileViewModel(
             return
         }
 
+        val fallbackEmail = when {
+            session.username.equals("customer1", ignoreCase = true) -> "quan.pham@urbanking.vn"
+            session.username.equals("officer1", ignoreCase = true) -> "canbo.tran@urbanking.vn"
+            else -> ""
+        }
+        val fallbackPhone = when {
+            session.username.equals("customer1", ignoreCase = true) -> "0901234567"
+            session.username.equals("officer1", ignoreCase = true) -> "0987654321"
+            else -> ""
+        }
+
         _uiState.update {
             it.copy(
                 userId = session.userId,
                 username = session.username,
                 fullName = session.fullName.ifBlank { com.urbank.app.domain.model.UserState.DEFAULT_HOLDER_NAME },
                 role = session.role,
-                phone = "0901234567",
-                email = "quan.pham@urbanking.vn",
+                phone = fallbackPhone,
+                email = fallbackEmail,
             )
         }
 
@@ -173,8 +193,21 @@ class ProfileViewModel(
                         loaded.username == "officer1" -> "10/10/1990"
                         else -> ""
                     }
-                    val entity = if (healedCccd != loaded.cccd || healedDob != loaded.dateOfBirth) {
-                        val updated = loaded.copy(cccd = healedCccd, dateOfBirth = healedDob)
+                    val rawEmail = loaded.email.trim()
+                    val lowerEmail = rawEmail.lowercase(Locale.ROOT)
+                    val healedEmail = when {
+                        rawEmail.isBlank() -> fallbackEmail
+                        lowerEmail.endsWith("@mebanking.vn") || lowerEmail.endsWith("@mebank.vn") || lowerEmail.endsWith("@mebank.com") -> {
+                            when (loaded.username) {
+                                "customer1" -> "quan.pham@urbanking.vn"
+                                "officer1" -> "canbo.tran@urbanking.vn"
+                                else -> "${rawEmail.substringBefore("@").ifBlank { loaded.username }}@urbanking.vn"
+                            }
+                        }
+                        else -> rawEmail
+                    }
+                    val entity = if (healedCccd != loaded.cccd || healedDob != loaded.dateOfBirth || healedEmail != loaded.email) {
+                        val updated = loaded.copy(cccd = healedCccd, dateOfBirth = healedDob, email = healedEmail)
                         userDao.update(updated)
                         updated
                     } else {
@@ -410,21 +443,27 @@ class ProfileViewModel(
         _uiState.update { it.copy(showContactOfficerDialog = false, errorMessage = null) }
     }
 
+    fun openSupportRequestsDialog() {
+        _uiState.update { it.copy(showSupportRequestsDialog = true, errorMessage = null) }
+    }
+
+    fun dismissSupportRequestsDialog() {
+        _uiState.update { it.copy(showSupportRequestsDialog = false, errorMessage = null) }
+    }
+
+    fun uploadAvatarToCloud(jpegBytes: ByteArray) {
+        val uid = sessionManager.currentSession?.userId ?: _uiState.value.userId
+        if (uid > 0L) {
+            cloudSyncService?.uploadAvatarAsync(uid, jpegBytes)
+        }
+    }
+
     fun changeAccountPassword(
-        cccdInput: String,
-        fullNameInput: String,
-        dobInput: String,
         currentPassword: String,
         newPassword: String,
         confirmPassword: String,
     ) {
         when {
-            cccdInput.isBlank() || fullNameInput.isBlank() || dobInput.isBlank() -> {
-                _uiState.update {
-                    it.copy(errorMessage = "Vui lòng nhập đầy đủ CCCD, Họ và tên và Ngày sinh để xác minh.")
-                }
-                return
-            }
             currentPassword.isBlank() -> {
                 _uiState.update { it.copy(errorMessage = "Vui lòng nhập mật khẩu hiện tại.") }
                 return
@@ -454,25 +493,15 @@ class ProfileViewModel(
                 _uiState.update { it.copy(errorMessage = "Mật khẩu hiện tại không chính xác.") }
                 return@launch
             }
-            if (entity.cccd.isBlank() || entity.dateOfBirth.isBlank()) {
-                _uiState.update {
-                    it.copy(errorMessage = "Hồ sơ chưa có CCCD hoặc Ngày sinh. Vui lòng chọn 'Liên hệ Officer' để hỗ trợ.")
-                }
-                return@launch
-            }
-            val matchesIdentity =
-                entity.cccd.trim().equals(cccdInput.trim(), ignoreCase = true) &&
-                    entity.fullName.trim().equals(fullNameInput.trim(), ignoreCase = true) &&
-                    entity.dateOfBirth.trim().equals(dobInput.trim(), ignoreCase = true)
-            if (!matchesIdentity) {
-                _uiState.update {
-                    it.copy(
-                        errorMessage = "Số CCCD, Họ và tên hoặc Ngày sinh không khớp hồ sơ ngân hàng. Vui lòng chọn 'Liên hệ Officer' nếu cần chỉnh sửa hồ sơ.",
-                    )
-                }
-                return@launch
-            }
-            dao.update(entity.copy(passwordHash = PasswordHasher.hashPasswordV1(newPassword)))
+            val newHash = PasswordHasher.hashPasswordV1(newPassword)
+            val updatedEntity = entity.copy(passwordHash = newHash)
+            dao.update(updatedEntity)
+            sessionManager.setPasswordChangeRequired(userId, false)
+            cloudSyncService?.pushUserAsync(
+                user = updatedEntity.toDomainModel(),
+                passwordHash = newHash,
+                isLoginLocked = updatedEntity.isLoginLocked,
+            )
             _uiState.update {
                 it.copy(
                     showChangePasswordDialog = false,
@@ -563,7 +592,8 @@ class ProfileViewModel(
             _uiState.update { it.copy(errorMessage = "Họ và tên phải có ít nhất 2 ký tự") }
             return
         }
-        if (!cleanEmail.contains("@") || !cleanEmail.contains(".")) {
+        val emailRegex = Regex("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[a-zA-Z]{2,}$")
+        if (!emailRegex.matches(cleanEmail)) {
             _uiState.update { it.copy(errorMessage = "Địa chỉ email không hợp lệ") }
             return
         }
@@ -579,12 +609,15 @@ class ProfileViewModel(
                 if (dao != null && currentUserId > 0L) {
                     val existing = dao.getById(currentUserId)
                     if (existing != null) {
-                        dao.update(
-                            existing.copy(
-                                fullName = cleanName,
-                                email = cleanEmail,
-                                phone = cleanPhone,
-                            )
+                        val updated = existing.copy(
+                            fullName = cleanName,
+                            email = cleanEmail,
+                            phone = cleanPhone,
+                        )
+                        dao.update(updated)
+                        cloudSyncService?.pushUserAsync(
+                            user = updated.toDomainModel(),
+                            isLoginLocked = updated.isLoginLocked,
                         )
                     }
                 }
@@ -599,9 +632,9 @@ class ProfileViewModel(
                         successMessage = "Cập nhật thông tin cá nhân thành công",
                     )
                 }
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 _uiState.update {
-                    it.copy(errorMessage = "Không thể lưu thông tin: ${e.message}")
+                    it.copy(errorMessage = "Không thể lưu thông tin lúc này. Vui lòng thử lại sau.")
                 }
             }
         }

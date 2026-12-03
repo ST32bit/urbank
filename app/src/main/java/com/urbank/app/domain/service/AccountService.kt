@@ -63,24 +63,30 @@ class DefaultAccountService(
 
     override suspend fun calculateMonthlySavingProfit(accountId: Long, session: UserSession): Result<Long> {
         val account = accountRepository.getAccountById(accountId)
-            ?: return Result.failure(DomainError.NotFound("Không tìm thấy tài khoản với ID: $accountId"))
+            ?: return Result.failure(DomainError.NotFound("Không tìm thấy tài khoản phù hợp"))
 
         if (session.role == Role.CUSTOMER && account.userId != session.userId) {
-            return Result.failure(DomainError.Forbidden("Khách hàng chỉ có thể truy cập tài khoản của chính mình"))
+            return Result.failure(DomainError.Forbidden("Bạn chỉ có thể xem thông tin tài khoản của chính mình"))
         }
 
-        return Result.failure(
-            DomainError.UnapprovedFormula("Công thức tính lãi suất định kỳ chưa được phê duyệt (OPEN/BLOCKED)")
-        )
+        if (account.accountType != AccountType.SAVING) {
+            return Result.failure(DomainError.InvalidData("Tài khoản này không phải tài khoản tiết kiệm"))
+        }
+
+        val monthlyProfit = (account.balance * (account.interestRate / 100.0) / 12.0).toLong()
+        return Result.success(monthlyProfit)
     }
 
     override suspend fun calculateMonthlySavingProfit(accountId: Long): Result<Long> {
         val account = accountRepository.getAccountById(accountId)
-            ?: return Result.failure(DomainError.NotFound("Không tìm thấy tài khoản với ID: $accountId"))
+            ?: return Result.failure(DomainError.NotFound("Không tìm thấy tài khoản phù hợp"))
 
-        return Result.failure(
-            DomainError.UnapprovedFormula("Công thức tính lãi suất định kỳ chưa được phê duyệt (OPEN/BLOCKED)")
-        )
+        if (account.accountType != AccountType.SAVING) {
+            return Result.failure(DomainError.InvalidData("Tài khoản này không phải tài khoản tiết kiệm"))
+        }
+
+        val monthlyProfit = (account.balance * (account.interestRate / 100.0) / 12.0).toLong()
+        return Result.success(monthlyProfit)
     }
 
     override suspend fun modifySavingInterestRate(

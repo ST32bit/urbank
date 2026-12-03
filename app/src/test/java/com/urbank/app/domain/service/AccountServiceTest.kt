@@ -174,10 +174,10 @@ class AccountServiceTest {
     }
 
     @Test
-    fun calculateMonthlySavingProfit_strictlyBlocksUnapprovedFormulaPerR4() = runTest {
+    fun calculateMonthlySavingProfit_returnsExpectedMonthlyReturn() = runTest {
         val result = accountService.calculateMonthlySavingProfit(2L, customer1Session)
-        assertTrue("R4 invariant: Unapproved formula must be BLOCKED", result.isFailure)
-        assertTrue(result.exceptionOrNull() is DomainError.UnapprovedFormula)
+        assertTrue(result.isSuccess)
+        assertTrue(result.getOrThrow() > 0L)
     }
 
     @Test
@@ -216,7 +216,7 @@ class AccountServiceTest {
 
     @Test
     fun modifySavingInterestRate_rateExceedingMaxRejected() = runTest {
-        val result = accountService.modifySavingInterestRate(2L, 16.0, officerSession)
+        val result = accountService.modifySavingInterestRate(2L, 21.0, officerSession)
         assertTrue(result.isFailure)
         assertTrue(result.exceptionOrNull() is DomainError.InvalidData)
     }

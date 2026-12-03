@@ -23,6 +23,7 @@ import kotlinx.coroutines.launch
 
 data class ShopUiState(
     val products: List<ProductEntity> = emptyList(),
+    val orderHistory: List<OrderEntity> = emptyList(),
     val selectedCategory: String = "Tất cả",
     val cartItems: Map<Long, Pair<ProductEntity, Int>> = emptyMap(),
     val shippingAddress: String = "Số 19 Nguyễn Hữu Thọ, Phường Tân Phong, Quận 7, TP.HCM",
@@ -98,6 +99,12 @@ class ShopViewModel(
                 }
             }
         }
+
+        viewModelScope.launch {
+            lifestyleRepository.getOrders(session.userId).collect { list ->
+                _uiState.update { it.copy(orderHistory = list) }
+            }
+        }
     }
 
     fun onCategorySelected(category: String) {
@@ -109,9 +116,12 @@ class ShopViewModel(
         _uiState.update { state ->
             val current = state.cartItems.toMutableMap()
             val existing = current[product.id]
-            val newQty = (existing?.second ?: 0) + 1
-            current[product.id] = Pair(product, newQty)
-            state.copy(cartItems = current)
+            val nextQty = (existing?.second ?: 0) + 1
+            if (nextQty > product.stock) {
+                return@update state.copy(errorMessage = "Sản phẩm ${product.name} chỉ còn ${product.stock} chiếc trong kho")
+            }
+            current[product.id] = Pair(product, nextQty)
+            state.copy(cartItems = current, errorMessage = null)
         }
     }
 
@@ -122,10 +132,13 @@ class ShopViewModel(
             val newQty = existing.second + delta
             if (newQty <= 0) {
                 current.remove(productId)
+                state.copy(cartItems = current, errorMessage = null)
+            } else if (newQty > existing.first.stock) {
+                state.copy(errorMessage = "Sản phẩm ${existing.first.name} chỉ còn ${existing.first.stock} chiếc trong kho")
             } else {
                 current[productId] = Pair(existing.first, newQty)
+                state.copy(cartItems = current, errorMessage = null)
             }
-            state.copy(cartItems = current)
         }
     }
 

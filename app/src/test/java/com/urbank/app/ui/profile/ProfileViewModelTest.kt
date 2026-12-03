@@ -1,5 +1,8 @@
 package com.urbank.app.ui.profile
 
+import com.urbank.app.data.local.dao.UserDao
+import com.urbank.app.data.local.entity.UserEntity
+import com.urbank.app.data.local.security.PasswordHasher
 import com.urbank.app.domain.model.Role
 import com.urbank.app.domain.model.SessionState
 import com.urbank.app.domain.model.UserSession
@@ -8,9 +11,11 @@ import com.urbank.app.ui.theme.ThemeManager
 import com.urbank.app.ui.theme.ThemeMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -66,7 +71,7 @@ class ProfileViewModelTest {
         assertEquals(Role.CUSTOMER, state.role)
         assertTrue(state.isKycVerified)
         assertTrue(state.isBiometricsEnabled)
-        assertEquals(2, state.trustedDevices.size)
+        assertEquals(0, state.trustedDevices.size)
     }
 
     @Test
@@ -74,6 +79,8 @@ class ProfileViewModelTest {
         advanceUntilIdle()
 
         viewModel.toggleBiometrics(false)
+        assertTrue(viewModel.uiState.value.showDisableBiometricConfirmDialog)
+        viewModel.confirmDisableBiometrics()
         assertFalse(viewModel.uiState.value.isBiometricsEnabled)
         assertNotNull(viewModel.uiState.value.successMessage)
 
@@ -93,15 +100,15 @@ class ProfileViewModelTest {
     }
 
     @Test
-    fun updateDailyLimit_updatesState() = runTest {
+    fun updateDailyLimit_requiresSecurityRepositoryForOfficerApproval() = runTest {
         advanceUntilIdle()
 
         viewModel.updateDailyLimit(250_000_000L)
         val state = viewModel.uiState.value
 
-        assertEquals(250_000_000L, state.dailyTransferLimit)
+        assertEquals(300_000_000L, state.dailyTransferLimit)
         assertFalse(state.showLimitDialog)
-        assertNotNull(state.successMessage)
+        assertNotNull(state.errorMessage)
     }
 
     @Test
@@ -145,8 +152,7 @@ class ProfileViewModelTest {
         viewModel.removeTrustedDevice("dev-2")
         val state = viewModel.uiState.value
 
-        assertEquals(1, state.trustedDevices.size)
-        assertEquals("dev-1", state.trustedDevices[0].id)
+        assertTrue(state.trustedDevices.isEmpty())
         assertNotNull(state.successMessage)
     }
 
@@ -168,7 +174,108 @@ class ProfileViewModelTest {
         assertEquals(ThemeMode.DARK, ThemeManager.themeMode.value)
     }
 
-    // --- Double ---
+    @Test
+    fun changeAccountPassword_rejectsWrongCurrentPassword() = runTest {
+        val dao = InMemoryUserDao(
+            UserEntity(
+                id = 1L,
+                username = "customer1",
+                passwordHash = PasswordHasher.hashPasswordV1("OldPass123"),
+                fullName = "Nguyễn Văn Khách",
+                email = "khach@urbank.vn",
+                phone = "0901234567",
+                role = Role.CUSTOMER,
+            ),
+        )
+        val vm = ProfileViewModel(sessionManager = fakeSessionManager, userDao = dao)
+        advanceUntilIdle()
+
+        vm.changeAccountPassword("WrongPass", "NewPass123", "NewPass123")
+        advanceUntilIdle()
+
+        assertEquals("Mật khẩu hiện tại không chính xác.", vm.uiState.value.errorMessage)
+        assertTrue(PasswordHasher.verifyPassword("OldPass123", dao.stored!!.passwordHash))
+    }
+
+    @Test
+    fun changeAccountPassword_rejectsMismatchedConfirmPassword() = runTest {
+        val dao = InMemoryUserDao(
+            UserEntity(
+                id = 1L,
+                username = "customer1",
+                passwordHash = PasswordHasher.hashPasswordV1("OldPass123"),
+                fullName = "Nguyễn Văn Khách",
+                email = "khach@urbank.vn",
+                phone = "0901234567",
+                role = Role.CUSTOMER,
+            ),
+        )
+        val vm = ProfileViewModel(sessionManager = fakeSessionManager, userDao = dao)
+        advanceUntilIdle()
+
+        vm.changeAccountPassword("OldPass123", "NewPass123", "DifferentPass")
+        advanceUntilIdle()
+
+        assertEquals("Mật khẩu xác nhận không khớp.", vm.uiState.value.errorMessage)
+    }
+
+    @Test
+    fun changeAccountPassword_updatesPasswordWithOnlyThreePasswordFields() = runTest {
+        val dao = InMemoryUserDao(
+            UserEntity(
+                id = 1L,
+                username = "customer1",
+                passwordHash = PasswordHasher.hashPasswordV1("OldPass123"),
+                fullName = "Nguyễn Văn Khách",
+                email = "khach@urbank.vn",
+                phone = "0901234567",
+                role = Role.CUSTOMER,
+            ),
+        )
+        val vm = ProfileViewModel(sessionManager = fakeSessionManager, userDao = dao)
+        advanceUntilIdle()
+
+        vm.changeAccountPassword("OldPass123", "NewPass123", "NewPass123")
+        advanceUntilIdle()
+
+        assertNull(vm.uiState.value.errorMessage)
+        assertFalse(vm.uiState.value.showChangePasswordDialog)
+        assertEquals("Đổi mật khẩu tài khoản thành công.", vm.uiState.value.successMessage)
+        assertTrue(PasswordHasher.verifyPassword("NewPass123", dao.stored!!.passwordHash))
+    }
+
+    private class InMemoryUserDao(initial: UserEntity?) : UserDao {
+        var stored: UserEntity? = initial
+
+        override suspend fun insert(user: UserEntity): Long {
+            stored = user
+            return user.id
+        }
+
+        override suspend fun insertAll(users: List<UserEntity>): List<Long> = emptyList()
+
+        override suspend fun upsert(user: UserEntity) {
+            stored = user
+        }
+
+        override suspend fun getById(id: Long): UserEntity? = stored?.takeIf { it.id == id }
+
+        override suspend fun getByUsername(username: String): UserEntity? = stored?.takeIf { it.username == username }
+
+        override fun getAll(): Flow<List<UserEntity>> = flowOf(listOfNotNull(stored))
+
+        override fun getAllCustomers(): Flow<List<UserEntity>> =
+            flowOf(listOfNotNull(stored?.takeIf { it.role == Role.CUSTOMER }))
+
+        override suspend fun count(): Int = if (stored != null) 1 else 0
+
+        override suspend fun update(user: UserEntity): Int {
+            stored = user
+            return 1
+        }
+
+        override suspend fun delete(user: UserEntity): Int = 0
+    }
 
     private class FakeSessionManager(
         private var session: UserSession?,

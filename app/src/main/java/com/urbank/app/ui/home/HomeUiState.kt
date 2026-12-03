@@ -5,6 +5,7 @@ import com.urbank.app.data.model.Account
 
 data class HomeUiState(
     val isLoading: Boolean = true,
+    val userId: Long = 0L,
     val accounts: List<Account> = emptyList(),
     val pendingApprovalAccounts: List<com.urbank.app.domain.model.Account> = emptyList(),
     val userFullName: String = "",

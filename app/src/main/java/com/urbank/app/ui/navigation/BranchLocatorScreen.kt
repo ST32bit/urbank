@@ -161,6 +161,7 @@ fun BranchLocatorScreen(
         onStopInAppNavigation = viewModel::stopInAppNavigation,
         onSelectNavigationStep = viewModel::selectStep,
         onToggleWalkSimulation = viewModel::toggleWalkSimulation,
+        onRetry = { viewModel.onFilterSelected(uiState.filter) },
         modifier = modifier,
     )
 }
@@ -182,6 +183,7 @@ fun BranchLocatorContent(
     onStopInAppNavigation: () -> Unit = {},
     onSelectNavigationStep: (Int) -> Unit = {},
     onToggleWalkSimulation: () -> Unit = {},
+    onRetry: () -> Unit = {},
 ) {
     var isListView by remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -239,15 +241,17 @@ fun BranchLocatorContent(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    DisposableEffect(hasLocationPermission, isLocationServiceEnabled) {
+    DisposableEffect(hasLocationPermission, isLocationServiceEnabled, uiState.isNavigating) {
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
         var listener: LocationListener? = null
         if (hasLocationPermission && isLocationServiceEnabled && lm != null) {
             listener = object : LocationListener {
                 override fun onLocationChanged(location: Location) {
                     onRealGpsLocationUpdated(location.latitude, location.longitude)
-                    realMapController.recenter(GeoPoint(location.latitude, location.longitude), zoomLevel = 15.8)
-                    runCatching { lm.removeUpdates(this) }
+                    realMapController.recenter(GeoPoint(location.latitude, location.longitude), zoomLevel = if (uiState.isNavigating) 17.2 else 15.8)
+                    if (!uiState.isNavigating) {
+                        runCatching { lm.removeUpdates(this) }
+                    }
                 }
 
                 @Deprecated("Deprecated in Java")
@@ -548,6 +552,39 @@ fun BranchLocatorContent(
                     .align(Alignment.Center)
                     .size(44.dp),
             )
+        }
+
+        uiState.errorMessage?.let { errMsg ->
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = if (isDark) Color(0xFF7F1D1D) else Color(0xFFFEF2F2),
+                border = BorderStroke(1.dp, if (isDark) Color(0xFFF87171) else Color(0xFFFCA5A5)),
+                shadowElevation = 4.dp,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = 16.dp, vertical = if (uiState.selectedBranch != null) 248.dp else 88.dp)
+                    .fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = errMsg,
+                        fontSize = 12.5.sp,
+                        color = if (isDark) Color.White else Color(0xFF991B1B),
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = onRetry) {
+                        Text(
+                            text = "Thử lại",
+                            fontWeight = FontWeight.Bold,
+                            color = if (isDark) ChampagneRose else RoyalBlue,
+                        )
+                    }
+                }
+            }
         }
 
         AnimatedVisibility(

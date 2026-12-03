@@ -27,11 +27,13 @@ import kotlinx.coroutines.launch
 
 data class HotelBookingUiState(
     val hotels: List<HotelEntity> = emptyList(),
+    val bookingHistory: List<HotelBookingEntity> = emptyList(),
     val selectedCity: String = "Tất cả",
     val selectedHotel: HotelEntity? = null,
     val guestName: String = "",
     val nights: Int = 1,
     val roomType: String = "Deluxe King",
+    val checkInLabel: String = "Hôm nay",
     val accounts: List<Account> = emptyList(),
     val selectedAccount: Account? = null,
     val isLoading: Boolean = false,
@@ -106,6 +108,12 @@ class HotelBookingViewModel(
                 }
             }
         }
+
+        viewModelScope.launch {
+            lifestyleRepository.getHotelBookings(session.userId).collect { list ->
+                _uiState.update { it.copy(bookingHistory = list) }
+            }
+        }
     }
 
     fun onCitySelected(city: String) {
@@ -131,15 +139,19 @@ class HotelBookingViewModel(
         _uiState.update { it.copy(roomType = roomType) }
     }
 
+    fun onCheckInLabelChanged(label: String) {
+        _uiState.update { it.copy(checkInLabel = label) }
+    }
+
     fun onAccountSelected(account: Account) {
         _uiState.update { it.copy(selectedAccount = account) }
     }
 
     private fun computeTotalAmount(hotel: HotelEntity, roomType: String, nights: Int): Long {
-        val unitPrice = if (roomType.contains("+30%")) {
-            (hotel.pricePerNight * 1.3).toLong()
-        } else {
-            hotel.pricePerNight
+        val unitPrice = when {
+            roomType.contains("+30%") -> (hotel.pricePerNight * 1.3).toLong()
+            roomType.contains("+15%") -> (hotel.pricePerNight * 1.15).toLong()
+            else -> hotel.pricePerNight
         }
         return unitPrice * nights
     }
@@ -173,9 +185,15 @@ class HotelBookingViewModel(
                 return@launch
             }
             val isSingleHigh = totalAmount > DefaultTransactionAuthenticationPolicy.HIGH_VALUE_THRESHOLD
+            val todayOutgoing = computeTodayOutgoingTotal(session.userId, state.accounts)
+            val exceedsCumulative20M = (todayOutgoing + totalAmount) > DefaultTransactionAuthenticationPolicy.DAILY_CUMULATIVE_THRESHOLD
 
-            if (isSingleHigh) {
-                val reason = "Giao dịch đặt phòng vượt ngưỡng 10.000.000 ₫ theo quy định của nhà nước. Vui lòng mở camera quét gương mặt và nhập Smart OTP."
+            if (isSingleHigh || exceedsCumulative20M) {
+                val reason = if (isSingleHigh) {
+                    "Giao dịch đặt phòng vượt 10.000.000 ₫. Vui lòng quét khuôn mặt và nhập mã Smart OTP."
+                } else {
+                    "Tổng chi tiêu trong ngày vượt 20.000.000 ₫. Vui lòng quét khuôn mặt và nhập mã Smart OTP."
+                }
                 val challenge = otpService?.generateOtp(session.userId)?.getOrNull()
                 _uiState.update {
                     it.copy(
@@ -316,8 +334,8 @@ class HotelBookingViewModel(
                 hotelId = hotel.id,
                 guestName = state.guestName.trim(),
                 roomType = state.roomType,
-                checkIn = "Hôm nay",
-                checkOut = "Sau ${state.nights} đêm",
+                checkIn = state.checkInLabel,
+                checkOut = "${state.checkInLabel} + ${state.nights} đêm",
                 nights = state.nights,
             )
 

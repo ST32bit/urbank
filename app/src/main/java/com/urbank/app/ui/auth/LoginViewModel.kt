@@ -36,6 +36,10 @@ class LoginViewModel(
     )
     val uiState: StateFlow<LoginUiState> = _uiState.asStateFlow()
 
+    fun resetForm() {
+        _uiState.value = LoginUiState()
+    }
+
     fun onUsernameChanged(username: String) {
         _uiState.update { it.copy(username = username, errorMessage = null) }
     }

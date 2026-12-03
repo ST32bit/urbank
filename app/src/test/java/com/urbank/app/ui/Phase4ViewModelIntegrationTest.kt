@@ -142,7 +142,7 @@ class Phase4ViewModelIntegrationTest {
         awaitCondition("login failure") { viewModel.uiState.value.errorMessage != null }
 
         assertNotNull(viewModel.uiState.value.errorMessage)
-        assertTrue(viewModel.uiState.value.errorMessage!!.contains("Invalid username or password"))
+        assertTrue(viewModel.uiState.value.errorMessage!!.contains("Sai mật khẩu"))
         assertEquals("wrong-password", viewModel.uiState.value.password)
     }
 
@@ -173,11 +173,12 @@ class Phase4ViewModelIntegrationTest {
         val viewModel = TransferViewModel(transactionService, accountRepository, sessionManager)
         awaitCondition("accounts loaded") { !viewModel.uiState.value.isLoading && viewModel.uiState.value.accounts.isNotEmpty() }
 
+        viewModel.onToAccountNumberChanged("200123456789")
         viewModel.onAmountChanged("0")
         viewModel.submit()
         awaitCondition("validation error") { viewModel.uiState.value.errorMessage != null }
 
-        assertEquals("Số tiền chuyển phải lớn hơn 0", viewModel.uiState.value.errorMessage)
+        assertEquals("Số tiền chuyển tối thiểu phải trên 2.000 đồng", viewModel.uiState.value.errorMessage)
         assertNull(viewModel.uiState.value.successMessage)
         assertEquals(50_000_000L, db.accountDao().getById(1L)?.balance)
     }
@@ -208,12 +209,12 @@ class Phase4ViewModelIntegrationTest {
         val viewModel = TransferViewModel(transactionService, accountRepository, sessionManager)
         awaitCondition("accounts loaded") { !viewModel.uiState.value.isLoading && viewModel.uiState.value.accounts.isNotEmpty() }
 
-        viewModel.onToAccountNumberChanged("000000000000")
+        viewModel.onToAccountNumberChanged("100199999999")
         viewModel.onAmountChanged("1000000")
         viewModel.submit()
         awaitCondition("transfer error") { viewModel.uiState.value.errorMessage != null }
 
-        assertTrue(viewModel.uiState.value.errorMessage!!.contains("Không tìm thấy tài khoản đích"))
+        assertTrue(viewModel.uiState.value.errorMessage!!.contains("Tài khoản ngân hàng không hợp lệ"))
         assertEquals(50_000_000L, db.accountDao().getById(1L)?.balance)
     }
 
@@ -249,7 +250,7 @@ class Phase4ViewModelIntegrationTest {
         assertNull(state.errorMessage)
         assertTrue(state.successMessage!!.contains("Đã thanh toán"))
         assertEquals(BillStatus.PAID, db.billDao().getById(1L)?.status)
-        assertEquals(48_750_000L, db.accountDao().getById(1L)?.balance)
+        assertEquals(48_570_000L, db.accountDao().getById(1L)?.balance)
         awaitCondition("paid history updated") {
             viewModel.uiState.value.paidBills.any { it.id == 1L }
         }

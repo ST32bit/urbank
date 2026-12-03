@@ -174,7 +174,7 @@ class TransferViewModel(
                     return@launch
                 }
                 val accounts = accountRepository.getAccountsByUserIdSync(session.userId)
-                    .filter { it.status == "ACTIVE" }
+                    .filter { it.status == "ACTIVE" && it.accountType != com.urbank.app.domain.model.AccountType.MORTGAGE }
                 _uiState.update { state ->
                     val selected = state.selectedFromAccountId
                         ?.takeIf { id -> accounts.any { account -> account.id == id } }

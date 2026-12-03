@@ -74,6 +74,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -106,7 +107,10 @@ fun OfficerDashboardScreen(
 
     OfficerDashboardContent(
         uiState = uiState,
-        onLogout = onLogout,
+        onLogout = {
+            viewModel.resetOnLogout()
+            onLogout()
+        },
         onSearchQueryChanged = viewModel::onSearchQueryChanged,
         onCustomerSelected = viewModel::onCustomerSelected,
         onNewUsernameChanged = viewModel::onNewUsernameChanged,
@@ -853,7 +857,9 @@ private fun CustomerListTab(
     var ekycTargetCustomer by remember { mutableStateOf<UserEntity?>(null) }
     var livenessTargetCustomer by remember { mutableStateOf<UserEntity?>(null) }
 
-    val cloudSyncService = (context.applicationContext as? com.urbank.app.UrBankApplication)?.container?.cloudSyncService
+    val appContainer = (context.applicationContext as? com.urbank.app.UrBankApplication)?.container
+    val cloudSyncService = appContainer?.cloudSyncService
+    val tabScope = rememberCoroutineScope()
 
     val cameraLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicturePreview(),
@@ -862,7 +868,10 @@ private fun CustomerListTab(
         if (bitmap != null && target != null) {
             AvatarManager.saveEkycPhotoBitmap(context, target.id, bitmap)
             AvatarManager.getEkycPhotoBytes(context, target.id)?.let { bytes ->
-                cloudSyncService?.uploadEkycSnapshotAsync(target.id, bytes)
+                tabScope.launch {
+                    appContainer?.faceRecognitionService?.enrollFace(target.id, bytes)
+                    cloudSyncService?.uploadEkycSnapshotAsync(target.id, bytes)
+                }
             }
             onEkycVerified(target)
         }
@@ -876,7 +885,10 @@ private fun CustomerListTab(
         if (uri != null && target != null) {
             AvatarManager.saveEkycPhotoUri(context, target.id, uri)
             AvatarManager.getEkycPhotoBytes(context, target.id)?.let { bytes ->
-                cloudSyncService?.uploadEkycSnapshotAsync(target.id, bytes)
+                tabScope.launch {
+                    appContainer?.faceRecognitionService?.enrollFace(target.id, bytes)
+                    cloudSyncService?.uploadEkycSnapshotAsync(target.id, bytes)
+                }
             }
             onEkycVerified(target)
         }
@@ -1243,6 +1255,10 @@ private fun CreateCustomerTab(
     onKycChanged: (Boolean) -> Unit,
     onSubmit: () -> Unit,
 ) {
+    var confirmPassword by remember { mutableStateOf("") }
+    LaunchedEffect(uiState.newPassword) {
+        if (uiState.newPassword.isEmpty()) confirmPassword = ""
+    }
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -1283,14 +1299,28 @@ private fun CreateCustomerTab(
         }
 
         item {
-            OutlinedTextField(
-                value = uiState.newPassword,
-                onValueChange = onPasswordChanged,
-                label = { Text("Mật khẩu (tối thiểu 8 ký tự)") },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = uiState.newPassword,
+                    onValueChange = onPasswordChanged,
+                    label = { Text("Mật khẩu (tối thiểu 8 ký tự)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                )
+                OutlinedTextField(
+                    value = confirmPassword,
+                    onValueChange = { confirmPassword = it },
+                    label = { Text("Xác nhận lại mật khẩu") },
+                    isError = confirmPassword.isNotEmpty() && confirmPassword != uiState.newPassword,
+                    supportingText = if (confirmPassword.isNotEmpty() && confirmPassword != uiState.newPassword) {
+                        { Text("Mật khẩu xác nhận không khớp") }
+                    } else null,
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                )
+            }
         }
 
         item {
@@ -1359,6 +1389,7 @@ private fun CreateCustomerTab(
                 enabled = !uiState.isSubmitting &&
                     uiState.newUsername.isNotBlank() &&
                     uiState.newPassword.length >= 8 &&
+                    confirmPassword == uiState.newPassword &&
                     uiState.newFullName.length >= 2,
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -1582,6 +1613,7 @@ private fun PendingApprovalsTab(
             }
             items(uiState.pendingSupportRequests, key = { "sup_${it.id}" }) { req ->
                 var tempPassword by remember(req.id) { mutableStateOf("") }
+                var tempConfirmPassword by remember(req.id) { mutableStateOf("") }
                 var replyNote by remember(req.id) { mutableStateOf("") }
                 val typeLabel = when (req.requestType) {
                     "UNLOCK_ACCOUNT" -> "Mở khóa tài khoản"
@@ -1627,9 +1659,21 @@ private fun PendingApprovalsTab(
                             value = tempPassword,
                             onValueChange = { tempPassword = it },
                             label = { Text("Mật khẩu mới cho KH (bỏ trống nếu chỉ mở khóa)") },
+                            visualTransformation = PasswordVisualTransformation(),
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                         )
+                        if (tempPassword.isNotEmpty()) {
+                            OutlinedTextField(
+                                value = tempConfirmPassword,
+                                onValueChange = { tempConfirmPassword = it },
+                                label = { Text("Xác nhận lại mật khẩu mới") },
+                                visualTransformation = PasswordVisualTransformation(),
+                                isError = tempConfirmPassword.isNotEmpty() && tempConfirmPassword != tempPassword,
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                         OutlinedTextField(
                             value = replyNote,
                             onValueChange = { replyNote = it },
@@ -1643,7 +1687,7 @@ private fun PendingApprovalsTab(
                         ) {
                             Button(
                                 onClick = { onReviewSupportRequest(req, true, tempPassword, replyNote) },
-                                enabled = !uiState.isSubmitting,
+                                enabled = !uiState.isSubmitting && (tempPassword.isEmpty() || tempPassword == tempConfirmPassword),
                                 modifier = Modifier.weight(1f),
                             ) {
                                 Text("Phê duyệt & Xử lý", fontWeight = FontWeight.Bold)
@@ -1791,6 +1835,16 @@ private fun PendingApprovalsTab(
                                 fontWeight = FontWeight.Bold,
                                 style = MaterialTheme.typography.titleSmall,
                             )
+                            if (owner != null && (owner.cccd.isNotBlank() || owner.dateOfBirth.isNotBlank())) {
+                                Text(
+                                    text = listOfNotNull(
+                                        owner.cccd.takeIf { it.isNotBlank() }?.let { "CCCD: $it" },
+                                        owner.dateOfBirth.takeIf { it.isNotBlank() }?.let { "NS: $it" },
+                                    ).joinToString(" • "),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                             Text(
                                 text = "${pending.accountType.label()} • ${pending.accountNumber}",
                                 style = MaterialTheme.typography.bodySmall,
@@ -1800,6 +1854,23 @@ private fun PendingApprovalsTab(
                                 text = "Số tiền: ${CurrencyFormatter.formatVnd(pending.balance)}",
                                 style = MaterialTheme.typography.bodySmall,
                             )
+                            val detailLine = when (pending.accountType) {
+                                AccountType.SAVING -> pending.payCycle?.let { cycle ->
+                                    val parts = cycle.split("|")
+                                    if (parts.size >= 3) "Kỳ hạn: ${parts[1]} • Lãi suất ${pending.interestRate}% • Nhận lãi: ${parts[2]}" else null
+                                }
+                                AccountType.MORTGAGE -> pending.payCycle?.removePrefix("MORTGAGE_")?.let { term ->
+                                    "Kỳ hạn vay: $term • Lãi suất ${pending.interestRate}%/năm"
+                                }
+                                AccountType.CHECKING -> "Tài khoản thanh toán mở mới (0 đ)"
+                            }
+                            if (!detailLine.isNullOrBlank()) {
+                                Text(
+                                    text = detailLine,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                         ekycPhotos[pending.userId]?.let { bmp ->
                             Image(

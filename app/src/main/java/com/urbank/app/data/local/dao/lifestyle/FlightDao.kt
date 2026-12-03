@@ -36,4 +36,7 @@ interface FlightDao {
 
     @Query("SELECT COUNT(*) FROM flights")
     suspend fun count(): Int
+
+    @Query("UPDATE flights SET available_seats = available_seats - 1 WHERE id = :flightId AND available_seats > 0")
+    suspend fun decrementAvailableSeats(flightId: Long): Int
 }

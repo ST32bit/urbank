@@ -16,6 +16,15 @@ interface BeneficiaryRepository {
     suspend fun getBeneficiaries(userId: Long): List<Beneficiary>
     suspend fun addBeneficiary(beneficiary: Beneficiary): Result<Unit>
     suspend fun updateNickname(id: String, newNickname: String): Result<Unit>
+    suspend fun updateBeneficiary(
+        id: String,
+        accountNumber: String,
+        recipientName: String,
+        nickname: String,
+        bankName: String,
+        bankBin: String,
+    ): Result<Unit> = updateNickname(id, nickname)
+    suspend fun toggleFavorite(id: String): Result<Boolean> = Result.success(false)
     suspend fun deleteBeneficiary(id: String): Result<Unit>
     suspend fun seedDefaultsIfEmpty(userId: Long = 1L) {}
 }
@@ -103,6 +112,76 @@ class DefaultBeneficiaryRepository(
                     .map { BeneficiaryEntity.fromDomainModel(it) },
             )
         }
+    }
+
+    override suspend fun updateBeneficiary(
+        id: String,
+        accountNumber: String,
+        recipientName: String,
+        nickname: String,
+        bankName: String,
+        bankBin: String,
+    ): Result<Unit> {
+        val cleanAcc = accountNumber.trim()
+        val cleanName = recipientName.trim().uppercase()
+        val cleanNick = nickname.trim().ifBlank { cleanName }
+        if (cleanAcc.isBlank() || cleanName.isBlank()) {
+            return Result.failure(DomainError.InvalidData("Số tài khoản và tên người nhận không được để trống"))
+        }
+        if (beneficiaryDao != null) {
+            val existing = beneficiaryDao.getById(id)
+                ?: return Result.failure(DomainError.NotFound("Không tìm thấy người thụ hưởng"))
+            beneficiaryDao.upsert(
+                existing.copy(
+                    accountNumber = cleanAcc,
+                    recipientName = cleanName,
+                    nickname = cleanNick,
+                    bankName = bankName.ifBlank { existing.bankName },
+                    bankBin = bankBin.ifBlank { existing.bankBin },
+                ),
+            )
+            return Result.success(Unit)
+        }
+        var found = false
+        _beneficiaries.update { list ->
+            list.map {
+                if (it.id == id) {
+                    found = true
+                    it.copy(
+                        accountNumber = cleanAcc,
+                        recipientName = cleanName,
+                        nickname = cleanNick,
+                        bankName = bankName.ifBlank { it.bankName },
+                        bankBin = bankBin.ifBlank { it.bankBin },
+                    )
+                } else it
+            }
+        }
+        return if (found) Result.success(Unit)
+        else Result.failure(DomainError.NotFound("Không tìm thấy người thụ hưởng"))
+    }
+
+    override suspend fun toggleFavorite(id: String): Result<Boolean> {
+        if (beneficiaryDao != null) {
+            val existing = beneficiaryDao.getById(id)
+                ?: return Result.failure(DomainError.NotFound("Không tìm thấy người thụ hưởng"))
+            val next = !existing.isFavorite
+            beneficiaryDao.updateFavorite(id, next)
+            return Result.success(next)
+        }
+        var nextState = false
+        var found = false
+        _beneficiaries.update { list ->
+            list.map {
+                if (it.id == id) {
+                    found = true
+                    nextState = !it.isFavorite
+                    it.copy(isFavorite = nextState)
+                } else it
+            }
+        }
+        return if (found) Result.success(nextState)
+        else Result.failure(DomainError.NotFound("Không tìm thấy người thụ hưởng"))
     }
 
     override suspend fun deleteBeneficiary(id: String): Result<Unit> {

@@ -16,8 +16,11 @@ interface SessionManager {
     val currentSession: UserSession?
     suspend fun login(username: String, password: CharSequence): Result<UserSession>
     fun startSession(session: UserSession)
+    fun touchSession() {}
     fun updateSessionFullName(fullName: String) {}
     fun clearLoginLockout(username: String) {}
+    fun isPasswordChangeRequired(userId: Long): Boolean = false
+    fun setPasswordChangeRequired(userId: Long, required: Boolean) {}
     fun expireSession()
     fun logout()
     fun reset()
@@ -28,6 +31,7 @@ class DefaultSessionManager(
     private val passwordHasher: PasswordHasher = PasswordHasher,
     private val authRepository: AuthRepository? = null,
     private val sessionTimeoutMs: Long = DEFAULT_SESSION_TIMEOUT_MS,
+    private val lockoutPrefs: android.content.SharedPreferences? = null,
 ) : SessionManager {
 
     companion object {
@@ -39,6 +43,7 @@ class DefaultSessionManager(
         passwordHasher,
         null,
         DEFAULT_SESSION_TIMEOUT_MS,
+        null,
     )
 
     constructor(authRepository: AuthRepository, passwordHasher: PasswordHasher = PasswordHasher) : this(
@@ -46,30 +51,94 @@ class DefaultSessionManager(
         passwordHasher,
         authRepository,
         DEFAULT_SESSION_TIMEOUT_MS,
+        null,
     )
 
     private val _sessionState = MutableStateFlow<SessionState>(SessionState.Unauthenticated)
     override val sessionState: StateFlow<SessionState> = _sessionState.asStateFlow()
 
+    @Volatile
+    private var lastActivityTimestamp: Long = 0L
+
     private val failedLoginAttempts = java.util.concurrent.ConcurrentHashMap<String, Int>()
     private val loginLockedUntil = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private val loginLockStage = java.util.concurrent.ConcurrentHashMap<String, Int>()
+    private val passwordChangeRequiredMap = java.util.concurrent.ConcurrentHashMap<Long, Boolean>()
     private val maxLoginAttempts = 5
+
+    private fun getFailedAttempts(lockKey: String): Int =
+        failedLoginAttempts[lockKey] ?: lockoutPrefs?.getInt("lock_attempts_$lockKey", 0) ?: 0
+
+    private fun setFailedAttempts(lockKey: String, attempts: Int) {
+        failedLoginAttempts[lockKey] = attempts
+        lockoutPrefs?.edit()?.putInt("lock_attempts_$lockKey", attempts)?.apply()
+    }
+
+    private fun removeFailedAttempts(lockKey: String) {
+        failedLoginAttempts.remove(lockKey)
+        lockoutPrefs?.edit()?.remove("lock_attempts_$lockKey")?.apply()
+    }
+
+    private fun getLockedUntil(lockKey: String): Long =
+        loginLockedUntil[lockKey] ?: lockoutPrefs?.getLong("lock_until_$lockKey", 0L) ?: 0L
+
+    private fun setLockedUntil(lockKey: String, untilMs: Long) {
+        loginLockedUntil[lockKey] = untilMs
+        lockoutPrefs?.edit()?.putLong("lock_until_$lockKey", untilMs)?.apply()
+    }
+
+    private fun getLockStage(lockKey: String): Int =
+        loginLockStage[lockKey] ?: lockoutPrefs?.getInt("lock_stage_$lockKey", 0) ?: 0
+
+    private fun setLockStage(lockKey: String, stage: Int) {
+        loginLockStage[lockKey] = stage
+        lockoutPrefs?.edit()?.putInt("lock_stage_$lockKey", stage)?.apply()
+    }
 
     override fun clearLoginLockout(username: String) {
         val key = username.trim().lowercase()
         failedLoginAttempts.remove(key)
         loginLockedUntil.remove(key)
         loginLockStage.remove(key)
+        lockoutPrefs?.edit()
+            ?.remove("lock_attempts_$key")
+            ?.remove("lock_until_$key")
+            ?.remove("lock_stage_$key")
+            ?.apply()
+    }
+
+    override fun isPasswordChangeRequired(userId: Long): Boolean =
+        passwordChangeRequiredMap[userId]
+            ?: lockoutPrefs?.getBoolean("must_change_pw_$userId", false)
+            ?: false
+
+    override fun setPasswordChangeRequired(userId: Long, required: Boolean) {
+        passwordChangeRequiredMap[userId] = required
+        lockoutPrefs?.edit()?.let { editor ->
+            if (required) {
+                editor.putBoolean("must_change_pw_$userId", true)
+            } else {
+                editor.remove("must_change_pw_$userId")
+            }
+            editor.apply()
+        }
+    }
+
+    override fun touchSession() {
+        if (_sessionState.value is SessionState.Authenticated) {
+            lastActivityTimestamp = System.currentTimeMillis()
+        }
     }
 
     override val currentSession: UserSession?
         get() = when (val state = _sessionState.value) {
             is SessionState.Authenticated -> {
-                if (System.currentTimeMillis() - state.user.loginTimestamp > sessionTimeoutMs) {
+                val referenceTs = if (lastActivityTimestamp > 0L) lastActivityTimestamp else state.user.loginTimestamp
+                if (System.currentTimeMillis() - referenceTs > sessionTimeoutMs) {
                     expireSession()
                     null
                 } else {
+                    lastActivityTimestamp = System.currentTimeMillis()
                     state.user
                 }
             }
@@ -84,7 +153,7 @@ class DefaultSessionManager(
 
         val lockKey = trimmedUsername.lowercase()
         val nowTs = System.currentTimeMillis()
-        val lockedUntil = loginLockedUntil[lockKey] ?: 0L
+        val lockedUntil = getLockedUntil(lockKey)
         if (nowTs < lockedUntil) {
             val remSeconds = ((lockedUntil - nowTs) / 1000L).coerceAtLeast(1L)
             val waitText = if (remSeconds >= 60L) {
@@ -93,7 +162,7 @@ class DefaultSessionManager(
                 "$remSeconds giây"
             }
             return Result.failure(
-                DomainError.Unauthorized("Tài khoản đã bị tạm khóa do nhập sai mật khẩu. Vui lòng thử lại sau $waitText hoặc liên hệ Officer."),
+                DomainError.Unauthorized("Tài khoản đã bị tạm khóa do nhập sai mật khẩu. Vui lòng thử lại sau $waitText hoặc liên hệ nhân viên hỗ trợ."),
             )
         }
 
@@ -108,51 +177,51 @@ class DefaultSessionManager(
                 ?: return Result.failure(DomainError.Unauthorized("Sai tên đăng nhập hoặc mật khẩu"))
             UserData(entity.id, entity.username, entity.role, entity.fullName, entity.passwordHash, entity.isLoginLocked)
         } else {
-            return Result.failure(DomainError.SystemError("No repository or DAO configured for SessionManager"))
+            return Result.failure(DomainError.SystemError("Hệ thống xác thực tạm thời gián đoạn. Vui lòng thử lại sau."))
         }
 
         if (isDbLocked) {
             return Result.failure(
-                DomainError.Unauthorized("Tài khoản đã bị khóa do nhập sai mật khẩu quá số lần quy định. Vui lòng gửi yêu cầu mở khóa lên Officer."),
+                DomainError.Unauthorized("Tài khoản đã bị khóa do nhập sai mật khẩu quá số lần quy định. Vui lòng gửi yêu cầu mở khóa lên nhân viên ngân hàng."),
             )
         }
 
         val isMatch = passwordHasher.verifyPassword(password.toString(), storedHash)
         if (!isMatch) {
-            val attempts = (failedLoginAttempts[lockKey] ?: 0) + 1
+            val attempts = getFailedAttempts(lockKey) + 1
             if (attempts >= maxLoginAttempts) {
-                failedLoginAttempts.remove(lockKey)
-                val currentStage = loginLockStage[lockKey] ?: 0
+                removeFailedAttempts(lockKey)
+                val currentStage = getLockStage(lockKey)
                 return when (currentStage) {
                     0 -> {
-                        loginLockStage[lockKey] = 1
-                        loginLockedUntil[lockKey] = nowTs + 60_000L
+                        setLockStage(lockKey, 1)
+                        setLockedUntil(lockKey, nowTs + 60_000L)
                         Result.failure(
                             DomainError.Unauthorized("Nhập sai mật khẩu 5 lần! Tài khoản tạm khóa 1 phút."),
                         )
                     }
                     1 -> {
-                        loginLockStage[lockKey] = 2
-                        loginLockedUntil[lockKey] = nowTs + 5 * 60_000L
+                        setLockStage(lockKey, 2)
+                        setLockedUntil(lockKey, nowTs + 5 * 60_000L)
                         Result.failure(
                             DomainError.Unauthorized("Nhập sai liên tiếp 5 lần! Tài khoản tạm khóa 5 phút."),
                         )
                     }
                     else -> {
-                        loginLockStage[lockKey] = 3
+                        setLockStage(lockKey, 3)
                         if (authRepository != null) {
                             authRepository.setLoginLocked(userId, true)
                         } else if (userDao != null) {
                             userDao.getById(userId)?.let { userDao.update(it.copy(isLoginLocked = true)) }
                         }
                         Result.failure(
-                            DomainError.Unauthorized("Tài khoản đã bị khóa vĩnh viễn do nhập sai mật khẩu liên tiếp. Vui lòng gửi yêu cầu lên Officer để mở khóa."),
+                            DomainError.Unauthorized("Tài khoản đã bị khóa vĩnh viễn do nhập sai mật khẩu liên tiếp. Vui lòng gửi yêu cầu lên nhân viên ngân hàng để mở khóa."),
                         )
                     }
                 }
             }
-            failedLoginAttempts[lockKey] = attempts
-            val nextLabel = when (loginLockStage[lockKey] ?: 0) {
+            setFailedAttempts(lockKey, attempts)
+            val nextLabel = when (getLockStage(lockKey)) {
                 0 -> "tạm khóa 1 phút"
                 1 -> "tạm khóa 5 phút"
                 else -> "khóa vĩnh viễn tài khoản"
@@ -162,9 +231,7 @@ class DefaultSessionManager(
             )
         }
 
-        failedLoginAttempts.remove(lockKey)
-        loginLockedUntil.remove(lockKey)
-        loginLockStage.remove(lockKey)
+        clearLoginLockout(lockKey)
 
         if (passwordHasher.needsUpgrade(storedHash)) {
             val upgradedHash = passwordHasher.hashPasswordV1(password.toString())
@@ -190,6 +257,7 @@ class DefaultSessionManager(
     }
 
     override fun startSession(session: UserSession) {
+        lastActivityTimestamp = System.currentTimeMillis()
         _sessionState.value = SessionState.Authenticated(session)
     }
 
@@ -205,14 +273,17 @@ class DefaultSessionManager(
     }
 
     override fun expireSession() {
+        lastActivityTimestamp = 0L
         _sessionState.value = SessionState.Expired
     }
 
     override fun logout() {
+        lastActivityTimestamp = 0L
         _sessionState.value = SessionState.LoggedOut
     }
 
     override fun reset() {
+        lastActivityTimestamp = 0L
         _sessionState.value = SessionState.Unauthenticated
     }
 

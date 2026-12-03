@@ -2,6 +2,7 @@ package com.urbank.app.data.repository
 
 import com.urbank.app.domain.model.BankNotification
 import com.urbank.app.domain.model.DomainError
+import com.urbank.app.domain.model.LoyaltyTier
 import com.urbank.app.domain.model.NotificationType
 import com.urbank.app.domain.model.RolloverOption
 import com.urbank.app.domain.model.SavingsGoal
@@ -10,6 +11,7 @@ import com.urbank.app.domain.model.TermDepositStatus
 import com.urbank.app.domain.util.CurrencyFormatter
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import java.util.Random
@@ -20,6 +22,7 @@ class DefaultSavingsRepository(
     private val savingsDao: com.urbank.app.data.local.dao.SavingsDao? = null,
     private val transactionDao: com.urbank.app.data.local.dao.TransactionDao? = null,
     private val database: com.urbank.app.data.local.AppDatabase? = null,
+    private val loyaltyRepository: LoyaltyRepository? = null,
 ) : SavingsRepository {
 
     private val _goals = MutableStateFlow<List<SavingsGoal>>(seedGoals())
@@ -245,7 +248,7 @@ class DefaultSavingsRepository(
             return Result.failure(DomainError.InsufficientFunds("Số dư tài khoản không đủ để mở sổ tiết kiệm"))
         }
 
-        val rate = when (termMonths) {
+        val baseRate = when (termMonths) {
             1 -> 4.0
             3 -> 4.6
             6 -> 5.6
@@ -253,6 +256,12 @@ class DefaultSavingsRepository(
             18 -> 6.8
             else -> 5.0
         }
+        val tierBonus = when (loyaltyRepository?.observeProfile(userId)?.firstOrNull()?.tier) {
+            LoyaltyTier.GOLD -> 0.2
+            LoyaltyTier.DIAMOND -> 0.5
+            else -> 0.0
+        }
+        val rate = baseRate + tierBonus
 
         val now = System.currentTimeMillis()
         val maturity = now + (termMonths.toLong() * 30L * 24 * 3600 * 1000)
@@ -312,6 +321,8 @@ class DefaultSavingsRepository(
                 type = NotificationType.BALANCE_FLUCTUATION,
             )
         )
+        val basePoints = (principalAmount / 10_000L).toInt().coerceIn(5, 500)
+        loyaltyRepository?.earnPoints(userId, basePoints, "Mở sổ tiết kiệm trực tuyến $depositNumber")
 
         return Result.success(deposit)
     }
@@ -333,7 +344,15 @@ class DefaultSavingsRepository(
         val destAccount = accountRepository.getAccountById(destAccountId)
             ?: return Result.failure(DomainError.NotFound("Không tìm thấy tài khoản đích"))
 
-        val payout = deposit.principalAmount + deposit.projectedInterestAtMaturity
+        val now = System.currentTimeMillis()
+        val isEarlySettlement = now < deposit.maturityDate
+        val interestAmount = if (isEarlySettlement) {
+            val elapsedDays = ((now - deposit.startDate) / 86_400_000L).coerceAtLeast(1L)
+            (deposit.principalAmount * 0.002 * elapsedDays / 365.0).toLong()
+        } else {
+            deposit.projectedInterestAtMaturity
+        }
+        val payout = deposit.principalAmount + interestAmount
 
         if (database != null && savingsDao != null && transactionDao != null) {
             database.runInTransactionSuspend {
@@ -345,7 +364,11 @@ class DefaultSavingsRepository(
                         amount = payout,
                         type = com.urbank.app.domain.model.TransactionType.DEPOSIT,
                         status = com.urbank.app.domain.model.TransactionStatus.SUCCESS,
-                        note = "Tất toán Sổ tiết kiệm ${deposit.depositNumber}",
+                        note = if (isEarlySettlement) {
+                            "Tất toán trước hạn sổ ${deposit.depositNumber}"
+                        } else {
+                            "Tất toán Sổ tiết kiệm ${deposit.depositNumber}"
+                        },
                         idempotencyKey = "td_settle_${deposit.id}",
                     ),
                 )
@@ -372,17 +395,115 @@ class DefaultSavingsRepository(
             }
         }
 
+        val notifMessage = if (isEarlySettlement) {
+            "Tất toán trước hạn sổ ${deposit.depositNumber}: nhận gốc ${CurrencyFormatter.formatVnd(deposit.principalAmount)} và lãi không kỳ hạn 0,2%/năm (${CurrencyFormatter.formatVnd(interestAmount)}) vào tài khoản ${destAccount.accountNumber}"
+        } else {
+            "Tất toán sổ ${deposit.depositNumber}: nhận gốc ${CurrencyFormatter.formatVnd(deposit.principalAmount)} và lãi ${CurrencyFormatter.formatVnd(interestAmount)} vào tài khoản ${destAccount.accountNumber}"
+        }
+
         notificationRepository.addNotification(
             BankNotification(
                 userId = deposit.userId,
                 title = "Tất toán sổ tiết kiệm",
-                message = "Tất toán sổ ${deposit.depositNumber}: nhận gốc ${CurrencyFormatter.formatVnd(deposit.principalAmount)} + lãi ${CurrencyFormatter.formatVnd(deposit.projectedInterestAtMaturity)} vào tài khoản ${destAccount.accountNumber}",
+                message = notifMessage,
                 amountChange = payout,
                 type = NotificationType.BALANCE_FLUCTUATION,
             )
         )
 
         return Result.success(Unit)
+    }
+
+    override suspend fun processMaturedTermDeposits(userId: Long): Int {
+        val now = System.currentTimeMillis()
+        val list = if (savingsDao != null) {
+            savingsDao.observeDepositsByUserId(userId).firstOrNull()?.map { it.toDomainModel() }.orEmpty()
+        } else {
+            _deposits.value.filter { it.userId == userId }
+        }
+        val matured = list.filter { it.status == TermDepositStatus.ACTIVE && it.maturityDate <= now }
+        if (matured.isEmpty()) return 0
+
+        val fallbackChecking = accountRepository.getAccountsByUserIdSync(userId)
+            .firstOrNull { it.accountType == com.urbank.app.domain.model.AccountType.CHECKING && it.status == "ACTIVE" }
+        var processed = 0
+        for (deposit in matured) {
+            val destAccount = accountRepository.getAccountById(deposit.sourceAccountId) ?: fallbackChecking
+            val interest = deposit.projectedInterestAtMaturity
+            val nextTermMs = deposit.termMonths.toLong() * 30L * 86_400_000L
+            when (deposit.rolloverOption) {
+                RolloverOption.CLOSE_ON_MATURITY -> {
+                    if (destAccount != null) {
+                        settleTermDeposit(deposit.id, destAccount.id)
+                        processed++
+                    }
+                }
+                RolloverOption.PRINCIPAL_ONLY -> {
+                    if (destAccount != null && interest > 0L) {
+                        if (database != null && transactionDao != null) {
+                            database.runInTransactionSuspend {
+                                database.accountDao().credit(destAccount.id, interest)
+                                transactionDao.insert(
+                                    com.urbank.app.data.local.entity.TransactionEntity(
+                                        fromAccountId = null,
+                                        toAccountId = destAccount.id,
+                                        amount = interest,
+                                        type = com.urbank.app.domain.model.TransactionType.DEPOSIT,
+                                        status = com.urbank.app.domain.model.TransactionStatus.SUCCESS,
+                                        note = "Trả lãi đáo hạn sổ ${deposit.depositNumber}",
+                                        idempotencyKey = "td_int_${deposit.id}_${deposit.maturityDate}",
+                                    ),
+                                )
+                            }
+                        } else {
+                            accountRepository.updateAccount(destAccount.copy(balance = destAccount.balance + interest))
+                        }
+                    }
+                    val rolled = deposit.copy(
+                        startDate = deposit.maturityDate,
+                        maturityDate = deposit.maturityDate + nextTermMs,
+                    )
+                    if (savingsDao != null) {
+                        savingsDao.upsertDeposit(com.urbank.app.data.local.entity.TermDepositEntity.fromDomainModel(rolled))
+                    } else {
+                        _deposits.update { items -> items.map { if (it.id == deposit.id) rolled else it } }
+                    }
+                    notificationRepository.addNotification(
+                        BankNotification(
+                            userId = userId,
+                            title = "Đáo hạn sổ tiết kiệm",
+                            message = "Sổ ${deposit.depositNumber} đã chuyển tiền lãi ${CurrencyFormatter.formatVnd(interest)} về tài khoản thanh toán và tự động quay vòng tiền gốc.",
+                            amountChange = interest,
+                            type = NotificationType.BALANCE_FLUCTUATION,
+                        ),
+                    )
+                    processed++
+                }
+                RolloverOption.PRINCIPAL_AND_INTEREST -> {
+                    val newPrincipal = deposit.principalAmount + interest
+                    val rolled = deposit.copy(
+                        principalAmount = newPrincipal,
+                        startDate = deposit.maturityDate,
+                        maturityDate = deposit.maturityDate + nextTermMs,
+                    )
+                    if (savingsDao != null) {
+                        savingsDao.upsertDeposit(com.urbank.app.data.local.entity.TermDepositEntity.fromDomainModel(rolled))
+                    } else {
+                        _deposits.update { items -> items.map { if (it.id == deposit.id) rolled else it } }
+                    }
+                    notificationRepository.addNotification(
+                        BankNotification(
+                            userId = userId,
+                            title = "Tái tục sổ tiết kiệm",
+                            message = "Sổ ${deposit.depositNumber} đã nhập lãi ${CurrencyFormatter.formatVnd(interest)} vào gốc và mở kỳ hạn mới với tổng vốn ${CurrencyFormatter.formatVnd(newPrincipal)}.",
+                            type = NotificationType.BALANCE_FLUCTUATION,
+                        ),
+                    )
+                    processed++
+                }
+            }
+        }
+        return processed
     }
 
     override suspend fun seedDefaultsIfEmpty(userId: Long) {

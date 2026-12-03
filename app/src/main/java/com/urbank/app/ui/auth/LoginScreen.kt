@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -69,20 +70,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -98,6 +98,7 @@ import androidx.core.view.WindowCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.urbank.app.R
 import com.urbank.app.UrBankApplication
 import com.urbank.app.data.local.security.PasswordHasher
 import com.urbank.app.ui.profile.AvatarManager
@@ -118,9 +119,6 @@ private val GalaxyBlue = Color(0xFF1E3A8A)
 private val SkyBlueEnd = Color(0xFF0284C7)
 private val NebulaCardBg = Color(0xFF111C38).copy(alpha = 0.88f)
 private val NebulaInputBg = Color(0xFF0C1631).copy(alpha = 0.78f)
-private val LogoGradStart = Color(0xFF0F172A)
-private val LogoGradMid = Color(0xFF1E3A8A)
-private val LogoGradEnd = Color(0xFF2563EB)
 
 private val LightBgTop = Color(0xFFF8FAFC)
 private val LightBgMid = Color(0xFFEFF6FF)
@@ -205,6 +203,7 @@ fun LoginScreen(
             onClearSessionNotice()
             viewModel.login()
         },
+        onResetForm = { viewModel.resetForm() },
         modifier = modifier,
     )
 }
@@ -216,6 +215,7 @@ fun LoginContent(
     onPasswordChanged: (String) -> Unit,
     onLogin: () -> Unit,
     onBiometricLogin: () -> Unit = {},
+    onResetForm: () -> Unit = {},
     modifier: Modifier = Modifier,
     biometricNotice: String? = null,
 ) {
@@ -246,6 +246,10 @@ fun LoginContent(
                     .putString("last_username_${s.user.role.name}", s.user.username)
                     .putString("last_username_ANY", s.user.username)
                     .apply()
+            } else if (s is com.urbank.app.domain.model.SessionState.LoggedOut) {
+                localBioError = null
+                authNoticeMessage = null
+                onResetForm()
             }
         }
     }
@@ -589,10 +593,16 @@ fun LoginContent(
                                     IllegalArgumentException("CCCD, Họ và tên hoặc Ngày sinh không khớp thông tin đã đăng ký."),
                                 )
                             } else {
-                                appContainer.userDao.update(
-                                    user.copy(passwordHash = PasswordHasher.hashPasswordV1(newPassword)),
-                                )
+                                val newHash = PasswordHasher.hashPasswordV1(newPassword)
+                                val updatedUser = user.copy(passwordHash = newHash)
+                                appContainer.userDao.update(updatedUser)
                                 appContainer.sessionManager.clearLoginLockout(user.username)
+                                appContainer.sessionManager.setPasswordChangeRequired(user.id, false)
+                                appContainer.cloudSyncService.pushUserAsync(
+                                    user = updatedUser.toDomainModel(),
+                                    passwordHash = newHash,
+                                    isLoginLocked = false,
+                                )
                                 Result.success(Unit)
                             }
                         },
@@ -848,68 +858,21 @@ private fun BrandCrestHeader(
                     ambientColor = RoyalBluePrimary.copy(alpha = 0.30f),
                     spotColor = GalaxyBlue.copy(alpha = 0.35f),
                 )
-                .clip(RoundedCornerShape(18.dp)),
+                .clip(RoundedCornerShape(18.dp))
+                .background(Color(0xFF0E2252))
+                .border(
+                    width = 1.2.dp,
+                    color = Color(0xFF93C5FD).copy(alpha = 0.55f),
+                    shape = RoundedCornerShape(18.dp),
+                ),
             contentAlignment = Alignment.Center,
         ) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val w = size.width
-                val h = size.height
-                val radius = CornerRadius(18.dp.toPx(), 18.dp.toPx())
-
-                drawRoundRect(
-                    brush = Brush.linearGradient(
-                        colors = listOf(LogoGradStart, LogoGradMid, LogoGradEnd),
-                        start = Offset(0f, 0f),
-                        end = Offset(w, h),
-                    ),
-                    cornerRadius = radius,
-                )
-
-                drawRoundRect(
-                    color = Color(0xFF93C5FD).copy(alpha = 0.70f),
-                    cornerRadius = radius,
-                    style = Stroke(width = 1.2.dp.toPx()),
-                )
-
-                fun sx(v: Float) = w * (v / 64f)
-                fun sy(v: Float) = h * (v / 64f)
-
-                val leftArm = Path().apply {
-                    moveTo(sx(17f), sy(17f))
-                    lineTo(sx(24.5f), sy(17f))
-                    lineTo(sx(32f), sy(31f))
-                    lineTo(sx(29f), sy(37f))
-                    close()
-                }
-                drawPath(path = leftArm, color = Color.White)
-
-                val rightArm = Path().apply {
-                    moveTo(sx(47f), sy(17f))
-                    lineTo(sx(39.5f), sy(17f))
-                    lineTo(sx(32f), sy(31f))
-                    lineTo(sx(35f), sy(37f))
-                    close()
-                }
-                drawPath(path = rightArm, color = Color.White.copy(alpha = 0.94f))
-
-                val stem = Path().apply {
-                    moveTo(sx(28.5f), sy(32f))
-                    lineTo(sx(35.5f), sy(32f))
-                    lineTo(sx(35.5f), sy(48f))
-                    lineTo(sx(28.5f), sy(48f))
-                    close()
-                }
-                drawPath(path = stem, color = Color.White)
-
-                val skyKeystone = Path().apply {
-                    moveTo(sx(32f), sy(25f))
-                    lineTo(sx(36f), sy(31f))
-                    lineTo(sx(32f), sy(37f))
-                    lineTo(sx(28f), sy(31f))
-                    close()
-                }
-                drawPath(path = skyKeystone, color = SapphireAccent)
-            }
+            Image(
+                painter = painterResource(id = R.drawable.ic_launcher_foreground),
+                contentDescription = "Logo UrBank",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.requiredSize(92.dp),
+            )
         }
 
         Spacer(Modifier.height(10.dp))
@@ -1201,7 +1164,7 @@ private fun ContactOfficerLoginDialog(
     val requestTypes = listOf(
         "UNLOCK_ACCOUNT" to "Mở khóa tài khoản",
         "FORGOT_PASSWORD" to "Cấp lại mật khẩu",
-        "GENERAL_SUPPORT" to "Hỗ trợ khác",
+        "GENERAL_SUPPORT" to "Cập nhật hồ sơ / Hỗ trợ khác",
     )
 
     AlertDialog(

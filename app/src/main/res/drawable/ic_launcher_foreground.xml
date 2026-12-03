@@ -4,17 +4,14 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Subtle orbital highlight arc -->
     <path
         android:pathData="M29,48 A27,27 0 0,1 74,34"
         android:strokeWidth="1.6"
         android:strokeColor="#66BAE6FD"
         android:strokeLineCap="round" />
-    <!-- Left & Right sculpted platinum 'U' arc for UrBank -->
     <path
         android:fillColor="#FFFFFF"
         android:pathData="M31,34 L41,34 L41,57 C41,64 46.5,69 54,69 C61.5,69 67,64 67,57 L67,34 L77,34 L77,57 C77,70 67,79 54,79 C41,79 31,70 31,57 Z" />
-    <!-- Center-right glowing Stellar Cyan jewel accent (Ur accent) -->
     <path
         android:fillColor="#38BDF8"
         android:pathData="M48,34 L60,34 L54,47 Z" />

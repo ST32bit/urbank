@@ -100,6 +100,15 @@ class DefaultLifestyleRepository(
             }
         }
 
+        val bookedSeats = flightDao.getBookingsForFlight(flightId).map { it.seatNumber.trim() }
+        if (seatNumber.trim() in bookedSeats) {
+            return@withContext Result.failure(DomainError.DuplicateTransaction("Ghế $seatNumber đã được đặt trên chuyến bay này"))
+        }
+        val seatReserved = flightDao.decrementAvailableSeats(flightId)
+        if (seatReserved != 1) {
+            return@withContext Result.failure(DomainError.InvalidData("Chuyến bay ${flight.flightNumber} đã hết ghế trống"))
+        }
+
         val debitCount = accountDao.conditionalDebit(fromAccountId, flight.price)
         if (debitCount != 1) {
             return@withContext Result.failure(DomainError.InsufficientFunds())
@@ -166,10 +175,10 @@ class DefaultLifestyleRepository(
         val hotel = hotelDao.getHotelById(hotelId)
             ?: return@withContext Result.failure(DomainError.NotFound("Không tìm thấy khách sạn"))
 
-        val unitPrice = if (roomType.contains("+30%")) {
-            SafeMoneyMath.safeMultiply(hotel.pricePerNight, 13L) / 10L
-        } else {
-            hotel.pricePerNight
+        val unitPrice = when {
+            roomType.contains("+30%") -> SafeMoneyMath.safeMultiply(hotel.pricePerNight, 13L) / 10L
+            roomType.contains("+15%") -> SafeMoneyMath.safeMultiply(hotel.pricePerNight, 115L) / 100L
+            else -> hotel.pricePerNight
         }
         val totalAmount = SafeMoneyMath.safeMultiply(unitPrice, nights.toLong())
         val debitCount = accountDao.conditionalDebit(fromAccountId, totalAmount)
@@ -322,6 +331,14 @@ class DefaultLifestyleRepository(
 
         var totalAmount = 0L
         for ((prod, qty) in items) {
+            if (qty <= 0) {
+                return@withContext Result.failure(DomainError.InvalidData("Số lượng sản phẩm phải lớn hơn 0"))
+            }
+            val latestProd = shopDao.getProductById(prod.id)
+                ?: return@withContext Result.failure(DomainError.NotFound("Không tìm thấy sản phẩm ${prod.name}"))
+            if (latestProd.stock < qty) {
+                return@withContext Result.failure(DomainError.InvalidData("Sản phẩm ${latestProd.name} chỉ còn ${latestProd.stock} chiếc trong kho"))
+            }
             val lineTotal = SafeMoneyMath.safeMultiply(prod.price, qty.toLong())
             totalAmount = SafeMoneyMath.safeAdd(totalAmount, lineTotal)
         }
@@ -329,6 +346,9 @@ class DefaultLifestyleRepository(
         val debitCount = accountDao.conditionalDebit(fromAccountId, totalAmount)
         if (debitCount != 1) {
             return@withContext Result.failure(DomainError.InsufficientFunds())
+        }
+        for ((prod, qty) in items) {
+            shopDao.decrementStock(prod.id, qty)
         }
 
         val orderCode = generateCode("ORD")
@@ -394,7 +414,7 @@ class DefaultLifestyleRepository(
         title: String,
         message: String,
         pointsDescription: String,
-        awardLoyaltyPoints: Boolean = false,
+        awardLoyaltyPoints: Boolean = true,
     ) {
         securityRepository?.recordDailySpend(userId, amount)
         notificationRepository?.addNotification(

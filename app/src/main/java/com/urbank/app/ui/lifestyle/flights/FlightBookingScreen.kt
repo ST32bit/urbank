@@ -283,6 +283,52 @@ fun FlightBookingScreen(
                     }
                 }
 
+                if (uiState.bookingHistory.isNotEmpty()) {
+                    item {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "Vé máy bay đã đặt (${uiState.bookingHistory.size})",
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                    }
+                    items(uiState.bookingHistory, key = { it.id }) { booking ->
+                        Card(
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(
+                                        text = "PNR ${booking.bookingCode} • Ghế ${booking.seatNumber}",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.5.sp,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                    Text(
+                                        text = "${currencyFormat.format(booking.totalAmount)} ₫",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp,
+                                    )
+                                }
+                                Text(
+                                    text = "Hành khách: ${booking.passengerName}",
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+
                 item { Spacer(Modifier.height(32.dp)) }
             }
         }
@@ -295,6 +341,7 @@ fun FlightBookingScreen(
                 onSeatSelected = viewModel::onSeatSelected,
                 onAccountSelected = viewModel::onAccountSelected,
                 onPassengerNameChanged = viewModel::onPassengerNameChanged,
+                onPassengerCountChanged = viewModel::onPassengerCountChanged,
                 onConfirm = viewModel::requestAuthAndBook,
                 onDismiss = { viewModel.onFlightSelected(null) },
             )
@@ -504,6 +551,7 @@ private fun FlightBookingDialog(
     onSeatSelected: (String) -> Unit,
     onAccountSelected: (com.urbank.app.domain.model.Account) -> Unit,
     onPassengerNameChanged: (String) -> Unit,
+    onPassengerCountChanged: (Int) -> Unit,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -518,7 +566,33 @@ private fun FlightBookingDialog(
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Chặng: ${flight.departureCity} → ${flight.arrivalCity}")
                 Text("Giờ bay: ${flight.departureTime} - ${flight.arrivalTime} (${flight.airline})")
-                Text("Giá vé: ${com.urbank.app.domain.util.CurrencyFormatter.formatVnd(flight.price)}", fontWeight = FontWeight.Bold)
+                Text(
+                    "Tổng giá (${uiState.passengerCount} vé): ${com.urbank.app.domain.util.CurrencyFormatter.formatVnd(flight.price * uiState.passengerCount)}",
+                    fontWeight = FontWeight.Bold,
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Số hành khách:", fontWeight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = { onPassengerCountChanged(uiState.passengerCount - 1) },
+                            enabled = uiState.passengerCount > 1,
+                        ) {
+                            Text("-")
+                        }
+                        Text("${uiState.passengerCount}", fontWeight = FontWeight.Bold)
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = { onPassengerCountChanged(uiState.passengerCount + 1) },
+                            enabled = uiState.passengerCount < 5,
+                        ) {
+                            Text("+")
+                        }
+                    }
+                }
 
                 OutlinedTextField(
                     value = uiState.passengerName,

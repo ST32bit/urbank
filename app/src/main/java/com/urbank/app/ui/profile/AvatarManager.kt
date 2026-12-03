@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 object AvatarManager {
-    private const val AVATAR_FILE_NAME = "profile_avatar.jpg"
+    private const val LEGACY_AVATAR_FILE_NAME = "profile_avatar.jpg"
     private const val MAX_AVATAR_PX = 512
 
     private val _avatarBitmap = MutableStateFlow<Bitmap?>(null)
@@ -20,15 +20,68 @@ object AvatarManager {
     private val _ekycPhotos = MutableStateFlow<Map<Long, Bitmap>>(emptyMap())
     val ekycPhotos: StateFlow<Map<Long, Bitmap>> = _ekycPhotos.asStateFlow()
 
-    private var loaded = false
+    private var loadedUserId: Long? = null
 
-    fun loadAvatar(context: Context) {
-        if (loaded && _avatarBitmap.value != null) return
-        val file = File(context.filesDir, AVATAR_FILE_NAME)
-        if (file.exists()) {
-            _avatarBitmap.value = BitmapFactory.decodeFile(file.absolutePath)
+    private fun avatarFile(context: Context, userId: Long): File =
+        File(context.filesDir, "profile_avatar_$userId.jpg")
+
+    fun clearSession() {
+        _avatarBitmap.value = null
+        loadedUserId = null
+    }
+
+    fun loadAvatar(context: Context, userId: Long = loadedUserId ?: 1L) {
+        if (loadedUserId == userId && _avatarBitmap.value != null) return
+        val file = avatarFile(context, userId)
+        val fallbackLegacy = if (userId == 1L) File(context.filesDir, LEGACY_AVATAR_FILE_NAME) else null
+        val target = when {
+            file.exists() -> file
+            fallbackLegacy != null && fallbackLegacy.exists() -> fallbackLegacy
+            else -> null
         }
-        loaded = true
+        _avatarBitmap.value = target?.let { BitmapFactory.decodeFile(it.absolutePath) }
+        loadedUserId = userId
+    }
+
+    fun saveAvatarBitmap(
+        context: Context,
+        bitmap: Bitmap,
+        userId: Long = loadedUserId ?: 1L,
+    ): Boolean {
+        return try {
+            val scaled = scaleDownIfNeeded(bitmap, MAX_AVATAR_PX)
+            val file = avatarFile(context, userId)
+            FileOutputStream(file).use { out ->
+                scaled.compress(Bitmap.CompressFormat.JPEG, 90, out)
+            }
+            _avatarBitmap.value = scaled
+            loadedUserId = userId
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun saveAvatarBytes(
+        context: Context,
+        jpegBytes: ByteArray,
+        userId: Long = loadedUserId ?: 1L,
+    ): Boolean {
+        return try {
+            val decoded = BitmapFactory.decodeByteArray(jpegBytes, 0, jpegBytes.size) ?: return false
+            saveAvatarBitmap(context, decoded, userId)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun getAvatarBytes(context: Context, userId: Long): ByteArray? {
+        return try {
+            val file = avatarFile(context, userId)
+            if (file.exists()) file.readBytes() else null
+        } catch (_: Exception) {
+            null
+        }
     }
 
     fun loadEkycPhoto(context: Context, userId: Long) {
@@ -93,20 +146,12 @@ object AvatarManager {
         }
     }
 
-    fun saveAvatar(context: Context, uri: Uri): Boolean {
+    fun saveAvatar(context: Context, uri: Uri, userId: Long = loadedUserId ?: 1L): Boolean {
         return try {
             val decoded = context.contentResolver.openInputStream(uri)?.use { stream ->
                 BitmapFactory.decodeStream(stream)
             } ?: return false
-
-            val scaled = scaleDownIfNeeded(decoded, MAX_AVATAR_PX)
-            val file = File(context.filesDir, AVATAR_FILE_NAME)
-            FileOutputStream(file).use { out ->
-                scaled.compress(Bitmap.CompressFormat.JPEG, 90, out)
-            }
-            _avatarBitmap.value = scaled
-            loaded = true
-            true
+            saveAvatarBitmap(context, decoded, userId)
         } catch (_: Exception) {
             false
         }

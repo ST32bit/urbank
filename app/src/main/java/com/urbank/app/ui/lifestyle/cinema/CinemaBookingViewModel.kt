@@ -25,6 +25,7 @@ import kotlinx.coroutines.launch
 data class CinemaBookingUiState(
     val movies: List<MovieEntity> = emptyList(),
     val cinemas: List<CinemaEntity> = emptyList(),
+    val bookingHistory: List<CinemaBookingEntity> = emptyList(),
     val selectedMovie: MovieEntity? = null,
     val selectedCinema: CinemaEntity? = null,
     val selectedShowtime: String? = null,
@@ -96,6 +97,12 @@ class CinemaBookingViewModel(
                         selectedCinema = state.selectedCinema ?: cinemas.firstOrNull(),
                     )
                 }
+            }
+        }
+
+        viewModelScope.launch {
+            lifestyleRepository.getCinemaBookings(session.userId).collect { list ->
+                _uiState.update { it.copy(bookingHistory = list) }
             }
         }
     }

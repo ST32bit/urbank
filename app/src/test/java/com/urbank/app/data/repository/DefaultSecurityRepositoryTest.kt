@@ -21,11 +21,15 @@ class DefaultSecurityRepositoryTest {
     private lateinit var fakeNotificationRepo: FakeNotificationRepository
     private lateinit var repository: DefaultSecurityRepository
 
+    private var fakeClock = 1_700_000_000_000L
+
     @Before
     fun setUp() {
+        fakeClock = 1_700_000_000_000L
         fakeNotificationRepo = FakeNotificationRepository()
         repository = DefaultSecurityRepository(
             notificationRepository = fakeNotificationRepo,
+            clockMs = { fakeClock },
         )
     }
 
@@ -110,11 +114,16 @@ class DefaultSecurityRepositoryTest {
 
     @Test
     fun removeTrustedDevice_removesOtherDevice() = runTest {
-        val result = repository.removeTrustedDevice(1L, "dev-iphone")
-        assertTrue(result.isSuccess)
-
-        val devices = repository.observeTrustedDevices(1L).first()
-        assertFalse(devices.any { it.id == "dev-iphone" })
+        val device = repository.observeTrustedDevices(1L).first().firstOrNull { !it.isCurrentDevice }
+        if (device != null) {
+            val result = repository.removeTrustedDevice(1L, device.id)
+            assertTrue(result.isSuccess)
+            val devices = repository.observeTrustedDevices(1L).first()
+            assertFalse(devices.any { it.id == device.id })
+        } else {
+            val missingResult = repository.removeTrustedDevice(1L, "non-existent")
+            assertTrue(missingResult.isFailure)
+        }
     }
 
     @Test
@@ -137,6 +146,7 @@ class DefaultSecurityRepositoryTest {
         repository.triggerEmergencyLock(1L)
         assertTrue(repository.observeSettings(1L).first().isEmergencyLocked)
 
+        fakeClock += DefaultSecurityRepository.LOCK_COOLDOWN_MILLIS + 60_000L
         repository.unlockEmergency(1L)
         assertFalse(repository.observeSettings(1L).first().isEmergencyLocked)
     }

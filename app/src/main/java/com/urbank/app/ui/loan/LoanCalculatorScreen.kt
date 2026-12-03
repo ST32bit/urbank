@@ -438,6 +438,18 @@ fun LoanCalculatorScreen(
                                     Text("2.0%/năm", fontSize = 11.sp, color = if (isDark) TextSecondaryDark else CoolGray)
                                     Text("20.0%/năm", fontSize = 11.sp, color = if (isDark) TextSecondaryDark else CoolGray)
                                 }
+                                androidx.compose.material3.OutlinedTextField(
+                                    value = uiState.rateInput,
+                                    onValueChange = { viewModel.onRateInputChanged(it) },
+                                    label = { Text("Hoặc nhập lãi suất cụ thể (%/năm)") },
+                                    singleLine = true,
+                                    isError = uiState.rateErrorMessage != null,
+                                    supportingText = uiState.rateErrorMessage?.let { msg -> { Text(msg) } },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = if (isDark) com.urbank.app.ui.theme.cosmicOutlinedTextFieldColors() else androidx.compose.material3.OutlinedTextFieldDefaults.colors(),
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
                             }
 
                             HorizontalDivider(color = if (isDark) CosmicBorderSubtle else CardBorder)
@@ -890,10 +902,11 @@ private fun ScheduleTableHeader(isDark: Boolean) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val headerColor = if (isDark) TextSecondaryDark else MidnightNavy
-        Text("Kỳ", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = headerColor, modifier = Modifier.weight(0.6f))
-        Text("Trả gốc", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = headerColor, textAlign = TextAlign.End, modifier = Modifier.weight(1.2f))
-        Text("Trả lãi", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = headerColor, textAlign = TextAlign.End, modifier = Modifier.weight(1.1f))
-        Text("Dư nợ cuối", fontWeight = FontWeight.Bold, fontSize = 11.sp, color = headerColor, textAlign = TextAlign.End, modifier = Modifier.weight(1.3f))
+        Text("Kỳ", fontWeight = FontWeight.Bold, fontSize = 10.5.sp, color = headerColor, modifier = Modifier.weight(0.55f))
+        Text("Gốc", fontWeight = FontWeight.Bold, fontSize = 10.5.sp, color = headerColor, textAlign = TextAlign.End, modifier = Modifier.weight(1.05f))
+        Text("Lãi", fontWeight = FontWeight.Bold, fontSize = 10.5.sp, color = headerColor, textAlign = TextAlign.End, modifier = Modifier.weight(1.0f))
+        Text("Tổng trả", fontWeight = FontWeight.Bold, fontSize = 10.5.sp, color = headerColor, textAlign = TextAlign.End, modifier = Modifier.weight(1.1f))
+        Text("Dư nợ", fontWeight = FontWeight.Bold, fontSize = 10.5.sp, color = headerColor, textAlign = TextAlign.End, modifier = Modifier.weight(1.15f))
     }
 }
 
@@ -909,27 +922,38 @@ private fun ScheduleTableRow(row: AmortizationRow, isDark: Boolean) {
             text = "T${row.month}",
             style = TextStyle(
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 12.sp,
+                fontSize = 11.sp,
                 color = if (isDark) ChampagneRose else RoyalBlue,
                 fontFeatureSettings = "tnum",
             ),
-            modifier = Modifier.weight(0.6f),
+            modifier = Modifier.weight(0.55f),
         )
         Text(
             text = CurrencyFormatter.formatVnd(row.principalPayment).replace(" đ", ""),
             style = TextStyle(
-                fontSize = 11.sp,
+                fontSize = 10.5.sp,
                 color = if (isDark) TextPrimaryDark else MidnightNavy,
                 fontFeatureSettings = "tnum",
             ),
             textAlign = TextAlign.End,
-            modifier = Modifier.weight(1.2f),
+            modifier = Modifier.weight(1.05f),
         )
         Text(
             text = CurrencyFormatter.formatVnd(row.interestPayment).replace(" đ", ""),
             style = TextStyle(
-                fontSize = 11.sp,
+                fontSize = 10.5.sp,
                 color = if (isDark) CosmicAmberGold else Color(0xFFD97706),
+                fontFeatureSettings = "tnum",
+            ),
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(1.0f),
+        )
+        Text(
+            text = CurrencyFormatter.formatVnd(row.totalPayment).replace(" đ", ""),
+            style = TextStyle(
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (isDark) Color(0xFF38BDF8) else Color(0xFF1D4ED8),
                 fontFeatureSettings = "tnum",
             ),
             textAlign = TextAlign.End,
@@ -938,13 +962,13 @@ private fun ScheduleTableRow(row: AmortizationRow, isDark: Boolean) {
         Text(
             text = CurrencyFormatter.formatVnd(row.remainingBalance).replace(" đ", ""),
             style = TextStyle(
-                fontSize = 11.sp,
+                fontSize = 10.5.sp,
                 fontWeight = FontWeight.Medium,
                 color = if (isDark) TextPrimaryDark else MidnightNavy,
                 fontFeatureSettings = "tnum",
             ),
             textAlign = TextAlign.End,
-            modifier = Modifier.weight(1.3f),
+            modifier = Modifier.weight(1.15f),
         )
     }
 }

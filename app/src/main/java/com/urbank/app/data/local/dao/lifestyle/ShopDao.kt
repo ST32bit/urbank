@@ -37,4 +37,7 @@ interface ShopDao {
 
     @Query("SELECT COUNT(*) FROM products")
     suspend fun countProducts(): Int
+
+    @Query("UPDATE products SET stock = stock - :qty WHERE id = :productId AND stock >= :qty")
+    suspend fun decrementStock(productId: Long, qty: Int): Int
 }

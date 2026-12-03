@@ -104,6 +104,18 @@ class OfficerViewModel(
         observeLimitRequestsAndCounterWithdrawals()
     }
 
+    fun resetOnLogout() {
+        _uiState.update {
+            OfficerUiState(
+                customers = it.customers,
+                pendingAccounts = it.pendingAccounts,
+                pendingLimitRequests = it.pendingLimitRequests,
+                pendingCounterWithdrawals = it.pendingCounterWithdrawals,
+                pendingSupportRequests = it.pendingSupportRequests,
+            )
+        }
+    }
+
     private fun observeLimitRequestsAndCounterWithdrawals() {
         val secRepo = securityRepository ?: return
         viewModelScope.launch {
@@ -193,6 +205,14 @@ class OfficerViewModel(
                         )
                         userDao.update(updatedUser)
                         sessionManager.clearLoginLockout(targetUser.username)
+                        if (trimmedNewPass.length >= 6) {
+                            sessionManager.setPasswordChangeRequired(targetUser.id, true)
+                        }
+                        cloudSyncService?.pushUserAsync(
+                            user = updatedUser.toDomainModel(),
+                            passwordHash = updatedHash,
+                            isLoginLocked = false,
+                        )
                         if (_uiState.value.selectedCustomer?.id == updatedUser.id) {
                             _uiState.update { it.copy(selectedCustomer = updatedUser) }
                         }
@@ -357,9 +377,53 @@ class OfficerViewModel(
                         }
                         return@launch
                     }
-                    accountRepository.updateAccount(srcAcc.copy(balance = srcAcc.balance - account.balance))
+                    val updatedSrc = srcAcc.copy(balance = srcAcc.balance - account.balance)
+                    accountRepository.updateAccount(updatedSrc)
+                    val now = System.currentTimeMillis()
+                    transactionRepository?.insertTransaction(
+                        com.urbank.app.data.local.entity.TransactionEntity(
+                            fromAccountId = srcAcc.id,
+                            toAccountId = account.id,
+                            amount = account.balance,
+                            type = com.urbank.app.domain.model.TransactionType.WITHDRAWAL,
+                            status = com.urbank.app.domain.model.TransactionStatus.SUCCESS,
+                            note = "Chuyển tiền mở tiết kiệm trực tuyến ${account.accountNumber}",
+                            timestamp = now,
+                        ),
+                    )
+                    cloudSyncService?.pushAccountAsync(updatedSrc, officerAdjustedAt = now)
                 }
-                accountRepository.updateAccount(account.copy(status = "ACTIVE"))
+                if (account.accountType == AccountType.MORTGAGE && account.balance > 0L) {
+                    val checkingAcc = accountRepository.getAccountsByUserIdSync(account.userId)
+                        .firstOrNull { it.accountType == AccountType.CHECKING && it.status == "ACTIVE" }
+                    if (checkingAcc == null) {
+                        _uiState.update {
+                            it.copy(
+                                isSubmitting = false,
+                                errorMessage = "Khách hàng chưa có tài khoản thanh toán hoạt động để nhận giải ngân khoản vay.",
+                            )
+                        }
+                        return@launch
+                    }
+                    val updatedChecking = checkingAcc.copy(balance = checkingAcc.balance + account.balance)
+                    accountRepository.updateAccount(updatedChecking)
+                    val now = System.currentTimeMillis()
+                    transactionRepository?.insertTransaction(
+                        com.urbank.app.data.local.entity.TransactionEntity(
+                            fromAccountId = account.id,
+                            toAccountId = checkingAcc.id,
+                            amount = account.balance,
+                            type = com.urbank.app.domain.model.TransactionType.DEPOSIT,
+                            status = com.urbank.app.domain.model.TransactionStatus.SUCCESS,
+                            note = "Giải ngân khoản vay thế chấp ${account.accountNumber}",
+                            timestamp = now,
+                        ),
+                    )
+                    cloudSyncService?.pushAccountAsync(updatedChecking, officerAdjustedAt = now)
+                }
+                val activatedAccount = account.copy(status = "ACTIVE")
+                accountRepository.updateAccount(activatedAccount)
+                cloudSyncService?.pushAccountAsync(activatedAccount, officerAdjustedAt = System.currentTimeMillis())
                 val owner = _uiState.value.customers.firstOrNull { it.id == account.userId }
                 if (owner != null && !owner.kycVerified) {
                     officerCustomerService.updateCustomerProfile(
@@ -400,6 +464,15 @@ class OfficerViewModel(
             _uiState.update { it.copy(isSubmitting = true, errorMessage = null, successMessage = null) }
             try {
                 accountRepository.updateAccount(account.copy(status = "REJECTED"))
+                notificationRepository?.addNotification(
+                    BankNotification(
+                        userId = account.userId,
+                        title = "Hồ sơ mở tài khoản không được duyệt",
+                        message = "Yêu cầu mở tài khoản ${account.accountNumber} đã bị từ chối. Vui lòng liên hệ nhân viên hỗ trợ để biết thêm chi tiết.",
+                        type = NotificationType.SECURITY,
+                        timestamp = System.currentTimeMillis(),
+                    ),
+                )
                 _uiState.update {
                     it.copy(
                         isSubmitting = false,
@@ -661,12 +734,13 @@ class OfficerViewModel(
                 val latestEntity = userDao.getById(customer.id) ?: customer
                 val updated = latestEntity.copy(kycVerified = true, faceImagePath = facePath)
                 runCatching { userDao.update(updated) }
+                cloudSyncService?.pushUserAsync(updated.toDomainModel())
                 _uiState.update {
                     it.copy(
                         isSubmitting = false,
                         selectedCustomer = updated,
                         customers = it.customers.map { c -> if (c.id == updated.id) updated else c },
-                        successMessage = "Đã lưu ảnh khuôn mặt eKYC vào CSDL & xác thực sinh trắc học cho ${customer.fullName}",
+                        successMessage = "Đã lưu ảnh khuôn mặt eKYC và hoàn tất xác thực cho ${customer.fullName}",
                     )
                 }
             }.onFailure { err ->

@@ -30,6 +30,7 @@ import androidx.compose.material.icons.automirrored.rounded.ScheduleSend
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -143,6 +144,7 @@ fun ScheduledTransferScreen(
                         isDark = isDark,
                         onToggleActive = { viewModel.toggleScheduleActive(schedule.id) },
                         onRunNow = { viewModel.runNow(schedule.id) },
+                        onEdit = { viewModel.onEditSchedule(schedule) },
                         onDelete = { viewModel.deleteSchedule(schedule.id) },
                     )
                 }
@@ -264,6 +266,7 @@ fun ScheduledTransferScreen(
             onRecipientNameChanged = viewModel::onDraftRecipientNameChanged,
             onAmountChanged = viewModel::onDraftAmountChanged,
             onFrequencySelected = viewModel::onDraftFrequencySelected,
+            onSelectSourceAccount = viewModel::onSelectSourceAccount,
             onSelectBeneficiary = viewModel::onSelectBeneficiaryForDraft,
             onConfirm = viewModel::createSchedule,
         )
@@ -420,6 +423,7 @@ private fun ScheduledTransferCard(
     isDark: Boolean,
     onToggleActive: () -> Unit,
     onRunNow: () -> Unit,
+    onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val cardBody: @Composable () -> Unit = {
@@ -539,32 +543,62 @@ private fun ScheduledTransferCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Surface(
-                    onClick = onDelete,
-                    shape = RoundedCornerShape(50),
-                    color = if (isDark) CosmicControlBg.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
-                    border = BorderStroke(
-                        1.dp,
-                        if (isDark) Color.White.copy(alpha = 0.12f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                    ),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Surface(
+                        onClick = onEdit,
+                        shape = RoundedCornerShape(50),
+                        color = if (isDark) CosmicControlBg.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
+                        border = BorderStroke(
+                            1.dp,
+                            if (isDark) Color.White.copy(alpha = 0.12f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                        ),
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.DeleteOutline,
-                            contentDescription = null,
-                            tint = if (isDark) TextSecondary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(14.dp),
-                        )
-                        Text(
-                            text = "Xóa lịch",
-                            color = if (isDark) TextSecondary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Edit,
+                                contentDescription = null,
+                                tint = if (isDark) PlatinumIce else MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Text(
+                                text = "Sửa",
+                                color = if (isDark) PlatinumIce else MaterialTheme.colorScheme.primary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
+                    }
+                    Surface(
+                        onClick = onDelete,
+                        shape = RoundedCornerShape(50),
+                        color = if (isDark) CosmicControlBg.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
+                        border = BorderStroke(
+                            1.dp,
+                            if (isDark) Color.White.copy(alpha = 0.12f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                        ),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.DeleteOutline,
+                                contentDescription = null,
+                                tint = if (isDark) TextSecondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Text(
+                                text = "Xóa",
+                                color = if (isDark) TextSecondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
                     }
                 }
 
@@ -667,6 +701,7 @@ private fun CreateScheduledTransferDialog(
     onRecipientNameChanged: (String) -> Unit,
     onAmountChanged: (String) -> Unit,
     onFrequencySelected: (RecurrenceFrequency) -> Unit,
+    onSelectSourceAccount: (Long) -> Unit,
     onSelectBeneficiary: (com.urbank.app.domain.model.Beneficiary) -> Unit,
     onConfirm: () -> Unit,
 ) {
@@ -679,10 +714,40 @@ private fun CreateScheduledTransferDialog(
         textContentColor = if (isDark) TextSecondary else Color(0xFF475569),
         shape = RoundedCornerShape(22.dp),
         title = {
-            Text("Lập lịch chuyển tiền định kỳ", fontWeight = FontWeight.Bold)
+            Text(
+                if (uiState.editingScheduleId != null) "Chỉnh sửa lịch chuyển tiền" else "Lập lịch chuyển tiền định kỳ",
+                fontWeight = FontWeight.Bold,
+            )
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (uiState.accounts.isNotEmpty()) {
+                    Text(
+                        text = "Tài khoản nguồn trích tiền:",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isDark) TextSecondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(uiState.accounts, key = { it.id }) { acc ->
+                            val selected = uiState.selectedSourceAccountId == acc.id
+                            val accLabel = "${acc.accountNumber} (${CurrencyFormatter.formatVnd(acc.balance)})"
+                            if (isDark) {
+                                CosmicFilterChip(
+                                    label = accLabel,
+                                    selected = selected,
+                                    onClick = { onSelectSourceAccount(acc.id) },
+                                )
+                            } else {
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = { onSelectSourceAccount(acc.id) },
+                                    label = { Text(accLabel, fontSize = 11.sp) },
+                                )
+                            }
+                        }
+                    }
+                }
                 if (uiState.beneficiaries.isNotEmpty()) {
                     Text(
                         text = "Chọn nhanh từ Danh bạ thụ hưởng:",
@@ -756,41 +821,45 @@ private fun CreateScheduledTransferDialog(
                     fontWeight = FontWeight.SemiBold,
                     color = if (isDark) TextPrimary else Color(0xFF0F172A),
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    RecurrenceFrequency.entries.forEach { freq ->
-                        val selected = uiState.draftFrequency == freq
-                        if (isDark) {
-                            Surface(
-                                onClick = { onFrequencySelected(freq) },
-                                shape = RoundedCornerShape(12.dp),
-                                color = if (selected) SapphireGlow.copy(alpha = 0.22f) else CosmicControlBg,
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (selected) SapphireGlow else SapphireGlow.copy(alpha = 0.22f),
-                                ),
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Text(
-                                    text = freq.displayName,
-                                    fontSize = 11.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (selected) IceMist else TextSecondary,
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 9.dp),
-                                )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    RecurrenceFrequency.entries.chunked(3).forEach { rowFreqs ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            rowFreqs.forEach { freq ->
+                                val selected = uiState.draftFrequency == freq
+                                if (isDark) {
+                                    Surface(
+                                        onClick = { onFrequencySelected(freq) },
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = if (selected) SapphireGlow.copy(alpha = 0.22f) else CosmicControlBg,
+                                        border = BorderStroke(
+                                            1.dp,
+                                            if (selected) SapphireGlow else SapphireGlow.copy(alpha = 0.22f),
+                                        ),
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        Text(
+                                            text = freq.displayName,
+                                            fontSize = 11.sp,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (selected) IceMist else TextSecondary,
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 9.dp),
+                                        )
+                                    }
+                                } else {
+                                    FilterChip(
+                                        selected = selected,
+                                        onClick = { onFrequencySelected(freq) },
+                                        label = { Text(freq.displayName, fontSize = 11.sp, maxLines = 1) },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
                             }
-                        } else {
-                            FilterChip(
-                                selected = selected,
-                                onClick = { onFrequencySelected(freq) },
-                                label = { Text(freq.displayName, fontSize = 11.sp) },
-                                modifier = Modifier.weight(1f),
-                            )
                         }
                     }
                 }

@@ -23,11 +23,13 @@ import kotlinx.coroutines.launch
 
 data class FlightBookingUiState(
     val flights: List<FlightEntity> = emptyList(),
+    val bookingHistory: List<FlightBookingEntity> = emptyList(),
     val accounts: List<Account> = emptyList(),
     val selectedAccount: Account? = null,
     val originCity: String = "TP. Hồ Chí Minh (SGN)",
     val destinationCity: String = "Hà Nội (HAN)",
     val passengerName: String = "",
+    val passengerCount: Int = 1,
     val selectedFlight: FlightEntity? = null,
     val selectedSeat: String? = null,
     val isLoading: Boolean = false,
@@ -94,6 +96,12 @@ class FlightBookingViewModel(
                 }
             }
         }
+
+        viewModelScope.launch {
+            lifestyleRepository.getFlightBookings(session.userId).collect { list ->
+                _uiState.update { it.copy(bookingHistory = list) }
+            }
+        }
     }
 
     fun onOriginChanged(origin: String) {
@@ -118,6 +126,10 @@ class FlightBookingViewModel(
         _uiState.update { it.copy(passengerName = name) }
     }
 
+    fun onPassengerCountChanged(count: Int) {
+        _uiState.update { it.copy(passengerCount = count.coerceIn(1, 5)) }
+    }
+
     fun onAccountSelected(account: Account) {
         _uiState.update { it.copy(selectedAccount = account) }
     }
@@ -136,15 +148,16 @@ class FlightBookingViewModel(
             _uiState.update { it.copy(errorMessage = "Vui lòng nhập tên hành khách") }
             return
         }
-        if (account.balance < flight.price) {
-            _uiState.update { it.copy(errorMessage = "Số dư tài khoản không đủ để thanh toán vé máy bay") }
+        val totalCost = flight.price * state.passengerCount
+        if (account.balance < totalCost) {
+            _uiState.update { it.copy(errorMessage = "Số dư tài khoản không đủ để thanh toán ${state.passengerCount} vé máy bay") }
             return
         }
 
         viewModelScope.launch {
             val challenge = CoreBankingAuthSupport.evaluateAuthChallenge(
                 userId = session.userId,
-                amount = flight.price,
+                amount = totalCost,
                 accounts = state.accounts,
                 otpService = otpService,
                 securityRepository = securityRepository,
@@ -153,7 +166,7 @@ class FlightBookingViewModel(
             if (challenge.requiresAuth) {
                 _uiState.update {
                     it.copy(
-                        pendingAmount = flight.price,
+                        pendingAmount = totalCost,
                         simulatedOtpCode = challenge.simulatedOtpCode,
                         showFaceDialog = challenge.requiresBiometricFirst,
                         showOtpDialog = !challenge.requiresBiometricFirst,
@@ -238,7 +251,8 @@ class FlightBookingViewModel(
             return
         }
 
-        if (account.balance < flight.price) {
+        val totalCost = flight.price * state.passengerCount
+        if (account.balance < totalCost) {
             _uiState.update { it.copy(errorMessage = "Số dư tài khoản không đủ để thanh toán vé máy bay") }
             return
         }
@@ -246,17 +260,37 @@ class FlightBookingViewModel(
         _uiState.update { it.copy(isLoading = true, errorMessage = null) }
 
         viewModelScope.launch {
-            val result = lifestyleRepository.bookFlight(
-                userId = session.userId,
-                fromAccountId = account.id,
-                flightId = flight.id,
-                passengerName = state.passengerName.trim(),
-                seatNumber = seat,
-            )
-            result.onSuccess { booking ->
+            val seatsToBook = if (state.passengerCount == 1) {
+                listOf(seat)
+            } else {
+                val baseRow = seat.dropLast(1).toIntOrNull() ?: 12
+                val baseCol = seat.lastOrNull() ?: 'A'
+                (0 until state.passengerCount).map { offset ->
+                    val colChar = ('A'.code + ((baseCol.code - 'A'.code + offset) % 6)).toChar()
+                    val rowNum = baseRow + ((baseCol.code - 'A'.code + offset) / 6)
+                    "$rowNum$colChar"
+                }
+            }
+            var lastBooking: FlightBookingEntity? = null
+            var bookingError: Throwable? = null
+            for ((idx, seatCode) in seatsToBook.withIndex()) {
+                val res = lifestyleRepository.bookFlight(
+                    userId = session.userId,
+                    fromAccountId = account.id,
+                    flightId = flight.id,
+                    passengerName = if (idx == 0) state.passengerName.trim() else "${state.passengerName.trim()} (#${idx + 1})",
+                    seatNumber = seatCode,
+                )
+                res.onSuccess { lastBooking = it }.onFailure { err ->
+                    bookingError = err
+                }
+                if (bookingError != null) break
+            }
+            if (bookingError == null && lastBooking != null) {
+                val booking = lastBooking!!
                 val receipt = TransactionReceipt(
                     transactionId = booking.id.takeIf { it > 0L } ?: (System.currentTimeMillis() % 1_000_000L),
-                    amount = booking.totalAmount,
+                    amount = totalCost,
                     transactionType = "Đặt vé máy bay",
                     fromAccountNumber = account.accountNumber,
                     fromAccountName = session.fullName.ifBlank { UserState.DEFAULT_HOLDER_NAME },
@@ -264,21 +298,23 @@ class FlightBookingViewModel(
                     toAccountName = "${flight.airline} (${flight.departureCity} → ${flight.arrivalCity})",
                     bankName = "Ur Travel • Aviation",
                     timestamp = System.currentTimeMillis(),
-                    note = "PNR ${booking.bookingCode} • Ghế ${booking.seatNumber} • ${booking.passengerName}",
+                    note = "PNR ${booking.bookingCode} • Ghế ${seatsToBook.joinToString(", ")} • ${state.passengerCount} hành khách",
                 )
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        successBooking = booking,
+                        successBooking = booking.copy(totalAmount = totalCost, seatNumber = seatsToBook.joinToString(", ")),
                         completedReceipt = receipt,
                         selectedFlight = null,
                         selectedSeat = null,
+                        passengerCount = 1,
                     )
                 }
-            }.onFailure { error ->
+            } else {
+                val error = bookingError
                 val msg = when (error) {
                     is DomainError.InsufficientFunds -> "Số dư tài khoản không đủ"
-                    else -> error.message ?: "Đặt vé không thành công"
+                    else -> error?.message ?: "Đặt vé không thành công"
                 }
                 _uiState.update { it.copy(isLoading = false, errorMessage = msg) }
             }

@@ -148,6 +148,7 @@ class BillPaymentViewModel(
     private val securityRepository: SecurityRepository? = null,
     private val transactionRepository: TransactionRepository? = null,
     private val cardRepository: com.urbank.app.data.repository.CardRepository? = null,
+    private val savedCodesPrefs: android.content.SharedPreferences? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(BillPaymentUiState())
@@ -156,9 +157,38 @@ class BillPaymentViewModel(
     private var billJob: Job? = null
     private var historyJob: Job? = null
     private var idempotencyKey: String? = null
+    private var autoDebitProcessedBillIds = mutableSetOf<Long>()
 
     init {
         observeData()
+    }
+
+    private fun loadSavedCodesForUser(userId: Long): List<SavedBillCode>? {
+        val raw = savedCodesPrefs?.getString("saved_codes_$userId", null) ?: return null
+        if (raw.isBlank()) return emptyList()
+        return raw.split(";").mapNotNull { entry ->
+            val parts = entry.split("|")
+            if (parts.size < 4) return@mapNotNull null
+            val type = BillType.entries.firstOrNull { it.name == parts[1] } ?: BillType.ELECTRICITY
+            SavedBillCode(
+                code = parts[0],
+                type = type,
+                label = parts[2],
+                autoDebitEnabled = parts[3].toBooleanStrictOrNull() ?: false,
+            )
+        }
+    }
+
+    private fun persistSavedCodesForUser(userId: Long, list: List<SavedBillCode>) {
+        val encoded = list.joinToString(";") { item ->
+            listOf(
+                item.code.replace("|", "").replace(";", ""),
+                item.type.name,
+                item.label.replace("|", "").replace(";", ""),
+                item.autoDebitEnabled.toString(),
+            ).joinToString("|")
+        }
+        savedCodesPrefs?.edit()?.putString("saved_codes_$userId", encoded)?.apply()
     }
 
     fun observeData() {
@@ -168,6 +198,10 @@ class BillPaymentViewModel(
                 it.copy(isLoading = false, errorMessage = "Phiên đăng nhập đã hết hạn")
             }
             return
+        }
+
+        loadSavedCodesForUser(session.userId)?.let { loaded ->
+            _uiState.update { it.copy(savedCustomerCodes = loaded) }
         }
 
         viewModelScope.launch {
@@ -191,6 +225,28 @@ class BillPaymentViewModel(
         billJob = viewModelScope.launch {
             try {
                 simulatorService.getUnpaidBills(session.userId).collect { bills ->
+                    val now = System.currentTimeMillis()
+                    val autoCodes = _uiState.value.savedCustomerCodes.filter { it.autoDebitEnabled }
+                    val sourceAcc = _uiState.value.accounts.firstOrNull { it.accountType == com.urbank.app.domain.model.AccountType.CHECKING && it.status == "ACTIVE" }
+                        ?: _uiState.value.accounts.firstOrNull()
+                    if (sourceAcc != null && autoCodes.isNotEmpty()) {
+                        for (bill in bills) {
+                            if (bill.id in autoDebitProcessedBillIds) continue
+                            val matchesCode = autoCodes.any { saved ->
+                                bill.provider.contains(saved.code, ignoreCase = true) ||
+                                    (bill.billType == saved.type && bill.dueDate <= now + 86_400_000L * 2)
+                            }
+                            if (matchesCode && sourceAcc.balance >= bill.amount && bill.amount <= 10_000_000L) {
+                                autoDebitProcessedBillIds.add(bill.id)
+                                simulatorService.payBill(
+                                    billId = bill.id,
+                                    fromAccountId = sourceAcc.id,
+                                    idempotencyKey = "autodebit_${bill.id}",
+                                    session = session,
+                                )
+                            }
+                        }
+                    }
                     _uiState.update { state ->
                         val selected = state.selectedBillId
                             ?.takeIf { id -> bills.any { it.id == id } }
@@ -309,6 +365,7 @@ class BillPaymentViewModel(
                 val updatedSaved = if (exists) cur.savedCustomerCodes else {
                     listOf(SavedBillCode(code, state.searchCategory, shortTitle)) + cur.savedCustomerCodes
                 }
+                persistSavedCodesForUser(session.userId, updatedSaved)
                 cur.copy(savedCustomerCodes = updatedSaved)
             }
 
@@ -354,6 +411,7 @@ class BillPaymentViewModel(
     }
 
     fun onToggleAutoDebit(code: String) {
+        val userId = sessionManager.currentSession?.userId ?: 1L
         var nextEnabled = false
         _uiState.update { state ->
             val updated = state.savedCustomerCodes.map { item ->
@@ -364,6 +422,7 @@ class BillPaymentViewModel(
                     item
                 }
             }
+            persistSavedCodesForUser(userId, updated)
             state.copy(
                 savedCustomerCodes = updated,
                 successMessage = if (nextEnabled) {
@@ -615,6 +674,7 @@ class BillPaymentViewModel(
             } else {
                 listOf(SavedBillCode(codeToSave, typeToSave, labelToSave, autoDebitEnabled = false)) + current.savedCustomerCodes
             }
+            sessionManager.currentSession?.userId?.let { persistSavedCodesForUser(it, updated) }
             current.copy(
                 savedCustomerCodes = updated,
                 successMessage = "Đã lưu mẫu $labelToSave ($codeToSave) vào danh sách thanh toán nhanh",

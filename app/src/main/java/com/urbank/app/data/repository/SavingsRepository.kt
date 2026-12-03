@@ -44,5 +44,7 @@ interface SavingsRepository {
         destAccountId: Long,
     ): Result<Unit>
 
+    suspend fun processMaturedTermDeposits(userId: Long): Int = 0
+
     suspend fun seedDefaultsIfEmpty(userId: Long = 1L) {}
 }

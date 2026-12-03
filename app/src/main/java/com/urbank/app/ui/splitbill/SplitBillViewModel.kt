@@ -244,81 +244,134 @@ class SplitBillViewModel(
             return
         }
 
-        val participants = if (state.draftSplitMode == SplitMode.CUSTOM) {
-            val built = buildList {
-                if (state.includeSelf) {
-                    val amt = state.draftCustomAmounts["self"]?.toLongOrNull() ?: 0L
-                    add(
-                        SplitParticipant(
-                            id = "self",
-                            name = "Tôi (Chủ chi)",
-                            accountNumber = null,
-                            avatarEmoji = "😎",
-                            amountVnd = amt,
-                            isPaid = true,
-                            isCurrentUser = true,
+        val participants = when (state.draftSplitMode) {
+            SplitMode.CUSTOM -> {
+                val built = buildList {
+                    if (state.includeSelf) {
+                        val amt = state.draftCustomAmounts["self"]?.toLongOrNull() ?: 0L
+                        add(
+                            SplitParticipant(
+                                id = "self",
+                                name = "Tôi (Chủ chi)",
+                                accountNumber = null,
+                                avatarEmoji = "😎",
+                                amountVnd = amt,
+                                isPaid = true,
+                                isCurrentUser = true,
+                            )
                         )
-                    )
+                    }
+                    selectedFriends.forEach { ben ->
+                        val amt = state.draftCustomAmounts[ben.id]?.toLongOrNull() ?: 0L
+                        add(
+                            SplitParticipant(
+                                id = ben.id,
+                                name = ben.nickname.ifBlank { ben.recipientName },
+                                accountNumber = ben.accountNumber,
+                                avatarEmoji = ben.avatarEmoji,
+                                amountVnd = amt,
+                                isPaid = false,
+                                isCurrentUser = false,
+                            )
+                        )
+                    }
                 }
-                selectedFriends.forEach { ben ->
-                    val amt = state.draftCustomAmounts[ben.id]?.toLongOrNull() ?: 0L
-                    add(
-                        SplitParticipant(
-                            id = ben.id,
-                            name = ben.nickname.ifBlank { ben.recipientName },
-                            accountNumber = ben.accountNumber,
-                            avatarEmoji = ben.avatarEmoji,
-                            amountVnd = amt,
-                            isPaid = false,
-                            isCurrentUser = false,
+                if (built.any { it.amountVnd <= 0L }) {
+                    _uiState.update { it.copy(errorMessage = "Mỗi thành viên cần có số tiền lớn hơn 0 ₫") }
+                    return
+                }
+                val allocated = built.sumOf { it.amountVnd }
+                if (allocated != totalAmount) {
+                    _uiState.update {
+                        it.copy(
+                            errorMessage = "Tổng tiền từng người (${CurrencyFormatter.formatVnd(allocated)}) chưa khớp tổng bill (${CurrencyFormatter.formatVnd(totalAmount)})",
                         )
-                    )
+                    }
+                    return
+                }
+                built
+            }
+            SplitMode.PERCENTAGE -> {
+                val entries = buildList {
+                    if (state.includeSelf) add("self" to (state.draftCustomAmounts["self"]?.toLongOrNull() ?: 0L))
+                    selectedFriends.forEach { ben ->
+                        add(ben.id to (state.draftCustomAmounts[ben.id]?.toLongOrNull() ?: 0L))
+                    }
+                }
+                if (entries.any { it.second <= 0L }) {
+                    _uiState.update { it.copy(errorMessage = "Mỗi thành viên cần có tỷ lệ phần trăm lớn hơn 0%") }
+                    return
+                }
+                val totalPct = entries.sumOf { it.second }
+                if (totalPct != 100L) {
+                    _uiState.update {
+                        it.copy(errorMessage = "Tổng tỷ lệ phần trăm ($totalPct%) phải bằng đúng 100%")
+                    }
+                    return
+                }
+                val rawAmounts = entries.map { (id, pct) -> id to (totalAmount * pct) / 100L }.toMap()
+                val diff = totalAmount - rawAmounts.values.sum()
+                buildList {
+                    if (state.includeSelf) {
+                        add(
+                            SplitParticipant(
+                                id = "self",
+                                name = "Tôi (Chủ chi)",
+                                accountNumber = null,
+                                avatarEmoji = "😎",
+                                amountVnd = (rawAmounts["self"] ?: 0L) + diff,
+                                isPaid = true,
+                                isCurrentUser = true,
+                            )
+                        )
+                    }
+                    selectedFriends.forEachIndexed { index, ben ->
+                        val extra = if (!state.includeSelf && index == 0) diff else 0L
+                        add(
+                            SplitParticipant(
+                                id = ben.id,
+                                name = ben.nickname.ifBlank { ben.recipientName },
+                                accountNumber = ben.accountNumber,
+                                avatarEmoji = ben.avatarEmoji,
+                                amountVnd = (rawAmounts[ben.id] ?: 0L) + extra,
+                                isPaid = false,
+                                isCurrentUser = false,
+                            )
+                        )
+                    }
                 }
             }
-            if (built.any { it.amountVnd <= 0L }) {
-                _uiState.update { it.copy(errorMessage = "Mỗi thành viên cần có số tiền lớn hơn 0 ₫") }
-                return
-            }
-            val allocated = built.sumOf { it.amountVnd }
-            if (allocated != totalAmount) {
-                _uiState.update {
-                    it.copy(
-                        errorMessage = "Tổng tiền từng người (${CurrencyFormatter.formatVnd(allocated)}) chưa khớp tổng bill (${CurrencyFormatter.formatVnd(totalAmount)})",
-                    )
-                }
-                return
-            }
-            built
-        } else {
-            val baseShare = totalAmount / totalParticipants
-            val remainder = totalAmount % totalParticipants
-            buildList {
-                if (state.includeSelf) {
-                    add(
-                        SplitParticipant(
-                            id = "self",
-                            name = "Tôi (Chủ chi)",
-                            accountNumber = null,
-                            avatarEmoji = "😎",
-                            amountVnd = baseShare + remainder,
-                            isPaid = true,
-                            isCurrentUser = true,
+            SplitMode.EQUAL -> {
+                val baseShare = totalAmount / totalParticipants
+                val remainder = totalAmount % totalParticipants
+                buildList {
+                    if (state.includeSelf) {
+                        add(
+                            SplitParticipant(
+                                id = "self",
+                                name = "Tôi (Chủ chi)",
+                                accountNumber = null,
+                                avatarEmoji = "😎",
+                                amountVnd = baseShare + remainder,
+                                isPaid = true,
+                                isCurrentUser = true,
+                            )
                         )
-                    )
-                }
-                selectedFriends.forEachIndexed { index, ben ->
-                    val extra = if (!state.includeSelf && index == 0) remainder else 0L
-                    add(
-                        SplitParticipant(
-                            id = ben.id,
-                            name = ben.nickname.ifBlank { ben.recipientName },
-                            accountNumber = ben.accountNumber,
-                            avatarEmoji = ben.avatarEmoji,
-                            amountVnd = baseShare + extra,
-                            isPaid = false,
-                            isCurrentUser = false,
+                    }
+                    selectedFriends.forEachIndexed { index, ben ->
+                        val extra = if (!state.includeSelf && index == 0) remainder else 0L
+                        add(
+                            SplitParticipant(
+                                id = ben.id,
+                                name = ben.nickname.ifBlank { ben.recipientName },
+                                accountNumber = ben.accountNumber,
+                                avatarEmoji = ben.avatarEmoji,
+                                amountVnd = baseShare + extra,
+                                isPaid = false,
+                                isCurrentUser = false,
+                            )
                         )
-                    )
+                    }
                 }
             }
         }
@@ -345,6 +398,7 @@ class SplitBillViewModel(
             )
         }
         if (splitBillRepository != null || notificationRepository != null) {
+            val senderName = sessionManager.currentSession?.fullName?.takeIf { it.isNotBlank() } ?: "Bạn bè"
             viewModelScope.launch {
                 splitBillRepository?.createSplitBill(userId, newGroup)
                 notificationRepository?.addNotification(
@@ -355,6 +409,21 @@ class SplitBillViewModel(
                         type = NotificationType.SYSTEM,
                     ),
                 )
+                if (accountRepository != null && notificationRepository != null) {
+                    participants.filter { !it.isCurrentUser && !it.accountNumber.isNullOrBlank() }.forEach { member ->
+                        val memberAcc = member.accountNumber?.let { accNo -> accountRepository.getAccountByNumber(accNo) }
+                        if (memberAcc != null && memberAcc.userId != userId) {
+                            notificationRepository.addNotification(
+                                BankNotification(
+                                    userId = memberAcc.userId,
+                                    title = "Lời mời chia tiền: $title",
+                                    message = "$senderName mời bạn thanh toán phần ${CurrencyFormatter.formatVnd(member.amountVnd)} cho hóa đơn \"$title\".",
+                                    type = NotificationType.BALANCE_FLUCTUATION,
+                                ),
+                            )
+                        }
+                    }
+                }
             }
         }
     }

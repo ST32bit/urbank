@@ -20,6 +20,14 @@ interface TransactionService {
         session: UserSession,
     ): Result<TransactionResult>
 
+    suspend fun executeDeposit(
+        accountId: Long,
+        amount: Long,
+        idempotencyKey: String,
+        session: UserSession,
+        customNote: String?,
+    ): Result<TransactionResult> = executeDeposit(accountId, amount, idempotencyKey, session)
+
     suspend fun executeWithdrawal(
         accountId: Long,
         amount: Long,

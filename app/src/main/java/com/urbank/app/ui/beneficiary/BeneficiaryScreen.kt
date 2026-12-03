@@ -36,6 +36,9 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -119,6 +122,8 @@ fun BeneficiaryScreen(
     },
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var deletingBeneficiary by remember { mutableStateOf<Beneficiary?>(null) }
+
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
     val isDark = rememberIsDarkTheme()
@@ -385,7 +390,8 @@ fun BeneficiaryScreen(
                                         Toast.makeText(context, "Đã sao chép STK: ${beneficiary.accountNumber}", Toast.LENGTH_SHORT).show()
                                     },
                                     onEditNickname = { viewModel.openEditNicknameDialog(beneficiary) },
-                                    onDelete = { viewModel.deleteBeneficiary(beneficiary.id) },
+                                    onToggleFavorite = { viewModel.toggleFavorite(beneficiary.id) },
+                                    onDelete = { deletingBeneficiary = beneficiary },
                                 )
                             }
                         }
@@ -603,8 +609,40 @@ fun BeneficiaryScreen(
             )
         }
 
+        deletingBeneficiary?.let { target ->
+            AlertDialog(
+                onDismissRequest = { deletingBeneficiary = null },
+                containerColor = if (isDark) CosmicCardSolid else MaterialTheme.colorScheme.surface,
+                title = { Text("Xóa người thụ hưởng?", fontWeight = FontWeight.Bold) },
+                text = {
+                    Text(
+                        "Bạn có chắc chắn muốn xóa ${target.nickname} (${target.accountNumber}) khỏi danh bạ?",
+                    )
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            viewModel.deleteBeneficiary(target.id)
+                            deletingBeneficiary = null
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
+                    ) {
+                        Text("Xóa")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { deletingBeneficiary = null }) {
+                        Text("Hủy")
+                    }
+                },
+            )
+        }
+
         uiState.editingBeneficiary?.let { beneficiary ->
             var newNick by remember(beneficiary.id) { mutableStateOf(beneficiary.nickname) }
+            var editAccNum by remember(beneficiary.id) { mutableStateOf(beneficiary.accountNumber) }
+            var editRecipientName by remember(beneficiary.id) { mutableStateOf(beneficiary.recipientName) }
+            var editBank by remember(beneficiary.id) { mutableStateOf(beneficiary.bankName) }
             val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
             val focusRequester = remember { FocusRequester() }
 
@@ -636,7 +674,7 @@ fun BeneficiaryScreen(
                         .padding(top = 8.dp, bottom = 28.dp),
                 ) {
                     Text(
-                        text = "Đổi biệt danh gợi nhớ",
+                        text = "Cập nhật người thụ hưởng",
                         fontSize = 20.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = if (isDark) TextPrimaryDark else Color(0xFF0F172A),
@@ -644,26 +682,45 @@ fun BeneficiaryScreen(
 
                     Spacer(Modifier.height(10.dp))
 
-                    Text(
-                        text = "Người nhận: ${beneficiary.recipientName}",
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Normal,
-                        color = if (isDark) TextSecondaryDark else Color(0xFF64748B),
-                    )
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        text = "STK: ${beneficiary.accountNumber} • ${beneficiary.bankName}",
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Normal,
-                        color = if (isDark) TextSecondaryDark else Color(0xFF64748B),
-                    )
+                    val editFieldColors = if (isDark) {
+                        cosmicOutlinedTextFieldColors()
+                    } else {
+                        OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Color(0xFF1E3A8A),
+                            unfocusedBorderColor = Color(0xFFCBD5E1),
+                            focusedLabelColor = Color(0xFF1E3A8A),
+                            unfocusedLabelColor = Color(0xFF64748B),
+                            focusedTextColor = Color(0xFF0F172A),
+                            unfocusedTextColor = Color(0xFF0F172A),
+                            cursorColor = Color(0xFF1E3A8A),
+                        )
+                    }
 
-                    Spacer(Modifier.height(18.dp))
+                    OutlinedTextField(
+                        value = editAccNum,
+                        onValueChange = { editAccNum = it.filter(Char::isDigit).take(20) },
+                        label = { Text("Số tài khoản", fontSize = 12.5.sp) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = editFieldColors,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = editRecipientName,
+                        onValueChange = { editRecipientName = it },
+                        label = { Text("Tên người nhận", fontSize = 12.5.sp) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = editFieldColors,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
 
                     OutlinedTextField(
                         value = newNick,
                         onValueChange = { newNick = it },
-                        label = { Text("Biệt danh mới", fontSize = 12.5.sp) },
+                        label = { Text("Biệt danh gợi nhớ", fontSize = 12.5.sp) },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
                         trailingIcon = {
@@ -728,7 +785,15 @@ fun BeneficiaryScreen(
                         Spacer(Modifier.width(10.dp))
                         if (isDark) {
                             Surface(
-                                onClick = { viewModel.updateNickname(beneficiary.id, newNick) },
+                                onClick = {
+                                    viewModel.updateBeneficiary(
+                                        id = beneficiary.id,
+                                        accountNumber = editAccNum,
+                                        recipientName = editRecipientName,
+                                        nickname = newNick,
+                                        bankName = editBank,
+                                    )
+                                },
                                 shape = RoundedCornerShape(50),
                                 color = Color.Transparent,
                             ) {
@@ -747,7 +812,15 @@ fun BeneficiaryScreen(
                             }
                         } else {
                             Button(
-                                onClick = { viewModel.updateNickname(beneficiary.id, newNick) },
+                                onClick = {
+                                    viewModel.updateBeneficiary(
+                                        id = beneficiary.id,
+                                        accountNumber = editAccNum,
+                                        recipientName = editRecipientName,
+                                        nickname = newNick,
+                                        bankName = editBank,
+                                    )
+                                },
                                 shape = RoundedCornerShape(50),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = Color(0xFF1E3A8A),
@@ -783,6 +856,7 @@ private fun BeneficiaryCard(
     onTransferClick: () -> Unit,
     onCopyAccount: () -> Unit,
     onEditNickname: () -> Unit,
+    onToggleFavorite: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val initial = beneficiary.recipientName.trim().split(" ").lastOrNull()?.take(1)?.uppercase() ?: "?"
@@ -883,10 +957,22 @@ private fun BeneficiaryCard(
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    IconButton(onClick = onToggleFavorite, modifier = Modifier.size(34.dp)) {
+                        Icon(
+                            imageVector = if (beneficiary.isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                            contentDescription = "Yêu thích",
+                            tint = if (beneficiary.isFavorite) {
+                                Color(0xFFF59E0B)
+                            } else {
+                                if (isDark) TextSecondaryDark else MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                     IconButton(onClick = onEditNickname, modifier = Modifier.size(34.dp)) {
                         Icon(
                             imageVector = Icons.Rounded.Edit,
-                            contentDescription = "Sửa biệt danh",
+                            contentDescription = "Chỉnh sửa",
                             tint = if (isDark) TextSecondaryDark else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(17.dp),
                         )

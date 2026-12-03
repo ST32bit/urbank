@@ -299,6 +299,7 @@ fun AccountDetailContent(
                                 details = details,
                                 accountNumber = uiState.account.accountNumber,
                                 holderName = uiState.accountHolderName,
+                                interestRate = uiState.account.interestRate,
                                 isDark = isDark,
                                 paymentRequestKey = mortgagePaymentRequestKey,
                             )
@@ -317,6 +318,7 @@ fun AccountDetailContent(
         uiState.mortgageDetails?.let { details ->
             MortgageScheduleDialog(
                 details = details,
+                interestRate = uiState.account?.interestRate ?: 8.5,
                 isDark = isDark,
                 onDismiss = { showMortgageSchedule = false },
             )
@@ -874,14 +876,17 @@ private fun MortgageCard(
     details: MortgageAccountDetails,
     accountNumber: String,
     holderName: String,
+    interestRate: Double = 8.5,
     isDark: Boolean,
     paymentRequestKey: Int = 0,
 ) {
     var isBiweekly by remember { mutableStateOf(false) }
+    var isFullPayoff by remember { mutableStateOf(false) }
     var showOtpSheet by remember { mutableStateOf(false) }
     var paidReceipt by remember { mutableStateOf<com.urbank.app.ui.common.TransactionReceipt?>(null) }
 
-    val periodAmount = if (isBiweekly) details.monthlyPayment / 2L else details.monthlyPayment
+    val basePeriodAmount = if (isBiweekly) details.monthlyPayment / 2L else details.monthlyPayment
+    val periodAmount = if (isFullPayoff) details.remainingBalance else basePeriodAmount.coerceAtMost(details.remainingBalance.coerceAtLeast(basePeriodAmount))
     val nextDueDate = if (isBiweekly) "15/12/2026 (2 tuần tới)" else "29/12/2026 (Kỳ tháng 12)"
 
     Card(
@@ -903,10 +908,13 @@ private fun MortgageCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                listOf(false to "Hàng tháng (Monthly)", true to "Mỗi 2 tuần (Bi-weekly)").forEach { (bi, label) ->
-                    val selected = isBiweekly == bi
+                listOf(false to "Hàng tháng", true to "Mỗi 2 tuần").forEach { (bi, label) ->
+                    val selected = !isFullPayoff && isBiweekly == bi
                     Surface(
-                        onClick = { isBiweekly = bi },
+                        onClick = {
+                            isFullPayoff = false
+                            isBiweekly = bi
+                        },
                         shape = RoundedCornerShape(10.dp),
                         color = if (selected) {
                             if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.6f) else Color(0xFFEFF6FF)
@@ -924,9 +932,33 @@ private fun MortgageCard(
                             fontSize = 11.5.sp,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                             color = if (selected) (if (isDark) Color.White else LightRoyalBlue) else (if (isDark) TextSecondaryDark else LightSub),
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
                         )
                     }
+                }
+                Surface(
+                    onClick = { isFullPayoff = true },
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (isFullPayoff) {
+                        if (isDark) Color(0xFF78350F).copy(alpha = 0.6f) else Color(0xFFFFFBEB)
+                    } else {
+                        if (isDark) CosmicControlBg.copy(alpha = 0.45f) else Color(0xFFF8FAFC)
+                    },
+                    border = BorderStroke(
+                        1.dp,
+                        if (isFullPayoff) CosmicAmberGold else (if (isDark) CosmicBorderSubtle else LightCardBorder),
+                    ),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(
+                        text = "Tất toán hết",
+                        fontSize = 11.5.sp,
+                        fontWeight = if (isFullPayoff) FontWeight.Bold else FontWeight.Medium,
+                        color = if (isFullPayoff) CosmicAmberGold else (if (isDark) TextSecondaryDark else LightSub),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                    )
                 }
             }
 
@@ -949,8 +981,9 @@ private fun MortgageCard(
 
             Spacer(Modifier.height(12.dp))
             DetailRow("Tổng hạn mức vay", CurrencyFormatter.formatVnd(details.loanAmount), isDark)
+            DetailRow("Lãi suất áp dụng", "$interestRate%/năm (dư nợ giảm dần)", isDark)
             DetailRow("Dư nợ thực tế còn lại", CurrencyFormatter.formatVnd(details.remainingBalance), isDark)
-            DetailRow("Cần thanh toán kỳ này", CurrencyFormatter.formatVnd(periodAmount), isDark)
+            DetailRow(if (isFullPayoff) "Số tiền tất toán toàn bộ" else "Cần thanh toán kỳ này", CurrencyFormatter.formatVnd(periodAmount), isDark)
             DetailRow("Ngày đến hạn tiếp theo", nextDueDate, isDark)
             payingSourceChecking?.let { src ->
                 DetailRow(
@@ -1013,15 +1046,15 @@ private fun MortgageCard(
                 enabled = details.remainingBalance > 0L,
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isDark) Color(0xFF2563EB) else LightRoyalBlue,
+                    containerColor = if (isFullPayoff) CosmicAmberGold else if (isDark) Color(0xFF2563EB) else LightRoyalBlue,
                 ),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
-                    text = if (details.remainingBalance > 0L) {
-                        "Thanh toán kỳ hạn vay (${CurrencyFormatter.formatVnd(periodAmount)})"
-                    } else {
-                        "Khoản vay đã tất toán"
+                    text = when {
+                        details.remainingBalance <= 0L -> "Khoản vay đã tất toán"
+                        isFullPayoff -> "Tất toán toàn bộ (${CurrencyFormatter.formatVnd(periodAmount)})"
+                        else -> "Thanh toán kỳ hạn vay (${CurrencyFormatter.formatVnd(periodAmount)})"
                     },
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
@@ -1035,14 +1068,24 @@ private fun MortgageCard(
         val paymentScope = androidx.compose.runtime.rememberCoroutineScope()
         val refreshAccount = LocalAccountRefreshCallback.current
         var mortgageOtpCodeSheet by remember { mutableStateOf("123456") }
+        var mortgageRequiresFace by remember { mutableStateOf(periodAmount > 10_000_000L) }
         var isPaying by remember { mutableStateOf(false) }
         var otpErr by remember { mutableStateOf<String?>(null) }
 
         LaunchedEffect(showOtpSheet, mortgageContainer) {
             val uid = mortgageContainer?.sessionManager?.currentSession?.userId
             if (uid != null) {
-                val otp = mortgageContainer.otpService.generateOtp(uid).getOrNull()
-                if (otp != null) mortgageOtpCodeSheet = otp.code
+                val accounts = mortgageContainer.accountRepository.getAccountsByUserIdSync(uid)
+                val challenge = com.urbank.app.ui.common.CoreBankingAuthSupport.evaluateAuthChallenge(
+                    userId = uid,
+                    amount = periodAmount,
+                    accounts = accounts,
+                    otpService = mortgageContainer.otpService,
+                    securityRepository = mortgageContainer.securityRepository,
+                    transactionRepository = mortgageContainer.transactionRepository,
+                )
+                mortgageOtpCodeSheet = challenge.simulatedOtpCode
+                mortgageRequiresFace = challenge.requiresBiometricFirst
             }
         }
 
@@ -1118,7 +1161,7 @@ private fun MortgageCard(
         com.urbank.app.ui.common.TransactionAuthSheet(
             transactionTitle = "Thanh toán kỳ hạn vay thế chấp",
             amount = periodAmount,
-            requiresBiometricFirst = periodAmount > 10_000_000L,
+            requiresBiometricFirst = mortgageRequiresFace,
             simulatedOtpCode = mortgageOtpCodeSheet,
             isVerifying = isPaying,
             errorMessage = otpErr,
@@ -1150,19 +1193,28 @@ private fun MortgageCard(
 @Composable
 private fun MortgageScheduleDialog(
     details: MortgageAccountDetails,
+    interestRate: Double = 8.5,
     isDark: Boolean,
     onDismiss: () -> Unit,
 ) {
-    val dateFormat = remember { SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()) }
-    val schedule = remember(details.accountId, details.monthlyPayment) {
-        val calendar = Calendar.getInstance().apply {
-            add(Calendar.MONTH, 1)
-            set(Calendar.DAY_OF_MONTH, 29)
+    val dateFormat = remember { java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale.getDefault()) }
+    val calc = remember(details.accountId, details.remainingBalance, interestRate) {
+        com.urbank.app.domain.util.LoanCalculatorEngine.calculate(
+            principalAmount = details.remainingBalance.coerceAtLeast(0L),
+            termMonths = 12,
+            annualRatePercent = interestRate,
+            method = com.urbank.app.domain.model.LoanInterestMethod.REDUCING_BALANCE,
+        )
+    }
+    val dates = remember(calc.schedule.size) {
+        val calendar = java.util.Calendar.getInstance().apply {
+            add(java.util.Calendar.MONTH, 1)
+            set(java.util.Calendar.DAY_OF_MONTH, 29)
         }
-        (1..12).map { installment ->
-            val date = dateFormat.format(calendar.time)
-            calendar.add(Calendar.MONTH, 1)
-            installment to date
+        calc.schedule.map {
+            val d = dateFormat.format(calendar.time)
+            calendar.add(java.util.Calendar.MONTH, 1)
+            d
         }
     }
     AlertDialog(
@@ -1170,7 +1222,7 @@ private fun MortgageScheduleDialog(
         containerColor = if (isDark) CosmicCardSurface else Color.White,
         title = {
             Text(
-                text = "Lịch trả nợ dự kiến",
+                text = "Lịch trả nợ dự kiến (12 kỳ tới)",
                 fontWeight = FontWeight.Bold,
                 color = if (isDark) TextPrimaryDark else LightInk,
             )
@@ -1178,31 +1230,42 @@ private fun MortgageScheduleDialog(
         text = {
             Column {
                 Text(
-                    text = "Kỳ hạn hàng tháng • ${CurrencyFormatter.formatVnd(details.monthlyPayment)}/kỳ",
+                    text = "Lãi suất ${interestRate}%/năm • Dư nợ ${CurrencyFormatter.formatVnd(details.remainingBalance)}",
                     fontSize = 12.sp,
                     color = if (isDark) TextSecondaryDark else LightSub,
                 )
                 Spacer(Modifier.height(10.dp))
                 LazyColumn(modifier = Modifier.heightIn(max = 320.dp)) {
-                    items(schedule.size) { index ->
-                        val (installment, date) = schedule[index]
-                        Row(
+                    items(calc.schedule.size) { index ->
+                        val row = calc.schedule[index]
+                        val date = dates.getOrElse(index) { "" }
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 7.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "Kỳ ${row.month} • $date",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isDark) TextPrimaryDark else LightInk,
+                                )
+                                Text(
+                                    text = CurrencyFormatter.formatVnd(row.totalPayment),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isDark) CosmicAmberGold else LightRoyalBlue,
+                                )
+                            }
                             Text(
-                                text = "Kỳ $installment • $date",
-                                fontSize = 12.sp,
-                                color = if (isDark) TextPrimaryDark else LightInk,
-                            )
-                            Text(
-                                text = CurrencyFormatter.formatVnd(details.monthlyPayment),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (isDark) CosmicAmberGold else LightRoyalBlue,
+                                text = "Gốc: ${CurrencyFormatter.formatVnd(row.principalPayment)} • Lãi: ${CurrencyFormatter.formatVnd(row.interestPayment)} • Dư nợ: ${CurrencyFormatter.formatVnd(row.remainingBalance)}",
+                                fontSize = 11.sp,
+                                color = if (isDark) TextSecondaryDark else LightSub,
                             )
                         }
                     }
@@ -1270,7 +1333,12 @@ private fun AccountMetadataSheet(
                     )
                 }
             }
-            DetailRow("Phương thức tính lãi", "Không kỳ hạn 0.2%/năm", isDark)
+            val interestMethodText = when (uiState.account?.accountType) {
+                AccountType.SAVING -> "Tiết kiệm có kỳ hạn (${uiState.account.interestRate}%/năm)"
+                AccountType.MORTGAGE -> "Dư nợ giảm dần (${uiState.account.interestRate}%/năm)"
+                AccountType.CHECKING, null -> "Không kỳ hạn 0.2%/năm"
+            }
+            DetailRow("Phương thức tính lãi", interestMethodText, isDark)
         }
     }
 }

@@ -300,9 +300,9 @@ class CoreBankingBackendEngineTest {
         val payload = paymentResult.getOrThrow()
 
         assertEquals(43_800_000L, payload.updatedCheckingBalance)
-        assertEquals(493_800_000L, payload.remainingMortgagePrincipal)
+        assertEquals(497_341_667L, payload.remainingMortgagePrincipal)
         assertEquals(43_800_000L, database.accountDao().getById(checkingId)?.balance)
-        assertEquals(493_800_000L, database.accountDao().getById(mortgageId)?.balance)
+        assertEquals(497_341_667L, database.accountDao().getById(mortgageId)?.balance)
         assertEquals(1, database.notificationDao().observeByUserId(uid).first().size)
     }
 }

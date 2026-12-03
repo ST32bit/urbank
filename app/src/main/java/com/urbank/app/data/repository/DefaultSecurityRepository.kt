@@ -1,5 +1,6 @@
 package com.urbank.app.data.repository
 
+import com.urbank.app.data.local.security.PasswordHasher
 import com.urbank.app.domain.model.BankNotification
 import com.urbank.app.domain.model.CounterWithdrawalTicket
 import com.urbank.app.domain.model.DomainError
@@ -26,6 +27,7 @@ class DefaultSecurityRepository(
     private val userDao: com.urbank.app.data.local.dao.UserDao? = null,
     private val transactionDao: com.urbank.app.data.local.dao.TransactionDao? = null,
     private val accountDao: com.urbank.app.data.local.dao.AccountDao? = null,
+    private val clockMs: () -> Long = { System.currentTimeMillis() },
 ) : SecurityRepository {
 
     companion object {
@@ -221,9 +223,16 @@ class DefaultSecurityRepository(
         val entity = if (securityDao != null) securityDao.getProfile(userId) else null
         val customHash = entity?.smartOtpPinHash ?: pinHashMap.value[userId]
         val matched = if (customHash != null) {
-            sha256(pin) == customHash
+            if (customHash.startsWith("${PasswordHasher.CURRENT_VERSION}:") || customHash.count { it == ':' } >= 2) {
+                PasswordHasher.verifyPassword(pin, customHash)
+            } else {
+                java.security.MessageDigest.isEqual(
+                    sha256(pin).toByteArray(Charsets.UTF_8),
+                    customHash.toByteArray(Charsets.UTF_8),
+                )
+            }
         } else {
-            pin == "123456" || pin == "000000"
+            pin == "123456"
         }
         if (matched) {
             pinFailedAttemptsMap.remove(userId)
@@ -534,7 +543,7 @@ class DefaultSecurityRepository(
             return Result.failure(DomainError.InvalidData("Mã PIN mới không được trùng với mã PIN cũ"))
         }
 
-        val hashedNew = sha256(newPin)
+        val hashedNew = PasswordHasher.hashPasswordV1(newPin)
         pinHashMap.update { it + (userId to hashedNew) }
         if (securityDao != null) {
             val current = getOrBuildProfileEntity(userId)
@@ -782,7 +791,7 @@ class DefaultSecurityRepository(
     }
 
     override suspend fun markCounterWithdrawalDispensed(ticketCode: String): Result<CounterWithdrawalTicket> {
-        val nowTs = System.currentTimeMillis()
+        val nowTs = clockMs()
         if (securityDao != null) {
             val existing = securityDao.getCounterWithdrawalByCode(ticketCode)
                 ?: return Result.failure(DomainError.NotFound("Không tìm thấy phiếu rút tiền tại quầy"))
@@ -842,6 +851,7 @@ class DefaultSecurityRepository(
         } else {
             supportRequestsMap.update { listOf(entity.toDomainModel()) + it }
         }
+        cloudSyncService?.pushSupportRequestAsync(entity)
         return Result.success(entity.toDomainModel())
     }
 
@@ -880,6 +890,7 @@ class DefaultSecurityRepository(
         } else {
             supportRequestsMap.update { list -> list.map { if (it.id == requestId) updated.toDomainModel() else it } }
         }
+        cloudSyncService?.pushSupportRequestAsync(updated)
         if (existing.userId > 0L) {
             notificationRepository.addNotification(
                 BankNotification(
@@ -894,7 +905,7 @@ class DefaultSecurityRepository(
     }
 
     override suspend fun triggerEmergencyLock(userId: Long): Result<Unit> {
-        val nowTs = System.currentTimeMillis()
+        val nowTs = clockMs()
         if (securityDao != null) {
             val current = getOrBuildProfileEntity(userId)
             val err = checkLockCooldownMessage(current.lastLockActionAtMillis, nowTs)
@@ -922,7 +933,7 @@ class DefaultSecurityRepository(
     }
 
     override suspend fun unlockEmergency(userId: Long): Result<Unit> {
-        val nowTs = System.currentTimeMillis()
+        val nowTs = clockMs()
         if (securityDao != null) {
             val current = getOrBuildProfileEntity(userId)
             val err = checkLockCooldownMessage(current.lastLockActionAtMillis, nowTs)
@@ -950,7 +961,7 @@ class DefaultSecurityRepository(
     }
 
     override suspend fun activatePanicFreeze(userId: Long): Result<Unit> {
-        val nowTs = System.currentTimeMillis()
+        val nowTs = clockMs()
         if (securityDao != null) {
             val current = getOrBuildProfileEntity(userId)
             val err = checkLockCooldownMessage(current.lastLockActionAtMillis, nowTs)
@@ -990,6 +1001,7 @@ class DefaultSecurityRepository(
                 type = NotificationType.SECURITY,
             )
         )
+        cardRepository?.lockAllCardsForUser(userId)
         return Result.success(Unit)
     }
 
@@ -1002,7 +1014,7 @@ class DefaultSecurityRepository(
             val updatedLock = getPinLockoutMessage(userId)
             return Result.failure(DomainError.InvalidData(updatedLock ?: "Mã PIN Smart OTP không chính xác"))
         }
-        val nowTs = System.currentTimeMillis()
+        val nowTs = clockMs()
         if (securityDao != null) {
             val current = getOrBuildProfileEntity(userId)
             val err = checkLockCooldownMessage(current.lastLockActionAtMillis, nowTs)
@@ -1034,6 +1046,7 @@ class DefaultSecurityRepository(
                 type = NotificationType.SECURITY,
             )
         )
+        cardRepository?.unlockAllCardsForUser(userId)
         return Result.success(true)
     }
 

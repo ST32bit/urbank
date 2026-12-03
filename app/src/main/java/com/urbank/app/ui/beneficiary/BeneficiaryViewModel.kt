@@ -105,13 +105,24 @@ class BeneficiaryViewModel(
                 nickname.contains("công", ignoreCase = true) || nickname.contains("việc", ignoreCase = true) -> "💼"
                 else -> "👤"
             }
+            val binMap = mapOf(
+                "UrBank Nội bộ" to "970422",
+                "Vietcombank" to "970436",
+                "Techcombank" to "970407",
+                "MBBank" to "970422",
+                "BIDV" to "970418",
+                "VietinBank" to "970415",
+            )
+            val resolvedBankName = bankName.ifBlank { "UrBank Nội bộ" }
+            val resolvedBin = binMap[resolvedBankName] ?: "970422"
             val newBeneficiary = Beneficiary(
                 id = UUID.randomUUID().toString(),
                 userId = session.userId,
                 accountNumber = accountNumber.trim(),
                 recipientName = recipientName.trim(),
                 nickname = nickname.trim().ifBlank { recipientName.trim() },
-                bankName = bankName.ifBlank { "UrBank Nội bộ" },
+                bankName = resolvedBankName,
+                bankBin = resolvedBin,
                 avatarEmoji = emoji,
                 isFavorite = true,
             )
@@ -149,6 +160,63 @@ class BeneficiaryViewModel(
             }.onFailure { err ->
                 _uiState.update { it.copy(errorMessage = err.message ?: "Không thể cập nhật biệt danh") }
             }
+        }
+    }
+
+    fun updateBeneficiary(
+        id: String,
+        accountNumber: String,
+        recipientName: String,
+        nickname: String,
+        bankName: String,
+    ) {
+        if (accountNumber.isBlank() || recipientName.isBlank()) {
+            _uiState.update { it.copy(errorMessage = "Vui lòng nhập đầy đủ số tài khoản và tên người nhận") }
+            return
+        }
+        val binMap = mapOf(
+            "UrBank Nội bộ" to "970422",
+            "Vietcombank" to "970436",
+            "Techcombank" to "970407",
+            "MBBank" to "970422",
+            "BIDV" to "970418",
+            "VietinBank" to "970415",
+        )
+        val resolvedBank = bankName.ifBlank { "UrBank Nội bộ" }
+        viewModelScope.launch {
+            val result = beneficiaryRepository.updateBeneficiary(
+                id = id,
+                accountNumber = accountNumber,
+                recipientName = recipientName,
+                nickname = nickname,
+                bankName = resolvedBank,
+                bankBin = binMap[resolvedBank] ?: "970422",
+            )
+            result.onSuccess {
+                _uiState.update {
+                    it.copy(
+                        editingBeneficiary = null,
+                        successMessage = "Đã cập nhật thông tin người thụ hưởng",
+                        errorMessage = null,
+                    )
+                }
+            }.onFailure { err ->
+                _uiState.update { it.copy(errorMessage = err.message ?: "Không thể cập nhật thông tin") }
+            }
+        }
+    }
+
+    fun toggleFavorite(id: String) {
+        viewModelScope.launch {
+            beneficiaryRepository.toggleFavorite(id)
+                .onSuccess { fav ->
+                    _uiState.update {
+                        it.copy(
+                            successMessage = if (fav) "Đã ghim lên đầu danh bạ yêu thích" else "Đã bỏ ghim khỏi yêu thích",
+                            errorMessage = null,
+                        )
+                    }
+                }
         }
     }
 

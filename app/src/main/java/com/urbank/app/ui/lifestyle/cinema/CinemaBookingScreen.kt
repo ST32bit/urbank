@@ -160,6 +160,56 @@ fun CinemaBookingScreen(
                     }
                 }
 
+                if (uiState.bookingHistory.isNotEmpty()) {
+                    item {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "Vé xem phim đã đặt (${uiState.bookingHistory.size})",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isDark) Color.White else Color(0xFF0F172A),
+                        )
+                    }
+                    items(uiState.bookingHistory, key = { it.id }) { booking ->
+                        Card(
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = if (isDark) Color(0xFF0E1629) else Color.White,
+                            ),
+                            border = BorderStroke(0.8.dp, if (isDark) Color.White.copy(alpha = 0.08f) else Color(0xFFE2E8F0)),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(
+                                        text = "${booking.movieTitle} (${booking.bookingCode})",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.5.sp,
+                                        color = if (isDark) Color.White else Color(0xFF0F172A),
+                                    )
+                                    Text(
+                                        text = "${currencyFormat.format(booking.totalAmount)} ₫",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp,
+                                        color = Color(0xFF2563EB),
+                                    )
+                                }
+                                Text(
+                                    text = "${booking.cinemaName} • Suất ${booking.showtime} • Ghế ${booking.seats}",
+                                    fontSize = 12.sp,
+                                    color = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B),
+                                )
+                            }
+                        }
+                    }
+                }
+
                 item { Spacer(Modifier.height(32.dp)) }
             }
 

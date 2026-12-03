@@ -101,6 +101,10 @@ class SavingsViewModel(
         val userId = session?.userId ?: 1L
 
         viewModelScope.launch {
+            runCatching { savingsRepository.processMaturedTermDeposits(userId) }
+        }
+
+        viewModelScope.launch {
             accountRepository.observeAccountsByUserId(userId).collect { accList ->
                 _uiState.update { it.copy(accounts = accList) }
             }

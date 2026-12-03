@@ -55,6 +55,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34])
 class Phase5BackendIntegrityTest {
 
+    private var fakeClock = System.currentTimeMillis()
     private lateinit var db: AppDatabase
     private lateinit var accountRepo: DefaultAccountRepository
     private lateinit var txRepo: DefaultTransactionRepository
@@ -94,7 +95,8 @@ class Phase5BackendIntegrityTest {
         simRepo = DefaultSimulatorRepository(db.externalBankDao(), db.billDao(), db.accountDao(), db.transactionDao(), db)
         notifRepo = DefaultNotificationRepository(db.notificationDao())
         cardRepo = DefaultCardRepository(db.bankCardDao(), notifRepo)
-        secRepo = DefaultSecurityRepository(notifRepo, db.securityDao(), cardRepo)
+        fakeClock = System.currentTimeMillis()
+        secRepo = DefaultSecurityRepository(notifRepo, db.securityDao(), cardRepo, clockMs = { fakeClock })
         loyaltyRepo = DefaultLoyaltyRepository(accountRepo, notifRepo, db.loyaltyDao(), db.transactionDao(), db)
         savingsRepo = DefaultSavingsRepository(accountRepo, notifRepo, db.savingsDao(), db.transactionDao(), db)
         wealthRepo = DefaultWealthRepository(notifRepo, db.wealthDao())
@@ -202,7 +204,7 @@ class Phase5BackendIntegrityTest {
     @Test
     fun transferViewModel_interbankMode_usesSimulatorService_andNeverCreditsOwnSavingAccount() = runBlocking {
         val banks = simService.getSupportedBanks().first()
-        val bank = banks.first()
+        val bank = banks.firstOrNull { it.bankCode == "VCB" } ?: banks.first()
         val vm = TransferViewModel(
             transactionService = txService,
             accountRepository = accountRepo,
@@ -246,6 +248,8 @@ class Phase5BackendIntegrityTest {
         secRepo.activatePanicFreeze(1L).getOrThrow()
         val lockedCards = cardRepo.observeCardsByUserId(1L).first()
         assertTrue(lockedCards.isNotEmpty() && lockedCards.all { it.isLocked })
+
+        fakeClock += DefaultSecurityRepository.LOCK_COOLDOWN_MILLIS + 60_000L
 
         val failUnlock = secRepo.deactivatePanicFreeze(1L, "123456")
         assertTrue(failUnlock.isFailure)

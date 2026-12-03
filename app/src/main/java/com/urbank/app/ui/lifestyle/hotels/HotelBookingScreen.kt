@@ -340,6 +340,56 @@ fun HotelBookingScreen(
                         }
                     }
 
+                    if (uiState.bookingHistory.isNotEmpty()) {
+                        item {
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = "Lịch sử đặt phòng (${uiState.bookingHistory.size})",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isDark) TextPrimaryDark else MidnightNavy,
+                            )
+                        }
+                        items(uiState.bookingHistory, key = { it.id }) { hist ->
+                            Card(
+                                shape = RoundedCornerShape(16.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = if (isDark) CosmicCardSurface else Color.White,
+                                ),
+                                border = BorderStroke(1.dp, if (isDark) CosmicBorderSubtle else GuillocheLine),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Text(
+                                            text = "Mã ${hist.bookingCode} • ${hist.roomType}",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 13.sp,
+                                            color = if (isDark) ChampagneRose else RoyalBlue,
+                                        )
+                                        Text(
+                                            text = "${currencyFormat.format(hist.totalAmount)} ₫",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 13.sp,
+                                            color = if (isDark) TextPrimaryDark else MidnightNavy,
+                                        )
+                                    }
+                                    Text(
+                                        text = "Khách: ${hist.guestName} • ${hist.checkInDate} (${hist.nights} đêm)",
+                                        fontSize = 12.sp,
+                                        color = if (isDark) TextSecondaryDark else CoolGray,
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     item { Spacer(Modifier.height(16.dp)) }
                 }
             }
@@ -352,6 +402,7 @@ fun HotelBookingScreen(
                     onGuestNameChanged = viewModel::onGuestNameChanged,
                     onNightsChanged = viewModel::onNightsChanged,
                     onRoomTypeChanged = viewModel::onRoomTypeChanged,
+                    onCheckInChanged = viewModel::onCheckInLabelChanged,
                     onAccountSelected = viewModel::onAccountSelected,
                     onConfirm = viewModel::initiateBookHotel,
                     onDismiss = { viewModel.onHotelSelected(null) },
@@ -892,14 +943,24 @@ private fun HotelBookingBottomSheet(
     onGuestNameChanged: (String) -> Unit,
     onNightsChanged: (Int) -> Unit,
     onRoomTypeChanged: (String) -> Unit,
+    onCheckInChanged: (String) -> Unit,
     onAccountSelected: (Account) -> Unit,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     isDark: Boolean,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val roomTypes = listOf("Deluxe King", "Executive Suite", "Presidential Suite (+30%)")
-    val checkInOptions = listOf("Hôm nay (27/11)", "Ngày mai (28/11)", "Cuối tuần (29/11)")
+    val roomTypes = listOf("Deluxe King", "Executive Suite (+15%)", "Presidential Suite (+30%)")
+    val checkInOptions = remember {
+        val sdf = java.text.SimpleDateFormat("dd/MM", java.util.Locale.getDefault())
+        val cal = java.util.Calendar.getInstance()
+        val d0 = sdf.format(cal.time)
+        cal.add(java.util.Calendar.DAY_OF_YEAR, 1)
+        val d1 = sdf.format(cal.time)
+        cal.add(java.util.Calendar.DAY_OF_YEAR, 1)
+        val d2 = sdf.format(cal.time)
+        listOf("Hôm nay ($d0)", "Ngày mai ($d1)", "Ngày kia ($d2)")
+    }
     var selectedCheckInIdx by remember { mutableIntStateOf(0) }
 
     val eligibleAccounts = remember(uiState.accounts) {
@@ -907,10 +968,10 @@ private fun HotelBookingBottomSheet(
         checking.ifEmpty { uiState.accounts }
     }
     val activeAccount = uiState.selectedAccount ?: eligibleAccounts.firstOrNull()
-    val unitPrice = if (uiState.roomType.contains("+30%")) {
-        (hotel.pricePerNight * 1.3).toLong()
-    } else {
-        hotel.pricePerNight
+    val unitPrice = when {
+        uiState.roomType.contains("+30%") -> (hotel.pricePerNight * 1.3).toLong()
+        uiState.roomType.contains("+15%") -> (hotel.pricePerNight * 1.15).toLong()
+        else -> hotel.pricePerNight
     }
     val totalAmount = unitPrice * uiState.nights
 
@@ -1013,7 +1074,10 @@ private fun HotelBookingBottomSheet(
                     checkInOptions.forEachIndexed { idx, label ->
                         val isSel = selectedCheckInIdx == idx
                         Surface(
-                            onClick = { selectedCheckInIdx = idx },
+                            onClick = {
+                                selectedCheckInIdx = idx
+                                onCheckInChanged(label)
+                            },
                             shape = RoundedCornerShape(10.dp),
                             color = when {
                                 isDark && isSel -> ChampagneRose.copy(alpha = 0.18f)

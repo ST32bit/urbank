@@ -23,6 +23,7 @@ data class FxRateUiState(
     val rates: List<FxCurrencyRate> = defaultRates(),
     val goldRates: List<GoldRateItem> = defaultGoldRates(),
     val lastUpdatedText: String = SimpleDateFormat("HH:mm dd/MM/yyyy", Locale.getDefault()).format(Date()),
+    val rateSourceLabel: String = "Tỷ giá niêm yết tham khảo UrBank",
 ) {
     val availableCurrencyCodes: List<String>
         get() = listOf("VND") + rates.map { it.code }
@@ -124,7 +125,23 @@ class FxRateViewModel : ViewModel() {
 
     fun refreshRates() {
         val nowText = SimpleDateFormat("HH:mm:ss dd/MM/yyyy", Locale.getDefault()).format(Date())
-        _uiState.update { it.copy(lastUpdatedText = nowText) }
+        val baseRates = FxRateUiState.defaultRates()
+        val updatedRates = baseRates.mapIndexed { idx, r ->
+            val deltaRatio = ((System.currentTimeMillis() / 1000L + idx) % 5 - 2) * 0.0005
+            val factor = 1.0 + deltaRatio
+            r.copy(
+                buyCashVnd = kotlin.math.round(r.buyCashVnd * factor * 100.0) / 100.0,
+                buyTransferVnd = kotlin.math.round(r.buyTransferVnd * factor * 100.0) / 100.0,
+                sellVnd = kotlin.math.round(r.sellVnd * factor * 100.0) / 100.0,
+            )
+        }
+        _uiState.update {
+            it.copy(
+                rates = updatedRates,
+                lastUpdatedText = nowText,
+                rateSourceLabel = "Đã làm mới tỷ giá tham khảo lúc $nowText",
+            )
+        }
         recalculate()
     }
 

@@ -2045,20 +2045,37 @@ private fun SettleTermDepositDialog(
     isSubmitting: Boolean,
 ) {
     var selectedAccountId by remember { mutableStateOf(accounts.firstOrNull()?.id ?: 0L) }
-    val payout = deposit.principalAmount + deposit.projectedInterestAtMaturity
+    val now = remember { System.currentTimeMillis() }
+    val isEarlySettlement = now < deposit.maturityDate
+    val interestAmount = if (isEarlySettlement) {
+        val elapsedDays = ((now - deposit.startDate) / 86_400_000L).coerceAtLeast(1L)
+        (deposit.principalAmount * 0.002 * elapsedDays / 365.0).toLong()
+    } else {
+        deposit.projectedInterestAtMaturity
+    }
+    val payout = deposit.principalAmount + interestAmount
 
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = if (isDark) CosmicCardSolid else Color.White,
         titleContentColor = if (isDark) TextPrimaryDark else SavingsMidnightNavy,
         textContentColor = if (isDark) TextSecondaryDark else SavingsMidnightNavy,
-        title = { Text("Tất toán sổ ${deposit.depositNumber}", fontWeight = FontWeight.Bold) },
+        title = {
+            Text(
+                if (isEarlySettlement) "Tất toán trước hạn sổ ${deposit.depositNumber}" else "Tất toán sổ ${deposit.depositNumber}",
+                fontWeight = FontWeight.Bold,
+            )
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Bạn có chắc chắn muốn tất toán sổ tiết kiệm này?",
+                    text = if (isEarlySettlement) {
+                        "Sổ chưa đến ngày đáo hạn. Nếu rút ngay bây giờ, tiền lãi sẽ tính theo mức không kỳ hạn 0,2%/năm thay vì ${deposit.interestRate}%/năm."
+                    } else {
+                        "Bạn có chắc chắn muốn tất toán sổ tiết kiệm này?"
+                    },
                     style = MaterialTheme.typography.bodyMedium,
-                    color = if (isDark) TextPrimaryDark else SavingsMidnightNavy,
+                    color = if (isEarlySettlement) Color(0xFFD97706) else if (isDark) TextPrimaryDark else SavingsMidnightNavy,
                 )
 
                 Surface(
@@ -2078,9 +2095,9 @@ private fun SettleTermDepositDialog(
                             )
                         }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Tiền lãi:", style = MaterialTheme.typography.bodySmall)
+                            Text(if (isEarlySettlement) "Tiền lãi không kỳ hạn (0,2%):" else "Tiền lãi:", style = MaterialTheme.typography.bodySmall)
                             Text(
-                                "+ ${CurrencyFormatter.formatVnd(deposit.projectedInterestAtMaturity)}",
+                                "+ ${CurrencyFormatter.formatVnd(interestAmount)}",
                                 color = if (isDark) CosmicEmeraldText else SavingsEmerald,
                                 fontWeight = FontWeight.Bold,
                                 style = TextStyle(fontFeatureSettings = "tnum"),

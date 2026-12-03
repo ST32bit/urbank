@@ -743,6 +743,8 @@ fun SpendingBreakdownCard(
         )
     }
 
+    var showBarChart by remember { mutableStateOf(false) }
+
     val roundedPercents = remember(categories) {
         computeExactRoundedPercents(categories.map { it.percentage })
     }
@@ -775,73 +777,132 @@ fun SpendingBreakdownCard(
                     fontWeight = FontWeight.Bold,
                     color = primaryInk,
                 )
-                if (categories.isNotEmpty()) {
-                    Text(
-                        text = "${categories.size} danh mục",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = secondaryInk,
-                    )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Surface(
+                        onClick = { showBarChart = !showBarChart },
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (isDark) CosmicControlBg else Color(0xFFF1F5F9),
+                        border = BorderStroke(1.dp, cardBorder),
+                    ) {
+                        Text(
+                            text = if (showBarChart) "Biểu đồ tròn" else "Biểu đồ cột",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isDark) ChampagneRose else RoyalBlue,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
                 }
             }
 
             Spacer(Modifier.height(18.dp))
 
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.size(185.dp),
-            ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val strokeWidthPx = 16.dp.toPx()
-                    val diameter = size.minDimension - strokeWidthPx
-                    val radius = diameter / 2f
-                    val topLeft = Offset((size.width - diameter) / 2f, (size.height - diameter) / 2f)
-                    val arcSize = Size(diameter, diameter)
-
-                    drawCircle(
-                        color = dividerColor,
-                        radius = radius,
-                        style = Stroke(width = strokeWidthPx),
-                    )
-
-                    if (categories.isNotEmpty()) {
-                        var startAngle = -90f
-                        val gapAngle = if (categories.size > 1) 6f else 0f
-                        categories.forEachIndexed { idx, cat ->
-                            val sweep = 360f * cat.percentage
-                            if (sweep > 0f) {
-                                val sliceColor = quietLuxuryDonutColors[idx % quietLuxuryDonutColors.size]
-                                drawArc(
-                                    color = sliceColor,
-                                    startAngle = startAngle + gapAngle / 2f,
-                                    sweepAngle = (sweep - gapAngle).coerceAtLeast(1f),
-                                    useCenter = false,
-                                    topLeft = topLeft,
-                                    size = arcSize,
-                                    style = Stroke(width = strokeWidthPx, cap = StrokeCap.Round),
+            if (showBarChart && categories.isNotEmpty()) {
+                val maxCatAmount = categories.maxOfOrNull { it.totalAmount }?.coerceAtLeast(1L) ?: 1L
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    categories.forEachIndexed { idx, cat ->
+                        val barColor = quietLuxuryDonutColors[idx % quietLuxuryDonutColors.size]
+                        val pct = roundedPercents.getOrElse(idx) { (cat.percentage * 100f).roundToInt() }
+                        val barFraction = (cat.totalAmount.toFloat() / maxCatAmount.toFloat()).coerceIn(0.06f, 1f)
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = "${cat.emoji} ${cat.name}",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = primaryInk,
                                 )
-                                startAngle += sweep
+                                Text(
+                                    text = "$pct% • ${CurrencyFormatter.formatVnd(cat.totalAmount)}",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = barColor,
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(10.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(dividerColor),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth(barFraction)
+                                        .height(10.dp)
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(barColor),
+                                )
                             }
                         }
                     }
                 }
+            } else {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.size(185.dp),
+                ) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val strokeWidthPx = 16.dp.toPx()
+                        val diameter = size.minDimension - strokeWidthPx
+                        val radius = diameter / 2f
+                        val topLeft = Offset((size.width - diameter) / 2f, (size.height - diameter) / 2f)
+                        val arcSize = Size(diameter, diameter)
 
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = "TỔNG CHI TIÊU",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = secondaryInk,
-                        letterSpacing = 0.6.sp,
-                    )
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        text = CurrencyFormatter.formatVnd(totalExpense),
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = primaryInk,
-                        style = TextStyle(fontFeatureSettings = "tnum"),
-                    )
+                        drawCircle(
+                            color = dividerColor,
+                            radius = radius,
+                            style = Stroke(width = strokeWidthPx),
+                        )
+
+                        if (categories.isNotEmpty()) {
+                            var startAngle = -90f
+                            val gapAngle = if (categories.size > 1) 6f else 0f
+                            categories.forEachIndexed { idx, cat ->
+                                val sweep = 360f * cat.percentage
+                                if (sweep > 0f) {
+                                    val sliceColor = quietLuxuryDonutColors[idx % quietLuxuryDonutColors.size]
+                                    drawArc(
+                                        color = sliceColor,
+                                        startAngle = startAngle + gapAngle / 2f,
+                                        sweepAngle = (sweep - gapAngle).coerceAtLeast(1f),
+                                        useCenter = false,
+                                        topLeft = topLeft,
+                                        size = arcSize,
+                                        style = Stroke(width = strokeWidthPx, cap = StrokeCap.Round),
+                                    )
+                                    startAngle += sweep
+                                }
+                            }
+                        }
+                    }
+
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = "TỔNG CHI TIÊU",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = secondaryInk,
+                            letterSpacing = 0.6.sp,
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = CurrencyFormatter.formatVnd(totalExpense),
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = primaryInk,
+                            style = TextStyle(fontFeatureSettings = "tnum"),
+                        )
+                    }
                 }
             }
 

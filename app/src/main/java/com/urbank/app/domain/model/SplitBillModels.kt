@@ -3,6 +3,7 @@ package com.urbank.app.domain.model
 enum class SplitMode(val displayName: String) {
     EQUAL("Chia đều"),
     CUSTOM("Tùy chỉnh"),
+    PERCENTAGE("Theo %"),
 }
 
 data class SplitParticipant(

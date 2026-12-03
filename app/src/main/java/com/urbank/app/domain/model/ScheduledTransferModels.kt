@@ -1,9 +1,12 @@
 package com.urbank.app.domain.model
 
 enum class RecurrenceFrequency(val displayName: String, val badge: String) {
+    ONCE("Một lần", "1 lần"),
+    DAILY("Hằng ngày", "Mỗi ngày"),
     WEEKLY("Hàng tuần", "7 ngày/lần"),
     MONTHLY("Hàng tháng", "Mỗi tháng"),
     QUARTERLY("Hàng quý", "3 tháng/lần"),
+    YEARLY("Hàng năm", "Mỗi năm"),
 }
 
 data class ScheduledTransfer(

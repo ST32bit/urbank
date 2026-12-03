@@ -69,6 +69,27 @@ object LoanCalculatorEngine {
                 }
             }
 
+            LoanInterestMethod.EQUAL_PRINCIPAL_DECLINING -> {
+                val baseMonthlyPrincipal = safePrincipal / safeTerm
+                for (month in 1..safeTerm) {
+                    val interest = (remaining * monthlyRate).roundToLong()
+                    val principalPay = if (month == safeTerm) remaining else baseMonthlyPrincipal
+                    val totalPay = principalPay + interest
+                    remaining = (remaining - principalPay).coerceAtLeast(0L)
+                    totalInterestSum += interest
+
+                    schedule.add(
+                        AmortizationRow(
+                            month = month,
+                            principalPayment = principalPay,
+                            interestPayment = interest,
+                            totalPayment = totalPay,
+                            remainingBalance = remaining,
+                        )
+                    )
+                }
+            }
+
             LoanInterestMethod.FLAT_RATE -> {
                 val baseMonthlyPrincipal = safePrincipal / safeTerm
                 val monthlyInterest = (safePrincipal * monthlyRate).roundToLong()

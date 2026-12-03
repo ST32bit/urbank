@@ -2,8 +2,12 @@ package com.urbank.app.domain.model
 
 enum class LoanInterestMethod(val displayName: String, val subtitle: String) {
     REDUCING_BALANCE(
-        displayName = "Dư nợ giảm dần (EMI)",
-        subtitle = "Lãi tính trên số dư nợ thực tế còn lại",
+        displayName = "Gốc & lãi chia đều (EMI)",
+        subtitle = "Tổng tiền trả cố định mỗi tháng, lãi giảm dần",
+    ),
+    EQUAL_PRINCIPAL_DECLINING(
+        displayName = "Gốc chia đều, lãi giảm dần",
+        subtitle = "Gốc trả đều mỗi tháng, tiền lãi giảm theo dư nợ còn lại",
     ),
     FLAT_RATE(
         displayName = "Dư nợ gốc ban đầu",

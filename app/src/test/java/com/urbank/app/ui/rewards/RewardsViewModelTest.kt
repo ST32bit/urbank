@@ -183,7 +183,7 @@ class RewardsViewModelTest {
         viewModel.markVoucherUsed(voucher.id)
         advanceUntilIdle()
 
-        assertEquals(VoucherStatus.USED, viewModel.uiState.value.viewingVoucher?.status)
+        assertNull(viewModel.uiState.value.viewingVoucher)
     }
 
     // --- Doubles ---

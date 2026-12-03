@@ -6,6 +6,8 @@ import com.urbank.app.data.repository.BeneficiaryRepository
 import com.urbank.app.domain.model.Account
 import com.urbank.app.domain.model.AccountType
 import com.urbank.app.domain.model.Beneficiary
+import com.urbank.app.domain.model.Bill
+import com.urbank.app.domain.model.BillPaymentResult
 import com.urbank.app.domain.model.DomainError
 import com.urbank.app.domain.model.ExternalBank
 import com.urbank.app.domain.model.ReconciliationReport
@@ -19,6 +21,7 @@ import com.urbank.app.domain.service.DefaultTransactionAuthenticationPolicy
 import com.urbank.app.domain.service.OtpChallenge
 import com.urbank.app.domain.service.OtpService
 import com.urbank.app.domain.service.SessionManager
+import com.urbank.app.domain.service.SimulatorService
 import com.urbank.app.domain.service.TransactionAuthenticationPolicy
 import com.urbank.app.domain.service.TransactionService
 import kotlinx.coroutines.Dispatchers
@@ -155,6 +158,40 @@ class TransferViewModelTest {
         override suspend fun executeDeposit(accountId: Long, amount: Long, idempotencyKey: String, session: UserSession): Result<TransactionResult> = Result.failure(DomainError.InvalidData())
         override suspend fun executeWithdrawal(accountId: Long, amount: Long, idempotencyKey: String, session: UserSession): Result<TransactionResult> = Result.failure(DomainError.InvalidData())
         override suspend fun reconcileLedger(accountId: Long): Result<ReconciliationReport> = Result.failure(DomainError.InvalidData())
+    }
+
+    private class FakeSimulatorService : SimulatorService {
+        override suspend fun simulateInterbankTransfer(
+            fromAccountId: Long,
+            bankCode: String,
+            toAccountNo: String,
+            amount: Long,
+            idempotencyKey: String,
+            session: UserSession,
+        ): Result<TransactionResult> {
+            return Result.success(
+                TransactionResult(
+                    transactionId = 888L,
+                    fromAccountId = fromAccountId,
+                    toAccountId = null,
+                    amount = amount,
+                    status = TransactionStatus.SUCCESS,
+                    timestamp = System.currentTimeMillis(),
+                    note = "Chuyen lien ngan hang $bankCode",
+                ),
+            )
+        }
+
+        override suspend fun payBill(
+            billId: Long,
+            fromAccountId: Long,
+            idempotencyKey: String,
+            session: UserSession,
+        ): Result<BillPaymentResult> = Result.failure(DomainError.InvalidData())
+
+        override fun getSupportedBanks(): Flow<List<ExternalBank>> = emptyFlow()
+        override fun getUnpaidBills(userId: Long): Flow<List<Bill>> = emptyFlow()
+        override fun getBillsByUserId(userId: Long): Flow<List<Bill>> = emptyFlow()
     }
 
     @Test
@@ -302,7 +339,7 @@ class TransferViewModelTest {
         advanceUntilIdle()
         val internal = viewModel.uiState.value
         assertFalse(internal.isInterbankMode)
-        assertEquals("TRẦN VĂN B", internal.beneficiaryName)
+        assertEquals("KHÁCH HÀNG URBANK • 6789", internal.beneficiaryName)
     }
 
     @Test
@@ -320,7 +357,7 @@ class TransferViewModelTest {
         viewModel.onBankSelected("BIDV")
         assertEquals("BIDV", viewModel.uiState.value.selectedBankCode)
 
-        viewModel.onToAccountNumberChanged("12345678")
+        viewModel.onToAccountNumberChanged("12345678901234")
         advanceUntilIdle()
         val state = viewModel.uiState.value
         assertNotNull(state.beneficiaryName)
@@ -347,6 +384,7 @@ class TransferViewModelTest {
         )
 
         viewModel.onSelectBeneficiary(ben)
+        advanceUntilIdle()
         val state = viewModel.uiState.value
         assertEquals("9876543210", state.toAccountNumber)
         assertTrue(state.isInterbankMode)
@@ -363,6 +401,7 @@ class TransferViewModelTest {
             accountRepository = FakeAccountRepository(accounts),
             sessionManager = FakeSessionManager(session),
             beneficiaryRepository = fakeRepo,
+            simulatorService = FakeSimulatorService(),
         )
         advanceUntilIdle()
 

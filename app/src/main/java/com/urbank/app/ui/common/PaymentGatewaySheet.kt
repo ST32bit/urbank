@@ -234,6 +234,8 @@ fun PaymentGatewaySheet(
                 }
             }
 
+            var showWebViewSandbox by remember { mutableStateOf(false) }
+
             if (selectedMode == SandboxGatewayMode.VNPAY_QR) {
                 val txnRef = remember(amount, orderDescription) {
                     "UB${System.currentTimeMillis().toString().takeLast(8)}"
@@ -248,7 +250,6 @@ fun PaymentGatewaySheet(
                 val qrBitmap = remember(signedRequest.paymentUrl) {
                     renderSandboxQrBitmap(signedRequest.paymentUrl, 320)
                 }
-                var showWebViewSandbox by remember { mutableStateOf(false) }
 
                 Surface(
                     shape = RoundedCornerShape(16.dp),
@@ -337,20 +338,11 @@ fun PaymentGatewaySheet(
                             color = mutedInk,
                         )
                         Text(
-                            text = "Mã QR ký số HMAC-SHA512 chuẩn VNPay 2.1.0 (${qrSecondsLeft}s). Hỗ trợ xác nhận sandbox nội bộ hoặc mở WebView sandbox.vnpaytest.vn.",
+                            text = "Mã QR ký số HMAC-SHA512 chuẩn VNPAY (${qrSecondsLeft}s). Vui lòng hoàn tất thanh toán qua cổng VNPAY để hệ thống xác thực chữ ký giao dịch.",
                             fontSize = 11.sp,
                             color = mutedInk,
                             textAlign = TextAlign.Center,
                         )
-                        TextButton(
-                            onClick = { showWebViewSandbox = !showWebViewSandbox },
-                        ) {
-                            Text(
-                                text = if (showWebViewSandbox) "Quay lại mã QR Sandbox" else "Mở cổng WebView VNPAY Sandbox",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                        }
                     }
                 }
             } else {
@@ -440,7 +432,7 @@ fun PaymentGatewaySheet(
                                     "Stripe •••• ${digits.takeLast(4)}",
                                 )
                             } else {
-                                onGatewayConfirmed(selectedMode, "VNPay QR Sandbox")
+                                showWebViewSandbox = true
                             }
                         }
                     },
@@ -457,7 +449,7 @@ fun PaymentGatewaySheet(
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = if (selectedMode == SandboxGatewayMode.VNPAY_QR) "Xác nhận Sandbox" else "Thanh toán Stripe",
+                        text = if (selectedMode == SandboxGatewayMode.VNPAY_QR) "Mở cổng VNPAY" else "Thanh toán Stripe",
                         fontWeight = FontWeight.Bold,
                     )
                 }

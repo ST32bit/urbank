@@ -46,12 +46,19 @@ class SecurityCenterViewModelTest {
     private lateinit var sessionManager: FakeSessionManager
     private lateinit var viewModel: SecurityCenterViewModel
 
+    private var fakeClock = 1_700_000_000_000L
+
     @Before
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
+        fakeClock = 1_700_000_000_000L
         notificationRepository = DefaultNotificationRepository()
-        securityRepository = DefaultSecurityRepository(notificationRepository)
         cardRepository = DefaultCardRepository()
+        securityRepository = DefaultSecurityRepository(
+            notificationRepository = notificationRepository,
+            cardRepository = cardRepository,
+            clockMs = { fakeClock },
+        )
         sessionManager = FakeSessionManager(testSession)
         viewModel = SecurityCenterViewModel(
             securityRepository = securityRepository,
@@ -91,6 +98,7 @@ class SecurityCenterViewModelTest {
         advanceUntilIdle()
         assertTrue(viewModel.uiState.value.isPanicFreezeActive)
 
+        fakeClock += DefaultSecurityRepository.LOCK_COOLDOWN_MILLIS + 60_000L
         viewModel.openUnfreezeDialog()
         viewModel.deactivatePanicFreeze("123456")
         advanceUntilIdle()
@@ -108,6 +116,7 @@ class SecurityCenterViewModelTest {
         viewModel.triggerPanicFreeze()
         advanceUntilIdle()
 
+        fakeClock += DefaultSecurityRepository.LOCK_COOLDOWN_MILLIS + 60_000L
         viewModel.openUnfreezeDialog()
         viewModel.deactivatePanicFreeze("999999")
         advanceUntilIdle()

@@ -276,7 +276,7 @@ class WithdrawViewModelTest {
         val ticketState = viewModel.uiState.value
         assertTrue(ticketState.isCounterTicketActive)
         assertNotNull(ticketState.counterCode)
-        assertTrue(ticketState.counterCode!!.startsWith("Q-"))
+        assertTrue(ticketState.counterCode!!.startsWith("UR-CNT-"))
         assertTrue(ticketState.counterExpiresAt!! > System.currentTimeMillis())
         // Must NOT call executeWithdrawal just by creating a counter reservation ticket
         assertNull(fakeService.lastWithdrawAccountId)

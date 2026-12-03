@@ -101,6 +101,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -206,14 +207,26 @@ fun ProfileScreen(
     val activity = context as? FragmentActivity
     val coroutineScope = rememberCoroutineScope()
     var showFaceEkycDialog by remember { mutableStateOf(false) }
+    var showAvatarSourceDialog by remember { mutableStateOf(false) }
     val view = LocalView.current
     val avatarBitmap by AvatarManager.avatarBitmap.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
     ) { uri ->
-        if (uri != null) {
-            AvatarManager.saveAvatar(context, uri)
+        if (uri != null && uiState.userId > 0L) {
+            if (AvatarManager.saveAvatar(context, uri, uiState.userId)) {
+                AvatarManager.getAvatarBytes(context, uiState.userId)?.let(viewModel::uploadAvatarToCloud)
+            }
+        }
+    }
+    val cameraAvatarLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicturePreview(),
+    ) { bitmap ->
+        if (bitmap != null && uiState.userId > 0L) {
+            if (AvatarManager.saveAvatarBitmap(context, bitmap, uiState.userId)) {
+                AvatarManager.getAvatarBytes(context, uiState.userId)?.let(viewModel::uploadAvatarToCloud)
+            }
         }
     }
 
@@ -233,8 +246,10 @@ fun ProfileScreen(
         }
     }
 
-    LaunchedEffect(Unit) {
-        AvatarManager.loadAvatar(context)
+    LaunchedEffect(uiState.userId) {
+        if (uiState.userId > 0L) {
+            AvatarManager.loadAvatar(context, uiState.userId)
+        }
     }
 
     LaunchedEffect(uiState.successMessage, uiState.errorMessage) {
@@ -276,11 +291,7 @@ fun ProfileScreen(
                         VipProfileCard(
                             uiState = uiState,
                             avatarBitmap = avatarBitmap,
-                            onPickAvatar = {
-                                photoPickerLauncher.launch(
-                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-                                )
-                            },
+                            onPickAvatar = { showAvatarSourceDialog = true },
                             modifier = Modifier.padding(horizontal = 16.dp),
                         )
                     }
@@ -322,6 +333,7 @@ fun ProfileScreen(
                             onToggleBiometrics = viewModel::toggleBiometrics,
                             onChangePassword = viewModel::openChangePasswordDialog,
                             onContactOfficer = viewModel::openContactOfficerDialog,
+                            onOpenSupportRequests = viewModel::openSupportRequestsDialog,
                             onOpenFaceScan = { showFaceEkycDialog = true },
                             onOpenLimit = {
                                 val helper = activity?.let { DeviceBiometricHelper(it) }
@@ -512,7 +524,6 @@ fun ProfileScreen(
 
         if (uiState.showChangePasswordDialog) {
             ChangeAccountPasswordDialog(
-                initialFullName = uiState.fullName,
                 errorMessage = uiState.errorMessage,
                 onDismiss = viewModel::dismissChangePasswordDialog,
                 onSwitchToContactOfficer = {
@@ -528,6 +539,56 @@ fun ProfileScreen(
                 errorMessage = uiState.errorMessage,
                 onDismiss = viewModel::dismissContactOfficerDialog,
                 onConfirm = viewModel::submitSupportRequest,
+            )
+        }
+
+        if (uiState.showSupportRequestsDialog) {
+            SubmittedSupportRequestsDialog(
+                requests = uiState.supportRequests,
+                onDismiss = viewModel::dismissSupportRequestsDialog,
+            )
+        }
+
+        if (showAvatarSourceDialog) {
+            AlertDialog(
+                onDismissRequest = { showAvatarSourceDialog = false },
+                containerColor = if (palette.isDark) CosmicCardSolid else palette.cardSurface,
+                titleContentColor = palette.primaryText,
+                textContentColor = palette.secondaryText,
+                title = { Text("Chọn ảnh đại diện", fontWeight = FontWeight.Bold) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(
+                            onClick = {
+                                showAvatarSourceDialog = false
+                                photoPickerLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                                )
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text("Chọn từ Thư viện ảnh")
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                showAvatarSourceDialog = false
+                                cameraAvatarLauncher.launch(null)
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, palette.pillBorder),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text("Chụp ảnh bằng Máy ảnh", color = palette.primaryText)
+                        }
+                    }
+                },
+                confirmButton = {},
+                dismissButton = {
+                    TextButton(onClick = { showAvatarSourceDialog = false }) {
+                        Text("Đóng", color = palette.secondaryText)
+                    }
+                },
             )
         }
 
@@ -930,7 +991,7 @@ fun AccountInfoCard(
         HorizontalDivider(color = palette.divider, thickness = 1.dp)
         AccountInfoRow(
             label = "Email liên hệ",
-            value = uiState.email.ifBlank { "quan.pham@urbanking.vn" },
+            value = uiState.email.ifBlank { "Chưa cập nhật" },
         )
         HorizontalDivider(color = palette.divider, thickness = 1.dp)
         Row(
@@ -1032,6 +1093,7 @@ fun SecurityAuthCard(
     onToggleBiometrics: (Boolean) -> Unit,
     onChangePassword: () -> Unit = {},
     onContactOfficer: () -> Unit = {},
+    onOpenSupportRequests: () -> Unit = {},
     onOpenFaceScan: () -> Unit = {},
     onOpenLimit: () -> Unit,
     onTogglePrivacy: (Boolean) -> Unit,
@@ -1049,7 +1111,7 @@ fun SecurityAuthCard(
             iconBg = unifiedIconBg,
             iconTint = unifiedIconTint,
             title = "Đổi mật khẩu tài khoản",
-            subtitle = "Yêu cầu xác minh CCCD, Họ tên & Ngày sinh",
+            subtitle = "Thay đổi mật khẩu đăng nhập tài khoản",
             actionText = "Đổi MK",
             onClick = onChangePassword,
         )
@@ -1063,6 +1125,17 @@ fun SecurityAuthCard(
             subtitle = "Gửi yêu cầu mở khóa, cấp lại MK hoặc cập nhật thông tin",
             actionText = "Liên hệ",
             onClick = onContactOfficer,
+        )
+        HorizontalDivider(color = palette.divider, thickness = 1.dp)
+
+        SecurityActionRow(
+            icon = Icons.Rounded.VerifiedUser,
+            iconBg = unifiedIconBg,
+            iconTint = unifiedIconTint,
+            title = "Yêu cầu hỗ trợ đã gửi (${uiState.supportRequests.size})",
+            subtitle = "Theo dõi trạng thái xử lý & phản hồi từ Officer",
+            actionText = "Xem",
+            onClick = onOpenSupportRequests,
         )
         HorizontalDivider(color = palette.divider, thickness = 1.dp)
 
@@ -1762,6 +1835,7 @@ private fun EditProfileDialog(
                     value = email,
                     onValueChange = { email = it },
                     label = { Text("Email liên hệ") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                     singleLine = true,
                     colors = fieldColors,
                     modifier = Modifier.fillMaxWidth(),
@@ -1801,26 +1875,22 @@ private fun EditProfileDialog(
 
 @Composable
 private fun ChangeAccountPasswordDialog(
-    initialFullName: String,
     errorMessage: String?,
     onDismiss: () -> Unit,
     onSwitchToContactOfficer: () -> Unit,
     onConfirm: (
-        cccdInput: String,
-        fullNameInput: String,
-        dobInput: String,
         currentPassword: String,
         newPassword: String,
         confirmPassword: String,
     ) -> Unit,
 ) {
     val palette = LocalProfilePalette.current
-    var cccd by remember { mutableStateOf("") }
-    var fullName by remember(initialFullName) { mutableStateOf(initialFullName) }
-    var dob by remember { mutableStateOf("") }
     var currentPassword by remember { mutableStateOf("") }
     var newPassword by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
+    var showCurrent by remember { mutableStateOf(false) }
+    var showNew by remember { mutableStateOf(false) }
+    var showConfirm by remember { mutableStateOf(false) }
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = palette.actionAccent,
@@ -1835,48 +1905,31 @@ private fun ChangeAccountPasswordDialog(
         onDismissRequest = onDismiss,
         containerColor = if (palette.isDark) CosmicCardSolid else palette.cardSurface,
         titleContentColor = palette.primaryText,
-        title = { Text("Xác minh đổi mật khẩu", fontWeight = FontWeight.Bold) },
+        title = { Text("Đổi mật khẩu tài khoản", fontWeight = FontWeight.Bold) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    text = "Vui lòng nhập đúng CCCD, Họ và tên, Ngày sinh (dd/MM/yyyy) cùng mật khẩu hiện tại để đổi mật khẩu.",
+                    text = "Vui lòng nhập mật khẩu cũ, mật khẩu mới và xác nhận lại mật khẩu mới.",
                     color = palette.secondaryText,
                     fontSize = 12.sp,
                 )
                 OutlinedTextField(
-                    value = cccd,
-                    onValueChange = { cccd = it },
-                    label = { Text("Số CCCD") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    colors = fieldColors,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = fullName,
-                    onValueChange = { fullName = it },
-                    label = { Text("Họ và tên") },
-                    singleLine = true,
-                    colors = fieldColors,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = dob,
-                    onValueChange = { dob = it },
-                    label = { Text("Ngày sinh (dd/MM/yyyy)") },
-                    placeholder = { Text("VD: 15/05/1995") },
-                    singleLine = true,
-                    colors = fieldColors,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
                     value = currentPassword,
                     onValueChange = { currentPassword = it },
-                    label = { Text("Mật khẩu hiện tại") },
-                    visualTransformation = PasswordVisualTransformation(),
+                    label = { Text("Mật khẩu cũ") },
+                    visualTransformation = if (showCurrent) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        IconButton(onClick = { showCurrent = !showCurrent }) {
+                            Icon(
+                                imageVector = if (showCurrent) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                contentDescription = null,
+                                tint = palette.secondaryText,
+                            )
+                        }
+                    },
                     singleLine = true,
                     colors = fieldColors,
                     modifier = Modifier.fillMaxWidth(),
@@ -1885,7 +1938,16 @@ private fun ChangeAccountPasswordDialog(
                     value = newPassword,
                     onValueChange = { newPassword = it },
                     label = { Text("Mật khẩu mới (>= 6 ký tự)") },
-                    visualTransformation = PasswordVisualTransformation(),
+                    visualTransformation = if (showNew) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        IconButton(onClick = { showNew = !showNew }) {
+                            Icon(
+                                imageVector = if (showNew) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                contentDescription = null,
+                                tint = palette.secondaryText,
+                            )
+                        }
+                    },
                     singleLine = true,
                     colors = fieldColors,
                     modifier = Modifier.fillMaxWidth(),
@@ -1893,8 +1955,17 @@ private fun ChangeAccountPasswordDialog(
                 OutlinedTextField(
                     value = confirmPassword,
                     onValueChange = { confirmPassword = it },
-                    label = { Text("Xác nhận mật khẩu mới") },
-                    visualTransformation = PasswordVisualTransformation(),
+                    label = { Text("Xác nhận lại mật khẩu mới") },
+                    visualTransformation = if (showConfirm) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        IconButton(onClick = { showConfirm = !showConfirm }) {
+                            Icon(
+                                imageVector = if (showConfirm) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                contentDescription = null,
+                                tint = palette.secondaryText,
+                            )
+                        }
+                    },
                     singleLine = true,
                     colors = fieldColors,
                     modifier = Modifier.fillMaxWidth(),
@@ -1918,7 +1989,7 @@ private fun ChangeAccountPasswordDialog(
         },
         confirmButton = {
             Button(
-                onClick = { onConfirm(cccd, fullName, dob, currentPassword, newPassword, confirmPassword) },
+                onClick = { onConfirm(currentPassword, newPassword, confirmPassword) },
                 colors = ButtonDefaults.buttonColors(
                     containerColor = if (palette.isDark) ChampagneMetallicStart else RoyalBlue,
                     contentColor = if (palette.isDark) TextOnChampagne else Color.White,
@@ -1962,7 +2033,7 @@ private fun ContactOfficerProfileDialog(
     val requestTypes = listOf(
         "FORGOT_PASSWORD" to "Cấp lại mật khẩu",
         "UNLOCK_ACCOUNT" to "Mở khóa tài khoản",
-        "GENERAL_SUPPORT" to "Cập nhật hồ sơ / Khác",
+        "GENERAL_SUPPORT" to "Cập nhật hồ sơ / Hỗ trợ khác",
     )
 
     AlertDialog(
@@ -2020,6 +2091,107 @@ private fun ContactOfficerProfileDialog(
                 border = BorderStroke(1.dp, palette.pillBorder),
             ) {
                 Text("Hủy", color = palette.primaryText)
+            }
+        },
+    )
+}
+
+@Composable
+private fun SubmittedSupportRequestsDialog(
+    requests: List<com.urbank.app.domain.model.OfficerSupportRequest>,
+    onDismiss: () -> Unit,
+) {
+    val palette = LocalProfilePalette.current
+    val fmt = remember { java.text.SimpleDateFormat("HH:mm dd/MM/yyyy", java.util.Locale.getDefault()) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = if (palette.isDark) CosmicCardSolid else palette.cardSurface,
+        titleContentColor = palette.primaryText,
+        title = { Text("Yêu cầu hỗ trợ đã gửi", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (requests.isEmpty()) {
+                    Text(
+                        text = "Bạn chưa gửi yêu cầu hỗ trợ nào.",
+                        color = palette.secondaryText,
+                        fontSize = 13.sp,
+                    )
+                } else {
+                    requests.forEach { req ->
+                        val (statusText, statusColor) = when (req.status.uppercase()) {
+                            "APPROVED" -> "Đã duyệt" to Color(0xFF059669)
+                            "REJECTED" -> "Từ chối" to Color(0xFFDC2626)
+                            else -> "Chờ xử lý" to Color(0xFFD97706)
+                        }
+                        val typeLabel = when (req.requestType) {
+                            "FORGOT_PASSWORD" -> "Cấp lại mật khẩu"
+                            "UNLOCK_ACCOUNT" -> "Mở khóa tài khoản"
+                            else -> "Cập nhật hồ sơ / Hỗ trợ khác"
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = palette.chipUnselectedBg,
+                            border = BorderStroke(1.dp, palette.pillBorder),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = typeLabel,
+                                        color = palette.primaryText,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp,
+                                    )
+                                    Text(
+                                        text = statusText,
+                                        color = statusColor,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.sp,
+                                    )
+                                }
+                                Text(
+                                    text = req.message,
+                                    color = palette.secondaryText,
+                                    fontSize = 12.sp,
+                                )
+                                Text(
+                                    text = "Gửi lúc: ${fmt.format(java.util.Date(req.createdAt))}",
+                                    color = palette.secondaryText,
+                                    fontSize = 11.sp,
+                                )
+                                req.officerReply?.takeIf { it.isNotBlank() }?.let { reply ->
+                                    Text(
+                                        text = "Phản hồi: $reply",
+                                        color = palette.actionAccent,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onDismiss,
+                shape = RoundedCornerShape(12.dp),
+            ) {
+                Text("Đóng")
             }
         },
     )

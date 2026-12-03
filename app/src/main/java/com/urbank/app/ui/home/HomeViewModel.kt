@@ -56,7 +56,7 @@ class HomeViewModel(
         val sessionName = manager.currentSession?.fullName?.trim()
             ?.ifBlank { UserState.DEFAULT_HOLDER_NAME }
             ?: UserState.DEFAULT_HOLDER_NAME
-        _uiState.update { it.copy(userFullName = sessionName) }
+        _uiState.update { it.copy(userId = userId, userFullName = sessionName) }
 
         viewModelScope.launch {
             manager.sessionState.collect { state ->
@@ -130,6 +130,9 @@ class HomeViewModel(
         }
 
         if (savingsRepository != null) {
+            viewModelScope.launch {
+                runCatching { savingsRepository.processMaturedTermDeposits(userId) }
+            }
             val seededGoalBaselines = mapOf(
                 "goal-japan" to 18_500_000L,
                 "goal-iphone" to 28_000_000L,
@@ -310,7 +313,13 @@ class HomeViewModel(
                     }
                 }
                 val finalAccountNumber = cleanCustom.ifEmpty {
-                    "$prefix" + (10000000..99999999).random().toString()
+                    var candidate = "$prefix${(10000000..99999999).random()}"
+                    var attempts = 0
+                    while (repository.getAccountByNumber(candidate) != null && attempts < 20) {
+                        candidate = "$prefix${(10000000..99999999).random()}"
+                        attempts++
+                    }
+                    candidate
                 }
 
                 var finalBalance = 0L
@@ -351,6 +360,7 @@ class HomeViewModel(
                             3 -> 4.6
                             6 -> 5.6
                             12 -> 6.5
+                            18 -> 6.8
                             else -> 5.8
                         }
                         finalPayCycle = "SRC_${sourceAcc.id}|${termMonths}M|$payoutMethod"
@@ -367,7 +377,12 @@ class HomeViewModel(
                         finalRate = 8.5
                         finalLoanAmount = requestedLoan
                         val safeTerm = termMonths.coerceAtLeast(12)
-                        finalMonthly = (requestedLoan / safeTerm).coerceAtLeast(1L)
+                        finalMonthly = com.urbank.app.domain.util.LoanCalculatorEngine.calculate(
+                            principalAmount = requestedLoan,
+                            termMonths = safeTerm,
+                            annualRatePercent = finalRate,
+                            method = com.urbank.app.domain.model.LoanInterestMethod.REDUCING_BALANCE,
+                        ).firstMonthPayment.coerceAtLeast(1L)
                         finalPayCycle = "MORTGAGE_${safeTerm}M"
                     }
                 }

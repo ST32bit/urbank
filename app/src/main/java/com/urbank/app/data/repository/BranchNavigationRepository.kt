@@ -119,12 +119,20 @@ class BranchNavigationRepository(
         branchDao.insertAll(extended)
     }
 
+    private fun normalizeSearchText(raw: String): String {
+        val noD = raw.replace('đ', 'd').replace('Đ', 'D')
+        return java.text.Normalizer.normalize(noD, java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+            .lowercase()
+            .trim()
+    }
+
     suspend fun searchBranches(
         query: String,
         filter: BranchFilter = BranchFilter.ALL,
     ): List<BranchEntity> {
         val all = getAllBranches()
-        val trimmed = query.trim()
+        val trimmed = normalizeSearchText(query)
         return all.filter { branch ->
             val matchesFilter = when (filter) {
                 BranchFilter.ALL -> true
@@ -137,8 +145,8 @@ class BranchNavigationRepository(
             val matchesQuery = if (trimmed.isEmpty()) {
                 true
             } else {
-                branch.name.contains(trimmed, ignoreCase = true) ||
-                    branch.address.contains(trimmed, ignoreCase = true)
+                normalizeSearchText(branch.name).contains(trimmed) ||
+                    normalizeSearchText(branch.address).contains(trimmed)
             }
             matchesFilter && matchesQuery
         }

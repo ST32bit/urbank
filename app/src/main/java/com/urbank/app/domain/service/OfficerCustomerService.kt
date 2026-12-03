@@ -119,6 +119,15 @@ class DefaultOfficerCustomerService(
             return Result.failure(DomainError.InvalidData("Phone number must be a valid 10-digit number starting with 0"))
         }
 
+        val trimmedCccd = cccd.trim()
+        val trimmedDob = dateOfBirth.trim()
+        if (trimmedCccd.isNotEmpty() && (trimmedCccd.length != 12 || !trimmedCccd.all(Char::isDigit))) {
+            return Result.failure(DomainError.InvalidData("Số CCCD phải gồm đúng 12 chữ số"))
+        }
+        if (trimmedDob.isNotEmpty() && !Regex("^\\d{2}/\\d{2}/\\d{4}$").matches(trimmedDob)) {
+            return Result.failure(DomainError.InvalidData("Ngày sinh phải theo định dạng dd/MM/yyyy"))
+        }
+
         if (userDao.getByUsername(trimmedUsername) != null) {
             return Result.failure(DomainError.InvalidData("Username '$trimmedUsername' is already taken"))
         }
@@ -133,13 +142,13 @@ class DefaultOfficerCustomerService(
             phone = trimmedPhone,
             role = Role.CUSTOMER,
             kycVerified = kycVerified,
-            cccd = cccd.trim(),
-            dateOfBirth = dateOfBirth.trim(),
+            cccd = trimmedCccd,
+            dateOfBirth = trimmedDob,
             createdAt = System.currentTimeMillis(),
         )
         val newUserId = userDao.insert(userEntity)
 
-        val accountNumber = "100" + String.format("%07d", newUserId)
+        val accountNumber = "1001${((10_000_000L + newUserId) % 90_000_000L + 10_000_000L)}"
         val initialAccEntity = AccountEntity(
             userId = newUserId,
             accountNumber = accountNumber,
@@ -149,7 +158,11 @@ class DefaultOfficerCustomerService(
             status = "ACTIVE",
         )
         val accId = accountDao.insert(initialAccEntity)
-        cloudSyncService?.pushUserAsync(userEntity.copy(id = newUserId).toDomainModel())
+        cloudSyncService?.pushUserAsync(
+            user = userEntity.copy(id = newUserId).toDomainModel(),
+            passwordHash = versionedHash,
+            isLoginLocked = false,
+        )
         cloudSyncService?.pushAccountAsync(initialAccEntity.copy(id = accId).toDomainModel())
 
         return Result.success(newUserId)
@@ -202,7 +215,23 @@ class DefaultOfficerCustomerService(
             }
             trimmedPref
         } else {
-            "$prefix${((System.nanoTime() % 90_000_000L) + 10_000_000L)}"
+            var candidate = "$prefix${((System.nanoTime() % 90_000_000L) + 10_000_000L)}"
+            var attempts = 0
+            while (accountDao.getByAccountNumber(candidate) != null && attempts < 20) {
+                candidate = "$prefix${(10_000_000..99_999_999).random()}"
+                attempts++
+            }
+            candidate
+        }
+        val computedMonthly = if (accountType == AccountType.MORTGAGE) {
+            com.urbank.app.domain.util.LoanCalculatorEngine.calculate(
+                principalAmount = effectiveInitial,
+                termMonths = 120,
+                annualRatePercent = interestRate,
+                method = com.urbank.app.domain.model.LoanInterestMethod.REDUCING_BALANCE,
+            ).firstMonthPayment.coerceAtLeast(1L)
+        } else {
+            null
         }
         val entity = AccountEntity(
             userId = customer.id,
@@ -213,12 +242,46 @@ class DefaultOfficerCustomerService(
             interestRate = if (accountType == AccountType.CHECKING) 0.0 else interestRate,
             status = "ACTIVE",
             loanAmount = if (accountType == AccountType.MORTGAGE) effectiveInitial else null,
-            monthlyPayment = if (accountType == AccountType.MORTGAGE) (effectiveInitial / 120L).coerceAtLeast(1L) else null,
+            monthlyPayment = computedMonthly,
             payCycle = if (accountType == AccountType.MORTGAGE) "MONTHLY" else null,
         )
         val newAccId = accountDao.insert(entity)
         val created = entity.copy(id = newAccId).toDomainModel()
         val now = System.currentTimeMillis()
+        if (accountType == AccountType.MORTGAGE && effectiveInitial > 0L) {
+            val checking = accountDao.getAccountsByUserIdSync(customer.id)
+                .firstOrNull { it.accountType == AccountType.CHECKING && it.status == "ACTIVE" }
+            if (checking != null) {
+                accountDao.credit(checking.id, effectiveInitial)
+                val updatedChecking = accountDao.getById(checking.id)?.toDomainModel()
+                if (transactionDao != null) {
+                    val txId = transactionDao.insert(
+                        com.urbank.app.data.local.entity.TransactionEntity(
+                            fromAccountId = newAccId,
+                            toAccountId = checking.id,
+                            amount = effectiveInitial,
+                            type = com.urbank.app.domain.model.TransactionType.DEPOSIT,
+                            status = com.urbank.app.domain.model.TransactionStatus.SUCCESS,
+                            note = "Giải ngân khoản vay thế chấp $accountNumber",
+                            timestamp = now,
+                        ),
+                    )
+                    cloudSyncService?.pushTransactionAsync(
+                        com.urbank.app.domain.model.Transaction(
+                            id = txId,
+                            fromAccountId = newAccId,
+                            toAccountId = checking.id,
+                            amount = effectiveInitial,
+                            type = com.urbank.app.domain.model.TransactionType.DEPOSIT,
+                            status = com.urbank.app.domain.model.TransactionStatus.SUCCESS,
+                            note = "Giải ngân khoản vay thế chấp $accountNumber",
+                            timestamp = now,
+                        ),
+                        listOfNotNull(created, updatedChecking),
+                    )
+                }
+            }
+        }
         if (effectiveInitial > 0L && transactionDao != null) {
             val txId = transactionDao.insert(
                 com.urbank.app.data.local.entity.TransactionEntity(
@@ -389,15 +452,28 @@ class DefaultOfficerCustomerService(
             return Result.failure(DomainError.InvalidData("Phone number must be a valid 10-digit number starting with 0"))
         }
 
+        val cleanedCccd = cccd?.trim()
+        val cleanedDob = dateOfBirth?.trim()
+        if (!cleanedCccd.isNullOrEmpty() && (cleanedCccd.length != 12 || !cleanedCccd.all(Char::isDigit))) {
+            return Result.failure(DomainError.InvalidData("Số CCCD phải gồm đúng 12 chữ số"))
+        }
+        if (!cleanedDob.isNullOrEmpty() && !Regex("^\\d{2}/\\d{2}/\\d{4}$").matches(cleanedDob)) {
+            return Result.failure(DomainError.InvalidData("Ngày sinh phải theo định dạng dd/MM/yyyy"))
+        }
+
         val updated = existing.copy(
             fullName = trimmedName,
             email = trimmedEmail,
             phone = trimmedPhone,
             kycVerified = kycVerified ?: existing.kycVerified,
-            cccd = cccd?.trim() ?: existing.cccd,
-            dateOfBirth = dateOfBirth?.trim() ?: existing.dateOfBirth,
+            cccd = cleanedCccd ?: existing.cccd,
+            dateOfBirth = cleanedDob ?: existing.dateOfBirth,
         )
         userDao.update(updated)
+        cloudSyncService?.pushUserAsync(
+            user = updated.toDomainModel(),
+            isLoginLocked = updated.isLoginLocked,
+        )
         return Result.success(Unit)
     }
 }

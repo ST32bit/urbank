@@ -121,7 +121,7 @@ class WithdrawViewModel(
                     return@launch
                 }
                 val accounts = accountRepository.getAccountsByUserIdSync(session.userId)
-                    .filter { it.status == "ACTIVE" }
+                    .filter { it.status == "ACTIVE" && it.accountType != com.urbank.app.domain.model.AccountType.MORTGAGE }
                 _uiState.update { state ->
                     val selected = preferredAccountId
                         ?.takeIf { id -> accounts.any { it.id == id } }

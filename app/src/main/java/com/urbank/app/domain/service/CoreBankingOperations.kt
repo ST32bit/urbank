@@ -79,12 +79,18 @@ class CoreBankingOperations(
     ): MortgageScheduleSummary {
         val principal = (account.loanAmount ?: account.balance).coerceAtLeast(0L)
         val rate = account.interestRate.coerceAtLeast(0.0)
+        val safeMonths = remainingMonths.coerceIn(1, 360)
         val computedMonthly = account.monthlyPayment?.toDouble()
-            ?: ((principal.toDouble() / remainingMonths.coerceAtLeast(1)) + (principal * (rate / 100.0) / 12.0))
+            ?: com.urbank.app.domain.util.LoanCalculatorEngine.calculate(
+                principalAmount = principal,
+                termMonths = safeMonths,
+                annualRatePercent = rate,
+                method = com.urbank.app.domain.model.LoanInterestMethod.REDUCING_BALANCE,
+            ).firstMonthPayment.toDouble()
         return MortgageScheduleSummary(
             principalBalance = principal,
             loanInterestRate = rate,
-            remainingMonths = remainingMonths,
+            remainingMonths = safeMonths,
             monthlyPayment = computedMonthly,
             biWeeklyPayment = computedMonthly / 2.0,
             nextDueDate = nextDueDate,
@@ -110,21 +116,56 @@ class CoreBankingOperations(
             AccountType.SAVING -> "2001"
             AccountType.MORTGAGE -> "3001"
         }
-        val suffix = ((System.nanoTime() % 90_000_000L) + 10_000_000L).toString()
-        val accountNumber = "$prefix$suffix"
+        var suffix = ((System.nanoTime() % 90_000_000L) + 10_000_000L).toString()
+        var accountNumber = "$prefix$suffix"
+        var attempts = 0
+        while (accountDao.getByAccountNumber(accountNumber) != null && attempts < 20) {
+            suffix = (10_000_000..99_999_999).random().toString()
+            accountNumber = "$prefix$suffix"
+            attempts++
+        }
+        val safeInitial = initialBalance.coerceAtLeast(0L)
+        val computedMonthly = if (accountType == AccountType.MORTGAGE) {
+            com.urbank.app.domain.util.LoanCalculatorEngine.calculate(
+                principalAmount = safeInitial,
+                termMonths = 120,
+                annualRatePercent = interestRate,
+                method = com.urbank.app.domain.model.LoanInterestMethod.REDUCING_BALANCE,
+            ).firstMonthPayment.coerceAtLeast(1L)
+        } else {
+            null
+        }
         val entity = AccountEntity(
             userId = customerUserId,
             accountNumber = accountNumber,
             accountType = accountType,
-            balance = initialBalance.coerceAtLeast(0L),
+            balance = safeInitial,
             currency = "VND",
             interestRate = interestRate,
             status = "ACTIVE",
-            loanAmount = if (accountType == AccountType.MORTGAGE) initialBalance.coerceAtLeast(0L) else null,
-            monthlyPayment = if (accountType == AccountType.MORTGAGE) (initialBalance.coerceAtLeast(0L) / 120L).coerceAtLeast(1L) else null,
+            loanAmount = if (accountType == AccountType.MORTGAGE) safeInitial else null,
+            monthlyPayment = computedMonthly,
             payCycle = if (accountType == AccountType.MORTGAGE) "MONTHLY" else null,
         )
         val id = accountDao.insert(entity)
+        if (accountType == AccountType.MORTGAGE && safeInitial > 0L) {
+            val checking = accountDao.getAccountsByUserIdSync(customerUserId)
+                .firstOrNull { it.accountType == AccountType.CHECKING && it.status == "ACTIVE" }
+            if (checking != null) {
+                accountDao.credit(checking.id, safeInitial)
+                transactionDao.insert(
+                    TransactionEntity(
+                        fromAccountId = id,
+                        toAccountId = checking.id,
+                        amount = safeInitial,
+                        type = TransactionType.DEPOSIT,
+                        status = TransactionStatus.SUCCESS,
+                        note = "Giải ngân khoản vay thế chấp $accountNumber",
+                        timestamp = System.currentTimeMillis(),
+                    ),
+                )
+            }
+        }
         return Result.success(entity.copy(id = id).toDomainModel())
     }
 
@@ -204,7 +245,14 @@ class CoreBankingOperations(
 
                 val newCheckingBalance = checking.balance - installmentAmount
                 val currentPrincipal = (mortgage.loanAmount ?: mortgage.balance).coerceAtLeast(0L)
-                val nextPrincipal = (currentPrincipal - installmentAmount).coerceAtLeast(0L)
+                val periodRate = if (isBiWeekly) mortgage.interestRate.coerceAtLeast(0.0) / 100.0 / 26.0 else mortgage.interestRate.coerceAtLeast(0.0) / 100.0 / 12.0
+                val interestPart = kotlin.math.round(currentPrincipal * periodRate).toLong().coerceIn(0L, installmentAmount)
+                val principalReduction = if (installmentAmount >= currentPrincipal) {
+                    currentPrincipal
+                } else {
+                    (installmentAmount - interestPart).coerceAtLeast(0L)
+                }
+                val nextPrincipal = (currentPrincipal - principalReduction).coerceAtLeast(0L)
                 val nextDue = computeNextDueDate(isBiWeekly = isBiWeekly)
 
                 accountDao.update(
@@ -217,13 +265,18 @@ class CoreBankingOperations(
 
                 val now = System.currentTimeMillis()
                 val refCode = "FT" + (now % 100_000_000L).toString().padStart(8, '0')
+                val txNote = if (nextPrincipal == 0L) {
+                    "Tất toán khoản vay ${mortgage.accountNumber} ($refCode)"
+                } else {
+                    "Thanh toán kỳ hạn vay ${mortgage.accountNumber} (Gốc ${CurrencyFormatter.formatVnd(principalReduction)}, Lãi ${CurrencyFormatter.formatVnd(interestPart)}) ($refCode)"
+                }
                 val txEntity = TransactionEntity(
                     fromAccountId = checkingAccountId,
                     toAccountId = mortgageAccountId,
                     amount = installmentAmount,
                     type = TransactionType.INTERNAL_TRANSFER,
                     status = TransactionStatus.SUCCESS,
-                    note = "Thanh toán kỳ hạn vay Mortgage ${mortgage.accountNumber} ($refCode)",
+                    note = txNote,
                     timestamp = now,
                     idempotencyKey = idempotencyKey,
                 )

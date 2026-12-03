@@ -42,7 +42,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
@@ -344,10 +343,16 @@ fun CardManagementScreen(
                                         }
                                     },
                                     onCopyCardNumber = {
-                                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                        cm.setPrimaryClip(ClipData.newPlainText("card_number", card.cardNumber))
-                                        coroutineScope.launch {
-                                            snackbarHostState.showSnackbar("Đã sao chép số thẻ ${card.maskedNumber}")
+                                        if (uiState.isCardNumberVisible) {
+                                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                            cm.setPrimaryClip(ClipData.newPlainText("card_number", card.cardNumber))
+                                            coroutineScope.launch {
+                                                snackbarHostState.showSnackbar("Đã sao chép đầy đủ số thẻ ${card.maskedNumber}")
+                                            }
+                                        } else {
+                                            coroutineScope.launch {
+                                                snackbarHostState.showSnackbar("Vui lòng bật hiển thị số thẻ trước khi sao chép")
+                                            }
                                         }
                                     },
                                     onToggleCvv = {
@@ -498,54 +503,6 @@ fun CardManagementScreen(
                                             }
                                         },
                                         activeTrack = WarningAmber,
-                                    )
-                                },
-                            )
-
-                            HorizontalDivider(
-                                thickness = 1.dp,
-                                color = dividerColor,
-                                modifier = Modifier.padding(horizontal = 14.dp),
-                            )
-
-                            CardSettingRow(
-                                isDark = isDark,
-                                icon = UrBankIcons.Globe,
-                                iconTint = iconSurfaceTint,
-                                title = "Thanh toán trực tuyến",
-                                titleColor = primaryInk,
-                                subtitle = "Chi tiêu trực tuyến trong nước",
-                                subtitleColor = secondaryInk,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                                trailing = {
-                                    CosmicSwitch(
-                                        isDark = isDark,
-                                        checked = selectedCard.isOnlinePaymentEnabled,
-                                        onCheckedChange = { viewModel.toggleOnlinePayment(selectedCard.id) },
-                                    )
-                                },
-                            )
-
-                            HorizontalDivider(
-                                thickness = 1.dp,
-                                color = dividerColor,
-                                modifier = Modifier.padding(horizontal = 14.dp),
-                            )
-
-                            CardSettingRow(
-                                isDark = isDark,
-                                icon = UrBankIcons.Plane,
-                                iconTint = iconSurfaceTint,
-                                title = "Thanh toán quốc tế",
-                                titleColor = primaryInk,
-                                subtitle = "Chi tiêu POS & online ngoại tệ",
-                                subtitleColor = secondaryInk,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                                trailing = {
-                                    CosmicSwitch(
-                                        isDark = isDark,
-                                        checked = selectedCard.isInternationalPaymentEnabled,
-                                        onCheckedChange = { viewModel.toggleInternationalPayment(selectedCard.id) },
                                     )
                                 },
                             )
@@ -1058,7 +1015,6 @@ private fun VisualBankCard(
                                 .size(19.dp)
                                 .clickable {
                                     onToggleCardNumber()
-                                    onToggleCvv()
                                 },
                         )
                     }

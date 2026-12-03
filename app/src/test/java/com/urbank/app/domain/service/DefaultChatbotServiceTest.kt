@@ -30,18 +30,18 @@ class DefaultChatbotServiceTest {
 
         assertEquals("change_pin_security", response.intentCode)
         assertEquals("profile", response.targetScreen)
-        assertTrue(response.responseText.contains("Trung tâm Hồ sơ & Bảo mật"))
+        assertTrue(response.responseText.contains("Trung tâm Bảo mật / Hồ sơ"))
         assertEquals("Hồ sơ & Bảo mật", response.actionChips.first().label)
     }
 
     @Test
     fun processQuery_matchesTransactionLimitBiometricIntent() = runTest(testDispatcher) {
         val service = DefaultChatbotService(FakeChatbotRepository(), testDispatcher)
-        val response = service.processQuery("cài đặt hạn mức giao dịch và sinh trắc học 2345")
+        val response = service.processQuery("cài đặt hạn mức giao dịch và sinh trắc học")
 
         assertEquals("transaction_limit_biometric", response.intentCode)
         assertEquals("profile", response.targetScreen)
-        assertTrue(response.responseText.contains("2345/QĐ-NHNN"))
+        assertTrue(response.responseText.contains("10.000.000"))
         assertEquals("Cài đặt bảo mật", response.actionChips.first().label)
     }
 
@@ -52,7 +52,7 @@ class DefaultChatbotServiceTest {
 
         assertEquals("savings_online", response.intentCode)
         assertEquals("savings", response.targetScreen)
-        assertTrue(response.responseText.contains("Sổ tiết kiệm trực tuyến"))
+        assertTrue(response.responseText.contains("tiết kiệm trực tuyến"))
         assertEquals("Tiết kiệm Online", response.actionChips.first().label)
     }
 
@@ -85,8 +85,8 @@ class DefaultChatbotServiceTest {
 
         assertEquals("cardless_atm_withdraw", response.intentCode)
         assertEquals("withdraw", response.targetScreen)
-        assertTrue(response.responseText.contains("mọi cây ATM không cần thẻ"))
-        assertEquals("Rút tiền ATM", response.actionChips.first().label)
+        assertTrue(response.responseText.contains("Rút tiền ATM"))
+        assertEquals("Rút tiền", response.actionChips.first().label)
     }
 
     @Test

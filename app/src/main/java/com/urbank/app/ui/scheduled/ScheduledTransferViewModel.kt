@@ -24,7 +24,8 @@ import java.util.UUID
 data class ScheduledTransferUiState(
     val schedules: List<ScheduledTransfer> = seedSchedules(),
     val accounts: List<Account> = emptyList(),
-    val beneficiaries: List<Beneficiary> = emptyList(),
+    val selectedSourceAccountId: Long? = null,
+    val editingScheduleId: String? = null,
     val showCreateDialog: Boolean = false,
     val draftTitle: String = "",
     val draftAccountNumber: String = "",
@@ -32,6 +33,7 @@ data class ScheduledTransferUiState(
     val draftAmountInput: String = "",
     val draftFrequency: RecurrenceFrequency = RecurrenceFrequency.MONTHLY,
     val draftDayInput: String = "Ngày 05 hàng tháng",
+    val beneficiaries: List<Beneficiary> = emptyList(),
     val errorMessage: String? = null,
     val successMessage: String? = null,
 ) {
@@ -41,9 +43,12 @@ data class ScheduledTransferUiState(
     val totalMonthlyCommitmentVnd: Long
         get() = schedules.filter { it.isActive }.sumOf {
             when (it.frequency) {
+                RecurrenceFrequency.ONCE -> it.amountVnd
+                RecurrenceFrequency.DAILY -> it.amountVnd * 30
                 RecurrenceFrequency.WEEKLY -> it.amountVnd * 4
                 RecurrenceFrequency.MONTHLY -> it.amountVnd
                 RecurrenceFrequency.QUARTERLY -> it.amountVnd / 3
+                RecurrenceFrequency.YEARLY -> it.amountVnd / 12
             }
         }
 
@@ -112,7 +117,13 @@ class ScheduledTransferViewModel(
         val userId = sessionManager.currentSession?.userId ?: 1L
         viewModelScope.launch {
             val accs = accountRepository.getAccountsByUserIdSync(userId).filter { it.status == "ACTIVE" }
-            _uiState.update { it.copy(accounts = accs) }
+            _uiState.update { state ->
+                val defaultSrc = state.selectedSourceAccountId
+                    ?.takeIf { id -> accs.any { it.id == id } }
+                    ?: accs.firstOrNull { it.accountType == com.urbank.app.domain.model.AccountType.CHECKING }?.id
+                    ?: accs.firstOrNull()?.id
+                state.copy(accounts = accs, selectedSourceAccountId = defaultSrc)
+            }
         }
         viewModelScope.launch {
             beneficiaryRepository.observeBeneficiaries(userId).collect { list ->
@@ -121,6 +132,8 @@ class ScheduledTransferViewModel(
         }
         if (scheduledTransferRepository != null) {
             viewModelScope.launch {
+                val dueCheckList = scheduledTransferRepository.getScheduledTransfers(userId)
+                processDueSchedules(dueCheckList)
                 scheduledTransferRepository.observeScheduledTransfers(userId).collect { list ->
                     _uiState.update { it.copy(schedules = list) }
                 }
@@ -128,15 +141,88 @@ class ScheduledTransferViewModel(
         }
     }
 
+    private suspend fun processDueSchedules(list: List<ScheduledTransfer>) {
+        val session = sessionManager.currentSession ?: return
+        val sdf = java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale.getDefault())
+        val todayCal = java.util.Calendar.getInstance().apply {
+            set(java.util.Calendar.HOUR_OF_DAY, 23)
+            set(java.util.Calendar.MINUTE, 59)
+            set(java.util.Calendar.SECOND, 59)
+        }
+        val todayEnd = todayCal.timeInMillis
+        for (item in list) {
+            if (!item.isActive || item.executionCount > 0) continue
+            val dueMillis = runCatching { sdf.parse(item.nextRunDateLabel)?.time }.getOrNull() ?: continue
+            if (dueMillis <= todayEnd && (transactionService != null || simulatorService != null)) {
+                val activeAccounts = accountRepository.getAccountsByUserIdSync(session.userId).filter { it.status == "ACTIVE" }
+                val sourceAcc = activeAccounts.firstOrNull { it.accountType == com.urbank.app.domain.model.AccountType.CHECKING }
+                    ?: activeAccounts.firstOrNull()
+                    ?: continue
+                if (sourceAcc.balance < item.amountVnd) continue
+                val key = "sched_auto_${item.id}_${item.executionCount}"
+                val targetAcc = accountRepository.getAccountByNumber(item.toAccountNumber)
+                val execResult = when {
+                    targetAcc != null && transactionService != null && targetAcc.id != sourceAcc.id -> {
+                        transactionService.executeTransfer(
+                            TransferRequest(
+                                fromAccountId = sourceAcc.id,
+                                toAccountId = targetAcc.id,
+                                amount = item.amountVnd,
+                                idempotencyKey = key,
+                                note = "Tự động chuyển định kỳ: ${item.title}",
+                            ),
+                            session,
+                        )
+                    }
+                    simulatorService != null -> {
+                        simulatorService.simulateInterbankTransfer(
+                            fromAccountId = sourceAcc.id,
+                            bankCode = resolveBankCode(item.bankName),
+                            toAccountNo = item.toAccountNumber,
+                            amount = item.amountVnd,
+                            idempotencyKey = key,
+                            session = session,
+                        )
+                    }
+                    else -> continue
+                }
+                if (execResult.isSuccess) {
+                    scheduledTransferRepository?.recordExecution(session.userId, item.id)
+                }
+            }
+        }
+    }
+
+    fun onSelectSourceAccount(accountId: Long) {
+        _uiState.update { it.copy(selectedSourceAccountId = accountId, errorMessage = null) }
+    }
+
     fun onShowCreateDialog(show: Boolean) {
         _uiState.update {
             it.copy(
                 showCreateDialog = show,
+                editingScheduleId = if (!show) null else it.editingScheduleId,
                 errorMessage = null,
                 draftTitle = if (!show) "" else it.draftTitle,
                 draftAccountNumber = if (!show) "" else it.draftAccountNumber,
                 draftRecipientName = if (!show) "" else it.draftRecipientName,
                 draftAmountInput = if (!show) "" else it.draftAmountInput,
+            )
+        }
+    }
+
+    fun onEditSchedule(schedule: ScheduledTransfer) {
+        _uiState.update {
+            it.copy(
+                showCreateDialog = true,
+                editingScheduleId = schedule.id,
+                draftTitle = schedule.title,
+                draftAccountNumber = schedule.toAccountNumber,
+                draftRecipientName = schedule.recipientName,
+                draftAmountInput = schedule.amountVnd.toString(),
+                draftFrequency = schedule.frequency,
+                draftDayInput = schedule.executionDayLabel,
+                errorMessage = null,
             )
         }
     }
@@ -159,9 +245,12 @@ class ScheduledTransferViewModel(
 
     fun onDraftFrequencySelected(frequency: RecurrenceFrequency) {
         val defaultDay = when (frequency) {
+            RecurrenceFrequency.ONCE -> "Thực hiện 1 lần"
+            RecurrenceFrequency.DAILY -> "Hằng ngày lúc 08:00"
             RecurrenceFrequency.WEEKLY -> "Thứ Hai hàng tuần"
             RecurrenceFrequency.MONTHLY -> "Ngày 05 hàng tháng"
             RecurrenceFrequency.QUARTERLY -> "Ngày 01 đầu quý"
+            RecurrenceFrequency.YEARLY -> "Ngày 01/01 hằng năm"
         }
         _uiState.update { it.copy(draftFrequency = frequency, draftDayInput = defaultDay) }
     }
@@ -197,10 +286,63 @@ class ScheduledTransferViewModel(
         }
 
         val bankName = state.beneficiaries.firstOrNull { it.accountNumber == accNo }?.bankName ?: "UrBank / Napas 24/7"
-        val nextRun = when (state.draftFrequency) {
-            RecurrenceFrequency.WEEKLY -> "02/12/2026"
-            RecurrenceFrequency.MONTHLY -> "05/12/2026"
-            RecurrenceFrequency.QUARTERLY -> "01/01/2027"
+        val sdf = java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale.getDefault())
+        val cal = java.util.Calendar.getInstance()
+        when (state.draftFrequency) {
+            RecurrenceFrequency.ONCE -> Unit
+            RecurrenceFrequency.DAILY -> cal.add(java.util.Calendar.DAY_OF_YEAR, 1)
+            RecurrenceFrequency.WEEKLY -> cal.add(java.util.Calendar.DAY_OF_YEAR, 7)
+            RecurrenceFrequency.MONTHLY -> cal.add(java.util.Calendar.MONTH, 1)
+            RecurrenceFrequency.QUARTERLY -> cal.add(java.util.Calendar.MONTH, 3)
+            RecurrenceFrequency.YEARLY -> cal.add(java.util.Calendar.YEAR, 1)
+        }
+        val nextRun = sdf.format(cal.time)
+        val userId = sessionManager.currentSession?.userId ?: 1L
+        val editingId = state.editingScheduleId
+
+        if (editingId != null) {
+            val existing = state.schedules.firstOrNull { it.id == editingId }
+            val updated = (existing ?: ScheduledTransfer(
+                id = editingId,
+                title = title,
+                recipientName = recipient.uppercase(),
+                toAccountNumber = accNo,
+                bankName = bankName,
+                amountVnd = amount,
+                frequency = state.draftFrequency,
+                executionDayLabel = state.draftDayInput,
+                nextRunDateLabel = nextRun,
+                isActive = true,
+                executionCount = 0,
+            )).copy(
+                title = title,
+                recipientName = recipient.uppercase(),
+                toAccountNumber = accNo,
+                bankName = bankName,
+                amountVnd = amount,
+                frequency = state.draftFrequency,
+                executionDayLabel = state.draftDayInput,
+                nextRunDateLabel = nextRun,
+            )
+            _uiState.update {
+                it.copy(
+                    schedules = it.schedules.map { s -> if (s.id == editingId) updated else s },
+                    showCreateDialog = false,
+                    editingScheduleId = null,
+                    draftTitle = "",
+                    draftAccountNumber = "",
+                    draftRecipientName = "",
+                    draftAmountInput = "",
+                    errorMessage = null,
+                    successMessage = "Đã cập nhật lịch chuyển tiền \"$title\"",
+                )
+            }
+            if (scheduledTransferRepository != null) {
+                viewModelScope.launch {
+                    scheduledTransferRepository.updateSchedule(userId, updated)
+                }
+            }
+            return
         }
 
         val created = ScheduledTransfer(
@@ -217,11 +359,11 @@ class ScheduledTransferViewModel(
             executionCount = 0,
         )
 
-        val userId = sessionManager.currentSession?.userId ?: 1L
         _uiState.update {
             it.copy(
                 schedules = listOf(created) + it.schedules,
                 showCreateDialog = false,
+                editingScheduleId = null,
                 draftTitle = "",
                 draftAccountNumber = "",
                 draftRecipientName = "",
@@ -255,14 +397,21 @@ class ScheduledTransferViewModel(
 
     fun runNow(scheduleId: String) {
         val target = _uiState.value.schedules.firstOrNull { it.id == scheduleId } ?: return
+        if (!target.isActive) {
+            _uiState.update { it.copy(errorMessage = "Lịch chuyển tiền đang tạm tắt. Vui lòng bật lại trước khi thực hiện.") }
+            return
+        }
         val session = sessionManager.currentSession
         if ((transactionService != null || simulatorService != null) && session != null) {
             viewModelScope.launch {
                 val activeAccounts = accountRepository.getAccountsByUserIdSync(session.userId)
                     .filter { it.status == "ACTIVE" }
-                val sourceAcc = activeAccounts.firstOrNull {
-                    it.accountType == com.urbank.app.domain.model.AccountType.CHECKING
-                } ?: activeAccounts.firstOrNull()
+                val preferredId = _uiState.value.selectedSourceAccountId
+                val sourceAcc = preferredId?.let { id -> activeAccounts.firstOrNull { it.id == id } }
+                    ?: activeAccounts.firstOrNull {
+                        it.accountType == com.urbank.app.domain.model.AccountType.CHECKING
+                    }
+                    ?: activeAccounts.firstOrNull()
                 if (sourceAcc == null) {
                     _uiState.update { it.copy(errorMessage = "Không tìm thấy tài khoản thanh toán khả dụng") }
                     return@launch

@@ -116,15 +116,15 @@ class DefaultLoyaltyRepositoryTest {
     }
 
     @Test
-    fun redeemVoucher_cashback_createsExternalCouponWithoutCreditingAccount() = runTest {
+    fun redeemVoucher_cashback_creditsAccountAndMarksUsed() = runTest {
         val result = repository.redeemVoucher(1L, "v-cash-50k", targetAccountId = 1L)
         assertTrue(result.isSuccess)
         val redeemed = result.getOrNull()!!
-        assertEquals(VoucherStatus.ACTIVE, redeemed.status)
+        assertEquals(VoucherStatus.USED, redeemed.status)
 
         val updatedAccount = fakeAccountRepo.getAccountById(1L)
         assertNotNull(updatedAccount)
-        assertEquals(5_000_000L, updatedAccount!!.balance)
+        assertEquals(5_050_000L, updatedAccount!!.balance)
 
         val notifs = fakeNotificationRepo.observeNotifications(1L).first()
         assertTrue(notifs.any { it.type == NotificationType.PROMOTION })

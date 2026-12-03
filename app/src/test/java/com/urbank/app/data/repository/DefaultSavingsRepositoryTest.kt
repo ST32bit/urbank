@@ -148,10 +148,16 @@ class DefaultSavingsRepositoryTest {
     }
 
     @Test
-    fun settleTermDeposit_creditsPrincipalPlusInterest() = runTest {
+    fun settleTermDeposit_creditsPrincipalPlusEarlyDemandInterest() = runTest {
         val deposits = repository.observeTermDeposits(1L).first()
         val targetDeposit = deposits.first()
-        val expectedInterest = targetDeposit.projectedInterestAtMaturity
+        val now = System.currentTimeMillis()
+        val elapsedDays = ((now - targetDeposit.startDate) / 86_400_000L).coerceAtLeast(1L)
+        val expectedInterest = if (now < targetDeposit.maturityDate) {
+            (targetDeposit.principalAmount * 0.002 * elapsedDays / 365.0).toLong()
+        } else {
+            targetDeposit.projectedInterestAtMaturity
+        }
         val expectedPayout = targetDeposit.principalAmount + expectedInterest
 
         val result = repository.settleTermDeposit(targetDeposit.id, 1L)

@@ -359,9 +359,22 @@ class SpendingAnalyticsViewModel(
         val state = _uiState.value
         val userAccountIds = state.accounts.map { it.id }.toSet()
 
+        val nowCal = java.util.Calendar.getInstance()
+        val curYear = nowCal.get(java.util.Calendar.YEAR)
+        val curMonth = nowCal.get(java.util.Calendar.MONTH)
+        val prevCal = java.util.Calendar.getInstance().apply { add(java.util.Calendar.MONTH, -1) }
+        val prevYear = prevCal.get(java.util.Calendar.YEAR)
+        val prevMonth = prevCal.get(java.util.Calendar.MONTH)
+
         val periodTransactions = when (state.period) {
-            AnalyticsPeriod.THIS_MONTH -> rawTransactions
-            AnalyticsPeriod.LAST_MONTH -> rawTransactions.take(rawTransactions.size / 2)
+            AnalyticsPeriod.THIS_MONTH -> rawTransactions.filter { tx ->
+                val c = java.util.Calendar.getInstance().apply { timeInMillis = tx.timestamp }
+                c.get(java.util.Calendar.YEAR) == curYear && c.get(java.util.Calendar.MONTH) == curMonth
+            }
+            AnalyticsPeriod.LAST_MONTH -> rawTransactions.filter { tx ->
+                val c = java.util.Calendar.getInstance().apply { timeInMillis = tx.timestamp }
+                c.get(java.util.Calendar.YEAR) == prevYear && c.get(java.util.Calendar.MONTH) == prevMonth
+            }
             AnalyticsPeriod.ALL_TIME -> rawTransactions
         }
 
@@ -397,11 +410,11 @@ class SpendingAnalyticsViewModel(
                         billAmount += tx.amount
                         billCount++
                     }
-                    noteLower.contains("ăn") || noteLower.contains("coffee") || noteLower.contains("cà phê") || noteLower.contains("trưa") || noteLower.contains("tối") || noteLower.contains("cinema") || noteLower.contains("phim") || noteLower.contains("hotel") || noteLower.contains("flight") -> {
+                    noteLower.contains("ăn") || noteLower.contains("coffee") || noteLower.contains("cà phê") || noteLower.contains("trưa") || noteLower.contains("tối") || noteLower.contains("cinema") || noteLower.contains("phim") || noteLower.contains("rạp") || noteLower.contains("hotel") || noteLower.contains("khách sạn") || noteLower.contains("phòng") || noteLower.contains("flight") || noteLower.contains("máy bay") || noteLower.contains("chuyến bay") -> {
                         foodAmount += tx.amount
                         foodCount++
                     }
-                    noteLower.contains("mua") || noteLower.contains("shop") || noteLower.contains("store") || noteLower.contains("hàng") || noteLower.contains("siêu thị") -> {
+                    noteLower.contains("mua") || noteLower.contains("shop") || noteLower.contains("store") || noteLower.contains("hàng") || noteLower.contains("đơn hàng") || noteLower.contains("siêu thị") -> {
                         shopAmount += tx.amount
                         shopCount++
                     }

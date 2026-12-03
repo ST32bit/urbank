@@ -19,15 +19,24 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -98,13 +107,20 @@ fun UrBankApp() {
         }
     }.collectAsState(initial = false)
 
+    val performLogout: () -> Unit = {
+        container.sessionManager.logout()
+        com.urbank.app.ui.profile.AvatarManager.clearSession()
+        com.urbank.app.domain.service.SecurityGatekeeper.resetSession()
+        container.cloudSyncService.signOut()
+    }
+
     val securityGuard = remember(container) {
         SessionSecurityGuard(
             isAuthenticated = {
                 container.authService.sessionState.value is SessionState.Authenticated
             },
             isPrivacyShieldEnabled = { privacyShieldEnabled },
-            onSessionTimeout = { container.sessionManager.logout() },
+            onSessionTimeout = performLogout,
         )
     }
 
@@ -130,12 +146,12 @@ fun UrBankApp() {
                     is SessionState.Authenticated -> {
                         if (state.user.role == Role.OFFICER) {
                             OfficerDashboardScreen(
-                                onLogout = { container.sessionManager.logout() },
+                                onLogout = performLogout,
                             )
                         } else {
                             AuthenticatedApp(
                                 isCustomer = true,
-                                onLogout = { container.sessionManager.logout() },
+                                onLogout = performLogout,
                             )
                         }
                     }
@@ -218,7 +234,31 @@ private fun AuthenticatedApp(
     isCustomer: Boolean,
     onLogout: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val appContainer = (context.applicationContext as UrBankApplication).container
     val navController = rememberNavController()
+    val sessionState by appContainer.sessionManager.sessionState.collectAsStateWithLifecycle()
+    val currentUserId = (sessionState as? SessionState.Authenticated)?.user?.userId ?: 0L
+    var forcePasswordChangeDialog by remember(currentUserId) {
+        mutableStateOf(currentUserId > 0L && appContainer.sessionManager.isPasswordChangeRequired(currentUserId))
+    }
+    var forcedNewPassword by remember { mutableStateOf("") }
+    var forcedConfirmPassword by remember { mutableStateOf("") }
+    var forcedPasswordError by remember { mutableStateOf<String?>(null) }
+    val coroutineScope = rememberCoroutineScope()
+
+    LaunchedEffect(navController) {
+        navController.currentBackStackEntryFlow.collect {
+            appContainer.sessionManager.touchSession()
+        }
+    }
+
+    LaunchedEffect(currentUserId) {
+        if (currentUserId > 0L) {
+            appContainer.sessionManager.touchSession()
+            forcePasswordChangeDialog = appContainer.sessionManager.isPasswordChangeRequired(currentUserId)
+        }
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         NavHost(
@@ -706,5 +746,67 @@ private fun AuthenticatedApp(
             )
         }
     }
+
+        if (forcePasswordChangeDialog && currentUserId > 0L) {
+            AlertDialog(
+                onDismissRequest = {},
+                title = { Text("Đổi mật khẩu lần đầu", fontWeight = FontWeight.Bold) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "Tài khoản vừa được cấp lại mật khẩu. Vui lòng đặt mật khẩu mới để tiếp tục sử dụng.",
+                            fontSize = 13.sp,
+                        )
+                        OutlinedTextField(
+                            value = forcedNewPassword,
+                            onValueChange = { forcedNewPassword = it; forcedPasswordError = null },
+                            label = { Text("Mật khẩu mới (>= 6 ký tự)") },
+                            visualTransformation = PasswordVisualTransformation(),
+                            singleLine = true,
+                        )
+                        OutlinedTextField(
+                            value = forcedConfirmPassword,
+                            onValueChange = { forcedConfirmPassword = it; forcedPasswordError = null },
+                            label = { Text("Xác nhận lại mật khẩu mới") },
+                            visualTransformation = PasswordVisualTransformation(),
+                            singleLine = true,
+                        )
+                        forcedPasswordError?.let { err ->
+                            Text(text = err, color = Color(0xFFDC2626), fontSize = 12.sp)
+                        }
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            when {
+                                forcedNewPassword.length < 6 -> forcedPasswordError = "Mật khẩu mới phải có ít nhất 6 ký tự."
+                                forcedNewPassword != forcedConfirmPassword -> forcedPasswordError = "Mật khẩu xác nhận không khớp."
+                                else -> coroutineScope.launch {
+                                    val user = appContainer.userDao.getById(currentUserId)
+                                    if (user != null) {
+                                        val newHash = appContainer.passwordHasher.hashPasswordV1(forcedNewPassword)
+                                        val updated = user.copy(passwordHash = newHash)
+                                        appContainer.userDao.update(updated)
+                                        appContainer.cloudSyncService.pushUserAsync(
+                                            user = updated.toDomainModel(),
+                                            passwordHash = newHash,
+                                            isLoginLocked = updated.isLoginLocked,
+                                        )
+                                    }
+                                    appContainer.sessionManager.setPasswordChangeRequired(currentUserId, false)
+                                    forcedNewPassword = ""
+                                    forcedConfirmPassword = ""
+                                    forcedPasswordError = null
+                                    forcePasswordChangeDialog = false
+                                }
+                            }
+                        },
+                    ) {
+                        Text("Cập nhật mật khẩu", fontWeight = FontWeight.Bold)
+                    }
+                },
+            )
+        }
     }
 }

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.urbank.app.data.repository.AccountRepository
 import com.urbank.app.data.repository.CardRepository
 import com.urbank.app.data.repository.SecurityRepository
+import com.urbank.app.data.repository.TransactionRepository
 import com.urbank.app.domain.model.Account
 import com.urbank.app.domain.model.UserSession
 import com.urbank.app.domain.model.toDomainError
@@ -38,6 +39,8 @@ data class DepositUiState(
     val successMessage: String? = null,
     val otpErrorMessage: String? = null,
     val simulatedOtpCode: String = "",
+    val requiresBiometricFirst: Boolean = false,
+    val gatewayReference: String? = null,
 ) {
     val selectedAccount: Account?
         get() = accounts.firstOrNull { it.id == selectedAccountId }
@@ -62,6 +65,7 @@ class DepositViewModel(
     private val securityRepository: SecurityRepository? = null,
     private val cardRepository: CardRepository? = null,
     private val otpService: OtpService? = null,
+    private val transactionRepository: TransactionRepository? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DepositUiState())
@@ -146,10 +150,25 @@ class DepositViewModel(
 
     fun prepareDepositOtp() {
         val session = sessionManager.currentSession ?: return
+        val state = _uiState.value
+        val amount = state.parsedAmount ?: 0L
         viewModelScope.launch {
-            val code = otpService?.generateOtp(session.userId)?.getOrNull()?.code
-                ?: (100_000 + java.security.SecureRandom().nextInt(900_000)).toString()
-            _uiState.update { it.copy(simulatedOtpCode = code, otpErrorMessage = null) }
+            val authChallenge = CoreBankingAuthSupport.evaluateAuthChallenge(
+                userId = session.userId,
+                amount = amount,
+                accounts = state.accounts,
+                otpService = otpService,
+                securityRepository = securityRepository,
+                transactionRepository = transactionRepository,
+                defaultReasonAbove10M = "Giao dịch nạp tiền trên 10.000.000 ₫ cần quét khuôn mặt và nhập Smart OTP.",
+            )
+            _uiState.update {
+                it.copy(
+                    simulatedOtpCode = authChallenge.simulatedOtpCode,
+                    requiresBiometricFirst = authChallenge.requiresBiometricFirst,
+                    otpErrorMessage = null,
+                )
+            }
         }
     }
 
@@ -227,6 +246,10 @@ class DepositViewModel(
         _uiState.update { it.copy(note = value.take(120)) }
     }
 
+    fun onGatewayReferenceChanged(reference: String?) {
+        _uiState.update { it.copy(gatewayReference = reference?.trim()?.takeIf { r -> r.isNotBlank() }) }
+    }
+
     fun submit() {
         val state = _uiState.value
         if (state.isSubmitting) return
@@ -274,11 +297,21 @@ class DepositViewModel(
                     }
                 }
                 val key = idempotencyKey ?: UUID.randomUUID().toString().also { idempotencyKey = it }
+                val customNote = buildString {
+                    append("Nạp tiền qua ")
+                    append(state.gatewayReference ?: state.selectedGateway.displayName)
+                    val userNote = state.note.trim()
+                    if (userNote.isNotEmpty()) {
+                        append(" • ")
+                        append(userNote)
+                    }
+                }
                 val result = transactionService.executeDeposit(
                     accountId = accountId,
                     amount = amount,
                     idempotencyKey = key,
                     session = session,
+                    customNote = customNote,
                 )
                 result
                     .onSuccess { tx ->
@@ -289,6 +322,7 @@ class DepositViewModel(
                                 successMessage = "Nạp tiền thành công qua ${state.selectedGateway.displayName}! Mã giao dịch #${tx.transactionId}",
                                 amountInput = "",
                                 note = "",
+                                gatewayReference = null,
                             )
                         }
                         refreshBalances(session)

@@ -13,6 +13,7 @@ import com.urbank.app.data.local.entity.CounterWithdrawalEntity
 import com.urbank.app.data.local.entity.LimitChangeRequestEntity
 import com.urbank.app.data.local.entity.LoginAuditLogEntity
 import com.urbank.app.data.local.entity.NotificationEntity
+import com.urbank.app.data.local.entity.OfficerSupportRequestEntity
 import com.urbank.app.data.local.entity.SecurityProfileEntity
 import com.urbank.app.data.local.entity.TransactionEntity
 import com.urbank.app.data.local.entity.TrustedDeviceEntity
@@ -107,11 +108,20 @@ class FirebaseCloudSyncService(
         }
     }
 
-    fun pushUserAsync(user: User) {
+    fun signOut() {
+        runCatching { auth()?.signOut() }
+        _status.value = _status.value.copy(isAuthenticated = false)
+    }
+
+    fun pushUserAsync(
+        user: User,
+        passwordHash: String? = null,
+        isLoginLocked: Boolean? = null,
+    ) {
         val db = firestore() ?: return
         scope.launch {
             runCatching {
-                val payload = mapOf(
+                val payload = mutableMapOf<String, Any?>(
                     "id" to user.id,
                     "username" to user.username,
                     "fullName" to user.fullName,
@@ -123,6 +133,12 @@ class FirebaseCloudSyncService(
                     "kycVerified" to user.kycVerified,
                     "updatedAt" to System.currentTimeMillis(),
                 )
+                if (!passwordHash.isNullOrBlank()) {
+                    payload["passwordHash"] = passwordHash
+                }
+                if (isLoginLocked != null) {
+                    payload["isLoginLocked"] = isLoginLocked
+                }
                 db.collection("users").document(user.id.toString())
                     .set(payload, SetOptions.merge())
                     .await()
@@ -241,9 +257,40 @@ class FirebaseCloudSyncService(
                         "kycVerified" to true,
                         "ekycVerifiedAt" to System.currentTimeMillis(),
                     )
-                    if (downloadUrl != null) meta["ekycPhotoUrl"] = downloadUrl
+                    if (downloadUrl != null) {
+                        meta["ekycPhotoUrl"] = downloadUrl
+                        meta["faceUrl"] = downloadUrl
+                    }
                     db.collection("users").document(userId.toString())
                         .set(meta, SetOptions.merge())
+                        .await()
+                }
+                markSynced()
+            }.onFailure { recordError(it) }
+        }
+    }
+
+    fun uploadAvatarAsync(userId: Long, jpegBytes: ByteArray) {
+        val storageRef = storage()?.reference
+        val db = firestore()
+        if (storageRef == null && db == null) return
+        scope.launch {
+            runCatching {
+                var downloadUrl: String? = null
+                if (storageRef != null) {
+                    val fileRef = storageRef.child("avatars/$userId/avatar_latest.jpg")
+                    fileRef.putBytes(jpegBytes).await()
+                    downloadUrl = runCatching { fileRef.downloadUrl.await().toString() }.getOrNull()
+                }
+                if (db != null && downloadUrl != null) {
+                    db.collection("users").document(userId.toString())
+                        .set(
+                            mapOf(
+                                "avatarUrl" to downloadUrl,
+                                "updatedAt" to System.currentTimeMillis(),
+                            ),
+                            SetOptions.merge(),
+                        )
                         .await()
                 }
                 markSynced()
@@ -290,9 +337,12 @@ class FirebaseCloudSyncService(
                 val remoteBalance = doc.getLong("balance")
                 val remoteLoanAmount = doc.getLong("loanAmount")
                 val remoteMonthlyPayment = doc.getLong("monthlyPayment")
+                val remoteUpdatedAt = doc.getLong("updatedAt") ?: 0L
                 val remoteOfficerAdjustedAt = doc.getLong("officerAdjustedAt") ?: 0L
                 val lastAppliedAdjKey = "applied_adj_$accId"
+                val lastSyncedAccKey = "synced_acc_ts_$accId"
                 val lastAppliedAdj = prefs.getLong(lastAppliedAdjKey, 0L)
+                val lastSyncedAccTs = prefs.getLong(lastSyncedAccKey, 0L)
 
                 val localAcc = accountDao.getById(accId) ?: continue
                 var updated = localAcc
@@ -305,12 +355,18 @@ class FirebaseCloudSyncService(
                 if (remoteMonthlyPayment != null && remoteMonthlyPayment != updated.monthlyPayment) {
                     updated = updated.copy(monthlyPayment = remoteMonthlyPayment)
                 }
-                if (remoteOfficerAdjustedAt > lastAppliedAdj && remoteBalance != null && remoteBalance >= 0L) {
+                if ((remoteOfficerAdjustedAt > lastAppliedAdj || remoteUpdatedAt > lastSyncedAccTs) &&
+                    remoteBalance != null &&
+                    remoteBalance >= 0L
+                ) {
                     updated = updated.copy(
                         balance = remoteBalance,
                         loanAmount = remoteLoanAmount ?: updated.loanAmount,
                     )
-                    prefs.edit().putLong(lastAppliedAdjKey, remoteOfficerAdjustedAt).apply()
+                    prefs.edit().apply {
+                        if (remoteOfficerAdjustedAt > lastAppliedAdj) putLong(lastAppliedAdjKey, remoteOfficerAdjustedAt)
+                        if (remoteUpdatedAt > lastSyncedAccTs) putLong(lastSyncedAccKey, remoteUpdatedAt)
+                    }.apply()
                 }
                 if (updated != localAcc) {
                     accountDao.update(updated)
@@ -319,6 +375,27 @@ class FirebaseCloudSyncService(
             pullExtendedCloudData(db, database, userId)
             markSynced()
         }.onFailure { recordError(it) }
+    }
+
+    private fun normalizeUrBankEmail(
+        remoteEmail: String?,
+        username: String,
+        fallbackEmail: String,
+    ): String {
+        val raw = remoteEmail?.trim().orEmpty()
+        if (raw.isBlank()) return fallbackEmail
+        val lower = raw.lowercase(Locale.ROOT)
+        if (lower.endsWith("@mebanking.vn") || lower.endsWith("@mebank.vn") || lower.endsWith("@mebank.com")) {
+            return when {
+                username.equals("customer1", ignoreCase = true) -> "quan.pham@urbanking.vn"
+                username.equals("officer1", ignoreCase = true) -> "canbo.tran@urbanking.vn"
+                else -> {
+                    val localPart = raw.substringBefore("@").ifBlank { username.ifBlank { "user" } }
+                    "$localPart@urbanking.vn"
+                }
+            }
+        }
+        return raw
     }
 
     suspend fun pullUserByUsernameFromCloud(database: AppDatabase, username: String): User? {
@@ -333,12 +410,19 @@ class FirebaseCloudSyncService(
             val uid = doc.getLong("id") ?: return@runCatching null
             val roleStr = doc.getString("role") ?: "CUSTOMER"
             val existingLocal = database.userDao().getById(uid)
+            val resolvedUsername = doc.getString("username") ?: username
+            val remoteEmail = doc.getString("email")
+            val resolvedEmail = normalizeUrBankEmail(
+                remoteEmail = remoteEmail,
+                username = resolvedUsername,
+                fallbackEmail = existingLocal?.email ?: "$resolvedUsername@urbanking.vn",
+            )
             val entity = UserEntity(
                 id = uid,
-                username = doc.getString("username") ?: username,
+                username = resolvedUsername,
                 passwordHash = doc.getString("passwordHash") ?: "",
                 fullName = doc.getString("fullName") ?: username,
-                email = doc.getString("email") ?: "$username@urbanking.vn",
+                email = resolvedEmail,
                 phone = doc.getString("phone") ?: "0900000000",
                 cccd = doc.getString("cccd")?.takeIf { it.isNotBlank() } ?: existingLocal?.cccd.orEmpty(),
                 dateOfBirth = doc.getString("dateOfBirth")?.takeIf { it.isNotBlank() } ?: existingLocal?.dateOfBirth.orEmpty(),
@@ -350,6 +434,19 @@ class FirebaseCloudSyncService(
             )
             if (entity.passwordHash.isNotBlank()) {
                 database.userDao().upsert(entity)
+            }
+            if (remoteEmail != resolvedEmail) {
+                runCatching {
+                    db.collection("users").document(uid.toString())
+                        .set(
+                            mapOf(
+                                "email" to resolvedEmail,
+                                "updatedAt" to System.currentTimeMillis(),
+                            ),
+                            SetOptions.merge(),
+                        )
+                        .await()
+                }
             }
             entity.toDomainModel()
         }.getOrNull()
@@ -372,9 +469,15 @@ class FirebaseCloudSyncService(
             if (uDoc.exists()) {
                 val local = userDao.getById(userId)
                 if (local != null) {
+                    val remoteEmail = uDoc.getString("email")
+                    val resolvedEmail = normalizeUrBankEmail(
+                        remoteEmail = remoteEmail,
+                        username = local.username,
+                        fallbackEmail = local.email,
+                    )
                     val synced = local.copy(
                         fullName = uDoc.getString("fullName")?.takeIf { it.isNotBlank() } ?: local.fullName,
-                        email = uDoc.getString("email")?.takeIf { it.isNotBlank() } ?: local.email,
+                        email = resolvedEmail,
                         phone = uDoc.getString("phone")?.takeIf { it.isNotBlank() } ?: local.phone,
                         cccd = uDoc.getString("cccd")?.takeIf { it.isNotBlank() } ?: local.cccd,
                         dateOfBirth = uDoc.getString("dateOfBirth")?.takeIf { it.isNotBlank() } ?: local.dateOfBirth,
@@ -382,6 +485,19 @@ class FirebaseCloudSyncService(
                         faceImagePath = uDoc.getString("faceUrl") ?: local.faceImagePath,
                     )
                     if (synced != local) userDao.update(synced)
+                    if (remoteEmail != resolvedEmail) {
+                        runCatching {
+                            db.collection("users").document(userId.toString())
+                                .set(
+                                    mapOf(
+                                        "email" to resolvedEmail,
+                                        "updatedAt" to System.currentTimeMillis(),
+                                    ),
+                                    SetOptions.merge(),
+                                )
+                                .await()
+                        }
+                    }
                 }
             }
         }
@@ -453,47 +569,56 @@ class FirebaseCloudSyncService(
         }
 
         runCatching {
+            val prefs = context.getSharedPreferences("urbank_bank_config", Context.MODE_PRIVATE)
             val secDoc = db.collection("security_profiles").document(userId.toString()).get().await()
             if (secDoc.exists()) {
+                val remoteUpdatedAt = secDoc.getLong("updatedAt") ?: 0L
+                val lastSecSyncKey = "synced_sec_ts_$userId"
+                val lastSecSync = prefs.getLong(lastSecSyncKey, 0L)
                 val existing = securityDao.getProfile(userId)
-                val restored = SecurityProfileEntity(
-                    userId = userId,
-                    perTransactionLimit = secDoc.getLong("perTransactionLimit")
-                        ?: existing?.perTransactionLimit ?: 100_000_000L,
-                    dailyTransferLimit = secDoc.getLong("dailyTransferLimit")
-                        ?: existing?.dailyTransferLimit ?: 300_000_000L,
-                    dailyBillLimit = secDoc.getLong("dailyBillLimit")
-                        ?: existing?.dailyBillLimit ?: 50_000_000L,
-                    dailySpentToday = secDoc.getLong("dailySpentToday")
-                        ?: existing?.dailySpentToday ?: 0L,
-                    prevPerTransactionLimit = secDoc.getLong("prevPerTransactionLimit")
-                        ?: existing?.prevPerTransactionLimit,
-                    prevDailyTransferLimit = secDoc.getLong("prevDailyTransferLimit")
-                        ?: existing?.prevDailyTransferLimit,
-                    prevDailyBillLimit = secDoc.getLong("prevDailyBillLimit")
-                        ?: existing?.prevDailyBillLimit,
-                    biometricLoginEnabled = secDoc.getBoolean("biometricLoginEnabled")
-                        ?: existing?.biometricLoginEnabled ?: false,
-                    biometricTransactionEnabled = secDoc.getBoolean("biometricTransactionEnabled")
-                        ?: existing?.biometricTransactionEnabled ?: false,
-                    smartOtpEnabled = secDoc.getBoolean("smartOtpEnabled")
-                        ?: existing?.smartOtpEnabled ?: true,
-                    smartOtpPinLength = (secDoc.getLong("smartOtpPinLength")?.toInt())
-                        ?: existing?.smartOtpPinLength ?: 6,
-                    smartOtpPinHash = secDoc.getString("smartOtpPinHash")
-                        ?: existing?.smartOtpPinHash,
-                    accountAlias = secDoc.getString("accountAlias")
-                        ?: existing?.accountAlias,
-                    isEmergencyLocked = secDoc.getBoolean("isEmergencyLocked")
-                        ?: existing?.isEmergencyLocked ?: false,
-                    privacyShieldEnabled = secDoc.getBoolean("privacyShieldEnabled")
-                        ?: existing?.privacyShieldEnabled ?: false,
-                    monthlyBudgetVnd = secDoc.getLong("monthlyBudgetVnd")
-                        ?: existing?.monthlyBudgetVnd ?: 20_000_000L,
-                    lastLockActionAtMillis = secDoc.getLong("lastLockActionAtMillis")
-                        ?: existing?.lastLockActionAtMillis ?: 0L,
-                )
-                securityDao.upsertProfile(restored)
+                if (existing == null || remoteUpdatedAt >= lastSecSync) {
+                    val restored = SecurityProfileEntity(
+                        userId = userId,
+                        perTransactionLimit = secDoc.getLong("perTransactionLimit")
+                            ?: existing?.perTransactionLimit ?: 100_000_000L,
+                        dailyTransferLimit = secDoc.getLong("dailyTransferLimit")
+                            ?: existing?.dailyTransferLimit ?: 300_000_000L,
+                        dailyBillLimit = secDoc.getLong("dailyBillLimit")
+                            ?: existing?.dailyBillLimit ?: 50_000_000L,
+                        dailySpentToday = secDoc.getLong("dailySpentToday")
+                            ?: existing?.dailySpentToday ?: 0L,
+                        prevPerTransactionLimit = secDoc.getLong("prevPerTransactionLimit")
+                            ?: existing?.prevPerTransactionLimit,
+                        prevDailyTransferLimit = secDoc.getLong("prevDailyTransferLimit")
+                            ?: existing?.prevDailyTransferLimit,
+                        prevDailyBillLimit = secDoc.getLong("prevDailyBillLimit")
+                            ?: existing?.prevDailyBillLimit,
+                        biometricLoginEnabled = secDoc.getBoolean("biometricLoginEnabled")
+                            ?: existing?.biometricLoginEnabled ?: false,
+                        biometricTransactionEnabled = secDoc.getBoolean("biometricTransactionEnabled")
+                            ?: existing?.biometricTransactionEnabled ?: false,
+                        smartOtpEnabled = secDoc.getBoolean("smartOtpEnabled")
+                            ?: existing?.smartOtpEnabled ?: true,
+                        smartOtpPinLength = (secDoc.getLong("smartOtpPinLength")?.toInt())
+                            ?: existing?.smartOtpPinLength ?: 6,
+                        smartOtpPinHash = secDoc.getString("smartOtpPinHash")
+                            ?: existing?.smartOtpPinHash,
+                        accountAlias = secDoc.getString("accountAlias")
+                            ?: existing?.accountAlias,
+                        isEmergencyLocked = secDoc.getBoolean("isEmergencyLocked")
+                            ?: existing?.isEmergencyLocked ?: false,
+                        privacyShieldEnabled = secDoc.getBoolean("privacyShieldEnabled")
+                            ?: existing?.privacyShieldEnabled ?: false,
+                        monthlyBudgetVnd = secDoc.getLong("monthlyBudgetVnd")
+                            ?: existing?.monthlyBudgetVnd ?: 20_000_000L,
+                        lastLockActionAtMillis = secDoc.getLong("lastLockActionAtMillis")
+                            ?: existing?.lastLockActionAtMillis ?: 0L,
+                    )
+                    securityDao.upsertProfile(restored)
+                    if (remoteUpdatedAt > 0L) {
+                        prefs.edit().putLong(lastSecSyncKey, remoteUpdatedAt).apply()
+                    }
+                }
             }
         }
 
@@ -614,6 +739,30 @@ class FirebaseCloudSyncService(
                         status = doc.getString("status") ?: "PENDING",
                         createdAt = doc.getLong("createdAt") ?: System.currentTimeMillis(),
                         dispensedAt = doc.getLong("dispensedAt"),
+                    ),
+                )
+            }
+
+            val supQuery = if (isOfficer) {
+                db.collection("officer_support_requests")
+            } else {
+                db.collection("officer_support_requests").whereEqualTo("userId", userId)
+            }
+            val supSnap = supQuery.get().await()
+            for (doc in supSnap.documents) {
+                val supId = doc.getString("id") ?: doc.id
+                securityDao.upsertSupportRequest(
+                    OfficerSupportRequestEntity(
+                        id = supId,
+                        userId = doc.getLong("userId") ?: 0L,
+                        username = doc.getString("username") ?: "",
+                        fullName = doc.getString("fullName") ?: "",
+                        requestType = doc.getString("requestType") ?: "GENERAL_SUPPORT",
+                        message = doc.getString("message") ?: "",
+                        status = doc.getString("status") ?: "PENDING",
+                        officerReply = doc.getString("officerReply"),
+                        createdAt = doc.getLong("createdAt") ?: System.currentTimeMillis(),
+                        reviewedAt = doc.getLong("reviewedAt"),
                     ),
                 )
             }
@@ -763,6 +912,30 @@ class FirebaseCloudSyncService(
                     "dispensedAt" to ticket.dispensedAt,
                 )
                 db.collection("counter_withdrawals").document(ticket.ticketCode)
+                    .set(payload, SetOptions.merge())
+                    .await()
+                markSynced()
+            }.onFailure { recordError(it) }
+        }
+    }
+
+    fun pushSupportRequestAsync(request: OfficerSupportRequestEntity) {
+        val db = firestore() ?: return
+        scope.launch {
+            runCatching {
+                val payload = mapOf(
+                    "id" to request.id,
+                    "userId" to request.userId,
+                    "username" to request.username,
+                    "fullName" to request.fullName,
+                    "requestType" to request.requestType,
+                    "message" to request.message,
+                    "status" to request.status,
+                    "officerReply" to request.officerReply,
+                    "createdAt" to request.createdAt,
+                    "reviewedAt" to request.reviewedAt,
+                )
+                db.collection("officer_support_requests").document(request.id)
                     .set(payload, SetOptions.merge())
                     .await()
                 markSynced()

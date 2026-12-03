@@ -112,11 +112,14 @@ class ViewModelFactory(
                     securityRepository = container.securityRepository,
                     transactionRepository = container.transactionRepository,
                     cardRepository = container.cardRepository,
+                    savedCodesPrefs = appContext?.getSharedPreferences("urbank_bill_prefs", android.content.Context.MODE_PRIVATE),
                 ) as T
             }
             modelClass.isAssignableFrom(ChatbotViewModel::class.java) -> {
                 ChatbotViewModel(
                     chatbotService = container.chatbotService,
+                    sessionManager = container.sessionManager,
+                    chatPrefs = appContext?.getSharedPreferences("urbank_chat_prefs", android.content.Context.MODE_PRIVATE),
                 ) as T
             }
             modelClass.isAssignableFrom(AccountDetailViewModel::class.java) -> {
@@ -136,6 +139,7 @@ class ViewModelFactory(
                     securityRepository = container.securityRepository,
                     cardRepository = container.cardRepository,
                     otpService = container.otpService,
+                    transactionRepository = container.transactionRepository,
                 ) as T
             }
             modelClass.isAssignableFrom(WithdrawViewModel::class.java) -> {
@@ -261,6 +265,7 @@ class ViewModelFactory(
                     sessionManager = container.sessionManager,
                     userDao = container.userDao,
                     securityRepository = container.securityRepository,
+                    cloudSyncService = container.cloudSyncService,
                 ) as T
             }
             modelClass.isAssignableFrom(BeneficiaryViewModel::class.java) -> {

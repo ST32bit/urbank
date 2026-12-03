@@ -127,7 +127,11 @@ class DefaultAppContainer(
     }
 
     override val sessionManager: SessionManager by lazy {
-        DefaultSessionManager(authRepository = authRepository, passwordHasher = passwordHasher)
+        DefaultSessionManager(
+            authRepository = authRepository,
+            passwordHasher = passwordHasher,
+            lockoutPrefs = context.getSharedPreferences("urbank_auth_prefs", Context.MODE_PRIVATE),
+        )
     }
 
     override val authService: AuthService by lazy {
@@ -234,6 +238,7 @@ class DefaultAppContainer(
             savingsDao = database.savingsDao(),
             transactionDao = transactionDao,
             database = database,
+            loyaltyRepository = loyaltyRepository,
         )
     }
 
@@ -281,6 +286,9 @@ class DefaultAppContainer(
     override val authenticationPolicy: TransactionAuthenticationPolicy by lazy {
         DefaultTransactionAuthenticationPolicy(
             faceRecognitionService = faceRecognitionService,
+            dailyCumulativeSpentProvider = { uid ->
+                database.securityDao().getProfile(uid)?.dailySpentToday ?: 0L
+            },
         )
     }
 
@@ -343,6 +351,10 @@ class DefaultAppContainer(
     override val chatbotService: ChatbotService by lazy {
         DefaultChatbotService(
             chatbotRepository = chatbotRepository,
+            accountRepository = accountRepository,
+            sessionManager = sessionManager,
+            savingsRepository = savingsRepository,
+            bankConfigPrefs = context.getSharedPreferences("urbank_bank_config", android.content.Context.MODE_PRIVATE),
         )
     }
 
