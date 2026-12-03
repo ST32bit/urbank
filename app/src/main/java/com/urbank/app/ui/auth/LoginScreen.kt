@@ -450,7 +450,7 @@ fun LoginContent(
                                 bioScope.launch {
                                     val user = appContainer?.userDao?.getByUsername(candidateUsername)
                                     val profile = user?.let { appContainer.database.securityDao().getProfile(it.id) }
-                                    if (user?.isLoginLocked == true) {
+                                    if (user?.isLoginLocked == true && user.role != com.urbank.app.domain.model.Role.OFFICER) {
                                         localBioError = "Tài khoản $candidateUsername đã bị khóa do nhập sai mật khẩu quá giới hạn. Vui lòng chọn 'Liên hệ Officer' để mở khóa."
                                     } else if (profile != null && !profile.biometricLoginEnabled) {
                                         localBioError = "Đăng nhập sinh trắc học đã tắt trong Trung tâm Bảo mật của tài khoản $candidateUsername. Vui lòng nhập mật khẩu."
@@ -576,6 +576,10 @@ fun LoginContent(
                             val user = appContainer.userDao.getByUsername(username.trim())
                             if (user == null) {
                                 Result.failure(IllegalArgumentException("Không tìm thấy tài khoản \"$username\"."))
+                            } else if (user.role == com.urbank.app.domain.model.Role.OFFICER) {
+                                Result.failure(
+                                    IllegalStateException("Tài khoản Officer không hỗ trợ tự đặt lại mật khẩu trên ứng dụng. Vui lòng liên hệ Quản trị viên để sửa mật khẩu."),
+                                )
                             } else if (user.isLoginLocked) {
                                 Result.failure(
                                     IllegalStateException("Tài khoản đã bị khóa vĩnh viễn sau nhiều lần nhập sai. Vui lòng gửi yêu cầu mở khóa lên Officer."),

@@ -440,20 +440,19 @@ fun OfficerDashboardContent(
                 if (showOpenAccountDialog) {
                     OfficerOpenAccountDialog(
                         customer = selectedCust,
-                        defaultSavingRate = uiState.globalSavingRateInput.toDoubleOrNull() ?: 5.5,
                         onDismiss = { showOpenAccountDialog = false },
-                        onConfirm = { accType, initialBalance, rate, preferredNumber ->
+                        onConfirm = { preferredNumber ->
                             val container = officerContainer ?: return@OfficerOpenAccountDialog
                             officerScope.launch {
                                 container.officerCustomerService.openCustomerAccount(
                                     targetUserId = selectedCust.id,
-                                    accountType = accType,
-                                    initialBalance = initialBalance,
-                                    interestRate = rate,
+                                    accountType = AccountType.CHECKING,
+                                    initialBalance = 0L,
+                                    interestRate = 0.0,
                                     preferredAccountNumber = preferredNumber,
                                 ).onSuccess { created ->
                                     showOpenAccountDialog = false
-                                    officerActionNotice = "Đã mở TK ${created.accountNumber} (${CurrencyFormatter.formatVnd(created.balance)})"
+                                    officerActionNotice = "Đã mở tài khoản ngân hàng ${created.accountNumber} (${CurrencyFormatter.formatVnd(created.balance)})"
                                     onCustomerSelected(selectedCust)
                                 }.onFailure { err ->
                                     officerActionNotice = err.message ?: "Không thể mở tài khoản"
@@ -579,104 +578,42 @@ fun OfficerDashboardContent(
 @Composable
 private fun OfficerOpenAccountDialog(
     customer: UserEntity,
-    defaultSavingRate: Double,
     onDismiss: () -> Unit,
-    onConfirm: (AccountType, Long, Double, String) -> Unit,
+    onConfirm: (String) -> Unit,
 ) {
-    var selectedType by remember { mutableStateOf(AccountType.CHECKING) }
-    var amountText by remember { mutableStateOf("1000000") }
-    var rateText by remember { mutableStateOf("0.0") }
     var accountNumberText by remember { mutableStateOf("") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Mở tài khoản mới (${customer.fullName})", fontWeight = FontWeight.Bold) },
+        title = { Text("Mở tài khoản ngân hàng mới (${customer.fullName})", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    listOf(
-                        AccountType.CHECKING to "Checking",
-                        AccountType.SAVING to "Saving",
-                        AccountType.MORTGAGE to "Mortgage",
-                    ).forEach { (type, title) ->
-                        val active = selectedType == type
-                        OutlinedButton(
-                            onClick = {
-                                selectedType = type
-                                accountNumberText = ""
-                                rateText = when (type) {
-                                    AccountType.CHECKING -> "0.0"
-                                    AccountType.SAVING -> defaultSavingRate.toString()
-                                    AccountType.MORTGAGE -> "8.5"
-                                }
-                                amountText = when (type) {
-                                    AccountType.CHECKING -> "0"
-                                    AccountType.SAVING -> "1000000"
-                                    AccountType.MORTGAGE -> "1500000000"
-                                }
-                            },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(if (active) 1.5.dp else 1.dp, if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
-                        ) {
-                            Text(title, fontSize = 11.5.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal)
-                        }
-                    }
-                }
+                Text(
+                    text = "Loại tài khoản: Tài khoản thanh toán ngân hàng UrBank (Checking).",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
                 OutlinedTextField(
                     value = accountNumberText,
                     onValueChange = { accountNumberText = it.filter(Char::isDigit).take(12) },
                     label = { Text("Số TK UrBank (tùy chọn, 12 số)") },
-                    placeholder = {
-                        val p = when (selectedType) {
-                            AccountType.CHECKING -> "1001..."
-                            AccountType.SAVING -> "2001..."
-                            AccountType.MORTGAGE -> "3001..."
-                        }
-                        Text("Bỏ trống để tự sinh ($p)")
-                    },
+                    placeholder = { Text("Bỏ trống để tự sinh (1001...)") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                if (selectedType == AccountType.CHECKING) {
-                    Text(
-                        text = "Tài khoản thanh toán khởi tạo số dư mặc định 0 đồng (duy trì tối thiểu 0 đồng).",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                } else {
-                    OutlinedTextField(
-                        value = amountText,
-                        onValueChange = { amountText = it.filter(Char::isDigit).take(13) },
-                        label = { Text(if (selectedType == AccountType.MORTGAGE) "Hạn mức giải ngân ban đầu (70–85% TSĐB)" else "Số tiền gửi gốc tại quầy (VND)") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    OutlinedTextField(
-                        value = rateText,
-                        onValueChange = { rateText = it },
-                        label = { Text("Lãi suất (%/năm)") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
+                Text(
+                    text = "Mặc định khởi tạo tài khoản ngân hàng với số dư 0 đồng. Tài khoản tiết kiệm và khoản vay chỉ được mở khi khách hàng gửi yêu cầu đăng ký để Officer phê duyệt.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         },
         confirmButton = {
             Button(
-                onClick = {
-                    val amount = if (selectedType == AccountType.CHECKING) 0L else (amountText.toLongOrNull() ?: 0L)
-                    val rate = if (selectedType == AccountType.CHECKING) 0.0 else (rateText.toDoubleOrNull() ?: 0.0)
-                    onConfirm(selectedType, amount, rate, accountNumberText)
-                },
+                onClick = { onConfirm(accountNumberText) },
             ) {
-                Text("Mở & Đồng bộ")
+                Text("Mở tài khoản")
             }
         },
         dismissButton = {

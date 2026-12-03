@@ -160,8 +160,84 @@ fun AccountDetailContent(
 ) {
     val context = LocalContext.current
     val isDark = rememberIsDarkTheme()
-    var mortgagePaymentRequestKey by remember { mutableStateOf(0) }
     var showMortgageSchedule by remember { mutableStateOf(false) }
+    var isMortgageBiweekly by remember { mutableStateOf(false) }
+    var isMortgageFullPayoff by remember { mutableStateOf(false) }
+    var showMortgageOtpSheet by remember { mutableStateOf(false) }
+    var mortgagePayError by remember { mutableStateOf<String?>(null) }
+    var paidMortgageReceipt by remember { mutableStateOf<com.urbank.app.ui.common.TransactionReceipt?>(null) }
+    var payingSourceChecking by remember { mutableStateOf<Account?>(null) }
+    val mortgageContainer = (context.applicationContext as? UrBankApplication)?.container
+    val mortgageScope = androidx.compose.runtime.rememberCoroutineScope()
+    val refreshAccount = LocalAccountRefreshCallback.current
+
+    val activeMortgageDetails = uiState.mortgageDetails
+    val currentAccountNumber = uiState.account?.accountNumber.orEmpty()
+    val mortgagePeriodAmount = remember(activeMortgageDetails, isMortgageBiweekly, isMortgageFullPayoff) {
+        if (activeMortgageDetails == null) {
+            0L
+        } else if (isMortgageFullPayoff) {
+            activeMortgageDetails.remainingBalance
+        } else {
+            val rawMonthly = activeMortgageDetails.monthlyPayment.coerceAtLeast(1L)
+            val baseAmount = if (isMortgageBiweekly) (rawMonthly / 2L).coerceAtLeast(1L) else rawMonthly
+            if (activeMortgageDetails.remainingBalance > 0L) {
+                baseAmount.coerceAtMost(activeMortgageDetails.remainingBalance)
+            } else {
+                0L
+            }
+        }
+    }
+    val mortgageNextDueDate = if (isMortgageBiweekly) "15/12/2026 (2 tuần tới)" else "29/12/2026 (Kỳ tháng 12)"
+
+    LaunchedEffect(mortgageContainer, uiState.account?.id, uiState.account?.userId) {
+        val uid = mortgageContainer?.sessionManager?.currentSession?.userId
+        if (uid != null && uiState.account?.accountType == AccountType.MORTGAGE) {
+            val userAccounts = mortgageContainer.accountDao.getAccountsByUserIdSync(uid)
+            payingSourceChecking = userAccounts.firstOrNull {
+                it.accountType == AccountType.CHECKING && it.status == "ACTIVE"
+            }?.toDomainModel() ?: userAccounts.firstOrNull {
+                it.accountType == AccountType.CHECKING
+            }?.toDomainModel()
+        }
+    }
+
+    val requestMortgagePayment: () -> Unit = request@{
+        mortgagePayError = null
+        val details = uiState.mortgageDetails
+        if (details == null || details.remainingBalance <= 0L || mortgagePeriodAmount <= 0L) {
+            mortgagePayError = "Khoản vay đã tất toán hoặc chưa có kỳ hạn cần thanh toán."
+            return@request
+        }
+        val container = mortgageContainer
+        val session = container?.sessionManager?.currentSession
+        if (container == null || session == null) {
+            mortgagePayError = "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+            return@request
+        }
+        mortgageScope.launch {
+            val userAccounts = container.accountDao.getAccountsByUserIdSync(session.userId)
+            val checking = userAccounts.firstOrNull {
+                it.accountType == AccountType.CHECKING && it.status == "ACTIVE" && it.balance >= mortgagePeriodAmount
+            }?.toDomainModel() ?: userAccounts.firstOrNull {
+                it.accountType == AccountType.CHECKING
+            }?.toDomainModel()
+            payingSourceChecking = checking
+            if (checking == null) {
+                mortgagePayError = "Không tìm thấy tài khoản thanh toán để trích nợ."
+                return@launch
+            }
+            if (checking.status != "ACTIVE") {
+                mortgagePayError = "Tài khoản thanh toán ${checking.accountNumber} đang bị khóa."
+                return@launch
+            }
+            if (checking.balance < mortgagePeriodAmount) {
+                mortgagePayError = "Số dư tài khoản ${checking.accountNumber} (${CurrencyFormatter.formatVnd(checking.balance)}) không đủ thanh toán kỳ hạn (${CurrencyFormatter.formatVnd(mortgagePeriodAmount)})."
+                return@launch
+            }
+            showMortgageOtpSheet = true
+        }
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
         if (isDark) {
@@ -268,7 +344,7 @@ fun AccountDetailContent(
                             onNavigateToTransfer = onNavigateToTransfer,
                             onNavigateToQr = onNavigateToQr,
                             onNavigateToHistory = onNavigateToHistory,
-                            onMortgagePayment = { mortgagePaymentRequestKey++ },
+                            onMortgagePayment = requestMortgagePayment,
                             onMortgageSchedule = { showMortgageSchedule = true },
                         )
                     }
@@ -297,11 +373,19 @@ fun AccountDetailContent(
                         item {
                             MortgageCard(
                                 details = details,
-                                accountNumber = uiState.account.accountNumber,
-                                holderName = uiState.accountHolderName,
                                 interestRate = uiState.account.interestRate,
                                 isDark = isDark,
-                                paymentRequestKey = mortgagePaymentRequestKey,
+                                isBiweekly = isMortgageBiweekly,
+                                isFullPayoff = isMortgageFullPayoff,
+                                periodAmount = mortgagePeriodAmount,
+                                nextDueDate = mortgageNextDueDate,
+                                payingSourceChecking = payingSourceChecking,
+                                onSelectBiweekly = { bi ->
+                                    isMortgageFullPayoff = false
+                                    isMortgageBiweekly = bi
+                                },
+                                onSelectFullPayoff = { isMortgageFullPayoff = true },
+                                onPayClick = requestMortgagePayment,
                             )
                         }
                     }
@@ -323,6 +407,147 @@ fun AccountDetailContent(
                 onDismiss = { showMortgageSchedule = false },
             )
         }
+    }
+
+    if (mortgagePayError != null && !showMortgageOtpSheet) {
+        AlertDialog(
+            onDismissRequest = { mortgagePayError = null },
+            title = { Text("Không thể thanh toán khoản vay", fontWeight = FontWeight.Bold) },
+            text = { Text(mortgagePayError.orEmpty()) },
+            confirmButton = {
+                TextButton(onClick = { mortgagePayError = null }) {
+                    Text("Đóng")
+                }
+            },
+        )
+    }
+
+    if (showMortgageOtpSheet && activeMortgageDetails != null) {
+        var mortgageOtpCodeSheet by remember { mutableStateOf("123456") }
+        var mortgageRequiresFace by remember { mutableStateOf(mortgagePeriodAmount > 10_000_000L) }
+        var isPaying by remember { mutableStateOf(false) }
+        var otpErr by remember { mutableStateOf<String?>(null) }
+
+        LaunchedEffect(showMortgageOtpSheet, mortgageContainer) {
+            val uid = mortgageContainer?.sessionManager?.currentSession?.userId
+            if (uid != null) {
+                val accounts = mortgageContainer.accountRepository.getAccountsByUserIdSync(uid)
+                val challenge = com.urbank.app.ui.common.CoreBankingAuthSupport.evaluateAuthChallenge(
+                    userId = uid,
+                    amount = mortgagePeriodAmount,
+                    accounts = accounts,
+                    otpService = mortgageContainer.otpService,
+                    securityRepository = mortgageContainer.securityRepository,
+                    transactionRepository = mortgageContainer.transactionRepository,
+                )
+                mortgageOtpCodeSheet = challenge.simulatedOtpCode
+                mortgageRequiresFace = challenge.requiresBiometricFirst
+            }
+        }
+
+        val submitMortgagePayment: (String) -> Unit = { enteredCode ->
+            val container = mortgageContainer
+            val session = container?.sessionManager?.currentSession
+            if (container != null && session != null && !isPaying) {
+                isPaying = true
+                otpErr = null
+                mortgageScope.launch {
+                    val codeValid = com.urbank.app.ui.common.CoreBankingAuthSupport.verifySmartOtpOrPin(
+                        userId = session.userId,
+                        code = enteredCode,
+                        otpService = container.otpService,
+                        securityRepository = container.securityRepository,
+                    )
+                    if (!codeValid) {
+                        otpErr = "Mã PIN Smart OTP không chính xác hoặc đã hết hạn"
+                        isPaying = false
+                        return@launch
+                    }
+                    val mortgageEntity = container.accountDao.getByAccountNumber(currentAccountNumber)
+                    val checkingAccounts = container.accountDao.getAccountsByUserIdSync(session.userId)
+                    val checkingEntity = checkingAccounts
+                        .firstOrNull { it.accountType == AccountType.CHECKING && it.status == "ACTIVE" && it.balance >= mortgagePeriodAmount }
+                        ?: checkingAccounts.firstOrNull { it.accountType == AccountType.CHECKING }
+                    if (mortgageEntity == null || checkingEntity == null) {
+                        otpErr = "Không tìm thấy tài khoản thanh toán hoặc tài khoản vay."
+                        isPaying = false
+                        return@launch
+                    }
+                    container.coreBankingOperations.payMortgageInstallment(
+                        customerSession = session,
+                        checkingAccountId = checkingEntity.id,
+                        mortgageAccountId = mortgageEntity.id,
+                        installmentAmount = mortgagePeriodAmount,
+                        isBiWeekly = isMortgageBiweekly,
+                    ).onSuccess { res ->
+                        container.securityRepository.recordDailySpend(session.userId, mortgagePeriodAmount)
+                        val updatedChecking = container.accountDao.getById(checkingEntity.id)?.toDomainModel()
+                        val updatedMortgage = container.accountDao.getById(mortgageEntity.id)?.toDomainModel()
+                        container.cloudSyncService.pushTransactionAsync(
+                            com.urbank.app.domain.model.Transaction(
+                                id = res.transactionResult.transactionId,
+                                fromAccountId = checkingEntity.id,
+                                toAccountId = mortgageEntity.id,
+                                amount = mortgagePeriodAmount,
+                                type = com.urbank.app.domain.model.TransactionType.INTERNAL_TRANSFER,
+                                status = com.urbank.app.domain.model.TransactionStatus.SUCCESS,
+                                note = res.transactionResult.note,
+                                timestamp = res.transactionResult.timestamp,
+                            ),
+                            listOfNotNull(updatedChecking, updatedMortgage),
+                        )
+                        isPaying = false
+                        showMortgageOtpSheet = false
+                        refreshAccount()
+                        paidMortgageReceipt = com.urbank.app.ui.common.TransactionReceipt(
+                            transactionId = res.transactionResult.transactionId,
+                            amount = mortgagePeriodAmount,
+                            transactionType = "Thanh toán kỳ hạn vay",
+                            fromAccountNumber = checkingEntity.accountNumber,
+                            fromAccountName = uiState.accountHolderName,
+                            toAccountNumber = currentAccountNumber,
+                            toAccountName = "Khoản vay thế chấp UrBank",
+                            bankName = "UrBank • Dịch vụ Vay",
+                            timestamp = res.transactionResult.timestamp,
+                            note = "Kỳ ${if (isMortgageBiweekly) "2 tuần" else "hàng tháng"} • Còn lại: ${CurrencyFormatter.formatVnd(res.remainingMortgagePrincipal)} • Hạn tới: ${res.nextDueDate}",
+                        )
+                    }.onFailure { err ->
+                        otpErr = err.message ?: "Thanh toán kỳ hạn vay thất bại"
+                        isPaying = false
+                    }
+                }
+            }
+        }
+
+        com.urbank.app.ui.common.TransactionAuthSheet(
+            transactionTitle = "Thanh toán kỳ hạn vay thế chấp",
+            amount = mortgagePeriodAmount,
+            requiresBiometricFirst = mortgageRequiresFace,
+            simulatedOtpCode = mortgageOtpCodeSheet,
+            isVerifying = isPaying,
+            errorMessage = otpErr,
+            onResendOtp = {
+                mortgageScope.launch {
+                    val uid = mortgageContainer?.sessionManager?.currentSession?.userId ?: return@launch
+                    val otp = mortgageContainer.otpService.generateOtp(uid).getOrNull()
+                    if (otp != null) mortgageOtpCodeSheet = otp.code
+                }
+            },
+            onVerifyPinOrOtp = submitMortgagePayment,
+            onVerifyBiometricAndPin = submitMortgagePayment,
+            onDismiss = { if (!isPaying) showMortgageOtpSheet = false },
+        )
+    }
+
+    paidMortgageReceipt?.let { receipt ->
+        com.urbank.app.ui.common.ReceiptDialog(
+            receipt = receipt,
+            onDismiss = { paidMortgageReceipt = null },
+            onSaveTemplate = { paidMortgageReceipt = null },
+            onNewTransaction = { paidMortgageReceipt = null },
+            onGoHome = { paidMortgageReceipt = null },
+            saveTemplateLabel = "Lưu lịch sử",
+        )
     }
 }
 
@@ -874,21 +1099,17 @@ private fun SavingCard(
 @Composable
 private fun MortgageCard(
     details: MortgageAccountDetails,
-    accountNumber: String,
-    holderName: String,
     interestRate: Double = 8.5,
     isDark: Boolean,
-    paymentRequestKey: Int = 0,
+    isBiweekly: Boolean,
+    isFullPayoff: Boolean,
+    periodAmount: Long,
+    nextDueDate: String,
+    payingSourceChecking: Account?,
+    onSelectBiweekly: (Boolean) -> Unit,
+    onSelectFullPayoff: () -> Unit,
+    onPayClick: () -> Unit,
 ) {
-    var isBiweekly by remember { mutableStateOf(false) }
-    var isFullPayoff by remember { mutableStateOf(false) }
-    var showOtpSheet by remember { mutableStateOf(false) }
-    var paidReceipt by remember { mutableStateOf<com.urbank.app.ui.common.TransactionReceipt?>(null) }
-
-    val basePeriodAmount = if (isBiweekly) details.monthlyPayment / 2L else details.monthlyPayment
-    val periodAmount = if (isFullPayoff) details.remainingBalance else basePeriodAmount.coerceAtMost(details.remainingBalance.coerceAtLeast(basePeriodAmount))
-    val nextDueDate = if (isBiweekly) "15/12/2026 (2 tuần tới)" else "29/12/2026 (Kỳ tháng 12)"
-
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
@@ -911,10 +1132,7 @@ private fun MortgageCard(
                 listOf(false to "Hàng tháng", true to "Mỗi 2 tuần").forEach { (bi, label) ->
                     val selected = !isFullPayoff && isBiweekly == bi
                     Surface(
-                        onClick = {
-                            isFullPayoff = false
-                            isBiweekly = bi
-                        },
+                        onClick = { onSelectBiweekly(bi) },
                         shape = RoundedCornerShape(10.dp),
                         color = if (selected) {
                             if (isDark) Color(0xFF1E3A8A).copy(alpha = 0.6f) else Color(0xFFEFF6FF)
@@ -938,7 +1156,7 @@ private fun MortgageCard(
                     }
                 }
                 Surface(
-                    onClick = { isFullPayoff = true },
+                    onClick = onSelectFullPayoff,
                     shape = RoundedCornerShape(10.dp),
                     color = if (isFullPayoff) {
                         if (isDark) Color(0xFF78350F).copy(alpha = 0.6f) else Color(0xFFFFFBEB)
@@ -962,23 +1180,6 @@ private fun MortgageCard(
                 }
             }
 
-            val mortgageAppContainer = (LocalContext.current.applicationContext as? UrBankApplication)?.container
-            val mortgageScope = androidx.compose.runtime.rememberCoroutineScope()
-            var payingSourceChecking by remember { mutableStateOf<Account?>(null) }
-            var mortgagePayError by remember { mutableStateOf<String?>(null) }
-
-            LaunchedEffect(mortgageAppContainer, accountNumber) {
-                val uid = mortgageAppContainer?.sessionManager?.currentSession?.userId
-                if (uid != null) {
-                    val userAccounts = mortgageAppContainer.accountDao.getAccountsByUserIdSync(uid)
-                    payingSourceChecking = userAccounts.firstOrNull {
-                        it.accountType == AccountType.CHECKING && it.status == "ACTIVE"
-                    }?.toDomainModel() ?: userAccounts.firstOrNull {
-                        it.accountType == AccountType.CHECKING
-                    }?.toDomainModel()
-                }
-            }
-
             Spacer(Modifier.height(12.dp))
             DetailRow("Tổng hạn mức vay", CurrencyFormatter.formatVnd(details.loanAmount), isDark)
             DetailRow("Lãi suất áp dụng", "$interestRate%/năm (dư nợ giảm dần)", isDark)
@@ -992,57 +1193,10 @@ private fun MortgageCard(
                     isDark,
                 )
             }
-            if (mortgagePayError != null && !showOtpSheet) {
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = mortgagePayError!!,
-                    color = CosmicCrimsonAlert,
-                    fontSize = 12.sp,
-                )
-            }
             Spacer(Modifier.height(12.dp))
-            val requestMortgagePayment: () -> Unit = request@{
-                mortgagePayError = null
-                if (details.remainingBalance <= 0L) {
-                    mortgagePayError = "Khoản vay đã tất toán."
-                    return@request
-                }
-                val container = mortgageAppContainer
-                val session = container?.sessionManager?.currentSession
-                if (container == null || session == null) {
-                    mortgagePayError = "Phiên đăng nhập không hợp lệ."
-                    return@request
-                }
-                mortgageScope.launch {
-                    val userAccounts = container.accountDao.getAccountsByUserIdSync(session.userId)
-                    val checking = userAccounts.firstOrNull {
-                        it.accountType == AccountType.CHECKING && it.status == "ACTIVE" && it.balance >= periodAmount
-                    }?.toDomainModel() ?: userAccounts.firstOrNull {
-                        it.accountType == AccountType.CHECKING
-                    }?.toDomainModel()
-                    payingSourceChecking = checking
-                    if (checking == null) {
-                        mortgagePayError = "Không tìm thấy tài khoản thanh toán (Checking) để trích nợ."
-                        return@launch
-                    }
-                    if (checking.status != "ACTIVE") {
-                        mortgagePayError = "Tài khoản thanh toán ${checking.accountNumber} đang bị khóa."
-                        return@launch
-                    }
-                    if (checking.balance < periodAmount) {
-                        mortgagePayError = "Số dư TK ${checking.accountNumber} (${CurrencyFormatter.formatVnd(checking.balance)}) không đủ thanh toán kỳ hạn."
-                        return@launch
-                    }
-                    showOtpSheet = true
-                }
-            }
-
-            LaunchedEffect(paymentRequestKey) {
-                if (paymentRequestKey > 0) requestMortgagePayment()
-            }
 
             Button(
-                onClick = requestMortgagePayment,
+                onClick = onPayClick,
                 enabled = details.remainingBalance > 0L,
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
@@ -1061,132 +1215,6 @@ private fun MortgageCard(
                 )
             }
         }
-    }
-
-    if (showOtpSheet) {
-        val mortgageContainer = (LocalContext.current.applicationContext as? UrBankApplication)?.container
-        val paymentScope = androidx.compose.runtime.rememberCoroutineScope()
-        val refreshAccount = LocalAccountRefreshCallback.current
-        var mortgageOtpCodeSheet by remember { mutableStateOf("123456") }
-        var mortgageRequiresFace by remember { mutableStateOf(periodAmount > 10_000_000L) }
-        var isPaying by remember { mutableStateOf(false) }
-        var otpErr by remember { mutableStateOf<String?>(null) }
-
-        LaunchedEffect(showOtpSheet, mortgageContainer) {
-            val uid = mortgageContainer?.sessionManager?.currentSession?.userId
-            if (uid != null) {
-                val accounts = mortgageContainer.accountRepository.getAccountsByUserIdSync(uid)
-                val challenge = com.urbank.app.ui.common.CoreBankingAuthSupport.evaluateAuthChallenge(
-                    userId = uid,
-                    amount = periodAmount,
-                    accounts = accounts,
-                    otpService = mortgageContainer.otpService,
-                    securityRepository = mortgageContainer.securityRepository,
-                    transactionRepository = mortgageContainer.transactionRepository,
-                )
-                mortgageOtpCodeSheet = challenge.simulatedOtpCode
-                mortgageRequiresFace = challenge.requiresBiometricFirst
-            }
-        }
-
-        val submitMortgagePayment: (String) -> Unit = { enteredCode ->
-            val container = mortgageContainer
-            val session = container?.sessionManager?.currentSession
-            if (container != null && session != null && !isPaying) {
-                isPaying = true
-                otpErr = null
-                paymentScope.launch {
-                    val otpCheck = container.otpService.verifyOtp(session.userId, enteredCode)
-                    if (otpCheck.isFailure) {
-                        otpErr = otpCheck.exceptionOrNull()?.message ?: "Mã OTP không đúng"
-                        isPaying = false
-                        return@launch
-                    }
-                    val mortgageEntity = container.accountDao.getByAccountNumber(accountNumber)
-                    val checkingAccounts = container.accountDao.getAccountsByUserIdSync(session.userId)
-                    val checkingEntity = checkingAccounts
-                        .firstOrNull { it.accountType == AccountType.CHECKING && it.status == "ACTIVE" && it.balance >= periodAmount }
-                        ?: checkingAccounts.firstOrNull { it.accountType == AccountType.CHECKING }
-                    if (mortgageEntity == null || checkingEntity == null) {
-                        otpErr = "Không tìm thấy tài khoản thanh toán hoặc tài khoản vay."
-                        isPaying = false
-                        return@launch
-                    }
-                    container.coreBankingOperations.payMortgageInstallment(
-                        customerSession = session,
-                        checkingAccountId = checkingEntity.id,
-                        mortgageAccountId = mortgageEntity.id,
-                        installmentAmount = periodAmount,
-                        isBiWeekly = isBiweekly,
-                    ).onSuccess { res ->
-                        container.securityRepository.recordDailySpend(session.userId, periodAmount)
-                        val updatedChecking = container.accountDao.getById(checkingEntity.id)?.toDomainModel()
-                        val updatedMortgage = container.accountDao.getById(mortgageEntity.id)?.toDomainModel()
-                        container.cloudSyncService.pushTransactionAsync(
-                            com.urbank.app.domain.model.Transaction(
-                                id = res.transactionResult.transactionId,
-                                fromAccountId = checkingEntity.id,
-                                toAccountId = mortgageEntity.id,
-                                amount = periodAmount,
-                                type = com.urbank.app.domain.model.TransactionType.INTERNAL_TRANSFER,
-                                status = com.urbank.app.domain.model.TransactionStatus.SUCCESS,
-                                note = res.transactionResult.note,
-                                timestamp = res.transactionResult.timestamp,
-                            ),
-                            listOfNotNull(updatedChecking, updatedMortgage),
-                        )
-                        isPaying = false
-                        showOtpSheet = false
-                        refreshAccount()
-                        paidReceipt = com.urbank.app.ui.common.TransactionReceipt(
-                            transactionId = res.transactionResult.transactionId,
-                            amount = periodAmount,
-                            transactionType = "Thanh toán kỳ hạn vay",
-                            fromAccountNumber = checkingEntity.accountNumber,
-                            fromAccountName = holderName,
-                            toAccountNumber = accountNumber,
-                            toAccountName = "Khoản vay thế chấp UrBank",
-                            bankName = "UrBank • Loan Service",
-                            timestamp = res.transactionResult.timestamp,
-                            note = "Kỳ ${if (isBiweekly) "Bi-weekly" else "Monthly"} • Còn lại: ${CurrencyFormatter.formatVnd(res.remainingMortgagePrincipal)} • Hạn tới: ${res.nextDueDate}",
-                        )
-                    }.onFailure { err ->
-                        otpErr = err.message ?: "Thanh toán kỳ hạn vay thất bại"
-                        isPaying = false
-                    }
-                }
-            }
-        }
-
-        com.urbank.app.ui.common.TransactionAuthSheet(
-            transactionTitle = "Thanh toán kỳ hạn vay thế chấp",
-            amount = periodAmount,
-            requiresBiometricFirst = mortgageRequiresFace,
-            simulatedOtpCode = mortgageOtpCodeSheet,
-            isVerifying = isPaying,
-            errorMessage = otpErr,
-            onResendOtp = {
-                paymentScope.launch {
-                    val uid = mortgageContainer?.sessionManager?.currentSession?.userId ?: return@launch
-                    val otp = mortgageContainer.otpService.generateOtp(uid).getOrNull()
-                    if (otp != null) mortgageOtpCodeSheet = otp.code
-                }
-            },
-            onVerifyPinOrOtp = submitMortgagePayment,
-            onVerifyBiometricAndPin = submitMortgagePayment,
-            onDismiss = { if (!isPaying) showOtpSheet = false },
-        )
-    }
-
-    paidReceipt?.let { receipt ->
-        com.urbank.app.ui.common.ReceiptDialog(
-            receipt = receipt,
-            onDismiss = { paidReceipt = null },
-            onSaveTemplate = { paidReceipt = null },
-            onNewTransaction = { paidReceipt = null },
-            onGoHome = { paidReceipt = null },
-            saveTemplateLabel = "Lưu lịch sử",
-        )
     }
 }
 

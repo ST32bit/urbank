@@ -326,8 +326,10 @@ fun CardManagementScreen(
                             ) { page ->
                                 val card = uiState.cards[page]
                                 val isActivePage = page == uiState.selectedCardIndex
+                                val linkedAcc = uiState.accounts.firstOrNull { it.id == card.accountId }
                                 VisualBankCard(
                                     card = card,
+                                    linkedAccountNumber = linkedAcc?.accountNumber,
                                     isCardNumberVisible = isActivePage && uiState.isCardNumberVisible,
                                     isCvvVisible = isActivePage && uiState.isCvvVisible,
                                     onToggleCardNumber = {
@@ -462,6 +464,53 @@ fun CardManagementScreen(
                     }
 
                     item {
+                        val linkedAccount = uiState.accounts.firstOrNull { it.id == selectedCard.accountId }
+                        SoftNebulaCard(
+                            isDark = isDark,
+                            padding = 14.dp,
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = "Tài khoản thanh toán liên kết",
+                                        fontSize = 12.5.sp,
+                                        color = secondaryInk,
+                                    )
+                                    Text(
+                                        text = linkedAccount?.accountNumber ?: "100123456789",
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = primaryInk,
+                                        style = TextStyle(fontFeatureSettings = "tnum"),
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = "Giao dịch tài khoản liên kết",
+                                        fontSize = 12.5.sp,
+                                        color = secondaryInk,
+                                    )
+                                    Text(
+                                        text = if (selectedCard.isLocked) "Đang tạm khóa theo thẻ" else "Đang hoạt động",
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (selectedCard.isLocked) WarningAmber else Color(0xFF10B981),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    item {
                         Text(
                             text = "Bảo mật & Cài đặt thẻ",
                             fontSize = 15.sp,
@@ -483,7 +532,11 @@ fun CardManagementScreen(
                                 iconTint = if (selectedCard.isLocked) WarningAmber else iconSurfaceTint,
                                 title = if (selectedCard.isLocked) "Thẻ đang tạm khóa" else "Khóa thẻ an toàn",
                                 titleColor = if (selectedCard.isLocked) WarningAmber else primaryInk,
-                                subtitle = if (selectedCard.isLocked) "Chạm để kích hoạt lại thẻ ngay" else "Tạm ngưng mọi giao dịch thanh toán",
+                                subtitle = if (selectedCard.isLocked) {
+                                    "Chạm để mở khóa thẻ và kích hoạt lại giao dịch tài khoản liên kết"
+                                } else {
+                                    "Tạm ngưng mọi giao dịch thẻ và tài khoản thanh toán liên kết"
+                                },
                                 subtitleColor = secondaryInk,
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                                 trailing = {
@@ -899,6 +952,7 @@ private fun SoftNebulaCard(
 @Composable
 private fun VisualBankCard(
     card: BankCard,
+    linkedAccountNumber: String?,
     isCardNumberVisible: Boolean,
     isCvvVisible: Boolean,
     onToggleCardNumber: () -> Unit,
@@ -1041,6 +1095,16 @@ private fun VisualBankCard(
                             fontWeight = FontWeight.SemiBold,
                             letterSpacing = 0.5.sp,
                         )
+                        if (!linkedAccountNumber.isNullOrBlank()) {
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = "TK liên kết: $linkedAccountNumber",
+                                color = Color.White.copy(alpha = 0.78f),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Medium,
+                                style = TextStyle(fontFeatureSettings = "tnum"),
+                            )
+                        }
                     }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {

@@ -93,6 +93,7 @@ fun PaymentGatewaySheet(
     var cardHolder by remember { mutableStateOf("PHAM MINH QUAN") }
     var errorText by remember { mutableStateOf<String?>(null) }
     var qrSecondsLeft by remember { mutableIntStateOf(180) }
+    var showWebViewSandbox by remember { mutableStateOf(false) }
 
     LaunchedEffect(selectedMode) {
         if (selectedMode == SandboxGatewayMode.VNPAY_QR) {
@@ -234,8 +235,6 @@ fun PaymentGatewaySheet(
                 }
             }
 
-            var showWebViewSandbox by remember { mutableStateOf(false) }
-
             if (selectedMode == SandboxGatewayMode.VNPAY_QR) {
                 val txnRef = remember(amount, orderDescription) {
                     "UB${System.currentTimeMillis().toString().takeLast(8)}"
@@ -269,41 +268,19 @@ fun PaymentGatewaySheet(
                             color = accent,
                         )
                         if (showWebViewSandbox) {
-                            androidx.compose.ui.viewinterop.AndroidView(
+                            Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(420.dp)
-                                    .clip(RoundedCornerShape(12.dp)),
-                                factory = { ctx ->
-                                    android.webkit.WebView(ctx).apply {
-                                        settings.javaScriptEnabled = true
-                                        settings.domStorageEnabled = true
-                                        webViewClient = object : android.webkit.WebViewClient() {
-                                            override fun shouldOverrideUrlLoading(
-                                                view: android.webkit.WebView?,
-                                                request: android.webkit.WebResourceRequest?,
-                                            ): Boolean {
-                                                val urlStr = request?.url?.toString() ?: return false
-                                                if (urlStr.startsWith(VnPaySandboxSigner.RETURN_URL) ||
-                                                    urlStr.startsWith(VnPaySandboxSigner.LEGACY_RETURN_URL)
-                                                ) {
-                                                    val uri = android.net.Uri.parse(urlStr)
-                                                    val respCode = uri.getQueryParameter("vnp_ResponseCode")
-                                                    if (respCode == "00" && VnPaySandboxSigner.verifyReturnUri(uri)) {
-                                                        onGatewayConfirmed(selectedMode, "VNPay Sandbox ($txnRef)")
-                                                    } else {
-                                                        errorText = "VNPay trả về mã ${respCode ?: "lỗi chữ ký"} (không thành công)"
-                                                    }
-                                                    showWebViewSandbox = false
-                                                    return true
-                                                }
-                                                return false
-                                            }
-                                        }
-                                        loadUrl(signedRequest.paymentUrl)
-                                    }
-                                },
-                            )
+                                    .padding(vertical = 18.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = "Đang mở cổng thanh toán VNPAY...",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = accent,
+                                )
+                            }
                         } else {
                             Box(
                                 modifier = Modifier
@@ -456,6 +433,22 @@ fun PaymentGatewaySheet(
             }
         }
     }
+
+    if (showWebViewSandbox && selectedMode == SandboxGatewayMode.VNPAY_QR) {
+        VnPayDirectWebViewDialog(
+            amount = amount,
+            orderDescription = orderDescription,
+            onDismiss = { showWebViewSandbox = false },
+            onPaymentSucceeded = { ref ->
+                showWebViewSandbox = false
+                onGatewayConfirmed(selectedMode, ref)
+            },
+            onPaymentFailed = { msg ->
+                showWebViewSandbox = false
+                errorText = msg
+            },
+        )
+    }
 }
 
 data class VnPaySignedRequest(
@@ -467,6 +460,7 @@ data class VnPaySignedRequest(
 object VnPaySandboxSigner {
     const val SANDBOX_BASE_URL = "https://sandbox.vnpaytest.vn/paymentv2/vpcpay.html"
     const val RETURN_URL = "https://gating-paternal-porthole.ngrok-free.dev/vnpay_return"
+    const val IPN_URL = "https://gating-paternal-porthole.ngrok-free.dev/vnpay_ipn"
     const val LEGACY_RETURN_URL = "urbank://vnpay-return"
     private const val SANDBOX_TMN_CODE = "QTZ7MGN7"
     private const val SANDBOX_HASH_SECRET = "CPIFOVGATWOLHYTXBHDZCYFCPZUPLXPF"
@@ -526,7 +520,10 @@ object VnPaySandboxSigner {
         val sorted = java.util.TreeMap<String, String>()
         for (name in uri.queryParameterNames) {
             if (name != "vnp_SecureHash" && name != "vnp_SecureHashType") {
-                uri.getQueryParameter(name)?.let { sorted[name] = it }
+                val value = uri.getQueryParameter(name)
+                if (!value.isNullOrEmpty()) {
+                    sorted[name] = value
+                }
             }
         }
         val charsetName = java.nio.charset.StandardCharsets.UTF_8.name()
@@ -535,6 +532,28 @@ object VnPaySandboxSigner {
         }
         val computed = hmacSha512(SANDBOX_HASH_SECRET.trim(), hashData)
         return computed.equals(providedHash, ignoreCase = true)
+    }
+
+    fun isReturnCallbackUrl(urlStr: String): Boolean {
+        return urlStr.startsWith(RETURN_URL, ignoreCase = true) ||
+            urlStr.startsWith(LEGACY_RETURN_URL, ignoreCase = true) ||
+            (urlStr.contains("vnp_ResponseCode=", ignoreCase = true) && urlStr.contains("vnp_SecureHash=", ignoreCase = true))
+    }
+
+    suspend fun notifyIpnServerAsync(rawQuery: String?) {
+        if (rawQuery.isNullOrBlank()) return
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                val conn = (java.net.URL("$IPN_URL?$rawQuery").openConnection() as java.net.HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 5000
+                    readTimeout = 5000
+                    setRequestProperty("ngrok-skip-browser-warning", "1")
+                }
+                conn.responseCode
+                conn.disconnect()
+            }
+        }
     }
 
     private fun hmacSha512(secret: String, data: String): String {
@@ -564,6 +583,34 @@ fun VnPayDirectWebViewDialog(
         )
     }
     var isPageLoading by remember { mutableStateOf(true) }
+    var handledReturn by remember(txnRef) { mutableStateOf(false) }
+    val dialogScope = rememberCoroutineScope()
+
+    fun processReturnUrl(view: android.webkit.WebView?, urlStr: String): Boolean {
+        if (!VnPaySandboxSigner.isReturnCallbackUrl(urlStr)) return false
+        if (handledReturn) return true
+        val uri = android.net.Uri.parse(urlStr)
+        val respCode = uri.getQueryParameter("vnp_ResponseCode")
+        val txStatus = uri.getQueryParameter("vnp_TransactionStatus")
+        val signatureOk = VnPaySandboxSigner.verifyReturnUri(uri)
+        handledReturn = true
+        runCatching { view?.stopLoading() }
+        if (respCode == "00" && (txStatus.isNullOrBlank() || txStatus == "00") && signatureOk) {
+            dialogScope.launch {
+                VnPaySandboxSigner.notifyIpnServerAsync(uri.encodedQuery)
+            }
+            val serverTxnRef = uri.getQueryParameter("vnp_TxnRef")?.takeIf { it.isNotBlank() } ?: txnRef
+            onPaymentSucceeded("VNPAY ($serverTxnRef)")
+        } else {
+            val failReason = if (!signatureOk) {
+                "Không xác thực được phản hồi từ cổng VNPAY"
+            } else {
+                "Giao dịch VNPAY chưa hoàn tất (mã ${respCode ?: "hủy"})"
+            }
+            onPaymentFailed(failReason)
+        }
+        return true
+    }
 
     androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
@@ -613,11 +660,38 @@ fun VnPayDirectWebViewDialog(
                         .weight(1f),
                     factory = { ctx ->
                         android.webkit.WebView(ctx).apply {
+                            isFocusable = true
+                            isFocusableInTouchMode = true
+                            requestFocusFromTouch()
+                            val cookieManager = android.webkit.CookieManager.getInstance()
+                            cookieManager.setAcceptCookie(true)
+                            cookieManager.setAcceptThirdPartyCookies(this, true)
+                            cookieManager.flush()
                             settings.javaScriptEnabled = true
                             settings.domStorageEnabled = true
+                            settings.javaScriptCanOpenWindowsAutomatically = true
+                            settings.setSupportMultipleWindows(false)
+                            settings.loadWithOverviewMode = true
+                            settings.useWideViewPort = true
+                            settings.builtInZoomControls = true
+                            settings.displayZoomControls = false
+                            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                            webChromeClient = android.webkit.WebChromeClient()
                             webViewClient = object : android.webkit.WebViewClient() {
+                                override fun onPageStarted(
+                                    view: android.webkit.WebView?,
+                                    url: String?,
+                                    favicon: android.graphics.Bitmap?,
+                                ) {
+                                    isPageLoading = true
+                                    val urlStr = url ?: return
+                                    processReturnUrl(view, urlStr)
+                                }
+
                                 override fun onPageFinished(view: android.webkit.WebView?, url: String?) {
                                     isPageLoading = false
+                                    val urlStr = url ?: return
+                                    processReturnUrl(view, urlStr)
                                 }
 
                                 override fun shouldOverrideUrlLoading(
@@ -625,22 +699,16 @@ fun VnPayDirectWebViewDialog(
                                     request: android.webkit.WebResourceRequest?,
                                 ): Boolean {
                                     val urlStr = request?.url?.toString() ?: return false
-                                    if (urlStr.startsWith(VnPaySandboxSigner.RETURN_URL) ||
-                                        urlStr.startsWith(VnPaySandboxSigner.LEGACY_RETURN_URL)
-                                    ) {
-                                        val uri = android.net.Uri.parse(urlStr)
-                                        val respCode = uri.getQueryParameter("vnp_ResponseCode")
-                                        if (respCode == "00" && VnPaySandboxSigner.verifyReturnUri(uri)) {
-                                            onPaymentSucceeded("VNPAY ($txnRef)")
-                                        } else {
-                                            onPaymentFailed("Giao dịch VNPAY chưa hoàn tất (mã ${respCode ?: "lỗi xác thực"})")
-                                        }
+                                    if (processReturnUrl(view, urlStr)) {
                                         return true
                                     }
                                     return false
                                 }
                             }
-                            loadUrl(signedRequest.paymentUrl)
+                            loadUrl(
+                                signedRequest.paymentUrl,
+                                mapOf("ngrok-skip-browser-warning" to "1"),
+                            )
                         }
                     },
                 )

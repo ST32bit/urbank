@@ -3,6 +3,7 @@ package com.urbank.app.ui.withdraw
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.urbank.app.data.repository.AccountRepository
+import com.urbank.app.data.repository.CardRepository
 import com.urbank.app.data.repository.SecurityRepository
 import com.urbank.app.data.repository.TransactionRepository
 import com.urbank.app.domain.model.Account
@@ -85,6 +86,7 @@ class WithdrawViewModel(
     private val securityRepository: SecurityRepository? = null,
     private val otpService: OtpService? = null,
     private val transactionRepository: TransactionRepository? = null,
+    private val cardRepository: CardRepository? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(WithdrawUiState())
@@ -222,9 +224,26 @@ class WithdrawViewModel(
     }
 
     fun initiateAtmAutoWithdrawal() {
-        generateAtmCode()
-        if (_uiState.value.isAtmCodeActive && _uiState.value.errorMessage == null) {
-            requestAuthAndSubmit()
+        val session = sessionManager.currentSession
+        val accountId = _uiState.value.selectedAccountId
+        viewModelScope.launch {
+            if (session != null) {
+                if (securityRepository?.observeSettings(session.userId)?.firstOrNull()?.isEmergencyLocked == true) {
+                    _uiState.update {
+                        it.copy(errorMessage = "Tài khoản đang bị tạm khóa. Vui lòng mở khóa trước khi tạo mã rút tiền.")
+                    }
+                    return@launch
+                }
+                if (accountId != null) {
+                    cardRepository?.checkAccountCardActive(session.userId, accountId)?.onFailure { err ->
+                        _uiState.update {
+                            it.copy(errorMessage = err.message ?: "Thẻ liên kết với tài khoản đang tạm khóa")
+                        }
+                        return@launch
+                    }
+                }
+            }
+            generateAtmCode()
         }
     }
 
@@ -342,6 +361,12 @@ class WithdrawViewModel(
         }
 
         viewModelScope.launch {
+            cardRepository?.checkAccountCardActive(session.userId, accountId)?.onFailure { err ->
+                _uiState.update {
+                    it.copy(errorMessage = err.message ?: "Thẻ liên kết với tài khoản đang tạm khóa")
+                }
+                return@launch
+            }
             val challenge = CoreBankingAuthSupport.evaluateAuthChallenge(
                 userId = session.userId,
                 amount = amount,
@@ -458,6 +483,15 @@ class WithdrawViewModel(
                         it.copy(
                             isSubmitting = false,
                             errorMessage = "Tài khoản đang ở chế độ Khóa Khẩn Cấp (Panic Freeze). Vui lòng mở khóa tại Trung tâm Bảo mật VIP trước khi rút tiền.",
+                        )
+                    }
+                    return@launch
+                }
+                cardRepository?.checkAccountCardActive(session.userId, accountId)?.onFailure { err ->
+                    _uiState.update {
+                        it.copy(
+                            isSubmitting = false,
+                            errorMessage = err.message ?: "Thẻ liên kết với tài khoản đang tạm khóa",
                         )
                     }
                     return@launch

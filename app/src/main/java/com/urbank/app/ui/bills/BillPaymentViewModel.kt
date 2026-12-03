@@ -500,6 +500,15 @@ class BillPaymentViewModel(
                 }
                 return
             }
+            val selectedAccId = _uiState.value.selectedAccountId
+            if (selectedAccId != null) {
+                cardRepository?.checkAccountCardActive(session.userId, selectedAccId)?.onFailure { err ->
+                    _uiState.update {
+                        it.copy(errorMessage = err.message ?: "Thẻ liên kết với tài khoản đang tạm khóa")
+                    }
+                    return
+                }
+            }
         }
         val challenge = if (session != null) {
             com.urbank.app.ui.common.CoreBankingAuthSupport.evaluateAuthChallenge(

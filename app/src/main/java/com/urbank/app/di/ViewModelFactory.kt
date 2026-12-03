@@ -150,6 +150,7 @@ class ViewModelFactory(
                     securityRepository = container.securityRepository,
                     otpService = container.otpService,
                     transactionRepository = container.transactionRepository,
+                    cardRepository = container.cardRepository,
                 ) as T
             }
             modelClass.isAssignableFrom(TransactionHistoryViewModel::class.java) -> {

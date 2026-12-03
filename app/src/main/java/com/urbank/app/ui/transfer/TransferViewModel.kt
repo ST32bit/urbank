@@ -649,6 +649,13 @@ class TransferViewModel(
         if (securityRepository?.observeSettings(session.userId)?.firstOrNull()?.isEmergencyLocked == true) {
             return "Tài khoản đang ở chế độ Khóa Khẩn Cấp (Panic Freeze). Vui lòng mở khóa trước khi giao dịch."
         }
+        val fromId = state.selectedFromAccountId
+        if (fromId != null) {
+            val cardLockCheck = cardRepository?.checkAccountCardActive(session.userId, fromId)
+            if (cardLockCheck?.isFailure == true) {
+                return cardLockCheck.exceptionOrNull()?.message ?: "Thẻ liên kết với tài khoản đang tạm khóa"
+            }
+        }
         val limitCheck = securityRepository?.checkTransferAllowed(session.userId, amount)
         if (limitCheck?.isFailure == true) {
             return limitCheck.exceptionOrNull()?.message ?: "Giao dịch vượt hạn mức cho phép"

@@ -154,17 +154,6 @@ class DefaultSessionManager(
         val lockKey = trimmedUsername.lowercase()
         val nowTs = System.currentTimeMillis()
         val lockedUntil = getLockedUntil(lockKey)
-        if (nowTs < lockedUntil) {
-            val remSeconds = ((lockedUntil - nowTs) / 1000L).coerceAtLeast(1L)
-            val waitText = if (remSeconds >= 60L) {
-                "${(remSeconds + 59L) / 60L} phút"
-            } else {
-                "$remSeconds giây"
-            }
-            return Result.failure(
-                DomainError.Unauthorized("Tài khoản đã bị tạm khóa do nhập sai mật khẩu. Vui lòng thử lại sau $waitText hoặc liên hệ nhân viên hỗ trợ."),
-            )
-        }
 
         val (userId, dbUsername, role, fullName, storedHash, isDbLocked) = if (authRepository != null) {
             val user = authRepository.getUserByUsername(trimmedUsername)
@@ -180,7 +169,22 @@ class DefaultSessionManager(
             return Result.failure(DomainError.SystemError("Hệ thống xác thực tạm thời gián đoạn. Vui lòng thử lại sau."))
         }
 
-        if (isDbLocked) {
+        if (nowTs < lockedUntil) {
+            val remSeconds = ((lockedUntil - nowTs) / 1000L).coerceAtLeast(1L)
+            val waitText = if (remSeconds >= 60L) {
+                "${(remSeconds + 59L) / 60L} phút"
+            } else {
+                "$remSeconds giây"
+            }
+            val msg = if (role == Role.OFFICER) {
+                "Tài khoản Officer đang tạm chờ do nhập sai mật khẩu nhiều lần. Vui lòng thử lại sau $waitText hoặc liên hệ Quản trị viên để cấp lại mật khẩu."
+            } else {
+                "Tài khoản đã bị tạm khóa do nhập sai mật khẩu. Vui lòng thử lại sau $waitText hoặc liên hệ nhân viên hỗ trợ."
+            }
+            return Result.failure(DomainError.Unauthorized(msg))
+        }
+
+        if (isDbLocked && role != Role.OFFICER) {
             return Result.failure(
                 DomainError.Unauthorized("Tài khoản đã bị khóa do nhập sai mật khẩu quá số lần quy định. Vui lòng gửi yêu cầu mở khóa lên nhân viên ngân hàng."),
             )
@@ -192,6 +196,16 @@ class DefaultSessionManager(
             if (attempts >= maxLoginAttempts) {
                 removeFailedAttempts(lockKey)
                 val currentStage = getLockStage(lockKey)
+                if (role == Role.OFFICER) {
+                    val nextMinutes = currentStage + 1
+                    setLockStage(lockKey, nextMinutes)
+                    setLockedUntil(lockKey, nowTs + nextMinutes * 60_000L)
+                    return Result.failure(
+                        DomainError.Unauthorized(
+                            "Nhập sai mật khẩu 5 lần! Tài khoản Officer tạm chờ $nextMinutes phút trước khi thử lại (nếu quên mật khẩu, vui lòng liên hệ Quản trị viên để cấp lại).",
+                        ),
+                    )
+                }
                 return when (currentStage) {
                     0 -> {
                         setLockStage(lockKey, 1)
@@ -221,10 +235,14 @@ class DefaultSessionManager(
                 }
             }
             setFailedAttempts(lockKey, attempts)
-            val nextLabel = when (getLockStage(lockKey)) {
-                0 -> "tạm khóa 1 phút"
-                1 -> "tạm khóa 5 phút"
-                else -> "khóa vĩnh viễn tài khoản"
+            val nextLabel = if (role == Role.OFFICER) {
+                "tạm chờ ${getLockStage(lockKey) + 1} phút"
+            } else {
+                when (getLockStage(lockKey)) {
+                    0 -> "tạm khóa 1 phút"
+                    1 -> "tạm khóa 5 phút"
+                    else -> "khóa vĩnh viễn tài khoản"
+                }
             }
             return Result.failure(
                 DomainError.Unauthorized("Sai mật khẩu (còn ${maxLoginAttempts - attempts} lần thử trước khi $nextLabel)"),

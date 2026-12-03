@@ -287,12 +287,29 @@ class BranchLocatorViewModel(
     }
 
     fun updateRealGpsLocation(latitude: Double, longitude: Double): Job {
+        val state = _uiState.value
+        if (state.isSimulatingWalk || state.activePresetId == "custom") {
+            return Job().apply { complete() }
+        }
+        val incoming = GeoPoint(latitude, longitude)
+        if (state.hasRealGpsFix && GeoDistanceCalculator.haversineDistanceMeters(state.userLocation, incoming) < 20.0) {
+            return Job().apply { complete() }
+        }
+        _uiState.update {
+            it.copy(
+                activePresetId = "gps",
+                hasRealGpsFix = true,
+            )
+        }
+        return onUserLocationChanged(incoming)
+    }
+
+    fun recenterRealGpsLocation(latitude: Double, longitude: Double): Job {
         stopWalkSimulation()
         _uiState.update {
             it.copy(
                 activePresetId = "gps",
                 hasRealGpsFix = true,
-                isNavigating = false,
                 hasArrived = false,
             )
         }
@@ -443,13 +460,18 @@ class BranchLocatorViewModel(
                 branchDistances.map { if (it.branch.id == updatedSelected.branch.id) updatedSelected else it }
             } else branchDistances
 
+            val steps = newRoute?.toTurnByTurnSteps().orEmpty()
             _uiState.update {
                 it.copy(
                     branches = finalBranches,
                     selectedBranch = updatedSelected,
                     currentRoute = newRoute,
-                    navigationSteps = newRoute?.toTurnByTurnSteps().orEmpty(),
-                    currentStepIndex = 0,
+                    navigationSteps = steps,
+                    currentStepIndex = if (it.isNavigating) {
+                        it.currentStepIndex.coerceIn(0, (steps.size - 1).coerceAtLeast(0))
+                    } else {
+                        0
+                    },
                 )
             }
         } catch (e: CancellationException) {

@@ -316,12 +316,17 @@ class DefaultSecurityRepository(
     override suspend fun toggleBiometricLogin(userId: Long, enabled: Boolean): Result<Boolean> {
         if (securityDao != null) {
             val current = getOrBuildProfileEntity(userId)
-            val saved = current.copy(biometricLoginEnabled = enabled)
+            val saved = current.copy(
+                biometricLoginEnabled = enabled,
+                biometricTransactionEnabled = enabled,
+            )
             securityDao.upsertProfile(saved)
             cloudSyncService?.pushSecurityProfileAsync(saved)
         } else {
             val current = settingsMap.value[userId] ?: SecuritySettings(userId = userId)
-            settingsMap.update { it + (userId to current.copy(biometricLoginEnabled = enabled)) }
+            settingsMap.update {
+                it + (userId to current.copy(biometricLoginEnabled = enabled, biometricTransactionEnabled = enabled))
+            }
         }
 
         notificationRepository.addNotification(
@@ -377,14 +382,14 @@ class DefaultSecurityRepository(
             val current = getOrBuildProfileEntity(userId)
             val saved = current.copy(
                 biometricLoginEnabled = false,
-                biometricTransactionEnabled = true,
+                biometricTransactionEnabled = false,
             )
             securityDao.upsertProfile(saved)
             cloudSyncService?.pushSecurityProfileAsync(saved)
         } else {
             val current = settingsMap.value[userId] ?: SecuritySettings(userId = userId)
             settingsMap.update {
-                it + (userId to current.copy(biometricLoginEnabled = false, biometricTransactionEnabled = true))
+                it + (userId to current.copy(biometricLoginEnabled = false, biometricTransactionEnabled = false))
             }
         }
         notificationRepository.addNotification(

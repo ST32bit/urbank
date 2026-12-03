@@ -86,6 +86,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -157,6 +158,7 @@ fun BranchLocatorScreen(
         onDemoPresetSelected = viewModel::selectDemoPreset,
         onMapLongPress = viewModel::setCustomUserLocation,
         onRealGpsLocationUpdated = viewModel::updateRealGpsLocation,
+        onForceRealGpsLocationUpdated = viewModel::recenterRealGpsLocation,
         onStartInAppNavigation = viewModel::startInAppNavigation,
         onStopInAppNavigation = viewModel::stopInAppNavigation,
         onSelectNavigationStep = viewModel::selectStep,
@@ -179,6 +181,7 @@ fun BranchLocatorContent(
     onDemoPresetSelected: (DemoLocationPreset) -> Unit = {},
     onMapLongPress: (GeoPoint) -> Unit = {},
     onRealGpsLocationUpdated: (Double, Double) -> Unit = { _, _ -> },
+    onForceRealGpsLocationUpdated: (Double, Double) -> Unit = onRealGpsLocationUpdated,
     onStartInAppNavigation: () -> Unit = {},
     onStopInAppNavigation: () -> Unit = {},
     onSelectNavigationStep: (Int) -> Unit = {},
@@ -194,12 +197,22 @@ fun BranchLocatorContent(
     var hasLocationPermission by remember { mutableStateOf(LocationResolver.hasLocationPermission(context)) }
     var isLocationServiceEnabled by remember { mutableStateOf(LocationResolver.isLocationServiceEnabled(context)) }
     var permissionRequestedOnce by remember { mutableStateOf(false) }
+    var initialGpsApplied by remember { mutableStateOf(false) }
+    val latestUiState by rememberUpdatedState(uiState)
 
-    val applyBestLocation: () -> Unit = {
-        val loc = LocationResolver.getBestLastKnownLocation(context)
-        if (loc != null) {
-            onRealGpsLocationUpdated(loc.latitude, loc.longitude)
-            realMapController.recenter(GeoPoint(loc.latitude, loc.longitude), zoomLevel = 15.8)
+    val applyBestLocation: (Boolean) -> Unit = { force ->
+        val stateNow = latestUiState
+        if (force || (!initialGpsApplied && !stateNow.isNavigating && !stateNow.isSimulatingWalk && stateNow.activePresetId != "custom")) {
+            val loc = LocationResolver.getBestLastKnownLocation(context)
+            if (loc != null) {
+                initialGpsApplied = true
+                if (force) {
+                    onForceRealGpsLocationUpdated(loc.latitude, loc.longitude)
+                } else {
+                    onRealGpsLocationUpdated(loc.latitude, loc.longitude)
+                }
+                realMapController.recenter(GeoPoint(loc.latitude, loc.longitude), zoomLevel = 15.8)
+            }
         }
     }
 
@@ -209,7 +222,7 @@ fun BranchLocatorContent(
         hasLocationPermission = LocationResolver.hasLocationPermission(context)
         isLocationServiceEnabled = LocationResolver.isLocationServiceEnabled(context)
         if (hasLocationPermission && isLocationServiceEnabled) {
-            applyBestLocation()
+            applyBestLocation(false)
         }
     }
 
@@ -223,7 +236,13 @@ fun BranchLocatorContent(
                 ),
             )
         } else if (hasLocationPermission && isLocationServiceEnabled) {
-            applyBestLocation()
+            applyBestLocation(false)
+        }
+    }
+
+    LaunchedEffect(uiState.isNavigating) {
+        if (uiState.isNavigating) {
+            realMapController.recenter(uiState.userLocation, zoomLevel = 16.5)
         }
     }
 
@@ -233,7 +252,7 @@ fun BranchLocatorContent(
                 hasLocationPermission = LocationResolver.hasLocationPermission(context)
                 isLocationServiceEnabled = LocationResolver.isLocationServiceEnabled(context)
                 if (hasLocationPermission && isLocationServiceEnabled) {
-                    applyBestLocation()
+                    applyBestLocation(false)
                 }
             }
         }
@@ -241,15 +260,28 @@ fun BranchLocatorContent(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    DisposableEffect(hasLocationPermission, isLocationServiceEnabled, uiState.isNavigating) {
+    DisposableEffect(hasLocationPermission, isLocationServiceEnabled) {
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
         var listener: LocationListener? = null
         if (hasLocationPermission && isLocationServiceEnabled && lm != null) {
             listener = object : LocationListener {
                 override fun onLocationChanged(location: Location) {
-                    onRealGpsLocationUpdated(location.latitude, location.longitude)
-                    realMapController.recenter(GeoPoint(location.latitude, location.longitude), zoomLevel = if (uiState.isNavigating) 17.2 else 15.8)
-                    if (!uiState.isNavigating) {
+                    val stateNow = latestUiState
+                    if (stateNow.isSimulatingWalk || stateNow.activePresetId == "custom") {
+                        return
+                    }
+                    val moved = com.urbank.app.domain.navigation.GeoDistanceCalculator.haversineDistanceMeters(
+                        stateNow.userLocation,
+                        GeoPoint(location.latitude, location.longitude),
+                    )
+                    if (!stateNow.hasRealGpsFix || moved >= 20.0) {
+                        onRealGpsLocationUpdated(location.latitude, location.longitude)
+                        if (!initialGpsApplied) {
+                            initialGpsApplied = true
+                            realMapController.recenter(GeoPoint(location.latitude, location.longitude), zoomLevel = 15.8)
+                        }
+                    }
+                    if (!stateNow.isNavigating) {
                         runCatching { lm.removeUpdates(this) }
                     }
                 }
@@ -262,10 +294,10 @@ fun BranchLocatorContent(
             val activeListener = listener
             runCatching {
                 if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-                    lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2000L, 10f, activeListener, Looper.getMainLooper())
+                    lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 3000L, 20f, activeListener, Looper.getMainLooper())
                 }
                 if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
-                    lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 2000L, 10f, activeListener, Looper.getMainLooper())
+                    lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 3000L, 20f, activeListener, Looper.getMainLooper())
                 }
             }
         }
@@ -527,7 +559,7 @@ fun BranchLocatorContent(
                     } else {
                         val gpsLoc = LocationResolver.getBestLastKnownLocation(context)
                         if (gpsLoc != null) {
-                            onRealGpsLocationUpdated(gpsLoc.latitude, gpsLoc.longitude)
+                            onForceRealGpsLocationUpdated(gpsLoc.latitude, gpsLoc.longitude)
                             realMapController.recenter(GeoPoint(gpsLoc.latitude, gpsLoc.longitude), zoomLevel = 15.8)
                         } else {
                             realMapController.recenter(uiState.userLocation)
@@ -708,7 +740,7 @@ fun BranchLocatorContent(
                             hasLocationPermission = LocationResolver.hasLocationPermission(context)
                             isLocationServiceEnabled = LocationResolver.isLocationServiceEnabled(context)
                             if (hasLocationPermission && isLocationServiceEnabled) {
-                                applyBestLocation()
+                                applyBestLocation(true)
                             }
                         },
                     ) {

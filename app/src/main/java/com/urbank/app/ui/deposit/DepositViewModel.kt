@@ -226,6 +226,10 @@ class DepositViewModel(
                 }
                 return@launch
             }
+            cardRepository?.checkAccountCardActive(session.userId, accountId)?.onFailure { err ->
+                _uiState.update { it.copy(errorMessage = err.message ?: "Thẻ liên kết với tài khoản đang tạm khóa") }
+                return@launch
+            }
             if (state.selectedGateway == PaymentGateway.STRIPE) {
                 cardRepository?.checkOnlinePaymentAllowed(session.userId)?.onFailure { err ->
                     _uiState.update { it.copy(errorMessage = err.message ?: "Thanh toán trực tuyến đang tắt") }
@@ -279,6 +283,12 @@ class DepositViewModel(
                             isSubmitting = false,
                             errorMessage = "Tài khoản đang ở chế độ Khóa Khẩn Cấp. Vui lòng mở khóa trước khi nạp tiền.",
                         )
+                    }
+                    return@launch
+                }
+                cardRepository?.checkAccountCardActive(session.userId, accountId)?.onFailure { err ->
+                    _uiState.update {
+                        it.copy(isSubmitting = false, errorMessage = err.message ?: "Thẻ liên kết với tài khoản đang tạm khóa")
                     }
                     return@launch
                 }

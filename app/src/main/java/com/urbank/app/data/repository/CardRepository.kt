@@ -25,6 +25,7 @@ interface CardRepository {
     fun setSelectedCardForUser(userId: Long, cardId: Long) {}
     suspend fun checkOnlinePaymentAllowed(userId: Long): Result<Unit> = Result.success(Unit)
     suspend fun checkInternationalPaymentAllowed(userId: Long): Result<Unit> = Result.success(Unit)
+    suspend fun checkAccountCardActive(userId: Long, accountId: Long): Result<Unit> = Result.success(Unit)
 }
 
 class DefaultCardRepository(
@@ -298,6 +299,27 @@ class DefaultCardRepository(
         if (!targetCard.isInternationalPaymentEnabled) {
             return Result.failure(
                 DomainError.InvalidData("Thanh toán quốc tế trên thẻ ${targetCard.maskedNumber} đang tắt. Vui lòng bật trong Quản lý thẻ (hoặc chọn thẻ Visa Platinum)."),
+            )
+        }
+        return Result.success(Unit)
+    }
+
+    override suspend fun checkAccountCardActive(userId: Long, accountId: Long): Result<Unit> {
+        val cards = if (bankCardDao != null) {
+            bankCardDao.getByUserId(userId).map { it.toDomainModel() }
+        } else {
+            _cards.value.filter { it.userId == userId }
+        }
+        val accountCards = cards.filter { it.accountId == accountId }
+        if (accountCards.isEmpty()) return Result.success(Unit)
+        val selectedId = _selectedCardIdByUser.value[userId]
+        val primaryCard = accountCards.firstOrNull { it.id == selectedId }
+            ?: accountCards.firstOrNull { it.cardType == CardType.NAPAS_DEBIT }
+            ?: accountCards.first()
+        if (primaryCard.isLocked || accountCards.all { it.isLocked }) {
+            val lockedCard = if (primaryCard.isLocked) primaryCard else accountCards.first()
+            return Result.failure(
+                DomainError.InvalidData("Thẻ ${lockedCard.maskedNumber} liên kết với tài khoản thanh toán đang tạm khóa. Vui lòng mở khóa thẻ trong Quản lý thẻ để giao dịch."),
             )
         }
         return Result.success(Unit)
